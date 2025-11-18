@@ -1,0 +1,75 @@
+using Autodesk.AutoCAD.ApplicationServices;
+using Autodesk.AutoCAD.EditorInput;
+using Autodesk.AutoCAD.Runtime;
+
+namespace AutoCADExtensions
+{
+    /// <summary>
+    /// Point d'entrée principal de l'extension AutoCAD
+    /// </summary>
+    public class ExtensionApplication : IExtensionApplication
+    {
+        public void Initialize()
+        {
+            Document doc = Application.DocumentManager.MdiActiveDocument;
+            if (doc != null)
+            {
+                Editor ed = doc.Editor;
+                ed.WriteMessage("\n╔════════════════════════════════════════════╗");
+                ed.WriteMessage("\n║  Extensions AutoCAD - Outils Construction ║");
+                ed.WriteMessage("\n╚════════════════════════════════════════════╝");
+                ed.WriteMessage("\n");
+                ed.WriteMessage("\n🏗️  Module Bâtiment chargé");
+                ed.WriteMessage("\n🚰 Module Canalisations chargé");
+                ed.WriteMessage("\n🛣️  Module VRD chargé");
+                ed.WriteMessage("\n");
+                ed.WriteMessage("\nTapez 'AIDE' pour voir les commandes disponibles\n");
+            }
+        }
+
+        public void Terminate()
+        {
+            Document doc = Application.DocumentManager.MdiActiveDocument;
+            if (doc != null)
+            {
+                Editor ed = doc.Editor;
+                ed.WriteMessage("\nExtensions AutoCAD déchargées.\n");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Commandes d'aide
+    /// </summary>
+    public class HelpCommands
+    {
+        [CommandMethod("AIDE")]
+        public void ShowHelp()
+        {
+            Document doc = Application.DocumentManager.MdiActiveDocument;
+            Editor ed = doc.Editor;
+
+            ed.WriteMessage("\n╔════════════════════════════════════════════╗");
+            ed.WriteMessage("\n║      COMMANDES DISPONIBLES                 ║");
+            ed.WriteMessage("\n╚════════════════════════════════════════════╝");
+            ed.WriteMessage("\n");
+            ed.WriteMessage("\n🏗️  MODULE BÂTIMENT:");
+            ed.WriteMessage("\n  MURSOUSOL    - Créer un mur de sous-sol");
+            ed.WriteMessage("\n  MURRDC       - Créer un mur de RDC");
+            ed.WriteMessage("\n  CLOISON      - Créer une cloison");
+            ed.WriteMessage("\n  MURCONFIG    - Configurer les propriétés des murs");
+            ed.WriteMessage("\n");
+            ed.WriteMessage("\n🚰 MODULE CANALISATIONS:");
+            ed.WriteMessage("\n  CANALISATION - Créer une canalisation");
+            ed.WriteMessage("\n  CULOTTE      - Placer une culotte de branchement");
+            ed.WriteMessage("\n  RACCORDER    - Raccorder des canalisations");
+            ed.WriteMessage("\n  CANALCONFIG  - Configurer les canalisations");
+            ed.WriteMessage("\n");
+            ed.WriteMessage("\n🛣️  MODULE VRD:");
+            ed.WriteMessage("\n  VOIRIE       - Créer une voirie");
+            ed.WriteMessage("\n  RESEAU       - Créer un réseau");
+            ed.WriteMessage("\n  VRDCONFIG    - Configuration VRD");
+            ed.WriteMessage("\n");
+        }
+    }
+}
