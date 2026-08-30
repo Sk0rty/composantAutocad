@@ -76,6 +76,8 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n  REGARD       - Poser un regard de visite carre + etiquette");
             ed.WriteMessage("\n  GRILLE       - Poser une grille avaloir carree + etiquette");
             ed.WriteMessage("\n  CANIVEAU     - Poser un caniveau-grille oriente + etiquette");
+            ed.WriteMessage("\n  TE           - Poser un te de visite / pied de chute + repere");
+            ed.WriteMessage("\n  SIPHON       - Poser un siphon de sol / siphon te + repere");
             ed.WriteMessage("\n");
         }
     }

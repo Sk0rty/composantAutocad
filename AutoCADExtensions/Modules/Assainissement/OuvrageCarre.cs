@@ -39,12 +39,16 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// de repère. Deux commandes minces (<see cref="RegardCommands"/>, <see cref="GrilleCommands"/>)
     /// appellent ce corps commun plutôt que de le dupliquer.
     ///
-    /// Deux chemins, selon ce que le dessin contient :
-    ///   • gabarit AROD chargé → bloc DYNAMIQUE (`R01Carre` / `G01grille`, état de
-    ///     visibilité = côté en cm) + bloc d'étiquette `txtRegard` à trois attributs ;
-    ///   • sinon → repli sur le bloc par dimension (`Regard 60x60`, `Grille 40x40`) et une
-    ///     étiquette MTEXT de même contenu.
-    /// Rien n'est supposé : les deux blocs sont cherchés dans la table du dessin.
+    /// Deux chemins, dans cet ordre — et l'ordre compte :
+    ///   • bloc PAR DIMENSION (`Regard 60x60`, `Grille 40x40`) : géométrie SEULE (un carré
+    ///     et trois cercles pour le regard), donc notre étiquette est la seule du dessin.
+    ///     C'est le chemin normal ;
+    ///   • à défaut, bloc DYNAMIQUE (`R01Carre` / `G01grille` / `R02Rectangle`). Attention :
+    ///     **chaque état de ces blocs embarque son propre MTEXT** figé (« R1 / 20x20 /
+    ///     Fe : 0.00 », hauteur 0,2, relevé dans le gabarit). Ce texte appartient à la
+    ///     DÉFINITION : il n'est pas modifiable par instance. On ne pose donc PAS d'étiquette
+    ///     par-dessus — sinon le plan en porte deux, dont une fausse.
+    /// Rien n'est supposé : les blocs sont cherchés dans la table du dessin.
     ///
     /// Les décisions sont dans <see cref="RegardRules"/> (sans dépendance AutoCAD) ; la
     /// justification de l'étiquette réutilise <see cref="ColonneRules.Justification"/> —
@@ -94,7 +98,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             }
 
             string repere;
-            if (!PromptRepere(ed, db, spec.PrefixeRepere, out repere)) return;
+            if (!PromptRepere(ed, db, spec.PrefixeRepere, out repere, ColonneConfig.LayerName)) return;
 
             string filEau;
             if (!PromptFilEau(ed, spec.Memoire, out filEau)) return;
@@ -126,9 +130,22 @@ namespace AutoCADExtensions.Modules.Assainissement
                     BlockTableRecord espace = (BlockTableRecord)tr.GetObject(
                         db.CurrentSpaceId, OpenMode.ForWrite);
 
-                    // ── le symbole : bloc DYNAMIQUE du gabarit si présent ────────
+                    // ── le symbole ──────────────────────────────────────────────
+                    // D'abord le bloc PAR DIMENSION : il ne porte que la géométrie, donc
+                    // notre étiquette sera la seule. Le bloc dynamique n'est qu'un repli,
+                    // parce qu'il embarque un texte figé qu'on ne peut pas corriger.
                     string symbolePose;
-                    if (bt.Has(spec.BlocGeometrie))
+                    bool etiquetteDejaDansLeBloc = false;
+
+                    if (nomBloc != null && bt.Has(nomBloc))
+                    {
+                        BlockReference bref = new BlockReference(symRes.Value, bt[nomBloc]);
+                        bref.Layer = ColonneConfig.LayerName;
+                        espace.AppendEntity(bref);
+                        tr.AddNewlyCreatedDBObject(bref, true);
+                        symbolePose = nomBloc;
+                    }
+                    else if (bt.Has(spec.BlocGeometrie))
                     {
                         BlockReference bref = new BlockReference(symRes.Value, bt[spec.BlocGeometrie]);
                         bref.Layer = ColonneConfig.LayerName;
@@ -141,32 +158,38 @@ namespace AutoCADExtensions.Modules.Assainissement
                             + (etatRetenu != null ? " (" + etatRetenu + ")" : "");
                         if (etatRetenu == null)
                         {
+                            List<string> offerts = AssainissementDraw.EtatsDisponibles(bref);
                             ed.WriteMessage("\nAucun état de visibilité ne correspond à "
                                 + taille.Value.ToString(CultureInfo.InvariantCulture)
-                                + " dans « " + spec.BlocGeometrie
-                                + " » : le bloc est posé tel quel, à régler à la main.");
+                                + " dans « " + spec.BlocGeometrie + " »"
+                                + (offerts.Count > 0
+                                    ? " ; ce bloc propose : " + string.Join(" / ", offerts.ToArray()) + "."
+                                    : " : le bloc est posé tel quel, à régler à la main."));
                         }
-                    }
-                    else if (nomBloc != null && bt.Has(nomBloc))
-                    {
-                        // Repli : gabarit sans le bloc dynamique → bloc par dimension.
-                        BlockReference bref = new BlockReference(symRes.Value, bt[nomBloc]);
-                        bref.Layer = ColonneConfig.LayerName;
-                        espace.AppendEntity(bref);
-                        tr.AddNewlyCreatedDBObject(bref, true);
-                        symbolePose = nomBloc;
+
+                        // Chaque état de ces blocs affiche son propre MTEXT figé.
+                        etiquetteDejaDansLeBloc = true;
+                        ed.WriteMessage("\n« " + spec.BlocGeometrie + " » porte sa propre"
+                            + " étiquette, figée dans sa définition (« R1 / NxN / Fe : 0.00 ») :"
+                            + " aucune étiquette n'est ajoutée par-dessus, ce serait un doublon."
+                            + " Pour une étiquette juste, insère « " + spec.BlocPrefix
+                            + " NxN » dans le dessin et relance.");
                     }
                     else
                     {
-                        ed.WriteMessage("\nNi « " + spec.BlocGeometrie + " » ni « "
-                            + (nomBloc ?? spec.BlocPrefix + " NxN") + " » dans ce dessin.");
+                        ed.WriteMessage("\nNi « " + (nomBloc ?? spec.BlocPrefix + " NxN")
+                            + " » ni « " + spec.BlocGeometrie + " » dans ce dessin.");
                         tr.Abort();
                         return;
                     }
 
                     // ── l'étiquette : bloc à attributs du gabarit, sinon MTEXT ───
                     string etiquettePosee;
-                    if (bt.Has(RegardConfig.BlockEtiquette))
+                    if (etiquetteDejaDansLeBloc)
+                    {
+                        etiquettePosee = "aucune (portée par le bloc)";
+                    }
+                    else if (bt.Has(RegardConfig.BlockEtiquette))
                     {
                         AssainissementDraw.InsererBlocAvecAttributs(
                             tr, espace, bt[RegardConfig.BlockEtiquette], txtRes.Value,
@@ -206,11 +229,13 @@ namespace AutoCADExtensions.Modules.Assainissement
                     spec.Memoire.CoteCm = coteCm;
                     spec.Memoire.FilEau = filEau;
 
-                    ed.WriteMessage("\n" + symbolePose + " + " + etiquettePosee + " « "
-                        + etiquette.Replace("\\P", " ") + " »"
-                        + (etiquettePosee == "MTEXT"
-                            ? (justif == JustifEtiquette.HautGauche ? ", calé à gauche." : ", calé à droite.")
-                            : "."));
+                    ed.WriteMessage(etiquetteDejaDansLeBloc
+                        ? "\n" + symbolePose + " posé, sans étiquette ajoutée."
+                        : "\n" + symbolePose + " + " + etiquettePosee + " « "
+                          + etiquette.Replace("\\P", " ") + " »"
+                          + (etiquettePosee == "MTEXT"
+                              ? (justif == JustifEtiquette.HautGauche ? ", calé à gauche." : ", calé à droite.")
+                              : "."));
                 }
                 catch (Autodesk.AutoCAD.Runtime.Exception ex)
                 {
@@ -254,9 +279,9 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// Propose le repère suivant (lu dans le dessin) et laisse le remplacer : une
         /// numérotation par zone ou avec des trous reste possible.
         /// </summary>
-        internal static bool PromptRepere(Editor ed, Database db, string prefixeRepere, out string repere)
+        internal static bool PromptRepere(Editor ed, Database db, string prefixeRepere, out string repere, params string[] calques)
         {
-            string propose = RegardRules.RepereSuivant(ReperesExistants(db), prefixeRepere);
+            string propose = RegardRules.RepereSuivant(ReperesExistants(db, calques), prefixeRepere);
             repere = propose;
 
             PromptStringOptions opts = new PromptStringOptions(
@@ -335,11 +360,16 @@ namespace AutoCADExtensions.Modules.Assainissement
         }
 
         /// <summary>
-        /// Repères déjà posés : contenu des MTEXT et TEXT du calque des ouvrages. Sert
-        /// uniquement à proposer le suivant — un texte qui n'est pas un repère est ignoré
-        /// par <see cref="RegardRules.RepereSuivant"/>.
+        /// Repères déjà posés, pour proposer le suivant. Trois sources, parce qu'un plan
+        /// AROD réel utilise les trois :
+        ///   • les MTEXT et TEXT des calques donnés — les étiquettes écrites directement ;
+        ///   • les ATTRIBUTS des blocs (`txtRegard` et consorts), quel que soit leur calque :
+        ///     un attribut porte souvent le calque 0 et hérite de celui de l'INSERT ;
+        ///   • rien d'autre — un texte qui n'est pas un repère est écarté par
+        ///     <see cref="RegardRules.RepereSuivant"/>, qui exige le préfixe en début de ligne.
+        /// Sans calque fourni, on lit tout l'espace objet.
         /// </summary>
-        internal static List<string> ReperesExistants(Database db)
+        internal static List<string> ReperesExistants(Database db, params string[] calques)
         {
             List<string> textes = new List<string>();
             using (Transaction tr = db.TransactionManager.StartTransaction())
@@ -352,7 +382,21 @@ namespace AutoCADExtensions.Modules.Assainissement
                 {
                     Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
                     if (ent == null) continue;
-                    if (!string.Equals(ent.Layer, ColonneConfig.LayerName, StringComparison.OrdinalIgnoreCase)) continue;
+
+                    // Les attributs d'abord : ils portent le repère sans être sur le calque
+                    // de l'ouvrage, donc un filtre par calque les manquerait.
+                    BlockReference bref = ent as BlockReference;
+                    if (bref != null)
+                    {
+                        foreach (ObjectId aid in bref.AttributeCollection)
+                        {
+                            AttributeReference ar = tr.GetObject(aid, OpenMode.ForRead) as AttributeReference;
+                            if (ar != null && !string.IsNullOrEmpty(ar.TextString)) textes.Add(ar.TextString);
+                        }
+                        continue;
+                    }
+
+                    if (!CalqueRetenu(ent.Layer, calques)) continue;
 
                     MText mt = ent as MText;
                     if (mt != null) { textes.Add(mt.Contents); continue; }
@@ -363,6 +407,16 @@ namespace AutoCADExtensions.Modules.Assainissement
                 tr.Commit();
             }
             return textes;
+        }
+
+        private static bool CalqueRetenu(string calque, string[] calques)
+        {
+            if (calques == null || calques.Length == 0) return true;
+            foreach (string c in calques)
+            {
+                if (string.Equals(calque, c, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
         }
     }
 }

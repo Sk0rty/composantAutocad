@@ -46,7 +46,7 @@ jobs:
         run: >
           dotnet run --project tools/InventaireCommandes/InventaireCommandes.csproj -c Release --
           AutoCADExtensions/bin/Release/net48/AutoCADExtensions.dll
-          --attendu AIDE,MURSOUSOL,MURRDC,CLOISON,MURCONFIG,CANALISATION,CULOTTE,RACCORDER,CANALCONFIG,VOIRIE,RESEAU,VRDCONFIG,COLONNE,REGARD,GRILLE,CANIVEAU
+          --attendu AIDE,MURSOUSOL,MURRDC,CLOISON,MURCONFIG,CANALISATION,CULOTTE,RACCORDER,CANALCONFIG,VOIRIE,RESEAU,VRDCONFIG,COLONNE,REGARD,GRILLE,CANIVEAU,TE,SIPHON
 
       # La DLL compilee reste telechargeable depuis la page du run : de quoi
       # essayer dans AutoCAD sans rien installer sur le poste.

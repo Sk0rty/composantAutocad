@@ -127,6 +127,55 @@ namespace AutoCADExtensions.Modules.Assainissement
             return bref;
         }
 
+        /// <summary>
+        /// Les états de visibilité que ce bloc propose RÉELLEMENT, lus sur la référence.
+        /// Deviner l'orthographe d'un état est un pis-aller ; quand le bloc est déjà posé,
+        /// on peut la LIRE — et le dire à l'utilisateur quand rien ne correspond.
+        /// Liste vide si le bloc n'est pas dynamique ou n'a pas de propriété de visibilité.
+        /// </summary>
+        internal static List<string> EtatsDisponibles(BlockReference bref)
+        {
+            List<string> res = new List<string>();
+            if (bref == null || !bref.IsDynamicBlock) return res;
+
+            DynamicBlockReferencePropertyCollection props = bref.DynamicBlockReferencePropertyCollection;
+            if (props == null) return res;
+
+            // On privilégie la propriété au nom connu ; à défaut, la première propriété
+            // qui offre une liste de valeurs (c'est la signature d'une visibilité).
+            List<string> parNom = null;
+            List<string> premiere = null;
+
+            foreach (DynamicBlockReferenceProperty prop in props)
+            {
+                if (prop.ReadOnly) continue;
+                object[] valeurs = prop.GetAllowedValues();
+                if (valeurs == null || valeurs.Length == 0) continue;
+
+                List<string> liste = new List<string>();
+                foreach (object v in valeurs)
+                {
+                    if (v != null) liste.Add(Convert.ToString(v, CultureInfo.InvariantCulture));
+                }
+                if (liste.Count == 0) continue;
+
+                bool nomConnu = false;
+                foreach (string candidat in ColonneConfig.VisibilityPropertyNames)
+                {
+                    if (string.Equals(prop.PropertyName, candidat, StringComparison.OrdinalIgnoreCase))
+                    {
+                        nomConnu = true;
+                        break;
+                    }
+                }
+
+                if (nomConnu) { parNom = liste; break; }
+                if (premiere == null) premiere = liste;
+            }
+
+            return parNom ?? premiere ?? res;
+        }
+
         internal static bool SetVisibiliteState(BlockReference bref, string etat)
         {
             if (!bref.IsDynamicBlock) return false;
