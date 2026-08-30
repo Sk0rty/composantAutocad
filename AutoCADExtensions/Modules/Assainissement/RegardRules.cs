@@ -87,7 +87,10 @@ namespace AutoCADExtensions.Modules.Assainissement
         public static string RepereSuivant(IEnumerable<string> reperesExistants, string prefixe = "R")
         {
             string p = string.IsNullOrEmpty(prefixe) ? "R" : prefixe;
-            Regex re = new Regex("^" + Regex.Escape(p) + @"\s*(\d+)$", RegexOptions.IgnoreCase);
+            // Le repère est cherché EN DÉBUT de ligne, pas sur la ligne entière : le gabarit
+            // écrit aussi bien « R1 » seul (étiquette 3 lignes) que « R13 - 30x30 Fe : 0.65 »
+            // (étiquette 1 ligne, cf. format_plan_arod.md). Les deux formes doivent compter.
+            Regex re = new Regex("^" + Regex.Escape(p) + @"\s*(\d+)(?!\d)", RegexOptions.IgnoreCase);
 
             int max = 0;
             bool trouve = false;
@@ -98,7 +101,11 @@ namespace AutoCADExtensions.Modules.Assainissement
                 foreach (string brut in reperesExistants)
                 {
                     if (string.IsNullOrWhiteSpace(brut)) continue;
-                    Match m = re.Match(brut.Trim());
+                    // Une étiquette réelle est multi-ligne et truffée de codes MTEXT
+                    // (« \pxql;R1\P\pq*;120x120\P\pql;Fe : 0.85 ») : comparer la chaîne
+                    // entière à « R\d+ » ne trouverait JAMAIS rien, et la numérotation
+                    // resterait bloquée sur R01 sur tout plan existant.
+                    Match m = re.Match(PremiereLigneNue(brut));
                     if (!m.Success) continue;
 
                     string chiffres = m.Groups[1].Value;
@@ -120,6 +127,25 @@ namespace AutoCADExtensions.Modules.Assainissement
             return p + num;
         }
 
+        /// <summary>
+        /// Première ligne d'un contenu MTEXT, débarrassée du formatage : les sauts « \P »
+        /// et les retours réels coupent, les codes inline (« \pxql; », « \H0.7x; »,
+        /// « \C3; »…) et les accolades de groupe sont retirés.
+        /// « \pxql;R1\P\pq*;120x120\P\pql;Fe : 0.85 » → « R1 ».
+        /// </summary>
+        public static string PremiereLigneNue(string contenuMText)
+        {
+            if (string.IsNullOrEmpty(contenuMText)) return string.Empty;
+
+            string t = contenuMText.Replace("\\P", "\n").Replace("\r", "\n");
+            int coupe = t.IndexOf('\n');
+            if (coupe >= 0) t = t.Substring(0, coupe);
+
+            t = Regex.Replace(t, @"\\[A-Za-z][^;\\]*;", string.Empty);  // \pxql;  \H0.7x;  \C3;
+            t = t.Replace("{", string.Empty).Replace("}", string.Empty);
+            return t.Trim();
+        }
+
         /// <summary>Largeur de padding la plus fréquente ; à égalité, la plus grande.</summary>
         private static int LargeurDominante(Dictionary<int, int> largeurs)
         {
@@ -135,10 +161,52 @@ namespace AutoCADExtensions.Modules.Assainissement
             return meilleure;
         }
 
-        /// <summary>Contenu MTEXT de l'étiquette d'un regard : le repère seul.</summary>
-        public static string Etiquette(string repere)
+        /// <summary>Saut de paragraphe MTEXT.</summary>
+        private const string SautLigne = "\\P";
+
+        /// <summary>
+        /// Cote formatée pour l'étiquette : « 60x60 ». Entier quand elle l'est, sinon au
+        /// dixième. C'est la cote MESURÉE qui est écrite, pas la taille du bloc : le
+        /// symbole est un symbole, l'étiquette est la donnée (même principe que COLONNE,
+        /// où un Ø 200 prend le bloc 150 mais s'écrit « FØ200 »).
+        /// </summary>
+        public static string FormatCote(double coteCm)
         {
-            return (repere ?? string.Empty).Trim();
+            double a = Math.Round(coteCm, 1, MidpointRounding.AwayFromZero);
+            string n = Math.Abs(a - Math.Round(a)) < 1e-9
+                ? ((long)Math.Round(a)).ToString(CultureInfo.InvariantCulture)
+                : a.ToString("0.#", CultureInfo.InvariantCulture);
+            return n + "x" + n;
+        }
+
+        /// <summary>
+        /// Fil d'eau formaté « Fe : 0.85 » (2 décimales, point décimal), ou null si rien
+        /// n'a été saisi. La virgule saisie au clavier est acceptée et convertie : le
+        /// parseur de relecture `profondeurs.py` lit les deux, le gabarit écrit un point.
+        /// </summary>
+        public static string FormatFilEau(string saisie)
+        {
+            string t = (saisie ?? string.Empty).Trim().Replace(',', '.');
+            if (t.Length == 0) return null;
+            double v;
+            if (!double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out v)) return null;
+            return "Fe : " + v.ToString("0.00", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// Contenu MTEXT de l'étiquette d'un regard, sur le modèle du gabarit réel
+        /// (`_trame-arod-extrait.dxf`) : « R1\P120x120\PFe : 0.85 » — repère, dimensions,
+        /// fil d'eau, une ligne chacun. Sans fil d'eau, deux lignes seulement.
+        /// C'est la forme que relit `skills/arod-plan-lecture/scripts/profondeurs.py`
+        /// (`R&lt;n&gt; &lt;NxN&gt; Fe : &lt;prof&gt;`) : écrire le repère seul rendrait le plan muet
+        /// pour la chaîne de relecture.
+        /// </summary>
+        public static string Etiquette(string repere, double coteCm, string filEau)
+        {
+            string r = (repere ?? string.Empty).Trim();
+            string texte = r + SautLigne + FormatCote(coteCm);
+            string fe = FormatFilEau(filEau);
+            return fe == null ? texte : texte + SautLigne + fe;
         }
     }
 }

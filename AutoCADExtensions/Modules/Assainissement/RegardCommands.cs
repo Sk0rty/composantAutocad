@@ -57,6 +57,9 @@ namespace AutoCADExtensions.Modules.Assainissement
             string repere;
             if (!PromptRepere(ed, db, out repere)) return;
 
+            string filEau;
+            if (!PromptFilEau(ed, out filEau)) return;
+
             PromptPointResult symRes = ed.GetPoint(
                 new PromptPointOptions("\nPoint d'insertion du regard: "));
             if (symRes.Status != PromptStatus.OK) return;
@@ -72,7 +75,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             if (txtRes.Status != PromptStatus.OK) return;
 
             JustifEtiquette justif = ColonneRules.Justification(symRes.Value.X, txtRes.Value.X);
-            string etiquette = RegardRules.Etiquette(repere);
+            string etiquette = RegardRules.Etiquette(repere, coteCm, filEau);
 
             using (Transaction tr = db.TransactionManager.StartTransaction())
             {
@@ -101,7 +104,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                     MText mtext = new MText();
                     mtext.SetDatabaseDefaults();
                     mtext.Layer = ColonneConfig.LayerName;
-                    mtext.TextHeight = ColonneConfig.TextHeight;
+                    mtext.TextHeight = RegardConfig.TextHeight;   // 0,2 — cf. gabarit, pas 0,17
                     mtext.Width = 0.0;
                     mtext.Contents = etiquette;
                     mtext.Attachment = justif == JustifEtiquette.HautGauche
@@ -121,8 +124,9 @@ namespace AutoCADExtensions.Modules.Assainissement
                     tr.Commit();
 
                     RegardConfig.DerniereCoteCm = coteCm;
+                    RegardConfig.DernierFilEau = filEau;
 
-                    ed.WriteMessage("\n" + nomBloc + " + repère « " + etiquette + " » "
+                    ed.WriteMessage("\n" + nomBloc + " + étiquette « " + etiquette.Replace("\\P", " ") + " » "
                         + (justif == JustifEtiquette.HautGauche ? "calé à gauche." : "calé à droite."));
                 }
                 catch (Autodesk.AutoCAD.Runtime.Exception ex)
@@ -178,6 +182,26 @@ namespace AutoCADExtensions.Modules.Assainissement
             if (res.Status == PromptStatus.None) return true;          // Entrée = valeur proposée
             if (res.Status != PromptStatus.OK) return false;
             if (!string.IsNullOrWhiteSpace(res.StringResult)) repere = res.StringResult.Trim();
+            return true;
+        }
+
+        /// <summary>
+        /// Fil d'eau (m), facultatif : Entrée le laisse vide et l'étiquette n'aura que deux
+        /// lignes. La virgule est acceptée.
+        /// </summary>
+        private static bool PromptFilEau(Editor ed, out string filEau)
+        {
+            filEau = RegardConfig.DernierFilEau;
+            string defaut = string.IsNullOrEmpty(filEau) ? "aucun" : filEau;
+            PromptStringOptions opts = new PromptStringOptions(
+                "\nFil d'eau [m] <" + defaut + ">: ")
+            {
+                AllowSpaces = false
+            };
+            PromptResult res = ed.GetString(opts);
+            if (res.Status == PromptStatus.None) return true;
+            if (res.Status != PromptStatus.OK) return false;
+            if (!string.IsNullOrWhiteSpace(res.StringResult)) filEau = res.StringResult.Trim();
             return true;
         }
 

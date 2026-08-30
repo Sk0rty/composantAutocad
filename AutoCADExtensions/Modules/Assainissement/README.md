@@ -52,7 +52,8 @@ Déroulé :
 1. La commande annonce les **tailles présentes dans le dessin** (lues dans la table des blocs).
 2. **Cote intérieure** en cm (défaut = dernière saisie).
 3. **Repère** — le suivant est proposé (`R01`, `R02`…), tu peux le remplacer ; Entrée accepte.
-4. **Point du regard**, puis **point de l'étiquette**.
+4. **Fil d'eau** (m), facultatif — Entrée le laisse vide, la virgule est acceptée.
+5. **Point du regard**, puis **point de l'étiquette**.
 
 ### Les règles
 
@@ -62,6 +63,29 @@ Déroulé :
 | **Au-delà du plus grand bloc** | symbole **plafonné**, et la commande le dit à l'écran |
 | **Repère** | `R01, R02` → `R03` · `R1, R9` → `R10` · dessin vierge → `R01`. Le padding suit celui du plan (une numérotation en `R1` reste en `R1`) |
 | **Justification** | identique à `COLONNE` : le texte **s'écarte** du symbole |
+| **Étiquette** | `R1` / `60x60` / `Fe : 0.85` — trois lignes, **hauteur 0,2** |
+
+### L'étiquette suit le gabarit, pas une invention
+
+Relevé dans le gabarit réel (`app/ui-v2/data/_trame-arod-extrait.dxf`) : un MTEXT
+`\pxql;R1\P\pq*;120x120\P\pql;Fe : 0.85`, **code 40 = 0.2**, code 71 = 1 (haut-gauche), sur
+`A600-ELEMENT ASSAINISSEMENT`. C'est aussi la forme que relit la chaîne de production
+`skills/arod-plan-lecture/scripts/profondeurs.py` (`R<n> <NxN> Fe : <prof>`) : écrire le
+repère seul rendrait le plan **muet pour la relecture**.
+
+⚠ Deux valeurs de la doc sont fausses et ont été écartées : la hauteur de texte annoncée
+0,35–0,6 (`rendu-plans-arod-extraction.md`) — le gabarit dit **0,2** ; et le calque
+`A600-REGARDS` (`genere_plan.py`, `format_plan_arod.md`) — aucun INSERT ne l'utilise, tout
+est sur `A600-ELEMENT ASSAINISSEMENT`.
+
+La **cote écrite est celle que tu saisis**, pas la taille du bloc : cote 45 → bloc
+`Regard 50x50`, étiquette `45x45`. Même principe que `COLONNE`, où un Ø 200 prend le bloc
+150 mais s'écrit `FØ200`.
+
+Les repères déjà posés sont lus en **début de première ligne**, après retrait des codes
+MTEXT : `\pxql;R1\P…` comme `R13 - 30x30 Fe : 0.65` comptent tous les deux. Comparer la
+chaîne entière à `R\d+` n'aurait jamais rien trouvé sur un plan réel — la numérotation
+serait restée bloquée sur `R01`.
 
 ### Rien n'est supposé du gabarit
 
@@ -95,14 +119,19 @@ pas de toolchain .NET). Contrôlé : structure équilibrée, et les décisions d
 de règles rejouées sur un miroir — `ColonneRules` (Ø 60/75/76/100/101/125/126/150/160/200/300
 → 75/75/100/100/125/125/150/150/150/150/150, étiquettes et justification conformes) et
 `RegardRules` (cotes 15/20/45/60/100/120/130/200 → 20/20/50/60/100/120/**120**/**120**,
-6 lectures de nom de bloc, 7 cas de repère dont `R1,R9` → `R10` et `R1,R2,R03` → `R4`).
+6 lectures de nom de bloc, 7 cas de repère dont `R1,R9` → `R10` et `R1,R2,R03` → `R4`,
+puis 5 extractions de repère et 4 étiquettes rejouées sur les **chaînes réelles du
+gabarit**).
 
 Le premier build et le premier essai sont à faire sur le poste. Points à regarder en
 priorité au premier passage :
 
 - le nom réel des blocs `C00`…`C04` et de leurs états de visibilité (`75`, `75P`…) ;
 - le nom de la propriété dynamique de visibilité dans ton gabarit ;
-- l'ancrage du MTEXT après changement de justification (`Attachment` puis `Location`).
+- l'ancrage du MTEXT après changement de justification (`Attachment` puis `Location`) ;
+- les tailles de regard réellement présentes : le gabarit extrait en a **9**
+  (20, 30, 40, 50, 60, 70, 80, 100, 120) — **ni 90 ni 110**, d'où la découverte à
+  l'exécution plutôt qu'une série figée.
 
 ## À suivre
 
@@ -110,6 +139,12 @@ priorité au premier passage :
 (blocs `Grille 30x30` … `Grille 60x60` déjà repérés dans le gabarit, sur le même calque).
 Livrés une famille à la fois : rien n'étant exécutable hors du poste, une famille validée
 en deux minutes vaut mieux qu'un lot de cinq à déboguer d'un coup.
+
+Piste repérée dans le gabarit et **non exploitée** : il existe des blocs dynamiques
+`R01Carre`, `R02Rectangle`, `G01grille`, `G00caniveau` et un bloc d'étiquette `txtRegard`
+(tags `NOM`, `DIMENSIONREGARD`, `FILEAUREGARD`), dont le paramètre de visibilité s'appelle
+`Visibilité1` et dont les états sont nommés par **le côté en cm** (`"50"`). Aucune doc ne
+les mentionne. Ils feraient une seconde génération de commande plus riche — à trancher.
 
 Non traité non plus : le remplissage des **attributs** (`NOM, FORME, LEXT, lEXT, LINT,
 lINT, FE, PROF, OBS` du bloc dynamique `AROD_REGARD`) — la commande pose le bloc du
