@@ -11,7 +11,7 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// Préfixe des blocs de regard du gabarit : « Regard 20x20 » … « Regard 120x120 »
         /// (carrés, cotes en CENTIMÈTRES). Les tailles réellement présentes ne sont pas
         /// figées ici : elles sont découvertes dans la table des blocs du dessin
-        /// (voir RegardCommands.TaillesDisponibles).
+        /// (voir OuvrageCarre.TaillesDisponibles).
         /// </summary>
         public const string BlockPrefix = "Regard";
 
@@ -52,10 +52,20 @@ namespace AutoCADExtensions.Modules.Assainissement
         public const double TextHeight = 0.20;
 
         // ── Mémoire de session ──────────────────────────────────────────────────
-        /// <summary>Dernière cote saisie (cm) — proposée par défaut à l'appel suivant.</summary>
-        public static double DerniereCoteCm { get; set; } = 60.0;
+        /// <summary>Mémoire de session de la famille « regard ».</summary>
+        internal static readonly MemoireOuvrage Memoire = new MemoireOuvrage();
 
-        /// <summary>Dernier fil d'eau saisi (m, texte libre ; "" = non renseigné).</summary>
-        public static string DernierFilEau { get; set; } = "";
+        /// <summary>Ce qui distingue un regard d'une grille : rien que des noms.</summary>
+        internal static OuvrageCarreSpec Spec()
+        {
+            return new OuvrageCarreSpec
+            {
+                LibelleGenitif = "du regard",
+                BlocPrefix = BlockPrefix,
+                BlocGeometrie = BlockGeometrie,
+                PrefixeRepere = PrefixeRepere,
+                Memoire = Memoire
+            };
+        }
     }
 }

@@ -14,27 +14,29 @@ namespace AutoCADExtensions.Modules.Assainissement
     public static class RegardRules
     {
         /// <summary>
-        /// Nom d'un bloc de regard carré du gabarit : « Regard 60x60 », cote en cm.
-        /// L'espace après « Regard » et le « x » minuscule sont ceux du gabarit ; la
+        /// Nom d'un bloc carré du gabarit : « Regard 60x60 », « Grille 40x40 », cote en cm.
+        /// L'espace après le préfixe et le « x » minuscule sont ceux du gabarit ; la
         /// lecture (<see cref="TailleDepuisNomBloc"/>) est, elle, tolérante.
         /// </summary>
-        public static string NomBloc(int tailleCm)
+        public static string NomBloc(int tailleCm, string prefixeBloc = "Regard")
         {
             string n = tailleCm.ToString(CultureInfo.InvariantCulture);
-            return "Regard " + n + "x" + n;
+            return prefixeBloc + " " + n + "x" + n;
         }
 
         /// <summary>
-        /// Cote (cm) lue dans un nom de bloc de regard CARRÉ, ou null si le nom n'en est
-        /// pas un. Tolère les variantes d'écriture (« Regard60X60 », espaces multiples) —
-        /// on ne sait pas d'ici comment le gabarit est exactement orthographié.
-        /// Un rectangle (« Regard 60x40 ») est ignoré : les blocs du gabarit sont carrés.
+        /// Cote (cm) lue dans un nom de bloc CARRÉ (« Regard 60x60 », « Grille 40x40 »), ou
+        /// null si le nom n'en est pas un. Tolère les variantes d'écriture (« Regard60X60 »,
+        /// espaces multiples) — on ne sait pas d'ici comment le gabarit est exactement
+        /// orthographié. Un rectangle (« Regard 60x40 ») est ignoré : les blocs du gabarit
+        /// sont carrés.
         /// </summary>
-        public static int? TailleDepuisNomBloc(string nomBloc)
+        public static int? TailleDepuisNomBloc(string nomBloc, string prefixeBloc = "Regard")
         {
             if (string.IsNullOrWhiteSpace(nomBloc)) return null;
             Match m = Regex.Match(nomBloc.Trim(),
-                @"^Regard\s*(\d+)\s*[xX]\s*(\d+)$", RegexOptions.IgnoreCase);
+                "^" + Regex.Escape(prefixeBloc) + @"\s*(\d+)\s*[xX]\s*(\d+)$",
+                RegexOptions.IgnoreCase);
             if (!m.Success) return null;
 
             int a = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
@@ -182,13 +184,37 @@ namespace AutoCADExtensions.Modules.Assainissement
             string repere, double coteCm, string filEau,
             string tagNom, string tagDimension, string tagFilEau, string filEauInconnu)
         {
+            return ValeursEtiquette(repere, FormatCote(coteCm), filEau,
+                                    tagNom, tagDimension, tagFilEau, filEauInconnu);
+        }
+
+        /// <summary>
+        /// Même chose avec une dimension DÉJÀ formatée — un caniveau n'a pas de cote NxN,
+        /// et le gabarit laisse alors `DIMENSIONREGARD` vide (c'est sa valeur par défaut,
+        /// et celle de l'instance relevée dans le DXF).
+        /// </summary>
+        public static Dictionary<string, string> ValeursEtiquette(
+            string repere, string dimension, string filEau,
+            string tagNom, string tagDimension, string tagFilEau, string filEauInconnu)
+        {
             string fe = FormatFilEau(filEau);
             return new Dictionary<string, string>
             {
                 { tagNom, (repere ?? string.Empty).Trim() },
-                { tagDimension, FormatCote(coteCm) },
+                { tagDimension, dimension ?? string.Empty },
                 { tagFilEau, fe ?? filEauInconnu }
             };
+        }
+
+        /// <summary>
+        /// Étiquette MTEXT d'un ouvrage sans cote (caniveau) : repère, puis fil d'eau s'il
+        /// est connu. Repli quand le bloc d'étiquette du gabarit n'est pas dans le dessin.
+        /// </summary>
+        public static string EtiquetteSansCote(string repere, string filEau)
+        {
+            string r = (repere ?? string.Empty).Trim();
+            string fe = FormatFilEau(filEau);
+            return fe == null ? r : r + SautLigne + fe;
         }
 
         /// <summary>Saut de paragraphe MTEXT.</summary>

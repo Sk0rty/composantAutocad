@@ -119,6 +119,37 @@ Aucun bloc de regard dans le dessin → message clair, rien d'écrit.
 Les repères déjà posés sont lus dans les MTEXT et TEXT du calque des ouvrages ; un texte qui
 n'est pas un repère est simplement ignoré.
 
+## Commandes `GRILLE` et `CANIVEAU`
+
+Les deux familles d'eaux pluviales. Elles n'ont **pas** la même nature, et le code le dit :
+
+### `GRILLE` — grille avaloir (repère `G`)
+
+Une grille avaloir est un ouvrage **carré**, exactement comme un regard : même déroulé,
+mêmes règles, mêmes deux chemins (bloc dynamique `G01grille` + `txtRegard`, ou `Grille NxN`
++ MTEXT). Seuls changent les noms de blocs et le préfixe de repère — d'où un **corps
+commun** (`OuvrageCarre.Poser`) appelé par deux commandes minces, plutôt que 250 lignes
+recopiées.
+
+Relevé dans le DXF : `G01grille` imbrique `Grille 30x30`, `40x40`, `50x50`, `60x60` —
+**quatre tailles, pas de 20x20**, alors que l'étiquette interne du bloc en montre une. La
+découverte à l'exécution encaisse l'écart toute seule.
+
+### `CANIVEAU` — grille caniveau (repère `C`)
+
+Un caniveau est **linéaire**, et le code ne fait pas semblant du contraire. Vérifié dans le
+DXF : `G00caniveau` mesure 2,4544 × 0,25 m, contient une LWPOLYLINE et un MTEXT statique
+« caniveau-grille » (hauteur 0,12), et n'a **aucune propriété dynamique** — ni état de
+visibilité, ni paramètre d'étirement.
+
+La commande demande donc une **direction** (deux points, Entrée = horizontal) au lieu d'une
+cote, et **n'applique aucune mise à l'échelle** : étirer ce bloc déformerait le dessin de la
+grille. L'étiquette laisse `DIMENSIONREGARD` **vide** — un caniveau n'a pas de cote `NxN`,
+et c'est la valeur par défaut du gabarit comme celle de l'instance relevée dans le DXF.
+
+⚠ Le repère `C` est ambigu côté import Canalyse (caniveau vs colonne) — ambiguïté connue et
+tracée dans l'app, sans effet ici.
+
 ## Fichiers
 
 | Fichier | Rôle |
@@ -126,10 +157,12 @@ n'est pas un repère est simplement ignoré.
 | `ColonneRules.cs` | **Logique pure**, aucune dépendance AutoCAD : taille du bloc, texte de l'étiquette, justification. C'est ici que se relisent les décisions. |
 | `ColonneConfig.cs` | Charte de dessin (calque, hauteur, style), préfixes de blocs, vocabulaire, mémoire de session. |
 | `ColonneCommands.cs` | Dialogue et dessin de `COLONNE`. Ne décide de rien. |
-| `RegardRules.cs` | **Logique pure** de `REGARD` : taille du bloc, lecture d'un nom `Regard NxN`, repère suivant. |
-| `RegardConfig.cs` | Préfixes (bloc, repère) et mémoire de session du regard. La charte de plan reste celle de `ColonneConfig`. |
-| `RegardCommands.cs` | Dialogue, lecture du dessin et dessin de `REGARD`. |
-| `AssainissementDraw.cs` | Helpers **partagés** par toutes les commandes du module : `EnsureLayer`, `ResolveBlockByPrefix`, `SetVisibiliteState`. |
+| `RegardRules.cs` | **Logique pure** des ouvrages carrés : taille du bloc, lecture d'un nom `<Préfixe> NxN`, repère suivant, valeurs d'étiquette. |
+| `OuvrageCarre.cs` | **Corps commun** de `REGARD` et `GRILLE` (`Poser(spec)`) + la description d'une famille (`OuvrageCarreSpec`) et sa mémoire de session. |
+| `RegardConfig.cs` / `GrilleConfig.cs` | Ce qui distingue les deux familles : noms de blocs, préfixe de repère. Plus les tags d'attributs et la hauteur 0,2, côté regard. |
+| `RegardCommands.cs` / `GrilleCommands.cs` | Deux lignes chacun : le nom de la commande et la famille. |
+| `CaniveauConfig.cs` / `CaniveauCommands.cs` | Le caniveau, **à part** : linéaire, non dynamique, avec un angle et sans cote. |
+| `AssainissementDraw.cs` | Helpers **partagés** par tout le module : `EnsureLayer`, `ResolveBlockByPrefix`, `SetVisibiliteState` (avec orthographes candidates), `InsererBlocAvecAttributs`. |
 
 Le projet est en SDK-style (`net48`) : **rien à ajouter au `.csproj`**, les fichiers sont
 pris automatiquement.
@@ -143,7 +176,9 @@ de règles rejouées sur un miroir — `ColonneRules` (Ø 60/75/76/100/101/125/1
 `RegardRules` (cotes 15/20/45/60/100/120/130/200 → 20/20/50/60/100/120/**120**/**120**,
 6 lectures de nom de bloc, 7 cas de repère dont `R1,R9` → `R10` et `R1,R2,R03` → `R4`,
 puis 5 extractions de repère et 4 étiquettes rejouées sur les **chaînes réelles du
-gabarit**, et 2 jeux d'états candidats + 4 jeux d'attributs `txtRegard`).
+gabarit**, 2 jeux d'états candidats, 4 jeux d'attributs `txtRegard`, 8 lectures de nom de
+bloc **par famille** — `Regard 60x60` n'est pas une grille, `G01grille` n'est pas une
+taille — et 3 numérotations sur un plan mélangé `R`/`G`/`C`, qui ne se marchent pas dessus).
 
 Le premier build et le premier essai sont à faire sur le poste. Points à regarder en
 priorité au premier passage :
@@ -151,9 +186,12 @@ priorité au premier passage :
 - le nom réel des blocs `C00`…`C04` et de leurs états de visibilité (`75`, `75P`…) ;
 - le nom de la propriété dynamique de visibilité dans ton gabarit ;
 - l'ancrage du MTEXT après changement de justification (`Attachment` puis `Location`) ;
-- les tailles de regard réellement présentes : le gabarit extrait en a **9**
-  (20, 30, 40, 50, 60, 70, 80, 100, 120) — **ni 90 ni 110**, d'où la découverte à
-  l'exécution plutôt qu'une série figée.
+- les tailles réellement présentes : **9** pour les regards (20, 30, 40, 50, 60, 70, 80,
+  100, 120 — ni 90 ni 110) et **4** pour les grilles (30, 40, 50, 60), d'où la découverte à
+  l'exécution plutôt qu'une série figée ;
+- le **message d'état de visibilité** : il dit quelle orthographe a pris (`50`, `50x50`…).
+  Je n'ai vu qu'une seule valeur dans le DXF (`50`, sur un regard) — c'est lui qui
+  confirmera que la convention vaut pour toutes les tailles et pour `G01grille`.
 
 ## À suivre
 
@@ -162,9 +200,13 @@ priorité au premier passage :
 Livrés une famille à la fois : rien n'étant exécutable hors du poste, une famille validée
 en deux minutes vaut mieux qu'un lot de cinq à déboguer d'un coup.
 
-Restent inexploités, du même gabarit : **`R02Rectangle`** (regards rectangulaires — la
-commande ne pose que des carrés), **`G01grille`** et **`G00caniveau`** (les deux familles
-suivantes). Aucune doc ne les mentionne ; ils ont été trouvés dans le DXF.
+**Fosses, bassins, séparateurs, puisards** — et c'est un tout autre chantier : le dépôt les
+modélise richement côté app (types, sous-types, multi-chambres, volumes) mais le gabarit
+**n'a aucun bloc** pour eux, et aucune règle de dimensionnement n'existe. Il faudra
+trancher ce qu'on dessine avant d'écrire quoi que ce soit.
+
+Reste inexploité du même gabarit : **`R02Rectangle`** (regards rectangulaires — les
+commandes ne posent que des carrés). Aucune doc ne le mentionne ; trouvé dans le DXF.
 
 Sans objet depuis la bascule : le remplissage des **attributs** (`NOM, FORME, LEXT, lEXT, LINT,
 lINT, FE, PROF, OBS` du bloc `AROD_REGARD` **du LISP**, qui n'est pas dans le gabarit) —
