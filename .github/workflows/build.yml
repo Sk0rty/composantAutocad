@@ -1,0 +1,58 @@
+name: Build
+
+# On compile a chaque poussee et a chaque pull request. Le point important :
+# AutoCAD n'est PAS installe sur le runner, et ce n'est pas un probleme -- le
+# .csproj retombe alors sur les assemblies de reference publiees par Autodesk
+# (paquet NuGet AutoCAD.NET). Donc ce workflow tourne sur Linux, ou une minute
+# coute une minute, plutot que sur Windows ou elle en coute deux.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Une poussee qui en suit une autre annule la precedente : inutile de payer
+# deux fois pour un etat qu'on ne regardera pas.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compiler et inventorier les commandes
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Compiler (Debug)
+        run: dotnet build AutoCADExtensions/AutoCADExtensions.csproj -c Debug
+
+      - name: Compiler (Release)
+        run: dotnet build AutoCADExtensions/AutoCADExtensions.csproj -c Release
+
+      # Le compilateur ne voit pas la difference entre une commande enregistree
+      # et une commande dont on a perdu l'attribut : les deux compilent. Cette
+      # etape lit les metadonnees de la DLL produite et echoue si une commande
+      # a disparu. Ajouter une commande ? Ajouter son nom ici.
+      - name: Inventaire des commandes
+        run: >
+          dotnet run --project tools/InventaireCommandes/InventaireCommandes.csproj -c Release --
+          AutoCADExtensions/bin/Release/net48/AutoCADExtensions.dll
+          --attendu AIDE,MURSOUSOL,MURRDC,CLOISON,MURCONFIG,CANALISATION,CULOTTE,RACCORDER,CANALCONFIG,VOIRIE,RESEAU,VRDCONFIG,COLONNE,REGARD,GRILLE,CANIVEAU
+
+      # La DLL compilee reste telechargeable depuis la page du run : de quoi
+      # essayer dans AutoCAD sans rien installer sur le poste.
+      - name: Publier la DLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: AutoCADExtensions-net48
+          path: AutoCADExtensions/bin/Release/net48/AutoCADExtensions.dll
+          if-no-files-found: error

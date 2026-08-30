@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Outil de controle, hors extension : il ne part pas dans AutoCAD et ne
+       fait pas partie de la solution. Il lit les METADONNEES de la DLL
+       compilee sans la charger : la charger est impossible ailleurs que dans
+       AutoCAD, puisqu'elle reference acdbmgd. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <AssemblyName>InventaireCommandes</AssemblyName>
+    <RootNamespace>InventaireCommandes</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+</Project>

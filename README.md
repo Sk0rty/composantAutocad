@@ -74,6 +74,24 @@ Pose des éléments du gabarit AROD avec leur étiquette, à la charte du plan
 - `GRILLE` - Poser une grille avaloir carrée et son étiquette
 - `CANIVEAU` - Poser un caniveau-grille orienté et son étiquette
 
+## Intégration continue
+
+[`.github/workflows/build.yml`](.github/workflows/build.yml) recompile le projet à chaque
+poussée et à chaque pull request, sur un runner Linux **sans AutoCAD** — c'est le repli
+NuGet du `.csproj` qui le permet.
+
+Le workflow fait deux choses que le seul fait de compiler ne fait pas :
+
+- **Il inventorie les commandes** de la DLL produite et échoue si l'une d'elles a disparu.
+  Un attribut `[CommandMethod]` supprimé par mégarde **compile parfaitement** : la commande
+  n'existe simplement plus dans AutoCAD, et on ne s'en aperçoit qu'en tapant son nom.
+  L'outil est dans [`tools/InventaireCommandes`](tools/InventaireCommandes) ; il lit les
+  métadonnées sans charger la DLL (impossible hors AutoCAD, elle référence `acdbmgd`).
+  **Nouvelle commande ⇒ ajouter son nom à la liste `--attendu` du workflow.**
+- **Il publie la DLL compilée** en artefact du run : de quoi l'essayer dans AutoCAD via
+  `NETLOAD` sans rien installer sur le poste — onglet *Actions*, dernier run, section
+  *Artifacts*.
+
 ## Développement
 
 Projet développé en C# avec AutoCAD .NET API.
