@@ -389,7 +389,13 @@ namespace AutoCADExtensions.Modules.VRD
                     boundary.Add(new Point2d(pt.X, pt.Y));
                 }
 
-                hatch.AppendLoop(HatchLoopTypes.Outermost, boundary);
+                // AppendLoop n'accepte pas un contour de points seul : il lui faut la
+                // collection de bulges associee (un bulge par sommet). Contour
+                // polygonal => que des segments droits, donc des bulges nuls.
+                DoubleCollection bulges = new DoubleCollection();
+                for (int i = 0; i < boundary.Count; i++) bulges.Add(0.0);
+
+                hatch.AppendLoop(HatchLoopTypes.Outermost, boundary, bulges);
                 hatch.EvaluateHatch(true);
             }
             catch

@@ -169,8 +169,18 @@ pris automatiquement.
 
 ## État
 
-⚠ **Non compilé, non exécuté.** Écrit hors poste AutoCAD (pas de `acdbmgd` / `accoremgd`,
-pas de toolchain .NET). Contrôlé : structure équilibrée, et les décisions des deux modules
+✅ **Compilé.** Le projet compile désormais **sans AutoCAD installé** : le `.csproj` détecte
+une installation locale (AutoCAD 2021 → 2026) et, à défaut, retombe sur les assemblies de
+référence publiées par Autodesk (paquet NuGet `AutoCAD.NET` 24.3.0 = AutoCAD 2024). Build
+`Debug` et `Release` : **0 erreur, 0 avertissement**. L'inventaire des métadonnées de la DLL
+produite confirme les 4 commandes du module — `COLONNE`, `REGARD`, `GRILLE`, `CANIVEAU` —
+parmi les 16 de l'extension.
+
+⚠ **Non exécuté** : compiler n'est pas dessiner. Rien de ce qui dépend du **contenu de ton
+gabarit** (noms de blocs, orthographe des états de visibilité, tags d'attributs) n'est
+vérifiable par un compilateur — d'où la liste de points à regarder plus bas.
+
+Contrôlé par ailleurs : structure équilibrée, et les décisions des deux modules
 de règles rejouées sur un miroir — `ColonneRules` (Ø 60/75/76/100/101/125/126/150/160/200/300
 → 75/75/100/100/125/125/150/150/150/150/150, étiquettes et justification conformes) et
 `RegardRules` (cotes 15/20/45/60/100/120/130/200 → 20/20/50/60/100/120/**120**/**120**,
@@ -180,8 +190,22 @@ gabarit**, 2 jeux d'états candidats, 4 jeux d'attributs `txtRegard`, 8 lectures
 bloc **par famille** — `Regard 60x60` n'est pas une grille, `G01grille` n'est pas une
 taille — et 3 numérotations sur un plan mélangé `R`/`G`/`C`, qui ne se marchent pas dessus).
 
-Le premier build et le premier essai sont à faire sur le poste. Points à regarder en
-priorité au premier passage :
+### Compiler
+
+Depuis la racine du dépôt :
+
+```
+build.cmd              (Release, détection automatique d'AutoCAD)
+build.cmd Debug
+build.cmd Release "D:\Autodesk\AutoCAD 2024\"      (installation hors chemin standard)
+```
+
+Sans le script : `dotnet build AutoCADExtensions\AutoCADExtensions.csproj -c Release`.
+Puis dans AutoCAD : commande **NETLOAD**, choisir
+`AutoCADExtensions\bin\Release\net48\AutoCADExtensions.dll`, et taper **AIDE**.
+
+Le premier essai reste à faire sur le poste. Points à regarder en priorité au premier
+passage :
 
 - le nom réel des blocs `C00`…`C04` et de leurs états de visibilité (`75`, `75P`…) ;
 - le nom de la propriété dynamique de visibilité dans ton gabarit ;

@@ -29,11 +29,28 @@ Outils complets pour projets de voirie :
 - Réseaux divers
 - Outils d'aménagement
 
+### 🕳️ Module Assainissement
+Pose des éléments du gabarit AROD avec leur étiquette, à la charte du plan
+(calque `A600-ELEMENT ASSAINISSEMENT`) — voir
+[`Modules/Assainissement/README.md`](AutoCADExtensions/Modules/Assainissement/README.md) :
+- **Colonnes de chute** : bloc `C00`…`C04` à la bonne taille selon le Ø, variante hachurée,
+  étiquette matériau (`EP FØ100`) justifiée selon le côté où se trouve le symbole
+- **Ouvrages carrés** : regards de visite et grilles avaloirs, taille découverte dans le
+  dessin, repère auto-incrémenté et modifiable
+- **Caniveaux** : posés selon une direction, sans mise à l'échelle
+
 ## Installation
 
-1. Compiler le projet dans Visual Studio
-2. Copier le fichier .dll dans le dossier AutoCAD
-3. Charger l'extension avec la commande `NETLOAD`
+1. **Compiler** : `build.cmd` à la racine (ou `dotnet build AutoCADExtensions\AutoCADExtensions.csproj -c Release`,
+   ou ouvrir `AutoCADExtensions.sln` dans Visual Studio).
+   Le `.csproj` trouve seul l'installation d'AutoCAD (2021 → 2026) ; à défaut il compile
+   contre les assemblies de référence NuGet d'Autodesk, donc **le build passe même sans
+   AutoCAD sur la machine**. Installation hors chemin standard :
+   `build.cmd Release "D:\Autodesk\AutoCAD 2024\"`.
+2. Dans AutoCAD : commande **`NETLOAD`**, puis
+   `AutoCADExtensions\bin\Release\net48\AutoCADExtensions.dll`.
+   La DLL se charge depuis son dossier de compilation — inutile de la copier ailleurs.
+3. Taper **`AIDE`** pour la liste des commandes.
 
 ## Utilisation
 
@@ -51,14 +68,22 @@ Outils complets pour projets de voirie :
 - `VOIRIE` - Outils de voirie
 - `RESEAU` - Créer un réseau
 
+### Commandes Assainissement
+- `COLONNE` - Poser un élément de colonne (C00…C04) et son étiquette matériau
+- `REGARD` - Poser un regard de visite carré et son étiquette
+- `GRILLE` - Poser une grille avaloir carrée et son étiquette
+- `CANIVEAU` - Poser un caniveau-grille orienté et son étiquette
+
 ## Développement
 
 Projet développé en C# avec AutoCAD .NET API.
 
 ### Prérequis
-- Visual Studio 2019 ou plus récent
-- AutoCAD 2020 ou plus récent
-- .NET Framework 4.8
+- **Pour compiler** : le SDK .NET (n'importe quelle version récente) **ou** Visual Studio 2019+.
+  AutoCAD n'est **pas** requis : sans installation locale, le projet compile contre les
+  assemblies de référence NuGet `AutoCAD.NET` 24.3.0 (AutoCAD 2024).
+- **Pour exécuter** : AutoCAD 2021 ou plus récent, 64 bits.
+- .NET Framework 4.8 (fourni avec Windows 10 1903+).
 
 ## Licence
 

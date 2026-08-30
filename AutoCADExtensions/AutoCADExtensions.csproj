@@ -6,24 +6,57 @@
     <PlatformTarget>x64</PlatformTarget>
     <OutputType>Library</OutputType>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <!-- Les DLL d'AutoCAD ne doivent JAMAIS finir dans bin\ : AutoCAD charge les
+         siennes, et une copie locale provoque des conflits de chargement. -->
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
   </PropertyGroup>
 
-  <ItemGroup>
-    <!-- AutoCAD .NET API References -->
-    <!-- Note: Ces références doivent pointer vers votre installation AutoCAD -->
-    <!-- Exemple pour AutoCAD 2024 : C:\Program Files\Autodesk\AutoCAD 2024\ -->
+  <!-- 1) Où est AutoCAD ? On prend la première installation trouvée, de la plus
+       récente à la plus ancienne. Rien n'est figé sur une version : forcer avec
+       msbuild -p:AcadDir="D:\Chemin\Vers\AutoCAD 2024\" (barre finale comprise). -->
+  <PropertyGroup>
+    <AcadDir Condition="'$(AcadDir)' == '' And Exists('C:\Program Files\Autodesk\AutoCAD 2026\acdbmgd.dll')">C:\Program Files\Autodesk\AutoCAD 2026\</AcadDir>
+    <AcadDir Condition="'$(AcadDir)' == '' And Exists('C:\Program Files\Autodesk\AutoCAD 2025\acdbmgd.dll')">C:\Program Files\Autodesk\AutoCAD 2025\</AcadDir>
+    <AcadDir Condition="'$(AcadDir)' == '' And Exists('C:\Program Files\Autodesk\AutoCAD 2024\acdbmgd.dll')">C:\Program Files\Autodesk\AutoCAD 2024\</AcadDir>
+    <AcadDir Condition="'$(AcadDir)' == '' And Exists('C:\Program Files\Autodesk\AutoCAD 2023\acdbmgd.dll')">C:\Program Files\Autodesk\AutoCAD 2023\</AcadDir>
+    <AcadDir Condition="'$(AcadDir)' == '' And Exists('C:\Program Files\Autodesk\AutoCAD 2022\acdbmgd.dll')">C:\Program Files\Autodesk\AutoCAD 2022\</AcadDir>
+    <AcadDir Condition="'$(AcadDir)' == '' And Exists('C:\Program Files\Autodesk\AutoCAD 2021\acdbmgd.dll')">C:\Program Files\Autodesk\AutoCAD 2021\</AcadDir>
+  </PropertyGroup>
+
+  <!-- 2a) Une installation locale : on référence SES assemblies. C'est le cas
+       normal sur le poste de travail, et le seul qui garantisse l'exactitude
+       de version entre compilation et exécution. -->
+  <ItemGroup Condition="'$(AcadDir)' != ''">
     <Reference Include="acdbmgd">
-      <HintPath>C:\Program Files\Autodesk\AutoCAD 2024\acdbmgd.dll</HintPath>
+      <HintPath>$(AcadDir)acdbmgd.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="acmgd">
-      <HintPath>C:\Program Files\Autodesk\AutoCAD 2024\acmgd.dll</HintPath>
+      <HintPath>$(AcadDir)acmgd.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="AcCoreMgd">
-      <HintPath>C:\Program Files\Autodesk\AutoCAD 2024\AcCoreMgd.dll</HintPath>
+      <HintPath>$(AcadDir)AcCoreMgd.dll</HintPath>
       <Private>False</Private>
     </Reference>
   </ItemGroup>
+
+  <!-- 2b) Pas d'AutoCAD sur la machine (CI, conteneur, poste sans licence) :
+       on compile contre les assemblies de référence publiées par Autodesk.
+       24.3.x = AutoCAD 2024. Compile seulement — rien n'est copié en sortie. -->
+  <ItemGroup Condition="'$(AcadDir)' == ''">
+    <PackageReference Include="AutoCAD.NET" Version="24.3.0" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- 3) Assemblies de référence .NET Framework 4.8 : indispensables pour
+       compiler net48 hors Windows, sans effet sur un build Visual Studio. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <Target Name="AfficheAcadDir" BeforeTargets="Build">
+    <Message Importance="high" Condition="'$(AcadDir)' != ''" Text="AutoCAD utilise : $(AcadDir)" />
+    <Message Importance="high" Condition="'$(AcadDir)' == ''" Text="Aucune installation AutoCAD detectee : compilation sur le paquet NuGet AutoCAD.NET 24.3.0 (AutoCAD 2024)." />
+  </Target>
 
 </Project>

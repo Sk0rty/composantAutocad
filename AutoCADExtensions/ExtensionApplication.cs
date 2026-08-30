@@ -22,6 +22,7 @@ namespace AutoCADExtensions
                 ed.WriteMessage("\n🏗️  Module Bâtiment chargé");
                 ed.WriteMessage("\n🚰 Module Canalisations chargé");
                 ed.WriteMessage("\n🛣️  Module VRD chargé");
+                ed.WriteMessage("\n\U0001F573\uFE0F  Module Assainissement chargé");
                 ed.WriteMessage("\n");
                 ed.WriteMessage("\nTapez 'AIDE' pour voir les commandes disponibles\n");
             }
@@ -69,6 +70,12 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n  VOIRIE       - Créer une voirie");
             ed.WriteMessage("\n  RESEAU       - Créer un réseau");
             ed.WriteMessage("\n  VRDCONFIG    - Configuration VRD");
+            ed.WriteMessage("\n");
+            ed.WriteMessage("\n\U0001F573\uFE0F  MODULE ASSAINISSEMENT:");
+            ed.WriteMessage("\n  COLONNE      - Poser un element de colonne (C00..C04) + etiquette materiau");
+            ed.WriteMessage("\n  REGARD       - Poser un regard de visite carre + etiquette");
+            ed.WriteMessage("\n  GRILLE       - Poser une grille avaloir carree + etiquette");
+            ed.WriteMessage("\n  CANIVEAU     - Poser un caniveau-grille oriente + etiquette");
             ed.WriteMessage("\n");
         }
     }
