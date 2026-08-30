@@ -1,5 +1,7 @@
 using Autodesk.AutoCAD.DatabaseServices;
+using Autodesk.AutoCAD.Geometry;
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace AutoCADExtensions.Modules.Assainissement
@@ -62,6 +64,69 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// sécurité — par ses valeurs autorisées (celle qui propose l'état demandé).
         /// Retourne false si le bloc n'est pas dynamique ou si l'état n'existe pas.
         /// </summary>
+        /// <summary>
+        /// Essaie plusieurs orthographes d'état de visibilité et retient la première qui
+        /// existe. Le gabarit AROD nomme ses états par le CÔTÉ EN CM (« 50 ») alors que
+        /// les blocs de colonne les nomment autrement : plutôt que de deviner, on propose
+        /// les formes plausibles et on dit laquelle a pris.
+        /// </summary>
+        internal static string SetVisibiliteState(BlockReference bref, IEnumerable<string> candidats)
+        {
+            if (candidats == null) return null;
+            foreach (string c in candidats)
+            {
+                if (string.IsNullOrWhiteSpace(c)) continue;
+                if (SetVisibiliteState(bref, c)) return c;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Insère un bloc et renseigne ses ATTRIBUTS depuis une table tag → valeur
+        /// (comparaison de tag insensible à la casse). Un tag absent de la table garde la
+        /// valeur par défaut de l'ATTDEF — c'est ce qui laisse « - » sur un fil d'eau
+        /// inconnu, comme dans le gabarit.
+        /// </summary>
+        internal static BlockReference InsererBlocAvecAttributs(
+            Transaction tr, BlockTableRecord espace, ObjectId btrId, Point3d point,
+            string calque, IDictionary<string, string> valeurs)
+        {
+            BlockReference bref = new BlockReference(point, btrId);
+            bref.Layer = calque;
+            espace.AppendEntity(bref);
+            tr.AddNewlyCreatedDBObject(bref, true);
+
+            BlockTableRecord def = (BlockTableRecord)tr.GetObject(btrId, OpenMode.ForRead);
+            if (!def.HasAttributeDefinitions) return bref;
+
+            foreach (ObjectId eid in def)
+            {
+                AttributeDefinition ad = tr.GetObject(eid, OpenMode.ForRead) as AttributeDefinition;
+                if (ad == null || ad.Constant) continue;
+
+                AttributeReference ar = new AttributeReference();
+                ar.SetAttributeFromBlock(ad, bref.BlockTransform);
+
+                string valeur = null;
+                if (valeurs != null)
+                {
+                    foreach (KeyValuePair<string, string> kv in valeurs)
+                    {
+                        if (string.Equals(kv.Key, ad.Tag, StringComparison.OrdinalIgnoreCase))
+                        {
+                            valeur = kv.Value;
+                            break;
+                        }
+                    }
+                }
+                if (valeur != null) ar.TextString = valeur;
+
+                bref.AttributeCollection.AppendAttribute(ar);
+                tr.AddNewlyCreatedDBObject(ar, true);
+            }
+            return bref;
+        }
+
         internal static bool SetVisibiliteState(BlockReference bref, string etat)
         {
             if (!bref.IsDynamicBlock) return false;

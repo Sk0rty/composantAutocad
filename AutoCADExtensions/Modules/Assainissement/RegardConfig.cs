@@ -15,6 +15,31 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// </summary>
         public const string BlockPrefix = "Regard";
 
+        /// <summary>
+        /// Bloc DYNAMIQUE du gabarit portant la géométrie du regard carré. Relevé dans
+        /// `app/ui-v2/data/_trame-arod-extrait.dxf` : il imbrique les blocs `Regard NxN`
+        /// et son paramètre de visibilité vaut le CÔTÉ EN CM (« 50 »). Absent du dessin,
+        /// la commande retombe sur le bloc `Regard NxN` correspondant.
+        /// </summary>
+        public const string BlockGeometrie = "R01Carre";
+
+        /// <summary>
+        /// Bloc d'ÉTIQUETTE du gabarit. Vérifié : il ne contient QUE trois ATTDEF, aucun
+        /// texte statique — chaque attribut porte donc tout son contenu, « Fe : » compris.
+        /// Hauteur des attributs : 0,2.
+        /// </summary>
+        public const string BlockEtiquette = "txtRegard";
+
+        /// <summary>Tag du repère (valeur par défaut du gabarit : « R1 »).</summary>
+        public const string TagNom = "NOM";
+        /// <summary>Tag des dimensions (valeur par défaut du gabarit : vide).</summary>
+        public const string TagDimension = "DIMENSIONREGARD";
+        /// <summary>Tag du fil d'eau (valeur par défaut du gabarit : « - »).</summary>
+        public const string TagFilEau = "FILEAUREGARD";
+
+        /// <summary>Ce qu'écrit le gabarit quand le fil d'eau n'est pas connu.</summary>
+        public const string FilEauInconnu = "-";
+
         /// <summary>Préfixe du repère des regards (vocabulaire contrôlé AROD : R01, R1…).</summary>
         public const string PrefixeRepere = "R";
 

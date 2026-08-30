@@ -161,6 +161,36 @@ namespace AutoCADExtensions.Modules.Assainissement
             return meilleure;
         }
 
+        /// <summary>
+        /// Orthographes plausibles de l'état de visibilité pour une taille donnée, dans
+        /// l'ordre à essayer. Le gabarit relevé nomme ses états par le seul côté en cm
+        /// (« 50 ») ; les deux autres formes sont là au cas où un gabarit plus ancien
+        /// nommerait autrement — on essaie, on ne suppose pas.
+        /// </summary>
+        public static string[] EtatsVisibiliteCandidats(int tailleCm)
+        {
+            string n = tailleCm.ToString(CultureInfo.InvariantCulture);
+            return new[] { n, n + "x" + n, "Regard " + n + "x" + n };
+        }
+
+        /// <summary>
+        /// Valeurs des trois attributs du bloc d'étiquette `txtRegard` :
+        /// `NOM` = repère · `DIMENSIONREGARD` = « 60x60 » · `FILEAUREGARD` = « Fe : 0.85 »,
+        /// ou « - » quand le fil d'eau n'est pas connu — c'est ce que porte le gabarit.
+        /// </summary>
+        public static Dictionary<string, string> ValeursEtiquette(
+            string repere, double coteCm, string filEau,
+            string tagNom, string tagDimension, string tagFilEau, string filEauInconnu)
+        {
+            string fe = FormatFilEau(filEau);
+            return new Dictionary<string, string>
+            {
+                { tagNom, (repere ?? string.Empty).Trim() },
+                { tagDimension, FormatCote(coteCm) },
+                { tagFilEau, fe ?? filEauInconnu }
+            };
+        }
+
         /// <summary>Saut de paragraphe MTEXT.</summary>
         private const string SautLigne = "\\P";
 

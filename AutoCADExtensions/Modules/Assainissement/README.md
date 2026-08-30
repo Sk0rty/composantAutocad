@@ -63,7 +63,29 @@ Déroulé :
 | **Au-delà du plus grand bloc** | symbole **plafonné**, et la commande le dit à l'écran |
 | **Repère** | `R01, R02` → `R03` · `R1, R9` → `R10` · dessin vierge → `R01`. Le padding suit celui du plan (une numérotation en `R1` reste en `R1`) |
 | **Justification** | identique à `COLONNE` : le texte **s'écarte** du symbole |
-| **Étiquette** | `R1` / `60x60` / `Fe : 0.85` — trois lignes, **hauteur 0,2** |
+| **Étiquette** | `R1` / `60x60` / `Fe : 0.85` — trois lignes, **hauteur 0,2** ; fil d'eau inconnu → `-`, comme le gabarit |
+
+### Deux chemins, selon ce que contient le dessin
+
+| Le dessin a… | Symbole posé | Étiquette posée |
+|---|---|---|
+| le gabarit AROD | **`R01Carre`**, bloc dynamique, état de visibilité = **le côté en cm** (`"50"`) | **`txtRegard`**, trois attributs renseignés |
+| seulement les blocs par dimension | `Regard 60x60` | MTEXT de même contenu, hauteur 0,2 |
+| ni l'un ni l'autre | — message clair, rien d'écrit | — |
+
+Relevé de première main dans `app/ui-v2/data/_trame-arod-extrait.dxf` :
+
+- le XRecord de propriété dynamique porte `300 Visibilité1` / `1 50` → **les états sont
+  nommés par le seul côté en centimètres**, pas `50x50` ni `CARRE`. La commande essaie
+  quand même `50`, `50x50` puis `Regard 50x50` et **dit lequel a pris** — un gabarit plus
+  ancien pourrait nommer autrement ;
+- `txtRegard` ne contient **que trois ATTDEF** (`NOM` défaut `R1`, `DIMENSIONREGARD` défaut
+  vide, `FILEAUREGARD` défaut `-`), **aucun texte statique** : chaque attribut porte donc
+  tout son contenu, `Fe :` compris. Hauteur relevée : **0,2**.
+
+Le bloc dynamique imbrique les `Regard NxN` : les tailles disponibles restent donc lisibles
+dans la table des blocs. Si un dessin n'a que `R01Carre` sans eux, la cote arrondie au cm
+supérieur sert d'état candidat — on essaie plutôt que de refuser.
 
 ### L'étiquette suit le gabarit, pas une invention
 
@@ -121,7 +143,7 @@ de règles rejouées sur un miroir — `ColonneRules` (Ø 60/75/76/100/101/125/1
 `RegardRules` (cotes 15/20/45/60/100/120/130/200 → 20/20/50/60/100/120/**120**/**120**,
 6 lectures de nom de bloc, 7 cas de repère dont `R1,R9` → `R10` et `R1,R2,R03` → `R4`,
 puis 5 extractions de repère et 4 étiquettes rejouées sur les **chaînes réelles du
-gabarit**).
+gabarit**, et 2 jeux d'états candidats + 4 jeux d'attributs `txtRegard`).
 
 Le premier build et le premier essai sont à faire sur le poste. Points à regarder en
 priorité au premier passage :
@@ -140,15 +162,13 @@ priorité au premier passage :
 Livrés une famille à la fois : rien n'étant exécutable hors du poste, une famille validée
 en deux minutes vaut mieux qu'un lot de cinq à déboguer d'un coup.
 
-Piste repérée dans le gabarit et **non exploitée** : il existe des blocs dynamiques
-`R01Carre`, `R02Rectangle`, `G01grille`, `G00caniveau` et un bloc d'étiquette `txtRegard`
-(tags `NOM`, `DIMENSIONREGARD`, `FILEAUREGARD`), dont le paramètre de visibilité s'appelle
-`Visibilité1` et dont les états sont nommés par **le côté en cm** (`"50"`). Aucune doc ne
-les mentionne. Ils feraient une seconde génération de commande plus riche — à trancher.
+Restent inexploités, du même gabarit : **`R02Rectangle`** (regards rectangulaires — la
+commande ne pose que des carrés), **`G01grille`** et **`G00caniveau`** (les deux familles
+suivantes). Aucune doc ne les mentionne ; ils ont été trouvés dans le DXF.
 
-Non traité non plus : le remplissage des **attributs** (`NOM, FORME, LEXT, lEXT, LINT,
-lINT, FE, PROF, OBS` du bloc dynamique `AROD_REGARD`) — la commande pose le bloc du
-gabarit et une étiquette, comme `COLONNE`.
+Sans objet depuis la bascule : le remplissage des **attributs** (`NOM, FORME, LEXT, lEXT, LINT,
+lINT, FE, PROF, OBS` du bloc `AROD_REGARD` **du LISP**, qui n'est pas dans le gabarit) —
+la commande renseigne les trois attributs de `txtRegard`, qui sont ceux du gabarit réel.
 
 ## Voir aussi
 

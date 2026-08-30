@@ -11,7 +11,13 @@ namespace AutoCADExtensions.Modules.Assainissement
 {
     /// <summary>
     /// Commande REGARD : pose un regard de visite à la taille du gabarit correspondant à
-    /// la cote demandée, puis son repère (R01, R02…) en étiquette.
+    /// la cote demandée, puis son étiquette (repère, dimensions, fil d'eau).
+    ///
+    /// Deux chemins, selon ce que le dessin contient :
+    ///   • gabarit AROD chargé → bloc DYNAMIQUE `R01Carre` (état de visibilité = côté en cm)
+    ///     + bloc d'étiquette `txtRegard` à trois attributs ;
+    ///   • sinon → repli sur le bloc `Regard NxN` et une étiquette MTEXT de même contenu.
+    /// Rien n'est supposé : les deux blocs sont cherchés dans la table du dessin.
     ///
     /// Les décisions sont dans <see cref="RegardRules"/> (sans dépendance AutoCAD) ; la
     /// justification de l'étiquette réutilise <see cref="ColonneRules.Justification"/> —
@@ -28,24 +34,30 @@ namespace AutoCADExtensions.Modules.Assainissement
             Editor ed = doc.Editor;
 
             // Les tailles ne sont pas figées dans le code : on lit ce que le DESSIN offre.
+            // (Le bloc dynamique du gabarit imbrique les « Regard NxN » : les poser dans le
+            // dessin suffit à les faire apparaître dans la table des blocs.)
             Dictionary<int, string> blocsParTaille = TaillesDisponibles(db);
-            if (blocsParTaille.Count == 0)
+            bool geometrieDynamique = BlocPresent(db, RegardConfig.BlockGeometrie);
+
+            if (blocsParTaille.Count == 0 && !geometrieDynamique)
             {
-                ed.WriteMessage("\nAucun bloc « " + RegardConfig.BlockPrefix
-                    + " NxN » dans ce dessin. Ouvre le gabarit AROD, ou insère un regard une première fois.");
+                ed.WriteMessage("\nNi « " + RegardConfig.BlockGeometrie + " » ni « "
+                    + RegardConfig.BlockPrefix + " NxN » dans ce dessin. Ouvre le gabarit AROD,"
+                    + " ou insère un regard une première fois.");
                 return;
             }
 
             double coteCm;
             if (!PromptCote(ed, blocsParTaille, out coteCm)) return;
 
-            int? taille = RegardRules.TailleRegard(coteCm, blocsParTaille.Keys);
-            if (!taille.HasValue)
-            {
-                ed.WriteMessage("\nAucune taille exploitable parmi les blocs trouvés.");
-                return;
-            }
-            string nomBloc = blocsParTaille[taille.Value];
+            // Sans liste de tailles (dessin qui n'a que le bloc dynamique), la cote arrondie
+            // au cm supérieur sert d'état candidat : on essaie plutôt que de refuser.
+            int? tailleTrouvee = RegardRules.TailleRegard(coteCm, blocsParTaille.Keys);
+            int? taille = tailleTrouvee.HasValue
+                ? tailleTrouvee
+                : (int?)(int)Math.Ceiling(coteCm);
+
+            string nomBloc = tailleTrouvee.HasValue ? blocsParTaille[tailleTrouvee.Value] : null;
 
             if (RegardRules.EstPlafonne(coteCm, blocsParTaille.Keys))
             {
@@ -65,7 +77,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             if (symRes.Status != PromptStatus.OK) return;
 
             PromptPointOptions txtOpts = new PromptPointOptions(
-                "\nPoint de l'étiquette (le côté fixe la justification): ")
+                "\nPoint de l'étiquette: ")
             {
                 UseBasePoint = true,
                 BasePoint = symRes.Value,
@@ -84,50 +96,94 @@ namespace AutoCADExtensions.Modules.Assainissement
                     AssainissementDraw.EnsureLayer(tr, db, ColonneConfig.LayerName);
 
                     BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
-                    if (!bt.Has(nomBloc))
+                    BlockTableRecord espace = (BlockTableRecord)tr.GetObject(
+                        db.CurrentSpaceId, OpenMode.ForWrite);
+
+                    // ── le symbole : bloc DYNAMIQUE du gabarit si présent ────────
+                    string symbolePose;
+                    if (bt.Has(RegardConfig.BlockGeometrie))
                     {
-                        ed.WriteMessage("\nBloc « " + nomBloc + " » introuvable au moment de la pose.");
+                        BlockReference bref = new BlockReference(symRes.Value, bt[RegardConfig.BlockGeometrie]);
+                        bref.Layer = ColonneConfig.LayerName;
+                        espace.AppendEntity(bref);
+                        tr.AddNewlyCreatedDBObject(bref, true);
+
+                        string etatRetenu = AssainissementDraw.SetVisibiliteState(
+                            bref, RegardRules.EtatsVisibiliteCandidats(taille.Value));
+                        symbolePose = RegardConfig.BlockGeometrie
+                            + (etatRetenu != null ? " (" + etatRetenu + ")" : "");
+                        if (etatRetenu == null)
+                        {
+                            ed.WriteMessage("\nAucun état de visibilité ne correspond à "
+                                + taille.Value.ToString(CultureInfo.InvariantCulture)
+                                + " dans « " + RegardConfig.BlockGeometrie
+                                + " » : le bloc est posé tel quel, à régler à la main.");
+                        }
+                    }
+                    else if (nomBloc != null && bt.Has(nomBloc))
+                    {
+                        // Repli : gabarit sans le bloc dynamique → bloc par dimension.
+                        BlockReference bref = new BlockReference(symRes.Value, bt[nomBloc]);
+                        bref.Layer = ColonneConfig.LayerName;
+                        espace.AppendEntity(bref);
+                        tr.AddNewlyCreatedDBObject(bref, true);
+                        symbolePose = nomBloc;
+                    }
+                    else
+                    {
+                        ed.WriteMessage("\nNi « " + RegardConfig.BlockGeometrie + " » ni « "
+                            + (nomBloc ?? RegardConfig.BlockPrefix + " NxN") + " » dans ce dessin.");
                         tr.Abort();
                         return;
                     }
 
-                    BlockTableRecord espace = (BlockTableRecord)tr.GetObject(
-                        db.CurrentSpaceId, OpenMode.ForWrite);
-
-                    // ── le symbole ──────────────────────────────────────────────
-                    BlockReference bref = new BlockReference(symRes.Value, bt[nomBloc]);
-                    bref.Layer = ColonneConfig.LayerName;
-                    espace.AppendEntity(bref);
-                    tr.AddNewlyCreatedDBObject(bref, true);
-
-                    // ── l'étiquette ─────────────────────────────────────────────
-                    MText mtext = new MText();
-                    mtext.SetDatabaseDefaults();
-                    mtext.Layer = ColonneConfig.LayerName;
-                    mtext.TextHeight = RegardConfig.TextHeight;   // 0,2 — cf. gabarit, pas 0,17
-                    mtext.Width = 0.0;
-                    mtext.Contents = etiquette;
-                    mtext.Attachment = justif == JustifEtiquette.HautGauche
-                        ? AttachmentPoint.TopLeft
-                        : AttachmentPoint.TopRight;
-                    mtext.Location = txtRes.Value;
-
-                    TextStyleTable styles = (TextStyleTable)tr.GetObject(db.TextStyleTableId, OpenMode.ForRead);
-                    if (styles.Has(ColonneConfig.TextStyle))
+                    // ── l'étiquette : bloc à attributs du gabarit, sinon MTEXT ───
+                    string etiquettePosee;
+                    if (bt.Has(RegardConfig.BlockEtiquette))
                     {
-                        mtext.TextStyleId = styles[ColonneConfig.TextStyle];
+                        AssainissementDraw.InsererBlocAvecAttributs(
+                            tr, espace, bt[RegardConfig.BlockEtiquette], txtRes.Value,
+                            ColonneConfig.LayerName,
+                            RegardRules.ValeursEtiquette(
+                                repere, coteCm, filEau,
+                                RegardConfig.TagNom, RegardConfig.TagDimension,
+                                RegardConfig.TagFilEau, RegardConfig.FilEauInconnu));
+                        etiquettePosee = RegardConfig.BlockEtiquette;
                     }
+                    else
+                    {
+                        MText mtext = new MText();
+                        mtext.SetDatabaseDefaults();
+                        mtext.Layer = ColonneConfig.LayerName;
+                        mtext.TextHeight = RegardConfig.TextHeight;   // 0,2 — cf. gabarit, pas 0,17
+                        mtext.Width = 0.0;
+                        mtext.Contents = etiquette;
+                        mtext.Attachment = justif == JustifEtiquette.HautGauche
+                            ? AttachmentPoint.TopLeft
+                            : AttachmentPoint.TopRight;
+                        mtext.Location = txtRes.Value;
 
-                    espace.AppendEntity(mtext);
-                    tr.AddNewlyCreatedDBObject(mtext, true);
+                        TextStyleTable styles = (TextStyleTable)tr.GetObject(db.TextStyleTableId, OpenMode.ForRead);
+                        if (styles.Has(ColonneConfig.TextStyle))
+                        {
+                            mtext.TextStyleId = styles[ColonneConfig.TextStyle];
+                        }
+
+                        espace.AppendEntity(mtext);
+                        tr.AddNewlyCreatedDBObject(mtext, true);
+                        etiquettePosee = "MTEXT";
+                    }
 
                     tr.Commit();
 
                     RegardConfig.DerniereCoteCm = coteCm;
                     RegardConfig.DernierFilEau = filEau;
 
-                    ed.WriteMessage("\n" + nomBloc + " + étiquette « " + etiquette.Replace("\\P", " ") + " » "
-                        + (justif == JustifEtiquette.HautGauche ? "calé à gauche." : "calé à droite."));
+                    ed.WriteMessage("\n" + symbolePose + " + " + etiquettePosee + " « "
+                        + etiquette.Replace("\\P", " ") + " »"
+                        + (etiquettePosee == "MTEXT"
+                            ? (justif == JustifEtiquette.HautGauche ? ", calé à gauche." : ", calé à droite.")
+                            : "."));
                 }
                 catch (Autodesk.AutoCAD.Runtime.Exception ex)
                 {
@@ -147,9 +203,12 @@ namespace AutoCADExtensions.Modules.Assainissement
 
             List<int> tailles = new List<int>(blocsParTaille.Keys);
             tailles.Sort();
-            string dispo = string.Join(" / ", tailles.ConvertAll(
-                t => t.ToString(CultureInfo.InvariantCulture)));
-            ed.WriteMessage("\nTailles présentes dans ce dessin (cm) : " + dispo);
+            if (tailles.Count > 0)
+            {
+                ed.WriteMessage("\nTailles présentes dans ce dessin (cm) : "
+                    + string.Join(" / ", tailles.ConvertAll(
+                        t => t.ToString(CultureInfo.InvariantCulture))));
+            }
 
             PromptDoubleOptions opts = new PromptDoubleOptions("\nCote intérieure du regard [cm]: ")
             {
@@ -208,6 +267,18 @@ namespace AutoCADExtensions.Modules.Assainissement
         // ═════════════════════════════════════════════════════════════════════════
         // Lecture du dessin
         // ═════════════════════════════════════════════════════════════════════════
+
+        /// <summary>Vrai si une définition de bloc de ce nom existe dans le dessin.</summary>
+        private static bool BlocPresent(Database db, string nom)
+        {
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+                bool present = bt.Has(nom);
+                tr.Commit();
+                return present;
+            }
+        }
 
         /// <summary>
         /// Tailles de regard réellement disponibles → nom EXACT du bloc correspondant.
