@@ -2,9 +2,15 @@ name: Build
 
 # On compile a chaque poussee et a chaque pull request. Le point important :
 # AutoCAD n'est PAS installe sur le runner, et ce n'est pas un probleme -- le
-# .csproj retombe alors sur les assemblies de reference publiees par Autodesk
-# (paquet NuGet AutoCAD.NET). Donc ce workflow tourne sur Linux, ou une minute
-# coute une minute, plutot que sur Windows ou elle en coute deux.
+# .csproj compile contre les assemblies de reference publiees par Autodesk.
+# Donc ce workflow tourne sur Linux, ou une minute coute une minute, plutot que
+# sur Windows ou elle en coute deux.
+#
+# TROIS cibles, parce qu'AutoCAD a change de socle .NET en cours de route et
+# qu'un plugin compile pour le mauvais socle NE SE CHARGE PAS :
+#   net48           -> AutoCAD 2021 a 2024    (.NET Framework)
+#   net8.0-windows  -> AutoCAD 2025.0         (.NET 8)
+#   net10.0-windows -> AutoCAD 2025.1 et 2026 (.NET 10)
 
 on:
   push:
@@ -14,29 +20,43 @@ on:
 permissions:
   contents: read
 
-# Une poussee qui en suit une autre annule la precedente : inutile de payer
-# deux fois pour un etat qu'on ne regardera pas.
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Compiler et inventorier les commandes
+    name: ${{ matrix.nom }}
     runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tfm: net48
+            nom: AutoCAD 2021-2024 (.NET Framework 4.8)
+            artefact: AutoCADExtensions-AutoCAD-2021-2024-net48
+          - tfm: net8.0-windows
+            nom: AutoCAD 2025.0 (.NET 8)
+            artefact: AutoCADExtensions-AutoCAD-2025.0-net8
+          - tfm: net10.0-windows
+            nom: AutoCAD 2025.1-2026 (.NET 10)
+            artefact: AutoCADExtensions-AutoCAD-2025.1-2026-net10
 
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: |
+            8.0.x
+            10.0.x
 
       - name: Compiler (Debug)
-        run: dotnet build AutoCADExtensions/AutoCADExtensions.csproj -c Debug
+        run: dotnet build AutoCADExtensions/AutoCADExtensions.csproj -c Debug -f ${{ matrix.tfm }}
 
       - name: Compiler (Release)
-        run: dotnet build AutoCADExtensions/AutoCADExtensions.csproj -c Release
+        run: dotnet build AutoCADExtensions/AutoCADExtensions.csproj -c Release -f ${{ matrix.tfm }}
 
       # Le compilateur ne voit pas la difference entre une commande enregistree
       # et une commande dont on a perdu l'attribut : les deux compilent. Cette
@@ -45,14 +65,15 @@ jobs:
       - name: Inventaire des commandes
         run: >
           dotnet run --project tools/InventaireCommandes/InventaireCommandes.csproj -c Release --
-          AutoCADExtensions/bin/Release/net48/AutoCADExtensions.dll
+          AutoCADExtensions/bin/Release/${{ matrix.tfm }}/AutoCADExtensions.dll
           --attendu AIDE,MURSOUSOL,MURRDC,CLOISON,MURCONFIG,CANALISATION,CULOTTE,RACCORDER,CANALCONFIG,VOIRIE,RESEAU,VRDCONFIG,COLONNE,REGARD,GRILLE,CANIVEAU,TE,SIPHON
 
       # La DLL compilee reste telechargeable depuis la page du run : de quoi
-      # essayer dans AutoCAD sans rien installer sur le poste.
+      # l'essayer dans AutoCAD sans rien installer sur le poste. Le nom de
+      # l'artefact dit pour QUELLE version d'AutoCAD il est.
       - name: Publier la DLL
         uses: actions/upload-artifact@v4
         with:
-          name: AutoCADExtensions-net48
-          path: AutoCADExtensions/bin/Release/net48/AutoCADExtensions.dll
+          name: ${{ matrix.artefact }}
+          path: AutoCADExtensions/bin/Release/${{ matrix.tfm }}/AutoCADExtensions.*
           if-no-files-found: error

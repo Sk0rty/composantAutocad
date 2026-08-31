@@ -41,16 +41,53 @@ Pose des éléments du gabarit AROD avec leur étiquette, à la charte du plan
 
 ## Installation
 
-1. **Compiler** : `build.cmd` à la racine (ou `dotnet build AutoCADExtensions\AutoCADExtensions.csproj -c Release`,
-   ou ouvrir `AutoCADExtensions.sln` dans Visual Studio).
-   Le `.csproj` trouve seul l'installation d'AutoCAD (2021 → 2026) ; à défaut il compile
-   contre les assemblies de référence NuGet d'Autodesk, donc **le build passe même sans
-   AutoCAD sur la machine**. Installation hors chemin standard :
-   `build.cmd Release "D:\Autodesk\AutoCAD 2024\"`.
-2. Dans AutoCAD : commande **`NETLOAD`**, puis
-   `AutoCADExtensions\bin\Release\net48\AutoCADExtensions.dll`.
-   La DLL se charge depuis son dossier de compilation — inutile de la copier ailleurs.
-3. Taper **`AIDE`** pour la liste des commandes.
+### 1. Quelle version d'AutoCAD ?
+
+**C'est la question qui décide de tout.** AutoCAD a changé de socle .NET en cours de route, et
+un plugin compilé pour le mauvais socle **ne se charge pas** — `NETLOAD` semble réussir et
+aucune commande n'apparaît.
+
+Dans AutoCAD, tape sur la ligne de commande :
+
+```
+(getvar "ACADVER")
+```
+
+| `ACADVER` | AutoCAD | Socle | DLL à charger |
+|---|---|---|---|
+| `24.0` → `24.3` | 2021 → 2024 | .NET Framework 4.8 | `bin\Release\net48\` |
+| `25.0` | 2025.0 | .NET 8 | `bin\Release\net8.0-windows\` |
+| `25.1` | 2025.1 | .NET 10 | `bin\Release\net10.0-windows\` |
+| `26.0` | 2026 | .NET 10 | `bin\Release\net10.0-windows\` |
+
+Les artefacts de la CI portent la version dans leur nom : `AutoCADExtensions-AutoCAD-2021-2024-net48`,
+`…-2025.0-net8`, `…-2025.1-2026-net10`.
+
+### 2. Débloquer la DLL si elle vient d'un téléchargement
+
+Windows marque tout fichier venu d'Internet, et **.NET refuse de charger un assembly marqué**.
+Une DLL extraite d'un ZIP téléchargé se charge donc dans le vide.
+
+Clic droit sur le `.dll` → *Propriétés* → cocher **Débloquer** → *OK*. En PowerShell :
+
+```powershell
+Get-ChildItem -Recurse *.dll | Unblock-File
+```
+
+### 3. Compiler (facultatif si tu prends l'artefact)
+
+`build.cmd` à la racine compile les trois cibles d'un coup et rappelle les chemins.
+Sinon `dotnet build AutoCADExtensions\AutoCADExtensions.csproj -c Release`, ou
+`AutoCADExtensions.sln` dans Visual Studio.
+
+AutoCAD n'est **pas** requis pour compiler : le projet utilise les assemblies de référence
+publiées par Autodesk sur NuGet. Pour compiler contre une installation locale à la place :
+`build.cmd Release "D:\Autodesk\AutoCAD 2024\"`.
+
+### 4. Charger
+
+Dans AutoCAD : commande **`NETLOAD`**, puis la DLL de la ligne correspondant à ta version.
+Elle se charge depuis son dossier — inutile de la copier ailleurs. Puis **`AIDE`**.
 
 ## Utilisation
 
@@ -97,11 +134,12 @@ Le workflow fait deux choses que le seul fait de compiler ne fait pas :
 Projet développé en C# avec AutoCAD .NET API.
 
 ### Prérequis
-- **Pour compiler** : le SDK .NET (n'importe quelle version récente) **ou** Visual Studio 2019+.
-  AutoCAD n'est **pas** requis : sans installation locale, le projet compile contre les
-  assemblies de référence NuGet `AutoCAD.NET` 24.3.0 (AutoCAD 2024).
-- **Pour exécuter** : AutoCAD 2021 ou plus récent, 64 bits.
-- .NET Framework 4.8 (fourni avec Windows 10 1903+).
+- **Pour compiler** : le SDK .NET 8 **et** le SDK .NET 10 (le projet vise les trois socles),
+  ou Visual Studio 2022 à jour. AutoCAD n'est **pas** requis — le projet compile contre les
+  assemblies de référence NuGet d'Autodesk (`AutoCAD.NET.Model` / `AutoCAD.NET.Core`, en
+  24.3.0, 25.0.0 et 26.0.0 selon la cible).
+- **Pour exécuter** : AutoCAD 2021 ou plus récent, 64 bits, avec **la DLL du bon socle**
+  (voir le tableau ci-dessus).
 
 ## Licence
 

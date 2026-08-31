@@ -266,19 +266,21 @@ gabarit**, 2 jeux d'états candidats, 4 jeux d'attributs `txtRegard`, 8 lectures
 bloc **par famille** — `Regard 60x60` n'est pas une grille, `G01grille` n'est pas une
 taille — et 3 numérotations sur un plan mélangé `R`/`G`/`C`, qui ne se marchent pas dessus).
 
-### Compiler
+### Compiler et charger
 
-Depuis la racine du dépôt :
+Le projet vise **trois socles .NET**, parce qu'AutoCAD en a changé : `net48` (2021-2024),
+`net8.0-windows` (2025.0), `net10.0-windows` (2025.1 et 2026). Charger la DLL du mauvais
+socle donne exactement le symptôme « NETLOAD passe, aucune commande ».
 
 ```
-build.cmd              (Release, détection automatique d'AutoCAD)
-build.cmd Debug
-build.cmd Release "D:\Autodesk\AutoCAD 2024\"      (installation hors chemin standard)
+build.cmd                                        les trois cibles, Release
+build.cmd Release "D:\Autodesk\AutoCAD 2024\"    contre une installation locale
 ```
 
-Sans le script : `dotnet build AutoCADExtensions\AutoCADExtensions.csproj -c Release`.
-Puis dans AutoCAD : commande **NETLOAD**, choisir
-`AutoCADExtensions\bin\Release\net48\AutoCADExtensions.dll`, et taper **AIDE**.
+Quelle DLL ? `(getvar "ACADVER")` dans AutoCAD, puis le tableau du
+[README racine](../../../README.md#1-quelle-version-dautocad). Et si la DLL vient d'un ZIP
+téléchargé : **la débloquer** (clic droit → Propriétés → Débloquer), sinon .NET refuse de la
+charger.
 
 Le premier essai reste à faire sur le poste. Points à regarder en priorité au premier
 passage :

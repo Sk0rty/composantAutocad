@@ -1,12 +1,22 @@
 @echo off
 setlocal enabledelayedexpansion
 rem ---------------------------------------------------------------------------
-rem  Compile l'extension AutoCAD et rappelle le chemin a donner a NETLOAD.
-rem  Double-clic, ou depuis une invite de commandes : build.cmd [Debug|Release]
+rem  Compile l'extension AutoCAD pour LES TROIS socles .NET, et rappelle quelle
+rem  DLL donner a NETLOAD selon ta version d'AutoCAD.
 rem
-rem  Le .csproj detecte tout seul l'installation d'AutoCAD (2021 a 2026). Si la
-rem  tienne est ailleurs, passe le chemin (barre finale comprise) :
-rem      build.cmd Release "D:\Autodesk\AutoCAD 2024\"
+rem  AutoCAD a change de socle en cours de route. Un plugin compile pour le
+rem  mauvais socle NE SE CHARGE PAS, souvent sans message clair :
+rem
+rem      AutoCAD 2021 a 2024      -> .NET Framework 4.8   -> net48
+rem      AutoCAD 2025.0           -> .NET 8               -> net8.0-windows
+rem      AutoCAD 2025.1 et 2026   -> .NET 10              -> net10.0-windows
+rem
+rem  Ta version : dans AutoCAD, tape sur la ligne de commande
+rem      (getvar "ACADVER")
+rem  24.x = 2021-2024   25.0 = 2025.0   25.1 = 2025.1   26.0 = 2026
+rem
+rem  Usage : build.cmd [Debug|Release] ["C:\Program Files\Autodesk\AutoCAD 2024\"]
+rem  Le second argument force une installation locale au lieu des assemblies NuGet.
 rem ---------------------------------------------------------------------------
 cd /d "%~dp0"
 
@@ -18,7 +28,7 @@ set "ARGS=-c %CONFIG%"
 if not "%ACAD%"=="" set "ARGS=%ARGS% -p:AcadDir=%ACAD%"
 
 echo.
-echo === Compilation (%CONFIG%) ===
+echo === Compilation (%CONFIG%) : net48 + net8.0-windows + net10.0-windows ===
 echo.
 
 where dotnet >nul 2>&1
@@ -49,12 +59,20 @@ if not %ERRORLEVEL%==0 (
     goto :fin
 )
 
-set "DLL=%~dp0AutoCADExtensions\bin\%CONFIG%\net48\AutoCADExtensions.dll"
 echo.
 echo === Compilation reussie ===
 echo.
-echo Dans AutoCAD : commande NETLOAD, puis ce fichier :
-echo    %DLL%
+echo Dans AutoCAD : commande NETLOAD, puis le fichier correspondant a TA version.
+echo Si tu ne la connais pas : tape (getvar "ACADVER") dans AutoCAD.
+echo.
+echo   AutoCAD 2021-2024  (ACADVER 24.x) :
+echo      %~dp0AutoCADExtensions\bin\%CONFIG%\net48\AutoCADExtensions.dll
+echo.
+echo   AutoCAD 2025.0     (ACADVER 25.0) :
+echo      %~dp0AutoCADExtensions\bin\%CONFIG%\net8.0-windows\AutoCADExtensions.dll
+echo.
+echo   AutoCAD 2025.1/2026 (ACADVER 25.1 ou 26.0) :
+echo      %~dp0AutoCADExtensions\bin\%CONFIG%\net10.0-windows\AutoCADExtensions.dll
 echo.
 echo Puis tape AIDE pour la liste des commandes.
 
