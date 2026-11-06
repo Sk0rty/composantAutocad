@@ -56,12 +56,18 @@ Dans AutoCAD, tape sur la ligne de commande :
 | `ACADVER` | AutoCAD | Socle | DLL à charger |
 |---|---|---|---|
 | `24.0` → `24.3` | 2021 → 2024 | .NET Framework 4.8 | `bin\Release\net48\` |
-| `25.0` | 2025.0 | .NET 8 | `bin\Release\net8.0-windows\` |
-| `25.1` | 2025.1 | .NET 10 | `bin\Release\net10.0-windows\` |
-| `26.0` | 2026 | .NET 10 | `bin\Release\net10.0-windows\` |
+| `25.0` | **2025** | .NET 8 | `bin\Release\net8.0-windows\` |
+| `25.1` | **2026** | .NET 8 | `bin\Release\net8.0-windows\` |
+| `26.0` | **2027** | .NET 10 | `bin\Release\net10.0-windows\` |
 
-Les artefacts de la CI portent la version dans leur nom : `AutoCADExtensions-AutoCAD-2021-2024-net48`,
-`…-2025.0-net8`, `…-2025.1-2026-net10`.
+⚠ Les numéros de série ne suivent pas l'année : **AutoCAD 2026 est `25.1`**, et c'est **2027** qui
+est `26.0`. Les artefacts de la CI portent l'année : `AutoCADExtensions-AutoCAD-2021-2024-net48`,
+`…-2025-2026-net8`, `…-2027-net10`.
+
+Réserve honnête sur 2025/2026 : une mise à jour récente fait passer ces versions à **.NET 10**
+(Autodesk a republié ses paquets `25.0.2` et `25.1.1` en `net10.0`, .NET 8 arrivant en fin de
+support en novembre 2026). Si la DLL .NET 8 ne se charge pas sur ton 2025/2026, prends celle de
+`net10.0-windows`.
 
 ### 2. Débloquer la DLL si elle vient d'un téléchargement
 
@@ -84,7 +90,17 @@ AutoCAD n'est **pas** requis pour compiler : le projet utilise les assemblies de
 publiées par Autodesk sur NuGet. Pour compiler contre une installation locale à la place :
 `build.cmd Release "D:\Autodesk\AutoCAD 2024\"`.
 
-### 4. Charger
+### 4. Charger — ou mieux, ne plus avoir à le faire
+
+**`installer-bundle.cmd`** compile les trois socles, assemble `AutoCADExtensions.bundle` et le
+copie dans `%APPDATA%\Autodesk\ApplicationPlugins\`. AutoCAD le lit au démarrage, regarde son
+propre numéro de série et charge **lui-même** la DLL du bon socle : plus de `NETLOAD` à refaire à
+chaque session, et plus de DLL à choisir. `installer-bundle.cmd machine` installe pour tous les
+comptes (droits administrateur). Pour désinstaller, supprimer le dossier copié.
+
+La CI publie ce bundle prêt à copier : artefact `AutoCADExtensions-bundle-chargement-automatique`.
+
+### 4 bis. Charger à la main (`NETLOAD`)
 
 Dans AutoCAD : commande **`NETLOAD`**, puis la DLL de la ligne correspondant à ta version.
 Elle se charge depuis son dossier — inutile de la copier ailleurs. Puis **`AIDE`**.

@@ -7,13 +7,16 @@ rem
 rem  AutoCAD a change de socle en cours de route. Un plugin compile pour le
 rem  mauvais socle NE SE CHARGE PAS, souvent sans message clair :
 rem
-rem      AutoCAD 2021 a 2024      -> .NET Framework 4.8   -> net48
-rem      AutoCAD 2025.0           -> .NET 8               -> net8.0-windows
-rem      AutoCAD 2025.1 et 2026   -> .NET 10              -> net10.0-windows
+rem      AutoCAD 2021 a 2024   -> .NET Framework 4.8  -> net48
+rem      AutoCAD 2025 et 2026  -> .NET 8              -> net8.0-windows
+rem      AutoCAD 2027          -> .NET 10             -> net10.0-windows
 rem
 rem  Ta version : dans AutoCAD, tape sur la ligne de commande
 rem      (getvar "ACADVER")
-rem  24.x = 2021-2024   25.0 = 2025.0   25.1 = 2025.1   26.0 = 2026
+rem  24.0-24.3 = 2021-2024   25.0 = 2025   25.1 = 2026   26.0 = 2027
+rem
+rem  Plus simple que tout ca : installer-bundle.cmd installe l'extension en
+rem  chargement automatique, et c'est AutoCAD qui choisit la bonne DLL.
 rem
 rem  Usage : build.cmd [Debug|Release] ["C:\Program Files\Autodesk\AutoCAD 2024\"]
 rem  Le second argument force une installation locale au lieu des assemblies NuGet.
@@ -65,13 +68,13 @@ echo.
 echo Dans AutoCAD : commande NETLOAD, puis le fichier correspondant a TA version.
 echo Si tu ne la connais pas : tape (getvar "ACADVER") dans AutoCAD.
 echo.
-echo   AutoCAD 2021-2024  (ACADVER 24.x) :
+echo   AutoCAD 2021-2024  (ACADVER 24.0 a 24.3) :
 echo      %~dp0AutoCADExtensions\bin\%CONFIG%\net48\AutoCADExtensions.dll
 echo.
-echo   AutoCAD 2025.0     (ACADVER 25.0) :
+echo   AutoCAD 2025 et 2026 (ACADVER 25.0 ou 25.1) :
 echo      %~dp0AutoCADExtensions\bin\%CONFIG%\net8.0-windows\AutoCADExtensions.dll
 echo.
-echo   AutoCAD 2025.1/2026 (ACADVER 25.1 ou 26.0) :
+echo   AutoCAD 2027       (ACADVER 26.0) :
 echo      %~dp0AutoCADExtensions\bin\%CONFIG%\net10.0-windows\AutoCADExtensions.dll
 echo.
 echo Puis tape AIDE pour la liste des commandes.

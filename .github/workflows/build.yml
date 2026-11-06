@@ -8,9 +8,13 @@ name: Build
 #
 # TROIS cibles, parce qu'AutoCAD a change de socle .NET en cours de route et
 # qu'un plugin compile pour le mauvais socle NE SE CHARGE PAS :
-#   net48           -> AutoCAD 2021 a 2024    (.NET Framework)
-#   net8.0-windows  -> AutoCAD 2025.0         (.NET 8)
-#   net10.0-windows -> AutoCAD 2025.1 et 2026 (.NET 10)
+#   net48           -> AutoCAD 2021 a 2024 (series R24.0-R24.3) : .NET Framework 4.8
+#   net8.0-windows  -> AutoCAD 2025 et 2026 (series R25.0, R25.1) : .NET 8
+#   net10.0-windows -> AutoCAD 2027         (serie  R26.0)        : .NET 10
+#
+# Les numeros de serie viennent d'Autodesk : AutoCAD 2026 est R25.1, et c'est
+# AutoCAD 2027 qui est R26.0 -- pas 2026. Se tromper la-dessus produit exactement
+# le symptome qu'on cherche a eviter : NETLOAD passe et aucune commande n'apparait.
 
 on:
   push:
@@ -37,11 +41,11 @@ jobs:
             nom: AutoCAD 2021-2024 (.NET Framework 4.8)
             artefact: AutoCADExtensions-AutoCAD-2021-2024-net48
           - tfm: net8.0-windows
-            nom: AutoCAD 2025.0 (.NET 8)
-            artefact: AutoCADExtensions-AutoCAD-2025.0-net8
+            nom: AutoCAD 2025-2026 (.NET 8)
+            artefact: AutoCADExtensions-AutoCAD-2025-2026-net8
           - tfm: net10.0-windows
-            nom: AutoCAD 2025.1-2026 (.NET 10)
-            artefact: AutoCADExtensions-AutoCAD-2025.1-2026-net10
+            nom: AutoCAD 2027 (.NET 10)
+            artefact: AutoCADExtensions-AutoCAD-2027-net10
 
     steps:
       - uses: actions/checkout@v4
@@ -76,4 +80,45 @@ jobs:
         with:
           name: ${{ matrix.artefact }}
           path: AutoCADExtensions/bin/Release/${{ matrix.tfm }}/AutoCADExtensions.*
+          if-no-files-found: error
+
+  bundle:
+    name: Bundle de chargement automatique
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Compiler les trois socles
+        run: dotnet build AutoCADExtensions/AutoCADExtensions.csproj -c Release
+
+      # Le bundle porte les trois DLL d'un coup ; c'est AutoCAD qui choisit la
+      # bonne d'apres son numero de serie, via PackageContents.xml. L'utilisateur
+      # n'a donc plus rien a choisir, ni NETLOAD a refaire a chaque demarrage.
+      - name: Assembler le bundle
+        run: |
+          set -euo pipefail
+          B=AutoCADExtensions/bin/Release
+          D=AutoCADExtensions.bundle
+          mkdir -p "$D/Contents/net48" "$D/Contents/net8" "$D/Contents/net10"
+          cp "$B/net48/AutoCADExtensions.dll"                 "$D/Contents/net48/"
+          cp "$B/net8.0-windows/AutoCADExtensions.dll"        "$D/Contents/net8/"
+          cp "$B/net8.0-windows/AutoCADExtensions.deps.json"  "$D/Contents/net8/"
+          cp "$B/net10.0-windows/AutoCADExtensions.dll"       "$D/Contents/net10/"
+          cp "$B/net10.0-windows/AutoCADExtensions.deps.json" "$D/Contents/net10/"
+          test -f "$D/PackageContents.xml"
+          python3 -c "import xml.etree.ElementTree as ET; ET.parse('$D/PackageContents.xml')"
+          find "$D" -type f | sort
+
+      - name: Publier le bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: AutoCADExtensions-bundle-chargement-automatique
+          path: AutoCADExtensions.bundle/**
           if-no-files-found: error
