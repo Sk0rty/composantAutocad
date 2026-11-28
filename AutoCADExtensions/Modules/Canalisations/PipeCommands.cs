@@ -5,8 +5,10 @@ using Autodesk.AutoCAD.Geometry;
 using Autodesk.AutoCAD.Runtime;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 using AutoCADExtensions.Modules;
+using AutoCADExtensions.Modules.Batiment;
 
 namespace AutoCADExtensions.Modules.Canalisations
 {
@@ -393,6 +395,16 @@ namespace AutoCADExtensions.Modules.Canalisations
             }
         }
 
+        /// <summary>
+        /// `RACCORDER` — fusionne deux canalisations en une.
+        ///
+        /// **Commande REFONDÉE.** Elle n'avait jamais été relue depuis l'origine, et
+        /// l'audit a trouvé six défauts, dont trois destructeurs : elle ne cherchait pas
+        /// les extrémités les plus proches malgré son commentaire, elle perdait tous les
+        /// ARCS du second tracé, elle ne vérifiait aucune distance, elle écrasait le Ø et
+        /// le matériau du second, elle laissait son étiquette orpheline, et elle ne disait
+        /// rien du sens d'écoulement. Le détail est dans <see cref="RaccordRules"/>.
+        /// </summary>
         [CommandMethod("RACCORDER")]
         public void ConnectPipes()
         {
@@ -400,61 +412,219 @@ namespace AutoCADExtensions.Modules.Canalisations
             Database db = doc.Database;
             Editor ed = doc.Editor;
 
-            ed.WriteMessage("\n=== Raccordement automatique de canalisations ===");
-            ed.WriteMessage("\nSélectionnez la première canalisation:");
-
-            // Sélectionner la première canalisation
-            PromptEntityOptions peo1 = new PromptEntityOptions("\nSélectionnez la première canalisation: ");
-            peo1.SetRejectMessage("\nDoit être une polyligne.");
-            peo1.AddAllowedClass(typeof(Polyline), true);
-            PromptEntityResult per1 = ed.GetEntity(peo1);
-
-            if (per1.Status != PromptStatus.OK)
+            ObjectId id1, id2;
+            if (!DemandeCanalisation(ed, "Première canalisation", out id1)) return;
+            if (!DemandeCanalisation(ed, "Seconde canalisation", out id2)) return;
+            if (id1 == id2)
+            {
+                ed.WriteMessage("\nC'est la même canalisation deux fois.");
                 return;
+            }
 
-            // Sélectionner la seconde canalisation
-            PromptEntityOptions peo2 = new PromptEntityOptions("\nSélectionnez la seconde canalisation: ");
-            peo2.SetRejectMessage("\nDoit être une polyligne.");
-            peo2.AddAllowedClass(typeof(Polyline), true);
-            PromptEntityResult per2 = ed.GetEntity(peo2);
-
-            if (per2.Status != PromptStatus.OK)
-                return;
-
-            // Connecter les canalisations
             using (Transaction tr = db.TransactionManager.StartTransaction())
             {
                 try
                 {
-                    Polyline pipe1 = (Polyline)tr.GetObject(per1.ObjectId, OpenMode.ForWrite);
-                    Polyline pipe2 = (Polyline)tr.GetObject(per2.ObjectId, OpenMode.ForRead);
-
-                    // Trouver les extrémités les plus proches
-                    Point3d end1 = pipe1.GetPoint3dAt(pipe1.NumberOfVertices - 1);
-                    Point3d start2 = pipe2.GetPoint3dAt(0);
-
-                    // Ajouter le point de connexion
-                    pipe1.AddVertexAt(pipe1.NumberOfVertices, new Point2d(start2.X, start2.Y), 0, 0, 0);
-
-                    // Copier les autres points de pipe2
-                    for (int i = 1; i < pipe2.NumberOfVertices; i++)
+                    Polyline pl1 = tr.GetObject(id1, OpenMode.ForRead) as Polyline;
+                    Polyline pl2 = tr.GetObject(id2, OpenMode.ForRead) as Polyline;
+                    if (pl1 == null || pl2 == null
+                        || pl1.NumberOfVertices < 2 || pl2.NumberOfVertices < 2)
                     {
-                        Point3d pt = pipe2.GetPoint3dAt(i);
-                        pipe1.AddVertexAt(pipe1.NumberOfVertices, new Point2d(pt.X, pt.Y), 0, 0, 0);
+                        tr.Abort();
+                        ed.WriteMessage("\nPolyligne inexploitable.");
+                        return;
                     }
 
-                    // Supprimer pipe2
-                    pipe2.UpgradeOpen();
-                    pipe2.Erase();
+                    // Les DONNÉES d'abord : sans elles on ne sait pas ce qu'on fusionne, et
+                    // la commande d'avant écrasait celles du second sans un mot.
+                    PipeType t1, t2;
+                    double d1, d2, p1, p2;
+                    string m1, m2;
+                    Situation s1, s2;
+                    bool ok1 = LireXData(pl1, out t1, out d1, out m1, out s1, out p1);
+                    bool ok2 = LireXData(pl2, out t2, out d2, out m2, out s2, out p2);
+
+                    if (!ok1 || !ok2)
+                    {
+                        tr.Abort();
+                        ed.WriteMessage("\nIl manque les données de canalisation sur "
+                            + (!ok1 && !ok2 ? "les deux polylignes"
+                               : !ok1 ? "la première" : "la seconde") + ".");
+                        ed.WriteMessage("\n  Seules les canalisations tracées par"
+                            + " CANALISATION portent leur Ø et leur matériau. Sans eux, une"
+                            + " fusion affirmerait des valeurs qu'on n'a pas.");
+                        return;
+                    }
+
+                    if (t1 != t2 || s1 != s2)
+                    {
+                        tr.Abort();
+                        ed.WriteMessage("\nCes deux canalisations ne sont pas de même nature"
+                            + $" : « {CanalisationRules.Calque(t1, s1)} » contre"
+                            + $" « {CanalisationRules.Calque(t2, s2)} ».");
+                        ed.WriteMessage("\n  Un EU et un EP ne se fusionnent pas, et la"
+                            + " charte leur donne deux calques distincts.");
+                        return;
+                    }
+
+                    string refus = RaccordRules.RefusDonnees(d1, m1, p1, d2, m2, p2);
+                    if (refus != null)
+                    {
+                        tr.Abort();
+                        ed.WriteMessage("\n" + refus);
+                        ed.WriteMessage("\n  Pour changer de section en cours de route :"
+                            + " la touche [D] de CANALISATION, ou CANALMODIF sur un tracé"
+                            + " existant.");
+                        return;
+                    }
+
+                    // La géométrie, bulges compris.
+                    Chemin c1 = Lire(pl1);
+                    Chemin c2 = Lire(pl2);
+
+                    Raccord r = RaccordRules.Choisir(c1.Pts, c2.Pts);
+                    if (!r.Possible)
+                    {
+                        tr.Abort();
+                        ed.WriteMessage("\n" + r.Refus);
+                        return;
+                    }
+
+                    Chemin fusion = RaccordRules.Fusionner(c1, c2, r);
+                    if (fusion == null)
+                    {
+                        tr.Abort();
+                        ed.WriteMessage("\nFusion impossible.");
+                        return;
+                    }
+
+                    // Ce que le raccord a dû faire au SENS d'écoulement : la convention du
+                    // dépôt est premier point = amont. Retourner un tracé change donc son
+                    // sens déclaré, et ça ne se fait pas en silence.
+                    if (r.InverserPremier || r.InverserSecond)
+                    {
+                        ed.WriteMessage("\n⚠ Sens d'écoulement : "
+                            + (r.InverserPremier && r.InverserSecond
+                                ? "les DEUX tracés ont été retournés"
+                                : r.InverserPremier ? "le PREMIER tracé a été retourné"
+                                                    : "le SECOND tracé a été retourné")
+                            + " pour que la fusion aille de l'amont vers l'aval.");
+                        ed.WriteMessage("\n  Les deux canalisations se faisaient face par"
+                            + " des bouts de même rôle : l'une avait été tracée à"
+                            + " contre-courant. Vérifie la flèche.");
+                    }
+
+                    if (!r.BoutsConfondus)
+                    {
+                        ed.WriteMessage($"\n  Les bouts étaient distants de"
+                            + $" {r.Ecart.ToString("0.###", CultureInfo.InvariantCulture)} m :"
+                            + " un segment droit les relie.");
+                    }
+
+                    // ── l'écriture
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
+
+                    string calque = pl1.Layer;
+                    string h1 = pl1.Handle.ToString();
+                    string h2 = pl2.Handle.ToString();
+
+                    // Les étiquettes des DEUX anciennes : celle du second serait orpheline,
+                    // celle du premier porterait une longueur fausse. Le même nettoyage
+                    // que CANALMODIF.
+                    int etiquettes = EffaceEtiquettes(tr, db, h1) + EffaceEtiquettes(tr, db, h2);
+
+                    Polyline neuve = new Polyline();
+                    neuve.SetDatabaseDefaults();
+                    for (int i = 0; i < fusion.NbPoints; i++)
+                    {
+                        double b = fusion.Bulges != null && i < fusion.Bulges.Length
+                                   ? fusion.Bulges[i] : 0;
+                        neuve.AddVertexAt(i, new Point2d(fusion.Pts[2 * i], fusion.Pts[2 * i + 1]),
+                                          b, 0, 0);
+                    }
+                    neuve.Layer = calque;
+                    neuve.ConstantWidth = CanalisationRules.LargeurTrait;
+                    btr.AppendEntity(neuve);
+                    tr.AddNewlyCreatedDBObject(neuve, true);
+                    AddPipeXData(tr, db, neuve, t1, d1, m1, s1, p1);
+
+                    List<Point3d> pts = new List<Point3d>();
+                    for (int i = 0; i < fusion.NbPoints; i++)
+                    {
+                        pts.Add(new Point3d(fusion.Pts[2 * i], fusion.Pts[2 * i + 1], 0));
+                    }
+                    string pose = PoserFleche(tr, db, btr, pts, calque, m1, d1,
+                                              neuve.Handle.ToString());
+
+                    // Les deux anciennes, effacées seulement maintenant : si quoi que ce
+                    // soit avait échoué plus haut, la transaction était abandonnée et le
+                    // dessin intact.
+                    pl1.UpgradeOpen();
+                    pl1.Erase();
+                    pl2.UpgradeOpen();
+                    pl2.Erase();
+
+                    int arcs = 0;
+                    if (fusion.Bulges != null)
+                    {
+                        foreach (double b in fusion.Bulges)
+                            if (Math.Abs(b) >= MurArc.EpsBulge) arcs++;
+                    }
 
                     tr.Commit();
-                    ed.WriteMessage("\n✓ Canalisations raccordées avec succès!");
+
+                    ed.WriteMessage($"\n✓ Raccordées : {CanalisationRules.Etiquette(m1, d1)}"
+                        + $" · {fusion.NbPoints} sommets ·"
+                        + $" {MurArc.LongueurChemin(fusion.Pts, fusion.Bulges).ToString("0.##", CultureInfo.InvariantCulture)} m"
+                        + " développés"
+                        + (arcs > 0 ? $" dont {arcs} arc(s) CONSERVÉ(S)" : ""));
+                    ed.WriteMessage($"\n  {pose}");
+                    if (etiquettes > 0)
+                    {
+                        ed.WriteMessage($"\n  {etiquettes} ancienne(s) étiquette(s) retirée(s).");
+                    }
+                    if (!double.IsNaN(p1))
+                    {
+                        ed.WriteMessage($"\n  Pente conservée :"
+                            + $" {p1.ToString("0.##", CultureInfo.InvariantCulture)} %");
+                    }
                 }
-                catch (System.Exception ex)
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
                 {
+                    tr.Abort();
                     ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
                 }
             }
+        }
+
+        private static bool DemandeCanalisation(Editor ed, string invite, out ObjectId id)
+        {
+            id = ObjectId.Null;
+            PromptEntityOptions peo = new PromptEntityOptions("\n" + invite);
+            peo.SetRejectMessage("\nIl faut une polyligne.");
+            peo.AddAllowedClass(typeof(Polyline), false);
+            PromptEntityResult per = ed.GetEntity(peo);
+            if (per.Status != PromptStatus.OK) return false;
+            id = per.ObjectId;
+            return true;
+        }
+
+        /// <summary>Le tracé d'une polyligne, BULGES COMPRIS — ce que l'ancienne perdait.</summary>
+        private static Chemin Lire(Polyline pl)
+        {
+            int n = pl.NumberOfVertices;
+            double[] pts = new double[n * 2];
+            double[] bulges = new double[n > 0 ? n - 1 : 0];
+            for (int i = 0; i < n; i++)
+            {
+                Point2d p = pl.GetPoint2dAt(i);
+                pts[2 * i] = p.X;
+                pts[2 * i + 1] = p.Y;
+                if (i < n - 1) bulges[i] = pl.GetBulgeAt(i);
+            }
+            return new Chemin { Pts = pts, Bulges = bulges };
         }
 
         [CommandMethod("CANALCONFIG")]

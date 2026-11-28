@@ -37,7 +37,7 @@ Trois règles qui gouvernent tout le reste :
 | `MURCONFIG` | Bâtiment | réglages de mur | — | ✅ |
 | `CANALISATION` | Canalisations | polyligne + flèche étiquetée | `A5x0` selon effluent/situation | ✅ |
 | `CULOTTE` (alias `BRANCHEMENT`) | Canalisations | **branchement** relevé sur une canalisation | `A700-OBSERVATIONS` | ✅ **refondue** |
-| `RACCORDER` | Canalisations | raccorde deux polylignes | — | ⚠ non vérifié |
+| `RACCORDER` | Canalisations | **fusionne** deux canalisations en une | celui de la première | ✅ **refondue** |
 | `CANALMODIF` | Canalisations | change le Ø / matériau d'une canalisation **déjà tracée** | celui de l'origine | ✅ |
 | `CANALCONFIG` | Canalisations | défauts de saisie | — | ✅ |
 | `VOIRIE` | VRD | contour, chaussée, axe, marquage — **arcs et guides** | `A800-AMENAGEMENT EXTERIEUR` | ✅ **refondue** |
@@ -273,6 +273,7 @@ AutoCADExtensions/
                                OuvertureRules ★, OuvertureCommands,
                                EtageRules ★, EtageCommands
     Canalisations/             CanalisationRules ★PUR, CanalisationConfig, PipeConfig, PipeCommands,
+                               RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
@@ -307,13 +308,18 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)
 | Calques VRD inventés | `VOIRIE` écrivait sur `ROUTES`, `RUES`, `CHEMINS`, `PARKINGS`, `AXES_VOIRIE`, `MARQUAGE_SOL`. Tout est passé sur `A800-AMENAGEMENT EXTERIEUR` |
 | `VOIRIE` échouait | elle posait les types de ligne `CENTER` et `DASHED`, **absents** du gabarit. Affecter un type de ligne absent lève `eKeyNotFound` : la commande plantait dans un dessin AROD |
 | `Standards` inventés | une classe « Standards de voirie française » (largeurs minimales, rayons de courbure, pentes maximales) sans aucune source, et utilisée par rien. Supprimée |
+| `RACCORDER` jamais relue | six défauts, dont trois destructeurs : pas de recherche des bouts les plus proches, perte de TOUS les arcs, aucun contrôle de distance, écrasement des données du second, étiquette orpheline, sens d'écoulement muet. **Refondue** |
 | Un attribut orphelin | en retirant l'ancienne `CULOTTE`, `[CommandMethod("CULOTTE")]` se serait appliqué à la méthode SUIVANTE : `RACCORDER` aurait répondu aux deux noms. Attrapé à l'inventaire |
 
 ### Encore faux
 
-- **`RACCORDER`** n'a pas été relu depuis l'origine.
-- **Les hachures de mur** : les trois calques `AH*` existent et sont désormais exposés
+Il n'en reste **qu'un**, et ce n'est pas un dessin faux mais une capacité inutilisée :
+
+- **Les hachures de mur** : les trois calques `AH*` existent et sont exposés
   (`WallConfig.GetHatchLayerName`), mais **aucune commande ne les utilise encore**.
+
+> Avec `RACCORDER`, **les 30 commandes ont toutes été relues**, et aucune ne produit plus de
+> dessin hors charte ni de géométrie inventée.
 
 ## Murs courbes — comment ça marche
 
@@ -774,6 +780,72 @@ L'app attache à chaque niveau une **couleur** (huit hexadécimaux web cyclés),
 niveaux se superposent à l'écran. Dans la charte AROD, c'est le **calque** qui donne la
 couleur : inventer une correspondance ACI pour ces huit teintes serait une invention sans
 autorité. La visibilité et les planches, elles, n'ont pas d'équivalent dans un dessin.
+
+## `RACCORDER` — refondue : six défauts, dont trois destructeurs
+
+La dernière commande du dépôt qui n'avait **jamais été relue** depuis l'origine. L'audit en a
+tiré ceci :
+
+| # | Ce qu'elle faisait | Conséquence |
+|---|---|---|
+| 1 | elle **ne cherchait pas** les extrémités les plus proches, malgré son commentaire qui l'annonçait. Elle prenait le DERNIER sommet du premier et le PREMIER du second, sans condition — la variable `end1` était calculée et **jamais utilisée** | deux tuyaux se faisant face par leurs débuts donnaient une polyligne traversant tout le plan |
+| 2 | elle recopiait chaque sommet avec un **bulge de 0** | raccorder deux collecteurs courbes les **redressait** |
+| 3 | elle ne vérifiait **aucune distance** | deux canalisations aux deux bouts du plan étaient jointes sans un mot |
+| 4 | la polyligne fusionnée gardait le Ø et le matériau du **premier** | elle **affirmait un faux diamètre** sur toute la longueur du second |
+| 5 | elle effaçait le second sans toucher à son étiquette | une flèche et un libellé **orphelins**, flottant au-dessus d'une canalisation disparue |
+| 6 | le **sens d'écoulement** n'était ni vérifié ni annoncé | alors que la convention du dépôt est nette : premier point = amont, dernier = aval |
+
+### Le refus qui compte
+
+**Deux canalisations de Ø, de matériau ou de pente différents ne se fusionnent pas.** Ce n'est
+pas un empêchement technique, c'est une **information** que la fusion effacerait : le dépôt
+modélise un changement de section comme **deux portions adjacentes** — c'est ce que
+`DecouperTroncons` produit, ce que `CANALISATION` dessine et ce que `CANALMODIF` manipule. La
+commande le dit et renvoie où il faut : la touche `[D]` de `CANALISATION`, ou `CANALMODIF`.
+
+Elle refuse aussi un EU avec un EP (deux calques distincts dans la charte), et une polyligne
+**sans données** de canalisation — sans elles, une fusion affirmerait des valeurs qu'on n'a pas.
+
+La comparaison des pentes passe par `CanalisationRules.MemePente`, qui porte déjà le piège du
+NaN : `Math.Abs(NaN − 2) > 1e-9` vaut **faux**, donc une comparaison naïve manquerait la
+frontière entre « pas de pente » et 2 %.
+
+### Le sens d'écoulement, dit à voix haute
+
+Le joint doit être le bout **aval** du premier et le bout **amont** du second. Les quatre
+couples de bouts sont essayés, le plus proche gagne, et à égalité c'est **celui qui ne demande
+aucun retournement** — pour ne pas toucher au sens que l'utilisateur a tracé.
+
+Quand un retournement est nécessaire, il est fait **et annoncé** : deux canalisations qui se
+font face par des bouts de même rôle signifient que l'une a été tracée à contre-courant, et
+retourner un tracé change son sens déclaré. `MurArc.Inverser` s'en charge — elle **négue et
+renverse** les bulges, ce qui est la seule façon correcte de retourner un chemin courbe.
+
+### La tolérance, empruntée exprès
+
+**0,60 m**, et c'est la tolérance de raccord du fil d'eau. Là-bas elle dit « ce bout touche cet
+ouvrage », ici « ces deux bouts sont le même joint » : c'est la même idée physique, et une
+seule valeur dans le dépôt vaut mieux que deux qui divergeront. Au-delà, rien ne dit que les
+deux canalisations se rejoignaient, et les joindre **inventerait** un tronçon.
+
+En dessous du millimètre les deux bouts sont le même point : le sommet du joint n'est écrit
+**qu'une fois**. Sinon un segment droit les relie — droit, parce qu'on n'a aucune raison d'y
+mettre une courbure que personne n'a demandée — et la commande dit l'écart qu'elle a comblé.
+
+### L'ordre des opérations
+
+Les deux anciennes polylignes ne sont effacées **qu'à la fin**, après que tout le reste a
+réussi. Si quoi que ce soit échoue avant, la transaction est abandonnée et le dessin est
+intact. Les étiquettes des **deux** sont retirées par le même `EffaceEtiquettes` que
+`CANALMODIF` — celle du second serait orpheline, celle du premier porterait une longueur
+fausse — puis une seule flèche est reposée sur la fusion, taguée de son handle.
+
+### Le banc, et l'invariant qui mord
+
+68 vérifications, dont une qui tient tout : **la longueur développée se conserve** — celle de
+la fusion vaut la somme des deux, plus l'écart comblé. Et le contrôle qui lui donne du
+mordant : en ignorant les bulges, la **même** fusion serait strictement plus courte. C'est
+exactement ce que produisait l'ancienne commande.
 
 ## Les calques VRD — et la commande qui a été supprimée
 
@@ -1255,7 +1327,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**1569 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**1637 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -1372,6 +1444,15 @@ Ce qu'il couvre :
   en plan pour les douze heures dont **12h et 6h qui n'en ont aucun**, et le plafond U+00FF
   tenu à la fois sur les libellés, les types et les qualificatifs — ces derniers devant
   rester accentués, ce que le banc vérifie aussi ;
+- **le raccordement** : les quatre couples de bouts avec leurs retournements, le couple le
+  plus proche qui gagne même s'il demande un retournement, la préférence pour celui qui n'en
+  demande aucun à égalité, la tolérance pile dessus et juste au-delà (et son égalité avec
+  celle du fil d'eau), les refus de données — Ø, matériau, pente dont **le piège du NaN**, et
+  les trois à la fois — la fusion de deux droits qui n'écrit le joint **qu'une fois**, les
+  **arcs conservés** de part et d'autre du joint avec leur signe, un second tronçon retourné
+  dont les bulges sont **négués et renversés**, l'invariant de **longueur développée** (somme
+  des deux plus l'écart) avec le contrôle qui prouve qu'ignorer les bulges raccourcirait, et
+  les six refus de bornes ;
 - **la voirie** : le calque des quatre natures appartient aux 27 et vaut `A800`, les six
   anciens noms restent refusés, et c'est bien le **même** calque que celui de `BORDURE` — le
   précédent qui a tranché ; le marquage admis sur une route et une rue, refusé sur un chemin

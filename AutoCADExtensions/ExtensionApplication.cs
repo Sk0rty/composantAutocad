@@ -83,7 +83,8 @@ namespace AutoCADExtensions
                 + " (alias BRANCHEMENT)");
             ed.WriteMessage("\n     8 types de raccordement, orientation horaire 1h-12h,"
                 + " 19 qualificatifs ; une culotte DOUBLE pose deux branchements");
-            ed.WriteMessage("\n  RACCORDER    - Raccorder des canalisations");
+            ed.WriteMessage("\n  RACCORDER    - Fusionner deux canalisations en une"
+                + " (arcs conserves, sens d'ecoulement verifie)");
             ed.WriteMessage("\n  CANALMODIF   - Changer le Ø / materiau d'une canalisation DEJA tracee");
             ed.WriteMessage("\n  CANALCONFIG  - Configurer les canalisations");
             ed.WriteMessage("\n");

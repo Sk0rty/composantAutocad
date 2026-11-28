@@ -106,7 +106,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">30 commandes · 27 calques · 1569 vérifications · 2026-11-28</p>
+  <p class="meta">30 commandes · 27 calques · 1637 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -120,6 +120,7 @@
   <a href="#fileau">Fil d'eau</a>
   <a href="#coupe">Profil en long</a>
   <a href="#etages">Étages</a>
+  <a href="#raccorder">Raccorder</a>
   <a href="#vrd">Calques VRD</a>
   <a href="#culotte">Culotte</a>
   <a href="#cotation">Cotation</a>
@@ -142,7 +143,7 @@
   <div class="kpi">
     <div><b>30</b><span>commandes AutoCAD</span></div>
     <div><b>30</b><span>calques du gabarit</span></div>
-    <div><b>1569</b><span>vérifications au banc</span></div>
+    <div><b>1637</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -179,7 +180,7 @@
       <tr><td><code>MURCONFIG</code></td><td>Bâtiment</td><td>réglages de mur</td><td>—</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>CANALISATION</code></td><td>Canalisations</td><td>polyligne + flèche étiquetée</td><td><code>A5x0</code> selon effluent / situation</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>CULOTTE</code> (alias <code>BRANCHEMENT</code>)</td><td>Canalisations</td><td><strong>branchement</strong> relevé sur une canalisation</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">refondue</span></td></tr>
-      <tr><td><code>RACCORDER</code></td><td>Canalisations</td><td>raccorde deux polylignes</td><td>—</td><td><span class="pill warn">non vérifié</span></td></tr>
+      <tr><td><code>RACCORDER</code></td><td>Canalisations</td><td><strong>fusionne</strong> deux canalisations en une</td><td>celui de la première</td><td><span class="pill ok">refondue</span></td></tr>
       <tr><td><code>CANALMODIF</code></td><td>Canalisations</td><td>change le Ø / matériau d'une canalisation <strong>déjà tracée</strong></td><td>celui de l'origine</td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>CANALCONFIG</code></td><td>Canalisations</td><td>défauts de saisie</td><td>—</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>VOIRIE</code></td><td>VRD</td><td>contour, chaussée, axe, marquage — <strong>arcs et guides</strong></td><td><code>A800-AMENAGEMENT EXTERIEUR</code></td><td><span class="pill ok">refondue</span></td></tr>
@@ -826,8 +827,85 @@
   n'ont pas d'équivalent dans un dessin.</p>
 </section>
 
+<section id="raccorder">
+  <h2><span class="n">11</span>RACCORDER — refondue : six défauts, dont trois destructeurs</h2>
+  <p>La dernière commande du dépôt qui n'avait <strong>jamais été relue</strong> depuis
+  l'origine. L'audit en a tiré ceci :</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>#</th><th>Ce qu'elle faisait</th><th>Conséquence</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>elle <strong>ne cherchait pas</strong> les extrémités les plus proches, malgré son commentaire qui l'annonçait. Elle prenait le DERNIER sommet du premier et le PREMIER du second, sans condition — la variable <code>end1</code> était calculée et <strong>jamais utilisée</strong></td><td>deux tuyaux se faisant face par leurs débuts donnaient une polyligne traversant tout le plan</td></tr>
+      <tr><td>2</td><td>elle recopiait chaque sommet avec un <strong>bulge de 0</strong></td><td>raccorder deux collecteurs courbes les <strong>redressait</strong></td></tr>
+      <tr><td>3</td><td>elle ne vérifiait <strong>aucune distance</strong></td><td>deux canalisations aux deux bouts du plan étaient jointes sans un mot</td></tr>
+      <tr><td>4</td><td>la polyligne fusionnée gardait le Ø et le matériau du <strong>premier</strong></td><td>elle <strong>affirmait un faux diamètre</strong> sur toute la longueur du second</td></tr>
+      <tr><td>5</td><td>elle effaçait le second sans toucher à son étiquette</td><td>une flèche et un libellé <strong>orphelins</strong>, flottant au-dessus d'une canalisation disparue</td></tr>
+      <tr><td>6</td><td>le <strong>sens d'écoulement</strong> n'était ni vérifié ni annoncé</td><td>alors que la convention du dépôt est nette : premier point = amont, dernier = aval</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Le refus qui compte</h3>
+  <div class="note">
+    <p><strong>Deux canalisations de Ø, de matériau ou de pente différents ne se fusionnent
+    pas.</strong> Ce n'est pas un empêchement technique, c'est une <strong>information</strong>
+    que la fusion effacerait : le dépôt modélise un changement de section comme <strong>deux
+    portions adjacentes</strong> — c'est ce que <code>DecouperTroncons</code> produit, ce que
+    <code>CANALISATION</code> dessine et ce que <code>CANALMODIF</code> manipule. La commande le
+    dit et renvoie où il faut : la touche <code>[D]</code> de <code>CANALISATION</code>, ou
+    <code>CANALMODIF</code>.</p>
+  </div>
+
+  <p>Elle refuse aussi un EU avec un EP (deux calques distincts dans la charte), et une
+  polyligne <strong>sans données</strong> de canalisation — sans elles, une fusion affirmerait
+  des valeurs qu'on n'a pas.</p>
+
+  <p>La comparaison des pentes passe par <code>CanalisationRules.MemePente</code>, qui porte
+  déjà le piège du NaN : <code>Math.Abs(NaN − 2) &gt; 1e-9</code> vaut <strong>faux</strong>,
+  donc une comparaison naïve manquerait la frontière entre « pas de pente » et 2 %.</p>
+
+  <h3>Le sens d'écoulement, dit à voix haute</h3>
+  <p>Le joint doit être le bout <strong>aval</strong> du premier et le bout <strong>amont</strong>
+  du second. Les quatre couples de bouts sont essayés, le plus proche gagne, et à égalité c'est
+  <strong>celui qui ne demande aucun retournement</strong> — pour ne pas toucher au sens que
+  l'utilisateur a tracé.</p>
+
+  <p>Quand un retournement est nécessaire, il est fait <strong>et annoncé</strong> : deux
+  canalisations qui se font face par des bouts de même rôle signifient que l'une a été tracée à
+  contre-courant, et retourner un tracé change son sens déclaré. <code>MurArc.Inverser</code>
+  s'en charge — elle <strong>nègue et renverse</strong> les bulges, ce qui est la seule façon
+  correcte de retourner un chemin courbe.</p>
+
+  <h3>La tolérance, empruntée exprès</h3>
+  <p><strong>0,60 m</strong>, et c'est la tolérance de raccord du fil d'eau. Là-bas elle dit
+  « ce bout touche cet ouvrage », ici « ces deux bouts sont le même joint » : c'est la même idée
+  physique, et une seule valeur dans le dépôt vaut mieux que deux qui divergeront. Au-delà, rien
+  ne dit que les deux canalisations se rejoignaient, et les joindre <strong>inventerait</strong>
+  un tronçon.</p>
+
+  <p>En dessous du millimètre les deux bouts sont le même point : le sommet du joint n'est écrit
+  <strong>qu'une fois</strong>. Sinon un segment droit les relie — droit, parce qu'on n'a aucune
+  raison d'y mettre une courbure que personne n'a demandée — et la commande dit l'écart qu'elle
+  a comblé.</p>
+
+  <h3>L'ordre des opérations</h3>
+  <p>Les deux anciennes polylignes ne sont effacées <strong>qu'à la fin</strong>, après que tout
+  le reste a réussi. Si quoi que ce soit échoue avant, la transaction est abandonnée et le dessin
+  est intact. Les étiquettes des <strong>deux</strong> sont retirées par le même
+  <code>EffaceEtiquettes</code> que <code>CANALMODIF</code> — celle du second serait orpheline,
+  celle du premier porterait une longueur fausse — puis une seule flèche est reposée sur la
+  fusion, taguée de son handle.</p>
+
+  <h3>Le banc, et l'invariant qui mord</h3>
+  <div class="note">
+    <p>68 vérifications, dont une qui tient tout : <strong>la longueur développée se
+    conserve</strong> — celle de la fusion vaut la somme des deux, plus l'écart comblé. Et le
+    contrôle qui lui donne du mordant : en ignorant les bulges, la <strong>même</strong> fusion
+    serait strictement plus courte. C'est exactement ce que produisait l'ancienne commande.</p>
+  </div>
+</section>
+
 <section id="vrd">
-  <h2><span class="n">11</span>Les calques VRD — et la commande supprimée</h2>
+  <h2><span class="n">12</span>Les calques VRD — et la commande supprimée</h2>
   <p>C'était le dernier endroit où l'extension écrivait hors charte : <strong>dix calques
   inventés</strong> et une commande sans autorité.</p>
 
@@ -985,7 +1063,7 @@ ACAD_ISO12W100              tiret deux points, motif 21     u</code></pre>
 </section>
 
 <section id="culotte">
-  <h2><span class="n">12</span>CULOTTE — refondue : une culotte n'est pas un symbole</h2>
+  <h2><span class="n">13</span>CULOTTE — refondue : une culotte n'est pas un symbole</h2>
 
 <pre><code>CULOTTE          (alias BRANCHEMENT)</code></pre>
 
@@ -1102,7 +1180,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
 </section>
 
 <section id="cotation">
-  <h2><span class="n">13</span>COTATION — coter, dans les deux sens du mot</h2>
+  <h2><span class="n">14</span>COTATION — coter, dans les deux sens du mot</h2>
 
 <pre><code>COTATION [Points/Canalisation/Branche] &lt;Points&gt;</code></pre>
 
@@ -1183,7 +1261,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="ouvertures">
-  <h2><span class="n">14</span>Portes et ouvertures</h2>
+  <h2><span class="n">15</span>Portes et ouvertures</h2>
   <p>La fonctionnalité qui sépare un outil de bâtiment d'un outil de dessin. Dans Revit comme
   dans ArchiCAD, une porte est <strong>hébergée</strong> par son mur et le perce.</p>
   <p>Sélection du mur → longueur (celle du bloc, ou saisie pour une baie) → position (métrage
@@ -1250,7 +1328,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="amenagement">
-  <h2><span class="n">15</span>Aménagement extérieur : muret, clôture, bordure</h2>
+  <h2><span class="n">16</span>Aménagement extérieur : muret, clôture, bordure</h2>
   <p>Les trois natures que l'outil Mur de l'app porte en plus des murs
   (<code>KIND_DEFAULTS</code> de <code>data/arod-wall-config.js</code>).
   <strong>Toutes les valeurs viennent de là</strong> — aucune n'est de mon cru.</p>
@@ -1313,7 +1391,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="offset">
-  <h2><span class="n">16</span>OFFSETAROD — dessiner un parallèle</h2>
+  <h2><span class="n">17</span>OFFSETAROD — dessiner un parallèle</h2>
   <p>Sélectionner un élément, donner une distance (<strong>10 cm par défaut</strong>), cliquer du
   côté voulu.</p>
 
@@ -1357,7 +1435,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="defaut">
-  <h2><span class="n">17</span>DEFAUT — annoter un défaut</h2>
+  <h2><span class="n">18</span>DEFAUT — annoter un défaut</h2>
 
   <h3>Une ligne de repère, pas un texte posé</h3>
   <p>Relevé dans le gabarit : <code>A700-OBSERVATIONS</code> porte <strong>34 MULTILEADER</strong>
@@ -1401,7 +1479,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="calques">
-  <h2><span class="n">18</span>Les 27 calques</h2>
+  <h2><span class="n">19</span>Les 27 calques</h2>
   <p>Relevés dans la table <code>LAYER</code> du gabarit. <strong>Aucun autre nom n'est
   admis</strong>, à UNE exception près, dite plus bas : <code>CalquesArod.Existe</code> le
   vérifie, et le banc rejoue toutes les combinaisons que le code peut produire.</p>
@@ -1454,7 +1532,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="archi">
-  <h2><span class="n">19</span>Architecture</h2>
+  <h2><span class="n">20</span>Architecture</h2>
 <pre><code>AutoCADExtensions/
   ExtensionApplication.cs      point d'entrée (IExtensionApplication) + commande AIDE
   GlobalUsings.cs              alias Application -&gt; ApplicationServices.Core
@@ -1469,6 +1547,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
                                OuvertureRules ★, OuvertureCommands,
                                EtageRules ★, EtageCommands
     Canalisations/             CanalisationRules ★, CanalisationConfig, PipeConfig, PipeCommands,
+                               RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
@@ -1485,7 +1564,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="etat">
-  <h2><span class="n">20</span>Ce qui a été corrigé, et ce qui reste faux</h2>
+  <h2><span class="n">21</span>Ce qui a été corrigé, et ce qui reste faux</h2>
   <h3>Corrigé</h3>
   <div class="tw"><table>
     <thead><tr><th>Défaut</th><th>Ce qui se passait</th></tr></thead>
@@ -1502,20 +1581,26 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       <tr><td>Calques VRD inventés</td><td><code>VOIRIE</code> écrivait sur <code>ROUTES</code>, <code>RUES</code>, <code>CHEMINS</code>, <code>PARKINGS</code>, <code>AXES_VOIRIE</code>, <code>MARQUAGE_SOL</code>. Tout est passé sur <code>A800-AMENAGEMENT EXTERIEUR</code></td></tr>
       <tr><td><code>VOIRIE</code> échouait</td><td>elle posait les types de ligne <code>CENTER</code> et <code>DASHED</code>, <strong>absents</strong> du gabarit. Affecter un type de ligne absent lève <code>eKeyNotFound</code> : la commande plantait dans un dessin AROD</td></tr>
       <tr><td><code>Standards</code> inventés</td><td>une classe « Standards de voirie française » (largeurs minimales, rayons de courbure, pentes maximales) sans aucune source, et utilisée par rien. Supprimée</td></tr>
+      <tr><td><code>RACCORDER</code> jamais relue</td><td>six défauts, dont trois destructeurs : pas de recherche des bouts les plus proches, perte de TOUS les arcs, aucun contrôle de distance, écrasement des données du second, étiquette orpheline, sens d'écoulement muet. <strong>Refondue</strong></td></tr>
       <tr><td>Un attribut orphelin</td><td>en retirant l'ancienne <code>CULOTTE</code>, <code>[CommandMethod("CULOTTE")]</code> se serait appliqué à la méthode SUIVANTE : <code>RACCORDER</code> aurait répondu aux deux noms. Attrapé à l'inventaire</td></tr>
     </tbody>
   </table></div>
   <h3>Encore faux</h3>
+  <p>Il n'en reste <strong>qu'un</strong>, et ce n'est pas un dessin faux mais une capacité
+  inutilisée :</p>
   <ul>
-    <li><strong><code>RACCORDER</code></strong> n'a pas été relu depuis l'origine.</li>
     <li><strong>Les hachures de mur</strong> : les trois calques <code>AH*</code> existent et sont
-      désormais exposés (<code>WallConfig.GetHatchLayerName</code>), mais aucune commande ne les
-      utilise encore.</li>
+      exposés (<code>WallConfig.GetHatchLayerName</code>), mais aucune commande ne les utilise
+      encore.</li>
   </ul>
+  <div class="note">
+    <p>Avec <code>RACCORDER</code>, <strong>les 30 commandes ont toutes été relues</strong>, et
+    aucune ne produit plus de dessin hors charte ni de géométrie inventée.</p>
+  </div>
 </section>
 
 <section id="manque">
-  <h2><span class="n">21</span>Ce que l'app fait et que l'extension ne fait pas</h2>
+  <h2><span class="n">22</span>Ce que l'app fait et que l'extension ne fait pas</h2>
   <p>Chaque ligne existe <strong>déjà</strong> dans <code>arod-ecosystem</code> : le port est du
   travail de transcription, pas de conception.</p>
   <div class="tw"><table>
@@ -1539,7 +1624,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="agents">
-  <h2><span class="n">22</span>Agents et skills de l'écosystème</h2>
+  <h2><span class="n">23</span>Agents et skills de l'écosystème</h2>
   <p><code>arod-ecosystem</code> compte <strong>50 agents</strong> (<code>agents/*.md</code>) et
   <strong>23 skills</strong> (<code>skills/*/</code>). Ceux qui touchent au dessin :</p>
   <div class="tw"><table>
@@ -1570,9 +1655,9 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="tests">
-  <h2><span class="n">23</span>Le banc de test</h2>
+  <h2><span class="n">24</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>1569 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>1637 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -1703,6 +1788,16 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       qui n'en ont aucun</strong>, et le plafond U+00FF tenu à la fois sur les libellés, les
       types et les qualificatifs — ces derniers devant rester accentués, ce que le banc
       vérifie aussi ;</li>
+    <li><strong>le raccordement</strong> : les quatre couples de bouts avec leurs
+      retournements, le couple le plus proche qui gagne même s'il demande un retournement, la
+      préférence pour celui qui n'en demande aucun à égalité, la tolérance pile dessus et juste
+      au-delà (et son égalité avec celle du fil d'eau), les refus de données — Ø, matériau,
+      pente dont <strong>le piège du NaN</strong>, et les trois à la fois — la fusion de deux
+      droits qui n'écrit le joint <strong>qu'une fois</strong>, les <strong>arcs
+      conservés</strong> de part et d'autre du joint avec leur signe, un second tronçon retourné
+      dont les bulges sont <strong>négués et renversés</strong>, l'invariant de <strong>longueur
+      développée</strong> (somme des deux plus l'écart) avec le contrôle qui prouve qu'ignorer
+      les bulges raccourcirait, et les six refus de bornes ;</li>
     <li><strong>la voirie</strong> : le calque des quatre natures appartient aux 27 et vaut
       <code>A800</code>, les six anciens noms restent refusés, et c'est bien le
       <strong>même</strong> calque que celui de <code>BORDURE</code> — le précédent qui a
@@ -1721,7 +1816,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="ajouter">
-  <h2><span class="n">24</span>Ajouter une commande : la liste de contrôle</h2>
+  <h2><span class="n">25</span>Ajouter une commande : la liste de contrôle</h2>
   <ol>
     <li>Les <strong>décisions</strong> dans un <code>*Rules.cs</code> pur ; le <strong>dialogue et
       le dessin</strong> dans <code>*Commands.cs</code>.</li>
@@ -1738,7 +1833,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="suite">
-  <h2><span class="n">25</span>Ce qui vient ensuite</h2>
+  <h2><span class="n">26</span>Ce qui vient ensuite</h2>
   <ol>
     <li><s>Refonder <code>CULOTTE</code> et trancher les calques VRD</s> — <strong>fait, les
       deux.</strong> <strong>Plus aucune commande de l'extension ne produit de dessin hors
