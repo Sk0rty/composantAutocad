@@ -55,9 +55,22 @@ namespace AutoCADExtensions.Modules.Canalisations
             };
             PromptDoubleResult pdr = ed.GetDouble(pdo);
             double diameter = pdr.Status == PromptStatus.OK ? pdr.Value : PipeConfig.GetDefaultDiameter(pipeType);
+            CanalisationConfig.DiametreMm = diameter;
+
+            // La SITUATION choisit le calque : enterre, en elevation, ou suppose. Sans
+            // elle on dessinait tout au meme endroit, sur un calque inexistant de surcroit.
+            Situation situation;
+            if (!PromptSituation(ed, out situation)) return;
+
+            // Le MATERIAU : il prefixe l'etiquette (« FØ125 ») et n'existait pas du tout.
+            string materiau;
+            if (!PromptMateriau(ed, out materiau)) return;
+
+            string layerName = CanalisationRules.Calque(PipeConfig.EffluentDe(pipeType), situation);
 
             ed.WriteMessage($"\n=== Création de {PipeConfig.GetDisplayName(pipeType)} ===");
-            ed.WriteMessage($"\nDiamètre: {diameter} mm");
+            ed.WriteMessage($"\nÉtiquette: {CanalisationRules.Etiquette(materiau, diameter)}"
+                + $" · calque: {layerName}");
             ed.WriteMessage("\nCliquez pour définir les points de la canalisation:");
 
             List<Point3d> points = new List<Point3d>();
@@ -103,9 +116,13 @@ namespace AutoCADExtensions.Modules.Canalisations
                     BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
                     BlockTableRecord btr = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
 
-                    // Créer le calque si nécessaire
-                    string layerName = PipeConfig.GetLayerName(pipeType);
+                    // Créer les calques si nécessaire. Celui de l'étiquette compte
+                    // autant que celui du trait : une étiquette sur un calque absent
+                    // fait echouer la commande entiere (eKeyNotFound).
                     EnsureLayerExists(db, tr, layerName, PipeConfig.GetColor(pipeType));
+                    EnsureLayerExists(db, tr, CanalisationConfig.CalqueEtiquette,
+                                      Autodesk.AutoCAD.Colors.Color.FromColorIndex(
+                                          Autodesk.AutoCAD.Colors.ColorMethod.ByAci, 7));
 
                     // Créer la polyligne
                     Polyline pline = new Polyline();
@@ -117,22 +134,23 @@ namespace AutoCADExtensions.Modules.Canalisations
                     }
 
                     pline.Layer = layerName;
-                    pline.ConstantWidth = diameter / 1000.0; // Convertir mm en m
-
-                    // Ajouter des données étendues
-                    AddPipeXData(pline, pipeType, diameter);
+                    // Largeur de CHARTE, pas une section : 0,03 dans le gabarit, quel que
+                    // soit le diamètre. `diameter / 1000` donnait 0,11 pour un DN 110.
+                    pline.ConstantWidth = CanalisationRules.LargeurTrait;
 
                     btr.AppendEntity(pline);
                     tr.AddNewlyCreatedDBObject(pline, true);
 
-                    // Détecter et créer des raccords automatiques si option activée
-                    if (PipeConfig.AutoConnectEnabled)
-                    {
-                        DetectAndCreateFittings(db, tr, btr, pline, pipeType, diameter);
-                    }
+                    // XData dans la MEME transaction : l'ancienne version en ouvrait une
+                    // seconde, imbriquee, et posait les XData sur une entite pas encore
+                    // dans la base.
+                    AddPipeXData(tr, db, pline, pipeType, diameter, materiau, situation);
+
+                    // La flèche de sens d'ecoulement, qui PORTE l'etiquette.
+                    string poseFleche = PoserFleche(tr, db, btr, points, layerName, materiau, diameter);
 
                     tr.Commit();
-                    ed.WriteMessage($"\n✓ Canalisation créée avec succès!");
+                    ed.WriteMessage($"\n✓ Canalisation créée · {poseFleche}");
                 }
                 catch (System.Exception ex)
                 {
@@ -188,10 +206,17 @@ namespace AutoCADExtensions.Modules.Canalisations
                     // Créer ou obtenir le bloc de culotte
                     ObjectId branchBlockId = CreateOrGetBranchBlock(db, tr, angle);
 
-                    // Insérer la culotte
+                    // Insérer la culotte. Le calque « RACCORDS » etait inventé ET jamais
+                    // créé : assigner un calque absent leve eKeyNotFound et faisait
+                    // echouer toute la commande. Les symboles d'ouvrage du gabarit vivent
+                    // sur A600 — c'est la qu'on pose la culotte, et on cree le calque.
+                    EnsureLayerExists(db, tr, CanalisationConfig.CalqueEtiquette,
+                                      Autodesk.AutoCAD.Colors.Color.FromColorIndex(
+                                          Autodesk.AutoCAD.Colors.ColorMethod.ByAci, 7));
+
                     BlockReference branchRef = new BlockReference(insertPoint, branchBlockId);
                     branchRef.Rotation = rotation;
-                    branchRef.Layer = "RACCORDS";
+                    branchRef.Layer = CanalisationConfig.CalqueEtiquette;
 
                     btr.AppendEntity(branchRef);
                     tr.AddNewlyCreatedDBObject(branchRef, true);
@@ -284,33 +309,31 @@ namespace AutoCADExtensions.Modules.Canalisations
             ed.WriteMessage("\n║  CONFIGURATION CANALISATIONS               ║");
             ed.WriteMessage("\n╚════════════════════════════════════════════╝");
 
-            // Configuration du raccordement automatique
-            PromptKeywordOptions pko = new PromptKeywordOptions(
-                $"\nRaccordement automatique [{(PipeConfig.AutoConnectEnabled ? "Oui" : "Non")}]: ",
-                "Oui Non"
-            );
-            PromptResult pkr = ed.GetKeywords(pko);
-            if (pkr.Status == PromptStatus.OK)
-            {
-                PipeConfig.AutoConnectEnabled = pkr.StringResult == "Oui";
-            }
+            // Ces reglages pilotaient un « raccordement automatique » qui dessinait un
+            // cercle a chaque coude, sur un calque inexistant -- la cause du eKeyNotFound.
+            // Ce cercle n'existe nulle part dans le gabarit : la fonction a ete retiree,
+            // et CANALCONFIG regle desormais ce qui sert vraiment, les defauts de saisie.
 
-            // Configuration de la distance de détection
-            PromptDoubleOptions pdo = new PromptDoubleOptions("\nDistance de détection [m]: ")
+            Situation situation;
+            if (PromptSituation(ed, out situation)) CanalisationConfig.Situation = situation;
+
+            string materiau;
+            if (PromptMateriau(ed, out materiau)) CanalisationConfig.Materiau = materiau;
+
+            PromptDoubleOptions pdo = new PromptDoubleOptions("\nDiamètre par défaut [mm]: ")
             {
-                DefaultValue = PipeConfig.AutoConnectTolerance,
+                DefaultValue = CanalisationConfig.DiametreMm,
                 AllowNegative = false,
                 AllowZero = false
             };
             PromptDoubleResult pdr = ed.GetDouble(pdo);
-            if (pdr.Status == PromptStatus.OK)
-            {
-                PipeConfig.AutoConnectTolerance = pdr.Value;
-            }
+            if (pdr.Status == PromptStatus.OK) CanalisationConfig.DiametreMm = pdr.Value;
 
-            ed.WriteMessage("\n✓ Configuration enregistrée:");
-            ed.WriteMessage($"\n  Raccordement auto: {(PipeConfig.AutoConnectEnabled ? "Activé" : "Désactivé")}");
-            ed.WriteMessage($"\n  Distance détection: {PipeConfig.AutoConnectTolerance} m\n");
+            ed.WriteMessage("\n✓ Défauts de saisie enregistrés :");
+            ed.WriteMessage($"\n  Situation : {CanalisationConfig.Situation}");
+            ed.WriteMessage($"\n  Matériau  : {CanalisationConfig.Materiau}");
+            ed.WriteMessage($"\n  Diamètre  : {CanalisationRules.FormatDiametre(CanalisationConfig.DiametreMm)} mm");
+            ed.WriteMessage($"\n  Largeur de trait : {CanalisationRules.LargeurTrait} (charte, fixe)\n");
         }
 
         private void EnsureLayerExists(Database db, Transaction tr, string layerName, Autodesk.AutoCAD.Colors.Color color)
@@ -329,64 +352,206 @@ namespace AutoCADExtensions.Modules.Canalisations
             }
         }
 
-        private void AddPipeXData(Polyline pline, PipeType pipeType, double diameter)
+        // ═════════════════════════════════════════════════════════════════════
+        // Saisie
+        // ═════════════════════════════════════════════════════════════════════
+
+        /// <summary>
+        /// Situation du tracé — c'est elle qui choisit le calque, donc la question n'est
+        /// pas optionnelle. Entrée reconduit la dernière réponse de la session.
+        /// </summary>
+        private static bool PromptSituation(Editor ed, out Situation situation)
         {
-            Document doc = Application.DocumentManager.MdiActiveDocument;
-            Database db = doc.Database;
+            situation = CanalisationConfig.Situation;
 
-            using (Transaction tr = db.TransactionManager.StartTransaction())
+            PromptKeywordOptions opts = new PromptKeywordOptions("\nSituation");
+            opts.Keywords.Add("Enterre");
+            opts.Keywords.Add("Elevation");
+            opts.Keywords.Add("SupposeEnterre");
+            opts.Keywords.Add("SupposeElevation");
+            opts.Keywords.Default = MotCle(situation);
+            opts.AllowNone = true;
+
+            PromptResult res = ed.GetKeywords(opts);
+            if (res.Status == PromptStatus.None) return true;
+            if (res.Status != PromptStatus.OK) return false;
+
+            switch (res.StringResult)
             {
-                RegAppTable rat = (RegAppTable)tr.GetObject(db.RegAppTableId, OpenMode.ForRead);
+                case "Enterre":          situation = Situation.Enterree; break;
+                case "Elevation":        situation = Situation.Elevation; break;
+                case "SupposeEnterre":   situation = Situation.SupposeeEnterree; break;
+                case "SupposeElevation": situation = Situation.SupposeeElevation; break;
+            }
+            CanalisationConfig.Situation = situation;
+            return true;
+        }
 
-                if (!rat.Has("AUTOCADEXT_PIPE"))
+        private static string MotCle(Situation s)
+        {
+            switch (s)
+            {
+                case Situation.Elevation:          return "Elevation";
+                case Situation.SupposeeEnterree:   return "SupposeEnterre";
+                case Situation.SupposeeElevation:  return "SupposeElevation";
+                default:                           return "Enterre";
+            }
+        }
+
+        /// <summary>
+        /// Matériau de la canalisation : son code préfixe l'étiquette de plan. Les codes
+        /// proposés viennent du référentiel maison (`data/diametres_canalisations.md`) ;
+        /// « Autre » laisse saisir un code libre, parce que figer la liste ici reviendrait
+        /// à refuser un matériau relevé sur le terrain.
+        /// </summary>
+        private static bool PromptMateriau(Editor ed, out string materiau)
+        {
+            materiau = CanalisationConfig.Materiau;
+
+            ed.WriteMessage("\nMatériaux : ");
+            foreach (KeyValuePair<string, string> m in CanalisationRules.Materiaux)
+            {
+                ed.WriteMessage("\n  " + m.Key.PadRight(5) + m.Value);
+            }
+
+            PromptKeywordOptions opts = new PromptKeywordOptions("\nMatériau");
+            foreach (KeyValuePair<string, string> m in CanalisationRules.Materiaux)
+            {
+                opts.Keywords.Add(m.Key);
+            }
+            opts.Keywords.Add("Autre");
+            opts.Keywords.Default = materiau;
+            opts.AllowNone = true;
+
+            PromptResult res = ed.GetKeywords(opts);
+            if (res.Status == PromptStatus.None) return true;
+            if (res.Status != PromptStatus.OK) return false;
+
+            if (string.Equals(res.StringResult, "Autre", StringComparison.OrdinalIgnoreCase))
+            {
+                PromptStringOptions libre = new PromptStringOptions("\nCode matériau: ") { AllowSpaces = false };
+                PromptResult rl = ed.GetString(libre);
+                if (rl.Status != PromptStatus.OK) return false;
+                if (string.IsNullOrWhiteSpace(rl.StringResult)) return false;
+                materiau = rl.StringResult.Trim();
+            }
+            else
+            {
+                materiau = res.StringResult;
+            }
+
+            CanalisationConfig.Materiau = materiau;
+            return true;
+        }
+
+        // ═════════════════════════════════════════════════════════════════════
+        // Dessin
+        // ═════════════════════════════════════════════════════════════════════
+
+        /// <summary>
+        /// Pose la flèche de sens d'écoulement et son étiquette, au milieu du plus long
+        /// segment et orientée selon lui.
+        ///
+        /// Le bloc « Flèche canalisation » du gabarit PORTE l'étiquette : un ATTDEF `CANA`
+        /// dont la valeur par défaut est `F%%C100`. Sa géométrie est sur le calque 0, donc
+        /// l'INSERT doit aller sur le calque de la canalisation pour en prendre la couleur.
+        /// Bloc absent du dessin ⇒ MTEXT de même contenu, et on le dit.
+        /// </summary>
+        private static string PoserFleche(Transaction tr, Database db, BlockTableRecord btr,
+                                          IList<Point3d> points, string calque,
+                                          string materiau, double diametreMm)
+        {
+            List<double> longueurs = new List<double>();
+            for (int i = 0; i < points.Count - 1; i++)
+            {
+                longueurs.Add(points[i].DistanceTo(points[i + 1]));
+            }
+
+            int seg = CanalisationRules.SegmentLePlusLong(longueurs);
+            if (seg < 0) return "aucune flèche (tracé trop court)";
+
+            Point3d a = points[seg];
+            Point3d b = points[seg + 1];
+            Point3d milieu = new Point3d((a.X + b.X) / 2.0, (a.Y + b.Y) / 2.0, 0.0);
+            double angle = Math.Atan2(b.Y - a.Y, b.X - a.X);
+
+            BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+
+            if (bt.Has(CanalisationConfig.BlockFleche))
+            {
+                Dictionary<string, string> valeurs = new Dictionary<string, string>
                 {
-                    rat.UpgradeOpen();
-                    RegAppTableRecord ratr = new RegAppTableRecord
-                    {
-                        Name = "AUTOCADEXT_PIPE"
-                    };
-                    rat.Add(ratr);
-                    tr.AddNewlyCreatedDBObject(ratr, true);
-                }
+                    { CanalisationConfig.TagEtiquette,
+                      CanalisationRules.EtiquetteAttribut(materiau, diametreMm) }
+                };
 
-                ResultBuffer rb = new ResultBuffer(
-                    new TypedValue((int)DxfCode.ExtendedDataRegAppName, "AUTOCADEXT_PIPE"),
-                    new TypedValue((int)DxfCode.ExtendedDataAsciiString, pipeType.ToString()),
-                    new TypedValue((int)DxfCode.ExtendedDataReal, diameter)
-                );
+                BlockReference bref = Modules.Assainissement.AssainissementDraw.InsererBlocAvecAttributs(
+                    tr, btr, bt[CanalisationConfig.BlockFleche], milieu, calque, valeurs);
+                bref.Rotation = angle;
 
+                return "flèche « " + CanalisationRules.Etiquette(materiau, diametreMm)
+                     + " » sur « " + calque + " »";
+            }
+
+            MText mtext = new MText();
+            mtext.SetDatabaseDefaults();
+            mtext.Layer = CanalisationConfig.CalqueEtiquette;
+            mtext.TextHeight = CanalisationConfig.HauteurEtiquette;
+            mtext.Width = 0.0;
+            mtext.Contents = CanalisationRules.Etiquette(materiau, diametreMm);
+            mtext.Attachment = AttachmentPoint.BottomLeft;
+            mtext.Location = milieu;
+            mtext.Rotation = angle;
+
+            TextStyleTable styles = (TextStyleTable)tr.GetObject(db.TextStyleTableId, OpenMode.ForRead);
+            if (styles.Has(CanalisationConfig.StyleTexte)) mtext.TextStyleId = styles[CanalisationConfig.StyleTexte];
+
+            btr.AppendEntity(mtext);
+            tr.AddNewlyCreatedDBObject(mtext, true);
+
+            return "« " + CanalisationConfig.BlockFleche + " » absent du dessin : étiquette "
+                 + "en MTEXT, sans flèche (ouvre le gabarit AROD pour l'avoir)";
+        }
+
+        /// <summary>
+        /// XData de la canalisation, dans la transaction DÉJÀ ouverte. La version
+        /// précédente ouvrait une seconde transaction imbriquée et écrivait sur une entité
+        /// qui n'était pas encore dans la base. Le matériau et la situation s'y ajoutent :
+        /// ils servent à relire le plan.
+        /// </summary>
+        private static void AddPipeXData(Transaction tr, Database db, Polyline pline,
+                                         PipeType pipeType, double diameter,
+                                         string materiau, Situation situation)
+        {
+            RegAppTable rat = (RegAppTable)tr.GetObject(db.RegAppTableId, OpenMode.ForRead);
+            if (!rat.Has("AUTOCADEXT_PIPE"))
+            {
+                rat.UpgradeOpen();
+                RegAppTableRecord ratr = new RegAppTableRecord { Name = "AUTOCADEXT_PIPE" };
+                rat.Add(ratr);
+                tr.AddNewlyCreatedDBObject(ratr, true);
+            }
+
+            using (ResultBuffer rb = new ResultBuffer(
+                new TypedValue((int)DxfCode.ExtendedDataRegAppName, "AUTOCADEXT_PIPE"),
+                new TypedValue((int)DxfCode.ExtendedDataAsciiString, pipeType.ToString()),
+                new TypedValue((int)DxfCode.ExtendedDataReal, diameter),
+                new TypedValue((int)DxfCode.ExtendedDataAsciiString, materiau ?? ""),
+                new TypedValue((int)DxfCode.ExtendedDataAsciiString, situation.ToString())))
+            {
                 pline.XData = rb;
-                rb.Dispose();
-
-                tr.Commit();
             }
         }
 
-        private void DetectAndCreateFittings(Database db, Transaction tr, BlockTableRecord btr, Polyline pline, PipeType pipeType, double diameter)
-        {
-            // Détection simple : créer des raccords aux angles
-            for (int i = 1; i < pline.NumberOfVertices - 1; i++)
-            {
-                Point3d prevPt = pline.GetPoint3dAt(i - 1);
-                Point3d currPt = pline.GetPoint3dAt(i);
-                Point3d nextPt = pline.GetPoint3dAt(i + 1);
-
-                Vector3d v1 = (currPt - prevPt).GetNormal();
-                Vector3d v2 = (nextPt - currPt).GetNormal();
-
-                double angle = Math.Acos(v1.DotProduct(v2)) * (180.0 / Math.PI);
-
-                // Si l'angle est significatif, créer un raccord
-                if (Math.Abs(angle) > 5.0)
-                {
-                    Circle fitting = new Circle(currPt, Vector3d.ZAxis, diameter / 500.0);
-                    fitting.Layer = "RACCORDS";
-                    btr.AppendEntity(fitting);
-                    tr.AddNewlyCreatedDBObject(fitting, true);
-                }
-            }
-        }
-
+        /// <summary>
+        /// ⚠ GEOMETRIE INVENTEE, a refonder. Le gabarit AROD n'a AUCUN bloc de culotte
+        /// (ses raccords sont « Té de visite », « Té pied de chute », « Siphon Té »,
+        /// « Départ de chute »), et ce bloc-ci est dessiné avec des longueurs de 50 et
+        /// 100 UNITES — soit 50 et 100 metres dans un plan ou 1 unite = 1 m.
+        /// Il est conserve tel quel pour ne pas casser un dessin existant, mais la
+        /// commande CULOTTE doit etre refondee sur un bloc reel avant d'etre utilisee en
+        /// production. Voir docs/FONCTIONNALITES.md.
+        /// </summary>
         private ObjectId CreateOrGetBranchBlock(Database db, Transaction tr, double angle)
         {
             string blockName = $"CULOTTE_{angle}";

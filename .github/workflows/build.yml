@@ -66,6 +66,13 @@ jobs:
       # et une commande dont on a perdu l'attribut : les deux compilent. Cette
       # etape lit les metadonnees de la DLL produite et echoue si une commande
       # a disparu. Ajouter une commande ? Ajouter son nom ici.
+      # Les REGLES du module (quel calque, quelle taille, quelle etiquette, quel
+      # repere suivant) sont dans des fichiers purs, sans type AutoCAD : le banc les
+      # compile directement et les rejoue. C'est la seule partie verifiable hors
+      # AutoCAD, et c'est celle ou vivent les decisions.
+      - name: Banc de test des regles
+        run: dotnet run --project tools/Tests/Tests.csproj -c Release
+
       - name: Inventaire des commandes
         run: >
           dotnet run --project tools/InventaireCommandes/InventaireCommandes.csproj -c Release --

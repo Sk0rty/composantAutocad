@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extension AutoCAD AROD</title>
+<style>
+  :root{
+    --bg:#fbfaf8; --surface:#fff; --surface-2:#f4f2ee; --line:#e3ded5;
+    --tx:#1c1a17; --tx2:#4e4941; --tx3:#7d766b;
+    --ok:#1f7a4d; --ok-bg:#e6f4ec;
+    --warn:#8a6100; --warn-bg:#fdf3dc;
+    --bad:#a3301f; --bad-bg:#fbeae7;
+    --accent:#2f5d8a; --accent-bg:#e8eff6;
+    --radius:10px;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --bg:#15140f; --surface:#1d1c17; --surface-2:#252319; --line:#3a372c;
+      --tx:#f0ece3; --tx2:#c2bcae; --tx3:#8f887a;
+      --ok:#6fd39b; --ok-bg:#16301f;
+      --warn:#e8bd62; --warn-bg:#332710;
+      --bad:#f0907f; --bad-bg:#361712;
+      --accent:#8ab6e0; --accent-bg:#17242f;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#15140f; --surface:#1d1c17; --surface-2:#252319; --line:#3a372c;
+    --tx:#f0ece3; --tx2:#c2bcae; --tx3:#8f887a;
+    --ok:#6fd39b; --ok-bg:#16301f;
+    --warn:#e8bd62; --warn-bg:#332710;
+    --bad:#f0907f; --bad-bg:#361712;
+    --accent:#8ab6e0; --accent-bg:#17242f;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--tx);
+    font:16px/1.65 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-text-size-adjust:100%;
+  }
+  .wrap{max-width:1040px; margin:0 auto; padding:0 16px 96px}
+  header{padding:48px 0 8px}
+  h1{font-size:clamp(28px,5vw,40px); line-height:1.15; margin:0 0 10px; letter-spacing:-.02em}
+  .sub{color:var(--tx2); font-size:17px; margin:0 0 6px; max-width:62ch}
+  .meta{color:var(--tx3); font-size:14px; font-family:var(--mono)}
+  nav{
+    position:sticky; top:0; z-index:5; margin:28px 0 36px; padding:10px 0;
+    background:color-mix(in oklab, var(--bg) 88%, transparent);
+    backdrop-filter:blur(8px); border-bottom:1px solid var(--line);
+    display:flex; gap:6px; flex-wrap:wrap;
+  }
+  nav a{
+    color:var(--tx2); text-decoration:none; font-size:13.5px; padding:5px 10px;
+    border:1px solid var(--line); border-radius:999px; background:var(--surface);
+    white-space:nowrap;
+  }
+  nav a:hover{color:var(--tx); border-color:var(--tx3)}
+  section{margin:0 0 52px; scroll-margin-top:72px}
+  h2{font-size:24px; margin:0 0 6px; letter-spacing:-.01em}
+  h2 .n{color:var(--tx3); font-family:var(--mono); font-size:15px; margin-right:10px; font-weight:400}
+  h3{font-size:17px; margin:30px 0 8px; color:var(--tx)}
+  p{margin:0 0 14px; max-width:76ch}
+  p.lead{font-size:17px; color:var(--tx2)}
+  ul,ol{margin:0 0 14px; padding-left:22px; max-width:76ch}
+  li{margin:0 0 6px}
+  code{font-family:var(--mono); font-size:.88em; background:var(--surface-2);
+       border:1px solid var(--line); border-radius:5px; padding:1px 5px; white-space:nowrap}
+  pre{background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius);
+      padding:14px 16px; overflow-x:auto; margin:0 0 16px}
+  pre code{background:none; border:0; padding:0; white-space:pre; font-size:13px}
+  .tw{overflow-x:auto; margin:0 0 18px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface)}
+  table{border-collapse:collapse; width:100%; font-size:14.5px; min-width:520px}
+  th,td{text-align:left; padding:9px 13px; border-bottom:1px solid var(--line); vertical-align:top}
+  th{background:var(--surface-2); font-weight:600; font-size:13px; letter-spacing:.02em;
+     color:var(--tx2); text-transform:uppercase; white-space:nowrap}
+  tr:last-child td{border-bottom:0}
+  .pill{display:inline-block; font-size:12px; font-weight:600; padding:2px 8px;
+        border-radius:999px; white-space:nowrap}
+  .ok{background:var(--ok-bg); color:var(--ok)}
+  .warn{background:var(--warn-bg); color:var(--warn)}
+  .bad{background:var(--bad-bg); color:var(--bad)}
+  .note{border-left:3px solid var(--accent); background:var(--accent-bg);
+        padding:12px 16px; border-radius:0 var(--radius) var(--radius) 0; margin:0 0 18px}
+  .note.danger{border-color:var(--bad); background:var(--bad-bg)}
+  .note p:last-child{margin-bottom:0}
+  .note strong{color:var(--tx)}
+  .rules{display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); margin:0 0 20px}
+  .rule{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px}
+  .rule b{display:block; margin-bottom:5px; font-size:15px}
+  .rule span{color:var(--tx2); font-size:14px}
+  .kpi{display:flex; gap:10px; flex-wrap:wrap; margin:0 0 24px}
+  .kpi div{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);
+           padding:12px 16px; min-width:120px; flex:1}
+  .kpi b{display:block; font-size:26px; font-family:var(--mono); letter-spacing:-.02em}
+  .kpi span{color:var(--tx3); font-size:13px}
+  footer{border-top:1px solid var(--line); padding-top:20px; color:var(--tx3); font-size:14px}
+  @media (max-width:560px){ header{padding-top:32px} nav{margin:20px 0 28px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Extension AutoCAD AROD</h1>
+  <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
+  et où aller chercher pour le modifier.</p>
+  <p class="meta">18 commandes · 27 calques · 175 vérifications · 2026-11-28</p>
+</header>
+
+<nav>
+  <a href="#brief">En bref</a>
+  <a href="#commandes">Les 18 commandes</a>
+  <a href="#calques">Les 27 calques</a>
+  <a href="#archi">Architecture</a>
+  <a href="#etat">Corrigé / encore faux</a>
+  <a href="#manque">Ce qui manque</a>
+  <a href="#agents">Agents &amp; skills</a>
+  <a href="#tests">Banc de test</a>
+  <a href="#ajouter">Ajouter une commande</a>
+  <a href="#suite">La suite</a>
+</nav>
+
+<section id="brief">
+  <h2><span class="n">01</span>En bref</h2>
+  <div class="kpi">
+    <div><b>18</b><span>commandes AutoCAD</span></div>
+    <div><b>27</b><span>calques du gabarit</span></div>
+    <div><b>175</b><span>vérifications au banc</span></div>
+    <div><b>3</b><span>socles .NET visés</span></div>
+  </div>
+  <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
+  <code>arod-ecosystem</code>. L'app est la référence fonctionnelle — 112 modules — et
+  l'extension porte au fil de l'eau ce qui a du sens à la ligne de commande AutoCAD.</p>
+  <h3>Trois règles qui gouvernent tout le reste</h3>
+  <div class="rules">
+    <div class="rule"><b>Rien ne s'invente</b><span>Un nom de bloc, un calque, une hauteur de
+      texte se <em>relève</em> dans le gabarit réel, pas dans la doc — qui se contredit sur
+      plusieurs points, signalés plus bas.</span></div>
+    <div class="rule"><b>Tout dans les bons calques</b><span>Le gabarit en définit 27. Le banc
+      de test refuse tout autre nom, ce qui transforme la règle en quelque chose qu'une machine
+      arrête au lieu d'un principe qu'on oublie.</span></div>
+    <div class="rule"><b>Décisions / dessin séparés</b><span>Les <code>*Rules.cs</code> sont
+      purs et testables hors AutoCAD ; les <code>*Commands.cs</code> dialoguent et dessinent.
+      Le banc tient exactement cette frontière.</span></div>
+  </div>
+</section>
+
+<section id="commandes">
+  <h2><span class="n">02</span>Les 18 commandes</h2>
+  <div class="tw"><table>
+    <thead><tr><th>Commande</th><th>Module</th><th>Ce qu'elle pose</th><th>Calque</th><th>État</th></tr></thead>
+    <tbody>
+      <tr><td><code>AIDE</code></td><td>—</td><td>la liste des commandes</td><td>—</td><td><span class="pill ok">OK</span></td></tr>
+      <tr><td><code>MURSOUSOL</code></td><td>Bâtiment</td><td>mur de sous-sol</td><td><code>A220-MURS SSOL</code></td><td><span class="pill warn">partiel</span></td></tr>
+      <tr><td><code>MURRDC</code></td><td>Bâtiment</td><td>mur de RDC</td><td><code>A210-MURS RDC</code></td><td><span class="pill warn">partiel</span></td></tr>
+      <tr><td><code>CLOISON</code></td><td>Bâtiment</td><td>cloison de cave</td><td><code>A230-CLOISONS CAVES</code></td><td><span class="pill warn">partiel</span></td></tr>
+      <tr><td><code>MURCONFIG</code></td><td>Bâtiment</td><td>réglages de mur</td><td>—</td><td><span class="pill ok">OK</span></td></tr>
+      <tr><td><code>CANALISATION</code></td><td>Canalisations</td><td>polyligne + flèche étiquetée</td><td><code>A5x0</code> selon effluent / situation</td><td><span class="pill ok">OK</span></td></tr>
+      <tr><td><code>CULOTTE</code></td><td>Canalisations</td><td>bloc de culotte</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill bad">géométrie inventée</span></td></tr>
+      <tr><td><code>RACCORDER</code></td><td>Canalisations</td><td>raccorde deux polylignes</td><td>—</td><td><span class="pill warn">non vérifié</span></td></tr>
+      <tr><td><code>CANALCONFIG</code></td><td>Canalisations</td><td>défauts de saisie</td><td>—</td><td><span class="pill ok">OK</span></td></tr>
+      <tr><td><code>VOIRIE</code></td><td>VRD</td><td>tracé de voirie</td><td>calques inventés</td><td><span class="pill bad">hors charte</span></td></tr>
+      <tr><td><code>RESEAU</code></td><td>VRD</td><td>réseau divers</td><td>calques inventés</td><td><span class="pill bad">hors charte</span></td></tr>
+      <tr><td><code>VRDCONFIG</code></td><td>VRD</td><td>réglages VRD</td><td>—</td><td><span class="pill warn">partiel</span></td></tr>
+      <tr><td><code>COLONNE</code></td><td>Assainissement</td><td><code>C00</code>…<code>C04</code> + étiquette matériau</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
+      <tr><td><code>REGARD</code></td><td>Assainissement</td><td><code>Regard NxN</code> + étiquette</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
+      <tr><td><code>GRILLE</code></td><td>Assainissement</td><td><code>Grille NxN</code> + étiquette</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
+      <tr><td><code>CANIVEAU</code></td><td>Assainissement</td><td><code>G00caniveau</code> orienté</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
+      <tr><td><code>TE</code></td><td>Assainissement</td><td>té de visite / pied de chute</td><td>celui de la canalisation</td><td><span class="pill ok">OK</span></td></tr>
+      <tr><td><code>SIPHON</code></td><td>Assainissement</td><td>siphon de sol / siphon té</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="calques">
+  <h2><span class="n">03</span>Les 27 calques</h2>
+  <p>Relevés dans la table <code>LAYER</code> du gabarit. <strong>Aucun autre nom n'est admis</strong> :
+  <code>CalquesArod.Existe</code> le vérifie, et le banc rejoue toutes les combinaisons que le
+  code peut produire.</p>
+  <div class="tw"><table>
+    <thead><tr><th>Famille</th><th>Calques</th></tr></thead>
+    <tbody>
+      <tr><td>Bâtiment</td><td><code>A210-MURS RDC</code> <code>A220-MURS SSOL</code> <code>A230-CLOISONS CAVES</code></td></tr>
+      <tr><td>Hachures</td><td><code>AH1-HACH MURS RDC</code> <code>AH2 HACH MURS SS</code> <code>AH3-HACH MURS CLOISONS</code> <code>AH4-ESP VERTS</code></td></tr>
+      <tr><td>Canalisations</td><td><code>A510-CANA EU ENT</code> <code>A520-CANA EU ELEV</code> <code>A530-CANA EP ENT</code> <code>A540-CANA EP ELEV</code> <code>A550-CANA UNITAIRE ENT</code> <code>A560-CANA UNITAIRE ELEV</code> <code>A570-CANA ENT SUPPOSE</code> <code>A580-CANA ELEV SUPPOSE</code></td></tr>
+      <tr><td>Ouvrages, textes</td><td><code>A600-ELEMENT ASSAINISSEMENT</code> <code>A600-REGARDS</code> <code>A700-OBSERVATIONS</code> <code>AT1-TEXTE</code></td></tr>
+      <tr><td>Aménagement</td><td><code>A800-AMENAGEMENT EXTERIEUR</code> <code>A801-AMENAGEMENT INTERIEUR</code></td></tr>
+      <tr><td>Fond de plan</td><td><code>A001-IMAGE</code> <code>A002-CADASTRE</code> <code>A002-LEGENDE</code> <code>A005-CARTOUCHE</code></td></tr>
+      <tr><td>AutoCAD</td><td><code>0</code> <code>Defpoints</code></td></tr>
+    </tbody>
+  </table></div>
+  <div class="note danger">
+    <p><strong>Deux pièges à connaître.</strong></p>
+    <p><code>AH2 HACH MURS SS</code> a une <strong>espace</strong> après <code>AH2</code>, là où ses
+    deux voisins ont un tiret. C'est ainsi dans le gabarit ; le « corriger » créerait un 28ᵉ
+    calque que rien ne connaît.</p>
+    <p><code>A600-REGARDS</code> <strong>ne porte aucun INSERT</strong> dans le gabarit : les regards
+    réels sont sur <code>A600-ELEMENT ASSAINISSEMENT</code>. Deux documents du dépôt affirment le
+    contraire, à tort.</p>
+  </div>
+</section>
+
+<section id="archi">
+  <h2><span class="n">04</span>Architecture</h2>
+<pre><code>AutoCADExtensions/
+  ExtensionApplication.cs      point d'entrée (IExtensionApplication) + commande AIDE
+  GlobalUsings.cs              alias Application -&gt; ApplicationServices.Core
+  Modules/
+    CalquesArod.cs             ★ PUR — les 27 calques, source de vérité
+    Batiment/                  WallConfig, WallCommands
+    Canalisations/             CanalisationRules ★, CanalisationConfig, PipeConfig, PipeCommands
+    VRD/                       VRDConfig, VRDCommands
+    Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
+                               OuvrageCarre, OuvragePonctuel, AssainissementDraw,
+                               *Config, *Commands
+tools/
+  Tests/                       banc de test des règles (lie les fichiers ★)
+  InventaireCommandes/         vérifie que les [CommandMethod] existent dans la DLL
+AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</code></pre>
+  <p>★ = fichier <strong>pur</strong>, sans type AutoCAD, donc compilé et testé par le banc.</p>
+</section>
+
+<section id="etat">
+  <h2><span class="n">05</span>Ce qui a été corrigé, et ce qui reste faux</h2>
+  <h3>Corrigé</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Défaut</th><th>Ce qui se passait</th></tr></thead>
+    <tbody>
+      <tr><td><code>eKeyNotFound</code> sur les canalisations</td><td>un « raccordement automatique » posait un cercle à chaque coude sur un calque <code>RACCORDS</code> <strong>jamais créé</strong>. Ne se déclenchait qu'avec un coude — d'où l'impression que seules les EU plantaient. Fonction <strong>retirée</strong> : ce cercle n'existe dans aucun plan AROD</td></tr>
+      <tr><td>Calques inventés, 3 modules</td><td><code>EAUX_USEES</code>, <code>MURS_RDC</code>, <code>ROUTES</code>… au lieu des séries <code>A5x0</code> / <code>A2x0</code>. Un plan sur un calque inventé est invisible pour la chaîne de relecture</td></tr>
+      <tr><td>Largeur de trait = diamètre</td><td><code>diamètre / 1000</code>, soit 0,11 m pour un DN 110. Le gabarit trace <strong>0,03 fixe</strong>, quel que soit le diamètre</td></tr>
+      <tr><td>Pas de matériau</td><td>la commande ne le demandait pas et l'étiquette n'existait pas</td></tr>
+      <tr><td>Pas de flèche</td><td>le bloc <code>Flèche canalisation</code> <strong>porte</strong> l'étiquette (ATTDEF <code>CANA</code>, défaut <code>F%%C100</code>) et n'était jamais inséré</td></tr>
+      <tr><td>Deux façons d'écrire Ø</td><td><code>\U+00D8</code> ici, caractère <code>Ø</code> là. Le gabarit n'a <strong>aucun</strong> échappement : c'est le caractère. Trouvé par le banc de test</td></tr>
+      <tr><td>Étiquette en double</td><td>les blocs dynamiques <code>R01Carre</code> / <code>G01grille</code> embarquent <strong>leur propre</strong> MTEXT figé ; on en ajoutait un second</td></tr>
+      <tr><td>Réglage mort</td><td><code>CANALCONFIG</code> annonçait « Raccordement auto : Activé » pour un réglage qui ne pilotait plus rien</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Encore faux</h3>
+  <ul>
+    <li><strong><code>CULOTTE</code></strong> dessine un bloc de <strong>50 et 100 unités</strong>, soit
+      50 et 100 <strong>mètres</strong> dans un plan où 1 unité = 1 m. Et le gabarit n'a aucun bloc de
+      culotte : ses raccords sont <code>Té de visite</code>, <code>Té pied de chute</code>,
+      <code>Siphon Té</code>, <code>Départ de chute</code>. À refonder sur un bloc réel avant tout usage.</li>
+    <li><strong><code>VOIRIE</code> / <code>RESEAU</code></strong> écrivent sur <code>ROUTES</code>,
+      <code>RUES</code>, <code>PARKINGS</code>, <code>RESEAU_GAZ</code>… Aucun n'est dans le gabarit.
+      Le VRD devrait tomber sur <code>A800-AMENAGEMENT EXTERIEUR</code> ; les réseaux fins (gaz,
+      télécom, éclairage) <strong>n'ont pas de calque AROD</strong> — il faut trancher avant d'écrire.</li>
+    <li><strong><code>RACCORDER</code></strong> n'a pas été relu depuis l'origine.</li>
+    <li><strong>Les hachures de mur</strong> : les trois calques <code>AH*</code> existent et sont
+      désormais exposés (<code>WallConfig.GetHatchLayerName</code>), mais aucune commande ne les
+      utilise encore.</li>
+  </ul>
+</section>
+
+<section id="manque">
+  <h2><span class="n">06</span>Ce que l'app fait et que l'extension ne fait pas</h2>
+  <p>Chaque ligne existe <strong>déjà</strong> dans <code>arod-ecosystem</code> : le port est du
+  travail de transcription, pas de conception.</p>
+  <div class="tw"><table>
+    <thead><tr><th>Fonctionnalité</th><th>Où elle vit dans l'app</th><th>Ce qu'il faut porter</th></tr></thead>
+    <tbody>
+      <tr><td>Changer la <strong>largeur</strong> d'un mur en cours de tracé</td><td><code>modules/arod-wall-trace-state.js</code> → <code>setWidth(w, {alignment, side, remember})</code></td><td>une option <code>[W]</code> dans le jig de mur</td></tr>
+      <tr><td><strong>Murs courbes</strong></td><td>même fichier, mode arc (<code>[A]</code>), bulge par segment</td><td><code>Polyline.SetBulgeAt</code></td></tr>
+      <tr><td><strong>Justification</strong> axe / intérieur / extérieur</td><td>même fichier → <code>JUSTIFICATIONS = ['axe','ext','int']</code></td><td>décalage du tracé avant dessin</td></tr>
+      <tr><td><strong>Lignes de guidage</strong> (parallèle, autre axe, autre point, intersections projetées)</td><td><code>modules/arod-wall-aids.js</code> → <code>harvestAids</code>, <code>applyAids</code>, <code>snapDirection</code>, <code>alignmentCandidates</code></td><td>un <code>Jig</code> avec accrochages personnalisés</td></tr>
+      <tr><td><strong>Changer Ø ou matériau en cours de route</strong></td><td><code>modules/arod-cana-multiedit.js</code> → <code>applyMultiEdit</code></td><td>découper le tronçon + XData</td></tr>
+      <tr><td><strong>Défauts</strong> (étiquette au clic ou à une distance donnée, plusieurs d'un coup)</td><td><code>modules/arod-defaut-severite.js</code>, <code>arod-obs-*</code></td><td>commande <code>DEFAUT</code>, calque <code>A700-OBSERVATIONS</code></td></tr>
+      <tr><td><strong>Offset</strong> à 10 cm d'un mur ou d'une canalisation</td><td><code>modules/arod-offset-geometry.js</code>, <code>arod-wall-offset.js</code>, <code>components/canvas-tool-offset.js</code></td><td>commande <code>OFFSETAROD</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>Le HUD de l'app dit tout le modèle d'interaction en une ligne, et c'est la cible à viser :</p>
+<pre><code>[T]ype [W]largeur [F]2Faces [M]esurer [J]ustif [I]nverser [A]rc [C]Fermer [Bksp] [G]uides [Entrée]</code></pre>
+</section>
+
+<section id="agents">
+  <h2><span class="n">07</span>Agents et skills de l'écosystème</h2>
+  <p><code>arod-ecosystem</code> compte <strong>50 agents</strong> (<code>agents/*.md</code>) et
+  <strong>23 skills</strong> (<code>skills/*/</code>). Ceux qui touchent au dessin :</p>
+  <div class="tw"><table>
+    <thead><tr><th>Rôle</th><th>Nom</th><th>Ce qu'il fait</th></tr></thead>
+    <tbody>
+      <tr><td>Agent</td><td><code>arod-plan-dessin</code></td><td>dessin de plan, chef d'orchestre</td></tr>
+      <tr><td>Agent</td><td><code>arod-plan-dessin-archi</code></td><td>bâti : murs, cloisons, ouvertures</td></tr>
+      <tr><td>Agent</td><td><code>arod-plan-dessin-reseaux</code></td><td>canalisations et ouvrages</td></tr>
+      <tr><td>Agent</td><td><code>arod-plan-dessin-vrd</code></td><td>voirie et réseaux divers</td></tr>
+      <tr><td>Agent</td><td><code>arod-3d-cao</code> · <code>arod-plan-3d</code></td><td>volumes, iso</td></tr>
+      <tr><td>Agent</td><td><code>arod-plan-dwg</code> · <code>arod-plan-pdf</code> · <code>arod-plan-image</code> · <code>arod-plan-lidar</code></td><td>entrées de plan</td></tr>
+      <tr><td>Agent</td><td><code>arod-biblio</code></td><td>recherche normative et fabricants</td></tr>
+      <tr><td>Agent</td><td><code>arod-pieces</code></td><td>bibliothèque produits par matériau et diamètre</td></tr>
+      <tr><td>Agent</td><td><code>arod-test</code> · <code>arod-mainteneur</code></td><td>recette et dette</td></tr>
+      <tr><td>Skill</td><td><code>arod-plan-cad</code></td><td>logique métier du plan, scripts LISP / DXF</td></tr>
+      <tr><td>Skill</td><td><code>arod-plan-genere</code></td><td>génération de plan (<code>genere_plan.py</code>)</td></tr>
+      <tr><td>Skill</td><td><code>arod-plan-lecture</code></td><td>relecture (<code>profondeurs.py</code>, <code>lire_dxf.py</code>)</td></tr>
+      <tr><td>Skill</td><td><code>arod-pieces</code></td><td>référentiel produits (<code>bibliotheque_produits.json</code>)</td></tr>
+      <tr><td>Skill</td><td><code>arod-conventions</code></td><td>vocabulaire contrôlé, territoires</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note">
+    <p><strong>Le référentiel des diamètres</strong> est dans
+    <code>arod-ecosystem/data/diametres_canalisations.md</code> : c'est de là que viennent les
+    9 codes matériau proposés par <code>CANALISATION</code>. Corriger ce fichier suffit ; le code
+    ne contient aucune liste de diamètres en dur.</p>
+  </div>
+</section>
+
+<section id="tests">
+  <h2><span class="n">08</span>Le banc de test</h2>
+<pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
+  <p><strong>175 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  chaque poussée, avant l'inventaire des commandes.</p>
+  <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
+  directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
+  sur n'importe quelle machine — sans AutoCAD — tout en testant le vrai code et non une copie
+  qui pourrait dériver.</p>
+  <h3>Ce qu'il couvre</h3>
+  <ul>
+    <li><strong>les calques</strong> : toute combinaison effluent × situation tombe dans les 27 du
+      gabarit, et les 20 noms inventés d'avant sont explicitement refusés ;</li>
+    <li><strong>les étiquettes</strong> : format <code>%%C</code> pour un attribut, caractère
+      <code>Ø</code> pour un MTEXT, et la même convention entre <code>CANALISATION</code> et
+      <code>COLONNE</code> ;</li>
+    <li><strong>les tailles de bloc</strong> : Ø → bloc de colonne, cote → bloc de regard,
+      plafonnement signalé ;</li>
+    <li><strong>les repères</strong> : auto-incrément sur un plan mêlant <code>R</code>/<code>G</code>/<code>C</code>/<code>T</code>/<code>SPH</code>,
+      avec les vraies chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.</li>
+  </ul>
+  <div class="note">
+    <p>Ce qu'il ne couvre pas, et ne peut pas : <strong>le dessin</strong>. Il faut AutoCAD. La
+    frontière est exactement celle entre <code>*Rules.cs</code> et <code>*Commands.cs</code> — un
+    fichier de règles qui se mettrait à référencer <code>Autodesk.*</code> casserait le banc, et
+    c'est voulu : c'est le signal qu'une décision a quitté la couche pure.</p>
+  </div>
+</section>
+
+<section id="ajouter">
+  <h2><span class="n">09</span>Ajouter une commande : la liste de contrôle</h2>
+  <ol>
+    <li>Les <strong>décisions</strong> dans un <code>*Rules.cs</code> pur ; le <strong>dialogue et
+      le dessin</strong> dans <code>*Commands.cs</code>.</li>
+    <li>Les calques via <code>CalquesArod</code>, jamais une chaîne littérale.</li>
+    <li>Ajouter la commande à <strong><code>AIDE</code></strong> et à la bannière
+      (<code>ExtensionApplication.cs</code>).</li>
+    <li>Ajouter son nom à la liste <strong><code>--attendu</code></strong> du workflow, sinon elle
+      n'est pas surveillée.</li>
+    <li>Ajouter ses cas au <strong>banc de test</strong>.</li>
+    <li>Si elle pose un bloc du gabarit : <strong>relever</strong> son nom, ses attributs et ses
+      états de visibilité dans le DXF avant d'écrire. Un bloc dynamique peut embarquer sa propre
+      étiquette.</li>
+  </ol>
+</section>
+
+<section id="suite">
+  <h2><span class="n">10</span>Ce qui vient ensuite</h2>
+  <ol>
+    <li><strong>Refonder <code>CULOTTE</code></strong> et trancher les calques VRD : deux commandes
+      produisent aujourd'hui du dessin hors charte.</li>
+    <li><strong>Justification + largeur en cours de tracé</strong> pour les murs : le plus gros gain
+      pour le moins de code, la logique est déjà écrite dans l'app.</li>
+    <li><strong>Offset</strong> : utile aux murs comme aux canalisations.</li>
+    <li><strong>Défauts</strong> sur <code>A700-OBSERVATIONS</code>.</li>
+    <li><strong>Murs courbes</strong> et <strong>lignes de guidage</strong> : les plus lourds, à faire
+      avec un vrai <code>Jig</code>.</li>
+  </ol>
+  <div class="note danger">
+    <p><strong>Fosses et bassins</strong> restent bloqués, et pour deux raisons : le gabarit n'a
+    aucun bloc pour eux, et le vocabulaire contrôlé AROD n'a aucun code de repère
+    (<code>R / T / SPH / G / C</code> seulement). Les dessiner, ce serait inventer un symbole
+    <strong>et</strong> une convention.</p>
+  </div>
+</section>
+
+<footer>
+  Extension AutoCAD AROD · document jumeau de <code>docs/FONCTIONNALITES.md</code> ·
+  mis à jour le 2026-11-28
+</footer>
+
+</div>
+</body>
+</html>

@@ -67,20 +67,45 @@ namespace AutoCADExtensions.Modules.Batiment
         }
 
         /// <summary>
-        /// Obtient le nom du calque pour le type de mur
+        /// Calque AROD du type de mur.
+        ///
+        /// Ces calques s'appelaient « MURS_RDC », « MURS_SOUS_SOL », « CLOISONS » : des
+        /// noms inventés, absents du gabarit. Les vrais sont relevés dans
+        /// `app/ui-v2/data/_trame-arod-extrait.dxf`, qui en définit 27 et pas un de plus.
+        /// Dessiner sur un calque inventé donne un plan que la chaîne de relecture ne voit
+        /// pas et que le gabarit n'imprime pas.
         /// </summary>
         public static string GetLayerName(WallType wallType)
         {
             switch (wallType)
             {
                 case WallType.Basement:
-                    return "MURS_SOUS_SOL";
+                    return CalquesArod.MursSsol;
                 case WallType.GroundFloor:
-                    return "MURS_RDC";
+                    return CalquesArod.MursRdc;
                 case WallType.Partition:
-                    return "CLOISONS";
+                    return CalquesArod.CloisonsCaves;
                 default:
-                    return "MURS";
+                    return CalquesArod.MursRdc;
+            }
+        }
+
+        /// <summary>
+        /// Calque de HACHURE du type de mur. Le gabarit en a un par type, et l'un d'eux
+        /// porte une irrégularité à préserver telle quelle : « AH2 HACH MURS SS » s'écrit
+        /// avec une ESPACE après AH2, là où ses deux voisins ont un tiret. Corriger cette
+        /// faute de frappe créerait un 28e calque que le gabarit ignore.
+        /// </summary>
+        public static string GetHatchLayerName(WallType wallType)
+        {
+            switch (wallType)
+            {
+                case WallType.Basement:
+                    return CalquesArod.HachMursSs;
+                case WallType.Partition:
+                    return CalquesArod.HachMursCloisons;
+                default:
+                    return CalquesArod.HachMursRdc;
             }
         }
 

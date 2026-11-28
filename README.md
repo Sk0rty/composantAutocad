@@ -2,6 +2,16 @@
 
 Extension AutoCAD complète pour accélérer le dessin de projets de bâtiment, canalisations et VRD.
 
+## Vue d'ensemble
+
+**[`docs/FONCTIONNALITES.md`](docs/FONCTIONNALITES.md)** — ce que l'extension fait, ce qu'elle
+fait mal, ce qu'elle ne fait pas encore, les 27 calques du gabarit, les agents et skills de
+l'écosystème, et la liste de contrôle pour ajouter une commande.
+Même contenu en page autonome : [`docs/fonctionnalites.html`](docs/fonctionnalites.html).
+
+**Banc de test** : `dotnet run --project tools/Tests/Tests.csproj` — 175 vérifications des
+règles du module, sans AutoCAD. Lancé par la CI à chaque poussée.
+
 ## Modules
 
 ### 🏗️ Module Bâtiment

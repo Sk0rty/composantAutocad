@@ -1,0 +1,216 @@
+# Extension AutoCAD AROD — vue d'ensemble
+
+> **À quoi sert ce document** : savoir d'un coup d'œil ce que l'extension fait, ce qu'elle
+> fait mal, ce qu'elle ne fait pas encore, et où aller chercher pour le modifier.
+> Dernière mise à jour : **2026-11-28** (commit de référence : voir `git log`).
+
+## En bref
+
+L'extension expose **18 commandes** dans AutoCAD. Elle est un **sous-ensemble volontaire**
+de l'application `arod-ecosystem` : l'app est la référence fonctionnelle (112 modules), et
+l'extension porte au fil de l'eau ce qui a du sens à la ligne de commande AutoCAD.
+
+Trois règles qui gouvernent tout le reste :
+
+1. **Rien ne s'invente.** Un nom de bloc, un calque, une hauteur de texte se **relève** dans
+   le gabarit réel (`app/ui-v2/data/_trame-arod-extrait.dxf`, versionné dans `arod-ecosystem`),
+   pas dans la doc — qui se contredit sur plusieurs points, signalés plus bas.
+2. **Tout dans les bons calques.** Le gabarit en définit **27**. Le banc de test refuse tout
+   autre nom (voir *Les 27 calques*).
+3. **Les décisions d'un côté, le dessin de l'autre.** Les fichiers `*Rules.cs` sont purs
+   (aucun type AutoCAD) et donc testables hors AutoCAD ; les `*Commands.cs` dialoguent et
+   dessinent. Le banc de test tient exactement cette frontière.
+
+## Les 18 commandes
+
+| Commande | Module | Ce qu'elle pose | Calque | État |
+|---|---|---|---|---|
+| `AIDE` | — | la liste des commandes | — | ✅ |
+| `MURSOUSOL` | Bâtiment | mur de sous-sol | `A220-MURS SSOL` | ⚠ partiel |
+| `MURRDC` | Bâtiment | mur de RDC | `A210-MURS RDC` | ⚠ partiel |
+| `CLOISON` | Bâtiment | cloison de cave | `A230-CLOISONS CAVES` | ⚠ partiel |
+| `MURCONFIG` | Bâtiment | réglages de mur | — | ✅ |
+| `CANALISATION` | Canalisations | polyligne + flèche étiquetée | `A5x0` selon effluent/situation | ✅ |
+| `CULOTTE` | Canalisations | bloc de culotte | `A600-ELEMENT ASSAINISSEMENT` | ❌ géométrie inventée |
+| `RACCORDER` | Canalisations | raccorde deux polylignes | — | ⚠ non vérifié |
+| `CANALCONFIG` | Canalisations | défauts de saisie | — | ✅ |
+| `VOIRIE` | VRD | tracé de voirie | ❌ calques inventés | ❌ |
+| `RESEAU` | VRD | réseau divers | ❌ calques inventés | ❌ |
+| `VRDCONFIG` | VRD | réglages VRD | — | ⚠ |
+| `COLONNE` | Assainissement | `C00`…`C04` + étiquette matériau | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
+| `REGARD` | Assainissement | `Regard NxN` + étiquette | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
+| `GRILLE` | Assainissement | `Grille NxN` + étiquette | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
+| `CANIVEAU` | Assainissement | `G00caniveau` orienté | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
+| `TE` | Assainissement | té de visite / pied de chute | calque de la canalisation | ✅ |
+| `SIPHON` | Assainissement | siphon de sol / siphon té | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
+
+## Les 27 calques
+
+Relevés dans la table `LAYER` du gabarit. **Aucun autre nom n'est admis** : `CalquesArod.Existe`
+le vérifie, et le banc de test rejoue toutes les combinaisons que le code peut produire.
+
+| Famille | Calques |
+|---|---|
+| Bâtiment | `A210-MURS RDC` · `A220-MURS SSOL` · `A230-CLOISONS CAVES` |
+| Hachures | `AH1-HACH MURS RDC` · `AH2 HACH MURS SS` · `AH3-HACH MURS CLOISONS` · `AH4-ESP VERTS` |
+| Canalisations | `A510-CANA EU ENT` · `A520-CANA EU ELEV` · `A530-CANA EP ENT` · `A540-CANA EP ELEV` · `A550-CANA UNITAIRE ENT` · `A560-CANA UNITAIRE ELEV` · `A570-CANA ENT SUPPOSE` · `A580-CANA ELEV SUPPOSE` |
+| Ouvrages, textes | `A600-ELEMENT ASSAINISSEMENT` · `A600-REGARDS` · `A700-OBSERVATIONS` · `AT1-TEXTE` |
+| Aménagement | `A800-AMENAGEMENT EXTERIEUR` · `A801-AMENAGEMENT INTERIEUR` |
+| Fond de plan | `A001-IMAGE` · `A002-CADASTRE` · `A002-LEGENDE` · `A005-CARTOUCHE` |
+| AutoCAD | `0` · `Defpoints` |
+
+**Deux pièges à connaître :**
+
+- **`AH2 HACH MURS SS` a une ESPACE** après `AH2`, là où ses deux voisins ont un tiret.
+  C'est ainsi dans le gabarit ; le « corriger » créerait un 28ᵉ calque que rien ne connaît.
+- **`A600-REGARDS` ne porte aucun INSERT** dans le gabarit : les regards réels sont sur
+  `A600-ELEMENT ASSAINISSEMENT`. Deux documents du dépôt affirment le contraire, à tort.
+
+## Architecture
+
+```
+AutoCADExtensions/
+  ExtensionApplication.cs      point d'entrée (IExtensionApplication) + commande AIDE
+  GlobalUsings.cs              alias Application -> ApplicationServices.Core
+  Modules/
+    CalquesArod.cs             ★ PUR — les 27 calques, source de vérité
+    Batiment/                  WallConfig, WallCommands
+    Canalisations/             CanalisationRules ★PUR, CanalisationConfig, PipeConfig, PipeCommands
+    VRD/                       VRDConfig, VRDCommands
+    Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
+                               OuvrageCarre, OuvragePonctuel, AssainissementDraw,
+                               *Config, *Commands
+tools/
+  Tests/                       banc de test des règles (lie les fichiers ★)
+  InventaireCommandes/         vérifie que les [CommandMethod] existent dans la DLL
+AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)
+```
+
+★ = fichier **pur**, sans type AutoCAD, donc compilé et testé par le banc.
+
+## Ce qui a été corrigé, et ce qui reste faux
+
+### Corrigé
+
+| Défaut | Ce qui se passait |
+|---|---|
+| `eKeyNotFound` sur les canalisations | un « raccordement automatique » posait un cercle à chaque coude sur un calque `RACCORDS` **jamais créé**. Ne se déclenchait qu'avec un coude — d'où l'impression que seules les EU plantaient. Fonction **retirée** : ce cercle n'existe dans aucun plan AROD |
+| Calques inventés, 3 modules | `EAUX_USEES`, `MURS_RDC`, `ROUTES`… au lieu de la série `A5x0`/`A2x0`. Un plan sur un calque inventé est invisible pour la chaîne de relecture |
+| Largeur de trait = diamètre | `diamètre / 1000`, soit 0,11 m pour un DN 110. Le gabarit trace **0,03 fixe**, quel que soit le diamètre |
+| Pas de matériau | la commande ne le demandait pas et l'étiquette n'existait pas |
+| Pas de flèche | le bloc `Flèche canalisation` **porte** l'étiquette (ATTDEF `CANA`, défaut `F%%C100`) et n'était jamais inséré |
+| Deux façons d'écrire Ø | `\U+00D8` ici, caractère `Ø` là. Le gabarit n'a **aucun** échappement : c'est le caractère. Trouvé par le banc de test |
+| Étiquette en double | les blocs dynamiques `R01Carre`/`G01grille` embarquent **leur propre** MTEXT figé ; on en ajoutait un second |
+| Réglage mort | `CANALCONFIG` annonçait « Raccordement auto : Activé » pour un réglage qui ne pilotait plus rien |
+
+### Encore faux
+
+- **`CULOTTE`** dessine un bloc de **50 et 100 unités**, soit 50 et 100 **mètres** dans un
+  plan où 1 unité = 1 m. Et le gabarit n'a aucun bloc de culotte : ses raccords sont
+  `Té de visite`, `Té pied de chute`, `Siphon Té`, `Départ de chute`. **À refonder sur un
+  bloc réel avant tout usage.**
+- **`VOIRIE` / `RESEAU`** écrivent sur `ROUTES`, `RUES`, `PARKINGS`, `RESEAU_GAZ`… Aucun n'est
+  dans le gabarit. Le VRD devrait tomber sur `A800-AMENAGEMENT EXTERIEUR` ; les réseaux fins
+  (gaz, télécom, éclairage) **n'ont pas de calque AROD** — il faut trancher avant d'écrire.
+- **`RACCORDER`** n'a pas été relu depuis l'origine.
+- **Les hachures de mur** : les trois calques `AH*` existent et sont désormais exposés
+  (`WallConfig.GetHatchLayerName`), mais **aucune commande ne les utilise encore**.
+
+## Ce que l'app fait et que l'extension ne fait pas
+
+C'est ta liste. Chaque ligne existe **déjà** dans `arod-ecosystem` : le port est du travail
+de transcription, pas de conception.
+
+| Fonctionnalité | Où elle vit dans l'app | Ce qu'il faut porter |
+|---|---|---|
+| Changer la **largeur** d'un mur en cours de tracé | `modules/arod-wall-trace-state.js` → `setWidth(w, {alignment, side, remember})` | une option `[W]` dans le jig de mur |
+| **Murs courbes** | même fichier, mode arc (`[A]`), bulge par segment | `Polyline.SetBulgeAt` |
+| **Justification** axe / intérieur / extérieur | même fichier → `JUSTIFICATIONS = ['axe','ext','int']` | décalage du tracé avant dessin |
+| **Lignes de guidage** (parallèle, autre axe, autre point, intersections projetées) | `modules/arod-wall-aids.js` → `harvestAids`, `applyAids`, `snapDirection`, `alignmentCandidates` | un `Jig` avec accrochages personnalisés |
+| **Changer Ø ou matériau en cours de route** | `modules/arod-cana-multiedit.js` → `applyMultiEdit` | découper le tronçon + XData |
+| **Défauts** (étiquette au clic ou à une distance donnée, plusieurs d'un coup) | `modules/arod-defaut-severite.js`, `arod-obs-*` (catalogue, filtres, icônes) | commande `DEFAUT`, calque `A700-OBSERVATIONS` |
+| **Offset** à 10 cm d'un mur ou d'une canalisation | `modules/arod-offset-geometry.js`, `arod-wall-offset.js`, `components/canvas-tool-offset.js` | commande `OFFSETAROD` |
+
+Le HUD de l'app dit tout le modèle d'interaction en une ligne, et c'est la cible à viser :
+
+```
+[T]ype [W]largeur [F]2Faces [M]esurer [J]ustif [I]nverser [A]rc [C]Fermer [Bksp] [G]uides [Entrée]
+```
+
+## Agents et skills de l'écosystème
+
+`arod-ecosystem` compte **50 agents** (`agents/*.md`) et **23 skills** (`skills/*/`). Ceux qui
+touchent au dessin :
+
+| Rôle | Nom | Ce qu'il fait |
+|---|---|---|
+| Agent | `arod-plan-dessin` | dessin de plan, chef d'orchestre |
+| Agent | `arod-plan-dessin-archi` | bâti : murs, cloisons, ouvertures |
+| Agent | `arod-plan-dessin-reseaux` | canalisations et ouvrages |
+| Agent | `arod-plan-dessin-vrd` | voirie et réseaux divers |
+| Agent | `arod-3d-cao` · `arod-plan-3d` | volumes, iso |
+| Agent | `arod-plan-dwg` · `arod-plan-pdf` · `arod-plan-image` · `arod-plan-lidar` | entrées de plan |
+| Agent | `arod-biblio` | recherche normative et fabricants |
+| Agent | `arod-pieces` | bibliothèque produits par matériau et diamètre |
+| Agent | `arod-test` · `arod-mainteneur` | recette et dette |
+| Skill | `arod-plan-cad` | logique métier du plan, scripts LISP/DXF |
+| Skill | `arod-plan-genere` | génération de plan (`genere_plan.py`) |
+| Skill | `arod-plan-lecture` | relecture (`profondeurs.py`, `lire_dxf.py`) |
+| Skill | `arod-pieces` | référentiel produits (`bibliotheque_produits.json`) |
+| Skill | `arod-conventions` | vocabulaire contrôlé, territoires |
+
+**Le référentiel des diamètres** est dans `arod-ecosystem/data/diametres_canalisations.md` :
+c'est de là que viennent les 9 codes matériau proposés par `CANALISATION`. Corriger ce
+fichier suffit ; le code ne contient aucune liste de diamètres en dur.
+
+## Le banc de test
+
+```
+dotnet run --project tools/Tests/Tests.csproj
+```
+
+**175 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+avant l'inventaire des commandes.
+
+Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
+règles, qui sont purs. C'est ce qui lui permet de tourner sur n'importe quelle machine — sans
+AutoCAD — tout en testant le vrai code et non une copie qui pourrait dériver.
+
+Ce qu'il couvre :
+
+- **les calques** : toute combinaison effluent × situation tombe dans les 27 du gabarit, et
+  les 20 noms inventés d'avant sont explicitement refusés ;
+- **les étiquettes** : format `%%C` pour un attribut, caractère `Ø` pour un MTEXT, et la même
+  convention entre `CANALISATION` et `COLONNE` ;
+- **les tailles de bloc** : Ø → bloc de colonne, cote → bloc de regard, plafonnement signalé ;
+- **les repères** : auto-incrément sur un plan mêlant `R`/`G`/`C`/`T`/`SPH`, avec les vraies
+  chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.
+
+Ce qu'il ne couvre pas, et ne peut pas : **le dessin**. Il faut AutoCAD. La frontière est
+exactement celle entre `*Rules.cs` et `*Commands.cs` — un fichier de règles qui se mettrait à
+référencer `Autodesk.*` casserait le banc, et c'est voulu : c'est le signal qu'une décision a
+quitté la couche pure.
+
+## Ajouter une commande : la liste de contrôle
+
+1. Les **décisions** dans un `*Rules.cs` pur ; le **dialogue et le dessin** dans `*Commands.cs`.
+2. Les calques via `CalquesArod`, jamais une chaîne littérale.
+3. Ajouter la commande à **`AIDE`** et à la bannière (`ExtensionApplication.cs`).
+4. Ajouter son nom à la liste **`--attendu`** du workflow, sinon elle n'est pas surveillée.
+5. Ajouter ses cas au **banc de test**.
+6. Si elle pose un bloc du gabarit : **relever** son nom, ses attributs et ses états de
+   visibilité dans le DXF avant d'écrire. Un bloc dynamique peut embarquer sa propre étiquette.
+
+## Ce qui vient ensuite — ordre proposé
+
+1. **Refonder `CULOTTE`** et trancher les calques VRD : deux commandes produisent aujourd'hui
+   du dessin hors charte.
+2. **Justification + largeur en cours de tracé** pour les murs : le plus gros gain pour le
+   moins de code, la logique est déjà écrite dans l'app.
+3. **Offset** (`arod-offset-geometry.js`) : utile aux murs comme aux canalisations.
+4. **Défauts** sur `A700-OBSERVATIONS`.
+5. **Murs courbes** et **lignes de guidage** : les plus lourds, à faire avec un vrai `Jig`.
+
+**Fosses et bassins** restent bloqués, et pour deux raisons : le gabarit n'a aucun bloc pour
+eux, et le vocabulaire contrôlé AROD n'a aucun code de repère (`R / T / SPH / G / C` seulement).
+Les dessiner, ce serait inventer un symbole **et** une convention.

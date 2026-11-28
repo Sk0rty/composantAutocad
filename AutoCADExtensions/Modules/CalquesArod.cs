@@ -1,0 +1,117 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+
+namespace AutoCADExtensions.Modules
+{
+    /// <summary>
+    /// Les calques du gabarit AROD — **relevés**, pas choisis.
+    ///
+    /// Liste établie en lisant la table LAYER de `app/ui-v2/data/_trame-arod-extrait.dxf` :
+    /// elle en définit **27**, et pas un de plus. Tout calque qu'une commande écrit doit
+    /// figurer ici, sinon le plan produit sort de la charte — invisible pour la chaîne de
+    /// relecture, absent des jeux d'impression du gabarit.
+    ///
+    /// Trois modules écrivaient des noms inventés (« MURS_RDC », « EAUX_USEES »,
+    /// « ROUTES »…) ; le banc de test vérifie désormais l'appartenance à cette liste, ce
+    /// qui transforme la règle « tout dans les bons calques » en quelque chose qu'une
+    /// machine refuse au lieu d'un principe qu'on oublie.
+    ///
+    /// Fichier PUR : aucun type AutoCAD, donc testable hors AutoCAD.
+    /// </summary>
+    public static class CalquesArod
+    {
+        // ── Bâtiment ────────────────────────────────────────────────────────────
+        /// <summary>Murs de rez-de-chaussée.</summary>
+        public const string MursRdc = "A210-MURS RDC";
+        /// <summary>Murs de sous-sol.</summary>
+        public const string MursSsol = "A220-MURS SSOL";
+        /// <summary>Cloisons de caves.</summary>
+        public const string CloisonsCaves = "A230-CLOISONS CAVES";
+        /// <summary>Hachure des murs de RDC.</summary>
+        public const string HachMursRdc = "AH1-HACH MURS RDC";
+        /// <summary>
+        /// Hachure des murs de sous-sol. ⚠ Une ESPACE après « AH2 », là où ses deux
+        /// voisins ont un tiret : c'est ainsi dans le gabarit, et le corriger créerait un
+        /// 28e calque que rien ne connaît.
+        /// </summary>
+        public const string HachMursSs = "AH2 HACH MURS SS";
+        /// <summary>Hachure des cloisons.</summary>
+        public const string HachMursCloisons = "AH3-HACH MURS CLOISONS";
+
+        // ── Canalisations ───────────────────────────────────────────────────────
+        /// <summary>Eaux usées, enterrées.</summary>
+        public const string CanaEuEnt = "A510-CANA EU ENT";
+        /// <summary>Eaux usées, en élévation.</summary>
+        public const string CanaEuElev = "A520-CANA EU ELEV";
+        /// <summary>Eaux pluviales, enterrées.</summary>
+        public const string CanaEpEnt = "A530-CANA EP ENT";
+        /// <summary>Eaux pluviales, en élévation.</summary>
+        public const string CanaEpElev = "A540-CANA EP ELEV";
+        /// <summary>Unitaire, enterré.</summary>
+        public const string CanaUnitaireEnt = "A550-CANA UNITAIRE ENT";
+        /// <summary>Unitaire, en élévation.</summary>
+        public const string CanaUnitaireElev = "A560-CANA UNITAIRE ELEV";
+        /// <summary>Tracé supposé, enterré.</summary>
+        public const string CanaEntSuppose = "A570-CANA ENT SUPPOSE";
+        /// <summary>Tracé supposé, en élévation.</summary>
+        public const string CanaElevSuppose = "A580-CANA ELEV SUPPOSE";
+
+        // ── Ouvrages, textes, divers ────────────────────────────────────────────
+        /// <summary>Symboles d'ouvrage et étiquettes de canalisation.</summary>
+        public const string ElementAssainissement = "A600-ELEMENT ASSAINISSEMENT";
+        /// <summary>
+        /// Calque de regards du gabarit. Vérifié : il ne porte **aucun INSERT** dans
+        /// l'extrait — les regards réels sont sur `A600-ELEMENT ASSAINISSEMENT`. Deux
+        /// documents du dépôt affirment le contraire ; ils ont tort.
+        /// </summary>
+        public const string Regards = "A600-REGARDS";
+        /// <summary>Observations et défauts.</summary>
+        public const string Observations = "A700-OBSERVATIONS";
+        /// <summary>Textes — porte les étiquettes de siphon (« SPH », h 0,17).</summary>
+        public const string Texte = "AT1-TEXTE";
+        /// <summary>Aménagement extérieur : c'est là que tombe le VRD.</summary>
+        public const string AmenagementExterieur = "A800-AMENAGEMENT EXTERIEUR";
+        /// <summary>Aménagement intérieur.</summary>
+        public const string AmenagementInterieur = "A801-AMENAGEMENT INTERIEUR";
+        /// <summary>Espaces verts.</summary>
+        public const string EspacesVerts = "AH4-ESP VERTS";
+
+        /// <summary>
+        /// Les 27 calques du gabarit, dans l'ordre où AutoCAD les liste. Les quatre qui
+        /// n'ont pas de constante ci-dessus (image, cadastre, légende, cartouche) sont là
+        /// pour que la vérification d'appartenance soit complète.
+        /// </summary>
+        public static readonly ReadOnlyCollection<string> Tous =
+            new ReadOnlyCollection<string>(new List<string>
+            {
+                "0",
+                "A001-IMAGE",
+                "A002-CADASTRE",
+                "A002-LEGENDE",
+                "A005-CARTOUCHE",
+                MursRdc, MursSsol, CloisonsCaves,
+                CanaEuEnt, CanaEuElev, CanaEpEnt, CanaEpElev,
+                CanaUnitaireEnt, CanaUnitaireElev, CanaEntSuppose, CanaElevSuppose,
+                ElementAssainissement, Regards, Observations,
+                AmenagementExterieur, AmenagementInterieur,
+                HachMursRdc, HachMursSs, HachMursCloisons, EspacesVerts,
+                Texte,
+                "Defpoints"
+            });
+
+        /// <summary>
+        /// Ce calque fait-il partie du gabarit ? Comparaison insensible à la casse, comme
+        /// AutoCAD compare les noms de calques.
+        /// </summary>
+        public static bool Existe(string nom)
+        {
+            if (string.IsNullOrWhiteSpace(nom)) return false;
+            foreach (string c in Tous)
+            {
+                if (string.Equals(c, nom, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
+        }
+    }
+}

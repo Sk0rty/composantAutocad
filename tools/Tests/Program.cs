@@ -1,0 +1,32 @@
+using System;
+
+namespace ArodTests
+{
+    /// <summary>
+    /// Banc de test des regles du module AutoCAD AROD.
+    ///
+    ///     dotnet run --project tools/Tests/Tests.csproj
+    ///
+    /// Code de sortie 0 si tout passe, 1 des qu'une verification echoue. La CI le lance
+    /// a chaque poussee.
+    ///
+    /// Ce qu'il couvre : les DECISIONS (quel calque, quelle taille de bloc, quelle
+    /// etiquette, quel repere suivant). Ce qu'il ne couvre pas, et ne peut pas couvrir :
+    /// le dessin lui-meme, qui demande AutoCAD. La frontiere est exactement celle entre
+    /// les fichiers *Rules.cs (purs, testes ici) et les *Commands.cs (dialogue et dessin).
+    /// </summary>
+    internal static class Program
+    {
+        private static int Main()
+        {
+            Console.WriteLine("Banc de test — regles du module AutoCAD AROD");
+
+            TestsCalques.Tout();
+            TestsCanalisation.Tout();
+            TestsColonne.Tout();
+            TestsRegard.Tout();
+
+            return Banc.Bilan();
+        }
+    }
+}

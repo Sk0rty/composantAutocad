@@ -2,25 +2,21 @@ using Autodesk.AutoCAD.Colors;
 
 namespace AutoCADExtensions.Modules.Canalisations
 {
-    /// <summary>
-    /// Types de canalisations disponibles
-    /// </summary>
-    public enum PipeType
-    {
-        EauxPluviales,  // Eaux pluviales
-        EauxUsees,      // Eaux usées
-        EauPotable,     // Eau potable
-        Reseau          // Réseau général
-    }
+    // PipeType a demenage dans CanalisationRules (couche PURE) : c'est une donnee
+    // metier, et le banc de test doit pouvoir la compiler sans les assemblies AutoCAD,
+    // que ce fichier-ci reference pour les couleurs.
 
     /// <summary>
     /// Configuration des canalisations
     /// </summary>
     public static class PipeConfig
     {
-        // Propriétés générales
-        public static bool AutoConnectEnabled { get; set; } = true;
-        public static double AutoConnectTolerance { get; set; } = 0.5; // 50 cm
+        // AutoConnectEnabled / AutoConnectTolerance ont ete SUPPRIMES : ils pilotaient
+        // un « raccordement automatique » qui posait un cercle a chaque coude, sur un
+        // calque « RACCORDS » jamais cree -- d'ou le eKeyNotFound signale. Ce cercle
+        // n'existe dans aucun plan AROD. Garder un reglage qui ne pilote plus rien est
+        // pire que de ne pas en avoir : CANALCONFIG annoncait « Activé » pour rien.
+        // Les vrais defauts de saisie vivent dans CanalisationConfig.
 
         // Diamètres par défaut (en mm)
         private static readonly double EauxPluvialesDiameter = 100;
@@ -49,23 +45,26 @@ namespace AutoCADExtensions.Modules.Canalisations
         }
 
         /// <summary>
-        /// Obtient le nom du calque pour le type de canalisation
+        /// Calque AROD pour un type de canalisation et une situation.
+        ///
+        /// Ces calques s'appelaient ici « EAUX_USEES », « EAUX_PLUVIALES »… : des noms
+        /// inventés, absents du gabarit. Le plan AROD utilise la série `A5x0`, et une
+        /// seule source de vérité la porte désormais — <see cref="CanalisationRules.Calque"/>.
+        /// Dessiner sur un calque inventé, c'est un plan que la chaîne de relecture ne
+        /// voit pas.
+        ///
+        /// L'eau potable n'a pas de calque dans la série assainissement du gabarit : elle
+        /// retombe sur l'unitaire, et c'est signalé plutôt que masqué.
         /// </summary>
-        public static string GetLayerName(PipeType pipeType)
+        public static string GetLayerName(PipeType pipeType, Situation situation = Situation.Enterree)
         {
-            switch (pipeType)
-            {
-                case PipeType.EauxPluviales:
-                    return "EAUX_PLUVIALES";
-                case PipeType.EauxUsees:
-                    return "EAUX_USEES";
-                case PipeType.EauPotable:
-                    return "EAU_POTABLE";
-                case PipeType.Reseau:
-                    return "RESEAU";
-                default:
-                    return "CANALISATIONS";
-            }
+            return CanalisationRules.Calque(EffluentDe(pipeType), situation);
+        }
+
+        /// <summary>Code d'effluent — la règle vit dans la couche pure.</summary>
+        public static string EffluentDe(PipeType pipeType)
+        {
+            return CanalisationRules.EffluentDe(pipeType);
         }
 
         /// <summary>

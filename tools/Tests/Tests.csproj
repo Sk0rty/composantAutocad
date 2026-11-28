@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Banc de test des REGLES du module, hors extension.
+
+       Il ne REFERENCE pas AutoCADExtensions.dll : il COMPILE directement les
+       fichiers de regles, qui sont purs (aucun type Autodesk). C'est ce qui lui
+       permet de tourner partout (poste sans AutoCAD, conteneur, CI) tout en
+       testant LE VRAI CODE et non une copie qui pourrait deriver.
+
+       Un fichier de regles qui se mettrait a referencer Autodesk casserait ce
+       banc : c'est voulu, c'est le signal qu'une decision a quitte la couche
+       pure pour la couche dessin. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <AssemblyName>Tests</AssemblyName>
+    <RootNamespace>ArodTests</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="Banc.cs" />
+    <Compile Include="TestsColonne.cs" />
+    <Compile Include="TestsRegard.cs" />
+    <Compile Include="TestsCanalisation.cs" />
+    <Compile Include="TestsCalques.cs" />
+    <!-- Le vrai code, lie depuis le module -->
+    <Compile Include="../../AutoCADExtensions/Modules/CalquesArod.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/ColonneRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/RegardRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/AssainissementRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Canalisations/CanalisationRules.cs" />
+  </ItemGroup>
+
+</Project>
