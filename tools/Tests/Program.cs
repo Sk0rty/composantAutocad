@@ -43,6 +43,7 @@ namespace ArodTests
             TestsPente.Tout();
             TestsRegardCote.Tout();
             TestsEspacementRegards.Tout();
+            TestsChangementDirection.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();

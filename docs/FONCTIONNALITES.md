@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement des regards** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement des regards et des coudes sans regard** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -278,6 +278,7 @@ AutoCADExtensions/
                                DiametresRules ★, EtiquetageRules ★, PenteRules ★,
                                CoteProfondeurRules ★, RegardCoteRules ★,
                                EspacementRegardsRules ★,
+                               ChangementDirectionRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1469,11 +1470,11 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et cinq modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique des Ø de
+Et six modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique des Ø de
 tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`, celle des
-pentes, `Regards`, celle des dimensions d'ouvrage, et `Espacement`, le contrôle de la
-distance entre regards de visite — les trois derniers avec leur verdict sur le
-référentiel.
+pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de la distance
+entre regards de visite, et `Direction`, celui des coudes sans regard — les quatre derniers
+avec leur verdict sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -1910,13 +1911,110 @@ pas quand elles visent la même canalisation.
 > manque au dessin — cas que `CANALISATION` signale déjà — et les deux textes peuvent alors
 > se chevaucher.
 
-#### Ce qui n'est toujours pas contrôlé, et pourquoi
+#### Et le changement de direction ?
 
 La même règle CEREMA demande aussi **un regard à chaque changement de pente ou de
-direction**. Ce contrôle n'est **pas** fait, et la commande le dit à chaque passage : les
-sources dépouillées ne disent pas **à partir de quel angle** il y a changement de
-direction, et un collecteur courbe en change continûment sans qu'aucun coude existe. Le
-fonder sur un angle inventé vaudrait moins que de le dire.
+direction**. Le changement de **direction** est le mode `Direction`, à la section suivante :
+les sources ne disent pas à partir de quel angle, donc le seuil y est **demandé**. Le
+changement de **pente** y est traité aussi — il se réduit à une frontière entre deux
+polylignes, que `ReseauLecture` rapporte déjà.
+
+### `Direction` : les coudes sans regard
+
+```
+COTATION Direction
+  La regle vient de CEREMA 2014 p.15-16 : « regard a chaque changement de direction ».
+  Le SEUIL, lui, n'est dans aucune source.
+  Deviation minimale comptee comme coude [deg, defaut = plus petit coude du catalogue AROD] <15>:
+  Signaler [Manquantes/Toutes] <Manquantes>:
+```
+
+Le contrôle que les deux sections précédentes annonçaient comme **non fait**, et pour une
+raison qui n'a pas disparu : **la règle est sourcée, le seuil ne l'est pas.**
+
+> CEREMA 2014 p. 15-16, dans la phrase même qui donne les 80 m : « regard de visite tous
+> les 80 m maxi (standard 50 m), **regard à chaque changement de pente/direction** ».
+
+Mais **aucun texte dépouillé ne dit à partir de quel angle** il y a « changement de
+direction », et la question n'est pas rhétorique : un collecteur courbe en change
+continûment sans qu'aucun coude existe. D'où deux conséquences assumées :
+
+1. **le seuil est demandé**, pas imposé. L'opérateur le règle selon son CCTP ;
+2. **le défaut vaut 15°, et il a une origine traçable** : c'est le **plus petit coude du
+   catalogue AROD**. `bibliotheque_produits.json` liste, pour le PP/PVC enterré,
+   « coudes **15/30/45/87,5°** », et pour la fonte de bâtiment « coudes 22/45/68/88° ».
+   **Sous 15°, aucune pièce n'existe** : une déviation plus petite n'est pas un coude
+   posé, c'est un tracé approximatif ou une courbe à grand rayon.
+
+Une **convention de la commande fondée sur un catalogue**, donc, et non un seuil normatif.
+La commande le dit à chaque passage : la règle et le seuil ne doivent pas être confondus.
+
+```
+coude 90° · aucun regard (CEREMA 2014)
+coude 87.5° · G1 n'est pas un regard de visite
+```
+
+#### La déviation tient compte des arcs
+
+Elle est mesurée entre la tangente de **sortie** du segment qui précède et la tangente
+d'**entrée** de celui qui suit — `MurArc.TangenteFin` et `MurArc.TangenteDebut`, qui
+existaient déjà. Un raccordement tangent arc-droite donne donc **zéro** : une courbe lisse
+n'est pas un coude.
+
+| Tracé | Déviation |
+|---|---|
+| trois points alignés | 0 |
+| arc de 90° prolongé **tangentiellement** | **0** — une courbe lisse n'est pas un coude |
+| arc de 90° prolongé dans l'axe de sa **corde** | **45°** — et comparer les cordes aurait dit 0 |
+| deux arcs de même sens sur la même corde | **90°** |
+| arc et contre-arc sur la même corde | **0** |
+
+> **Le banc a corrigé l'intuition.** Les deux dernières lignes sont l'inverse de ce que
+> j'avais écrit : sur une même corde à 45°, ce sont les arcs de sens **opposé** qui se
+> raccordent tangentiellement. Le premier arrive cap au nord ; pour rejoindre un point au
+> nord-**est**, le second doit revenir vers la droite, donc tourner en sens inverse. Le code
+> était juste, mes attentes non.
+
+#### Seuls les sommets intérieurs
+
+Un angle entre **deux canalisations distinctes** n'est pas un sommet. Si leur jonction ne
+porte pas d'ouvrage, `ReseauLecture` la signale déjà comme « canalisation non
+raccordée » — le contrôle existe, ailleurs et sous un autre nom.
+
+#### Trois verdicts, dont un ambigu
+
+| Au sommet | Verdict |
+|---|---|
+| un **regard de visite** (repère `R`) | conforme — **aucune annotation** |
+| un ouvrage qui n'est **pas** un regard de visite | compté à part |
+| **rien** | signalé : ni inspectable ni curable au-delà |
+
+Le cas du milieu est compté à part et non déclaré non conforme, parce que **la phrase
+CEREMA est ambiguë** : elle dit « regard à chaque changement de direction » sans répéter
+« de visite », là où la première moitié de la phrase le précise. L'exigence exacte n'est
+pas tranchée ; le dire vaut mieux que de choisir en silence.
+
+**Un coude conforme ne reçoit aucune annotation.** C'est un contrôle : un plan couvert de
+mentions « conforme » ne se lit plus. Le compte des conformes va en console.
+
+#### Pas de garde sur les ouvrages
+
+Contrairement aux autres passages, celui-ci **ne s'arrête pas** quand le plan n'a aucun
+ouvrage repéré : c'est au contraire le cas où **tous** les coudes sont sans regard, donc
+celui qu'il faut rapporter. La commande le dit explicitement, et rappelle que des regards
+posés avant cette version ne sont pas reconnaissables.
+
+L'annotation se pose **vers l'extérieur du coude** : les deux branches sont données à
+`DirectionLibre` comme directions occupées, et le plus grand vide entre elles est
+précisément l'extérieur — 270° de place sur un coude à 90°.
+
+#### Et le changement de pente ?
+
+La même phrase CEREMA le demande aussi. Il ne se contrôle pas ici, **pour une raison de
+structure** : une canalisation porte **une** pente dans ses XData, donc un changement de
+pente est forcément une frontière entre deux polylignes — et une frontière sans ouvrage
+est déjà rapportée par `ReseauLecture` comme non raccordée. Le contrôle existe donc, là
+aussi sous un autre nom.
 
 ### Le `Δ` est impossible
 
@@ -2102,7 +2200,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**2442 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**2523 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -2259,6 +2357,16 @@ Ce qu'il couvre :
   dit que le Ø reste libre ; la **situation** qui change la série du PVC (le 32 réservé à
   l'élévation, le 630 à l'enterré) et qui ne change rien à la fonte ; le plus proche dans les
   deux sens, au-delà des bornes, pile au milieu, et chaque DN qui est son propre plus proche ;
+- **le contrôle des changements de direction** : la déviation prise sur les **tangentes** et
+  non sur les cordes — l'arc prolongé tangentiellement qui ne fait **pas** un coude, celui
+  prolongé dans l'axe de sa corde qui en fait un de 45° là où la comparaison de cordes
+  aurait dit zéro, et le couple arc/contre-arc où **le banc a corrigé mon intuition** —, le
+  NaN plutôt que zéro sur un sommet double ou non intérieur, le bulge aberrant traité comme
+  un segment droit, le seuil borné à [1°, 180°] avec sa borne inférieure **comprise**,
+  l'origine du seuil qui ne cite le catalogue que quand c'est bien le défaut qui
+  s'applique, l'annotation nulle sur un coude conforme, le signe `°` vérifié sous le
+  plafond U+00FF, et les deux diagnostics distincts « aucune canalisation » et « aucun
+  coude au-dessus du seuil » ;
 - **le contrôle de l'espacement des regards** : le parcours du réseau à travers les ouvrages
   qui ne sont pas des regards de visite — avec le cas qui fonde le contrôle, `R1 → G1 → R2`
   de 60 + 60 qui donne **une** portée de 120 m hors maximum et non deux de 60 conformes —,

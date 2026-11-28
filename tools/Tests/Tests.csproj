@@ -47,6 +47,7 @@
     <Compile Include="TestsPente.cs" />
     <Compile Include="TestsRegardCote.cs" />
     <Compile Include="TestsEspacementRegards.cs" />
+    <Compile Include="TestsChangementDirection.cs" />
     <Compile Include="TestsOffset.cs" />
     <Compile Include="TestsDefaut.cs" />
     <Compile Include="TestsGuides.cs" />
@@ -73,6 +74,7 @@
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/CoteProfondeurRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/RegardCoteRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/EspacementRegardsRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/ChangementDirectionRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/AssainissementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Canalisations/CanalisationRules.cs" />
     <Compile Include="..\..\AutoCADExtensions\Modules\Canalisations\DiametresRules.cs" />

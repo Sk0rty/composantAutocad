@@ -17,7 +17,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     ///
     /// <code>
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
-    ///          Espacement]
+    ///          Espacement/Direction]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -36,7 +36,9 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// - `Regards` cote automatiquement la dimension de chaque ouvrage, avec ce qu'elle
     ///   dit de son accès (NF EN 476) ;
     /// - `Espacement` contrôle la distance entre regards de visite consécutifs — 80 m
-    ///   maxi, 50 m standard — et la cote.
+    ///   maxi, 50 m standard — et la cote ;
+    /// - `Direction` contrôle les changements de direction et signale ceux qui n'ont pas
+    ///   de regard au sommet.
     ///
     /// Les deux derniers posent le triplet de `arod-cotation.js` —
     /// `L = 12.50 m   dH = -0.45 m   p = 2.0 %` — qu'AutoCAD ne sait pas produire, parce
@@ -53,7 +55,7 @@ namespace AutoCADExtensions.Modules.Assainissement
 
             PromptKeywordOptions pko = new PromptKeywordOptions(
                 "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
-                + "Espacement] <Points>: ");
+                + "Espacement/Direction] <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
             pko.Keywords.Add("Branche");
@@ -62,6 +64,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("Pentes");
             pko.Keywords.Add("Regards");
             pko.Keywords.Add("Espacement");
+            pko.Keywords.Add("Direction");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -76,6 +79,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "Pentes") CoterPentes(doc, db, ed);
             else if (mode == "Regards") CoterRegards(doc, db, ed);
             else if (mode == "Espacement") CoterEspacement(doc, db, ed);
+            else if (mode == "Direction") CoterDirection(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -1608,6 +1612,258 @@ namespace AutoCADExtensions.Modules.Assainissement
             bool estRegard = repere.StartsWith(RegardConfig.PrefixeRepere,
                                                StringComparison.OrdinalIgnoreCase);
             return RegardCoteRules.Acces(a, b, estRegard) == AccesRegard.Visitable;
+        }
+
+
+        // ─────────────────────────────────────────────────────────────────────────
+        //  Direction : le contrôle des changements de direction sans regard
+        // ─────────────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Contrôle les changements de direction du plan et signale ceux qui n'ont pas de
+        /// regard au sommet.
+        ///
+        /// **La règle est sourcée, le seuil ne l'est pas.** CEREMA 2014 p. 15-16, dans la
+        /// phrase même qui donne les 80 m : « regard de visite tous les 80 m maxi
+        /// (standard 50 m), regard à chaque changement de pente/direction ». Mais aucun
+        /// texte dépouillé ne dit à partir de quel angle il y a changement de direction —
+        /// un collecteur courbe en change continûment sans qu'aucun coude existe. Le seuil
+        /// est donc **demandé**, et son défaut de 15° est le plus petit coude du catalogue
+        /// AROD, pas une norme. Voir <see cref="ChangementDirectionRules"/>.
+        ///
+        /// **Pas de garde sur les ouvrages.** Contrairement aux autres passages, celui-ci
+        /// ne s'arrête pas quand le plan n'a aucun ouvrage repéré : c'est au contraire le
+        /// cas où tous les coudes sont sans regard, donc celui qu'il faut rapporter.
+        ///
+        /// **Un coude conforme ne reçoit aucune annotation.** C'est un contrôle : un plan
+        /// couvert de mentions « conforme » ne se lit plus. Le compte des conformes va en
+        /// console.
+        /// </summary>
+        private static void CoterDirection(Document doc, Database db, Editor ed)
+        {
+            double seuil = DemandeSeuilCoude(ed);
+            if (double.IsNaN(seuil)) return;
+
+            bool toutRefaire = DemandeReprise(ed,
+                "\nSignaler [Manquantes/Toutes] <Manquantes>: ",
+                "Les anciennes annotations de coude seront retirées et reposées.");
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    // Lu, mais SANS garde : un plan sans ouvrage repéré est précisément le
+                    // cas où tous les coudes sont sans regard.
+                    Reseau res = ReseauLecture.Lire(tr, db);
+
+                    Dictionary<string, List<ObjectId>> existantes = CotesExistantes(
+                        tr, db, AssainissementDraw.XDataAppCoteCoude, StringComparer.Ordinal);
+
+                    CreerCalqueCotes(tr, db);
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
+
+                    BilanCoude bilan = new BilanCoude();
+                    Dictionary<VerdictCoude, int> comptes = new Dictionary<VerdictCoude, int>();
+                    int canalisations = 0;
+                    string pose = null;
+
+                    foreach (ObjectId id in btr)
+                    {
+                        Polyline pl = tr.GetObject(id, OpenMode.ForRead) as Polyline;
+                        if (pl == null || pl.NumberOfVertices < 3) continue;
+
+                        PipeType t;
+                        double d;
+                        string m;
+                        Situation sit;
+                        double pente;
+                        if (!PipeCommands.LireXData(pl, out t, out d, out m, out sit, out pente))
+                            continue;
+                        canalisations++;
+
+                        List<double> pts = new List<double>();
+                        List<double> bulges = new List<double>();
+                        for (int i = 0; i < pl.NumberOfVertices; i++)
+                        {
+                            Point2d p = pl.GetPoint2dAt(i);
+                            pts.Add(p.X);
+                            pts.Add(p.Y);
+                            if (i < pl.NumberOfVertices - 1) bulges.Add(pl.GetBulgeAt(i));
+                        }
+
+                        int indeterminees;
+                        List<Coude> coudes = ChangementDirectionRules.Coudes(
+                            pts, bulges, seuil, out indeterminees);
+                        bilan.Indeterminees += indeterminees;
+                        bilan.Releves += coudes.Count;
+
+                        string handle = pl.Handle.ToString();
+
+                        foreach (Coude c in coudes)
+                        {
+                            string ouvrage;
+                            VerdictCoude v = Verdict(res, c, out ouvrage);
+                            int n;
+                            comptes[v] = comptes.TryGetValue(v, out n) ? n + 1 : 1;
+
+                            string texte = ChangementDirectionRules.Texte(c, v, ouvrage);
+                            if (texte == null) { bilan.Conformes++; continue; }
+
+                            string cle = ChangementDirectionRules.Cle(handle, c.Sommet);
+                            if (cle == null) continue;
+
+                            bool deja = existantes.ContainsKey(cle);
+                            if (deja && !toutRefaire) { bilan.DejaSignales++; continue; }
+                            if (deja)
+                            {
+                                bilan.Retirees += Effacer(tr, existantes[cle]);
+                            }
+
+                            double angle = CoteProfondeurRules.DirectionLibre(
+                                TangentesDuCoude(pts, bulges, c.Sommet));
+                            double tx, ty;
+                            CoteProfondeurRules.PointTexte(c.X, c.Y, angle,
+                                CoteProfondeurRules.DistanceCote, out tx, out ty);
+
+                            Entity porteuse;
+                            pose = DefautCommands.PoserLigneDeRepere(tr, db, btr,
+                                new Point3d(c.X, c.Y, 0), new Point3d(tx, ty, 0), texte,
+                                CalquesArod.CotesOuvrages, out porteuse);
+                            AssainissementDraw.Marquer(tr, db, porteuse,
+                                AssainissementDraw.XDataAppCoteCoude, cle);
+                            bilan.Posees++;
+                        }
+                    }
+
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + ChangementDirectionRules.Bilan(bilan));
+
+                    VerdictCoude[] ordre =
+                    {
+                        VerdictCoude.SansOuvrage, VerdictCoude.OuvrageNonRegard,
+                        VerdictCoude.AvecRegard
+                    };
+                    foreach (VerdictCoude v in ordre)
+                    {
+                        int n;
+                        if (!comptes.TryGetValue(v, out n) || n == 0) continue;
+                        ed.WriteMessage($"\n  {n} {ChangementDirectionRules.NomVerdict(v)}");
+                        string txt = ChangementDirectionRules.Explication(v);
+                        if (txt != null) ed.WriteMessage("\n      " + txt);
+                    }
+
+                    string expl = ChangementDirectionRules.Explication(
+                        bilan.Releves, canalisations, seuil);
+                    if (expl != null) ed.WriteMessage("\n  " + expl);
+
+                    ed.WriteMessage("\n  " + ChangementDirectionRules.OrigineSeuil(seuil));
+                    ed.WriteMessage("\n  " + ChangementDirectionRules.HorsControle);
+                    if (res.Reperes.Count == 0 && bilan.Releves > 0)
+                    {
+                        ed.WriteMessage("\n  ⚠ Aucun ouvrage repéré sur ce plan : TOUS les"
+                            + " coudes sont donc sans regard. Si des regards existent mais"
+                            + " ont été posés avant cette version, les reposer avec REGARD"
+                            + " les rendra reconnaissables.");
+                    }
+                    if (bilan.Posees > 0)
+                    {
+                        ed.WriteMessage($"\n  Sur {CalquesArod.CotesOuvrages}, par"
+                            + $" « {pose} » — posées vers l'EXTÉRIEUR du coude, dans le plus"
+                            + " grand vide entre ses deux branches.");
+                    }
+                    FilEauCommands.Avertit(ed, res);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Ce qu'on trouve au sommet d'un coude : un regard de visite, un autre ouvrage, ou
+        /// rien.
+        ///
+        /// La proximité est jugée par <c>FilEauRules.OuvrageLePlusProche</c> et sa
+        /// tolérance de raccordement — la même qui décide qu'un bout de canalisation arrive
+        /// SUR un ouvrage. Deux tolérances différentes pour la même question finiraient par
+        /// se contredire.
+        /// </summary>
+        private static VerdictCoude Verdict(Reseau res, Coude c, out string ouvrage)
+        {
+            ouvrage = null;
+            int i = FilEauRules.OuvrageLePlusProche(res.Positions, c.X, c.Y,
+                                                    FilEauRules.ToleranceRaccord);
+            if (i < 0 || i >= res.Reperes.Count) return VerdictCoude.SansOuvrage;
+
+            ouvrage = res.Reperes[i];
+            return ouvrage != null
+                && ouvrage.StartsWith(RegardConfig.PrefixeRepere,
+                                      StringComparison.OrdinalIgnoreCase)
+                ? VerdictCoude.AvecRegard
+                : VerdictCoude.OuvrageNonRegard;
+        }
+
+        /// <summary>
+        /// Les deux directions occupées par les branches d'un coude : la tangente par
+        /// laquelle le tracé ARRIVE, et celle par laquelle il repart.
+        ///
+        /// Données à <c>DirectionLibre</c>, elles placent l'annotation dans le plus grand
+        /// vide entre les deux — c'est-à-dire à l'EXTÉRIEUR du coude, du côté où il reste
+        /// de la place. Sur un coude à 90°, l'extérieur fait 270° de vide : c'est bien là
+        /// qu'on écrit.
+        ///
+        /// La tangente d'arrivée est retournée (+π) parce que ce qui encombre le voisinage
+        /// du sommet, c'est la branche d'où l'on vient, pas la direction du mouvement.
+        /// </summary>
+        private static List<double> TangentesDuCoude(IList<double> pts, IList<double> bulges,
+                                                      int sommet)
+        {
+            List<double> angles = new List<double>();
+            if (pts == null || sommet < 1 || 2 * (sommet + 1) + 1 >= pts.Count) return angles;
+
+            double ax = pts[2 * (sommet - 1)], ay = pts[2 * (sommet - 1) + 1];
+            double bx = pts[2 * sommet], by = pts[2 * sommet + 1];
+            double cx = pts[2 * (sommet + 1)], cy = pts[2 * (sommet + 1) + 1];
+
+            double bAvant = bulges != null && sommet - 1 < bulges.Count ? bulges[sommet - 1] : 0;
+            double bApres = bulges != null && sommet < bulges.Count ? bulges[sommet] : 0;
+            if (double.IsNaN(bAvant) || double.IsInfinity(bAvant)) bAvant = 0;
+            if (double.IsNaN(bApres) || double.IsInfinity(bApres)) bApres = 0;
+
+            angles.Add(MurArc.TangenteFin(ax, ay, bx, by, bAvant) + Math.PI);
+            angles.Add(MurArc.TangenteDebut(bx, by, cx, cy, bApres));
+            return angles;
+        }
+
+        /// <summary>
+        /// Le seuil de déviation, en degrés. Demandé et non imposé, parce que la règle est
+        /// sourcée mais pas le seuil : aucun texte dépouillé ne dit à partir de quel angle
+        /// il y a changement de direction.
+        ///
+        /// Le défaut est le plus petit coude du catalogue AROD — 15° — et l'invite le dit,
+        /// pour qu'un opérateur qui accepte le défaut sache ce qu'il accepte.
+        /// </summary>
+        private static double DemandeSeuilCoude(Editor ed)
+        {
+            ed.WriteMessage("\nLa regle vient de CEREMA 2014 p.15-16 : « regard a chaque"
+                + " changement de direction ». Le SEUIL, lui, n'est dans aucune source.");
+            PromptDoubleOptions opts = new PromptDoubleOptions(
+                "\nDeviation minimale comptee comme coude [deg, defaut = plus petit coude"
+                + " du catalogue AROD]: ")
+            {
+                DefaultValue = ChangementDirectionRules.SeuilDefautDeg,
+                UseDefaultValue = true,
+                AllowNegative = false,
+                AllowZero = false
+            };
+            PromptDoubleResult r = ed.GetDouble(opts);
+            if (r.Status != PromptStatus.OK) return double.NaN;
+            return ChangementDirectionRules.SeuilValide(r.Value);
         }
 
         // ─────────────────────────────────────────────────────────────────────────

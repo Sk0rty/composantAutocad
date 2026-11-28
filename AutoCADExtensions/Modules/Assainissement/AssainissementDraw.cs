@@ -51,6 +51,13 @@ namespace AutoCADExtensions.Modules.Assainissement
         internal const string XDataAppCoteEspacement = "AUTOCADEXT_COTE_ESPACEMENT";
 
         /// <summary>
+        /// Nom d'application des XData qui rattachent une annotation de COUDE au sommet
+        /// qu'elle signale — `handle#rang` : le handle de la polyligne et le rang du
+        /// sommet, puisqu'une même canalisation peut en porter plusieurs.
+        /// </summary>
+        internal const string XDataAppCoteCoude = "AUTOCADEXT_COTE_COUDE";
+
+        /// <summary>
         /// Écrit le REPÈRE de l'ouvrage dans les XData de son symbole.
         ///
         /// Le repère est l'identité d'un ouvrage dans le réseau, mais il n'était porté que
