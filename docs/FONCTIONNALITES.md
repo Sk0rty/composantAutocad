@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage et du remblai** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai et du compactage** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -281,7 +281,7 @@ AutoCADExtensions/
                                ChangementDirectionRules ★, RupturePenteRules ★,
                                CouvertureRules ★, LitDePoseRules ★,
                                GrillageRules ★, TrancheeRules ★,
-                               EnrobageRules ★, RemblaiRules ★,
+                               EnrobageRules ★, RemblaiRules ★, CompactageRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1473,15 +1473,16 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **treize** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **quatorze** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
 celui des changements de pente, `Couverture`, celui de la hauteur de terre au-dessus du
 tuyau, `Lit`, la profondeur de fouille que le lit de pose impose, `Grillage`, le relevé du
 grillage avertisseur, `Tranchee`, la largeur de tranchée et le blindage, `ENrobage`, la
-zone d'enrobage et son volume, et `REMblai`, le remblai proprement dit au-dessus d'elle —
-les **onze** derniers appuyés sur le référentiel.
+zone d'enrobage et son volume, `REMblai`, le remblai proprement dit au-dessus d'elle, et
+`COMpactage`, le nombre de couches et la méthode à préciser — les **douze** derniers
+appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -2630,7 +2631,7 @@ Trois exigences du référentiel (§5, citant F70 simpl. p. 55–62 et F70-I tab
 
 | Exigence | Pourquoi elle n'est pas contrôlée |
 |---|---|
-| remblayage **par couches successives**, objectif de densification fixé au **CCTP** | c'est le marché qui le fixe, et l'épaisseur des couches n'est chiffrée nulle part dans les sources dépouillées |
+| remblayage **par couches successives**, objectif de densification fixé au **CCTP** | c'est le marché qui fixe l'**objectif** — mais l'**épaisseur** de couche, elle, est connue : voir `COMpactage` ci-dessous, et la correction qui l'accompagne |
 | le compactage **ne doit pas endommager le tuyau** | c'est une méthode de chantier |
 | le **retrait du blindage par couche AVANT compactage** est recommandé | idem — mais à rapprocher de `COTATION Tranchee` : **là où le blindage est obligatoire, c'est son retrait qui conditionne le remblai** |
 
@@ -2657,6 +2658,111 @@ elles vont en console. Et la seule non-conformité qu'il pourrait poser — l'en
 affleure, donc pas de remblai — est **déjà posée** par `COTATION Couverture`. Un banc
 vérifie que les deux passages se prononcent au même point, `ENrobage` depuis le bas
 (« remblai initial insuffisant ») et `REMblai` depuis le haut (« l'enrobage affleure »).
+
+### `COMpactage` : les couches, et une valeur que j'avais déclarée absente
+
+```
+COTATION COMpactage
+  Nature du sol [Normal/Dur] <Normal>:
+```
+
+#### Une correction d'abord
+
+`REMblai` affirmait que l'épaisseur des couches n'était **chiffrée nulle part** dans les
+sources. C'était **faux**, et le dépouillement du compactage l'a montré : elle est au
+**bordereau type AROD** — `arod-devis-travaux/references/bordereau_type.md`, « Remblaiement
+et compactage **par couches de 20 cm** », repris à l'identique dans
+`comprehension_devis_travaux.md`.
+
+> **Pourquoi je l'avais manquée, et pourquoi ça compte.** Je cherchais une valeur de
+> *prescription*, et elle est dans le *devis*. Le F70-I ne la donne pas : il renvoie
+> l'objectif de densification au **CCTP** (§5, citant F70 simpl. p. 55–62 et F70-I tableaux
+> 6–7). Les 20 cm sont donc la **pratique AROD**, qui vient remplir exactement la case que
+> la norme laisse au marché. Les deux sources ne se contredisent pas, elles se complètent —
+> mais il faut dire **laquelle parle**, parce qu'elles n'ont pas la même autorité : un CCTP
+> d'affaire peut changer les 20 cm, il ne peut pas changer le F70-I. Le texte de `REMblai`
+> porte la correction, et le banc vérifie maintenant l'inverse de ce qu'il vérifiait.
+
+#### Deux zones, deux comptes
+
+L'exigence n'y est pas la même, donc un total unique aurait masqué la différence :
+
+| Zone | Hauteur | Exigence propre |
+|---|---|---|
+| zone d'enrobage | `lit + Dext + 0,15` | le compactage **ne doit pas endommager le tuyau** (§5) |
+| remblai proprement dit | `couverture − 0,15` | couches successives, objectif au **CCTP** |
+
+Le compte est l'arrondi **au-dessus** de la hauteur divisée par 0,20 m. Les deux zones
+arrondissent **chacune** leur dernière couche, ce qui peut donner **une couche de plus** que
+la fouille comptée d'un bloc — c'est voulu : on ne compacte pas à cheval sur la génératrice
+supérieure. Le banc vérifie que l'écart ne dépasse jamais une couche, et que les trente
+premiers multiples exacts de 0,20 m ne produisent pas la couche de trop classique du
+`ceil` sur un flottant.
+
+#### La largeur de tranchée est une donnée de compactage
+
+C'est le référentiel qui le dit, et c'est facile à manquer : les largeurs du Tableau 11 vont
+**au-delà** des minima NF EN 1610 « pour permettre l'accès du personnel **et le
+compactage** » (F70-I §6.7.4, p. 126).
+
+La largeur que `COTATION Tranchee` calcule déjà n'est donc pas qu'une affaire de pose : elle
+est la **condition de faisabilité** du compactage. Là où elle manque, le nombre de couches
+ne veut plus rien dire.
+
+#### Le blindage et le compactage sont couplés
+
+Le référentiel recommande le retrait du blindage **par couche, avant compactage**. Là où
+`COTATION Tranchee` rend le blindage obligatoire, le nombre de couches du remblai est donc
+**aussi** le nombre d'opérations de retrait.
+
+> C'est une conséquence que **ni l'un ni l'autre des deux passages ne tire seul** : la
+> largeur dit que le blindage est obligatoire, la hauteur dit combien de couches, et c'est
+> leur produit qui est une donnée de chantier.
+
+#### Où la méthode doit changer
+
+Sous 0,80 m de couverture, le F70-I (p. 70) sort du domaine de son calcul mécanique et
+demande « conditions spéciales / **méthode de compactage adaptée** à préciser au marché ».
+Le plan sait **où**, le marché dit **comment**.
+
+Le verdict est **déduit** de celui de `COTATION Couverture`, jamais remesuré — un témoin
+balaye 151 centimètres de couverture et prouve que la déduction coïncide **exactement** avec
+le seuil de 0,80 m.
+
+```
+  ── couches a compacter ──
+      R1 · 9 couches de 0.2 m (3 enrobage + 6 remblai), derniere 0.15 m
+      R2 · 5 couches de 0.2 m (3 enrobage + 2 remblai) · 2 retraits de blindage
+      R3 · 4 couches de 0.2 m (3 enrobage + 1 remblai) · methode adaptee a preciser au marche
+  18 couches de 0.2 m a compacter au total, dont 2 precedees d'un retrait de blindage.
+```
+
+#### Ce qui ne se chiffre pas — et pourquoi c'est un cas nouveau
+
+| Ce qui manque | De quelle nature |
+|---|---|
+| l'**objectif de densification** | **pas absent** des sources : il y est **désigné** comme ne leur appartenant pas (renvoyé au CCTP). La nuance compte — une valeur absente pourrait être retrouvée ailleurs, une valeur renvoyée au marché ne peut pas l'être |
+| la **durée** de location du matériel | `prix_base.md` donne la pilonneuse à **30 €** et la plaque vibrante à **56 €**, **par jour de location** : le prix *et* l'unité sont nets, c'est la **quantité** qui manque, et aucune géométrie ne donne un nombre de jours |
+| l'**énergie**, le nombre de passes par couche, le choix du matériel | méthodes de chantier, pas des grandeurs du plan |
+
+> **Troisième manque, de troisième nature.** Pour le grillage, le prix était **sans unité** ;
+> pour l'enrobage, le **matériau** n'était pas spécifié ; ici le prix et l'unité sont nets et
+> le défaut est du côté du **plan**, pas du référentiel. Le bordereau AROD tranche d'ailleurs
+> la question à sa façon : le remblaiement-compactage y est au **forfait, quantité 1** — le
+> nombre de couches change le **chantier**, pas le devis.
+
+Et une réserve sur le compte lui-même : c'est un **ordre de passes**, pas une prescription
+de mise en œuvre. Une dernière couche de quelques centimètres n'est pas une passe, c'est un
+reliquat que le chantier répartit — la commande l'affiche quand elle est partielle, et se
+tait quand elle tombe juste.
+
+#### Et ce passage ne dessine rien
+
+Quatrième de suite, et c'est devenu un principe plutôt qu'une excuse : **les quatre passages
+de mise en œuvre — `Grillage`, `ENrobage`, `REMblai`, `COMpactage` — rapportent, ils ne
+redessinent pas ce qui est déjà sur le plan.** Tout ce que celui-ci pourrait poser l'est
+déjà : la couverture insuffisante par `COTATION Couverture`, le blindage obligatoire par
+`COTATION Tranchee`.
 
 ### Le `Δ` est impossible
 
@@ -2842,7 +2948,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**3203 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**3366 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -3021,8 +3127,20 @@ Ce qu'il couvre :
   quatre couvertures et son seuil qui coïncide avec celui de `COTATION Grillage`, le volume
   rendu `NaN` et **jamais zéro** quand il n'y a pas de remblai, l'accord prouvé avec
   `COTATION ENrobage` de part et d'autre du remblai initial, les trois exigences de
-  compactage nommées **comme non contrôlées**, le refus de chiffrer la réutilisation des
+  compactage nommées **comme non contrôlées ici**, le refus de chiffrer la réutilisation des
   déblais, et le plafond U+00FF ;
+- **le compactage** : les **trente premiers multiples exacts** de 0,20 m qui ne produisent
+  pas la couche de trop du `ceil` sur un flottant, l'arrondi au-dessus vérifié de part et
+  d'autre d'un multiple, la dernière couche qui **refait la hauteur** avec les couches
+  pleines sur six hauteurs, la dernière couche **pleine** et non nulle sur un multiple
+  exact, le **balayage de 151 centimètres** prouvant que la méthode adaptée est déduite du
+  verdict de couverture et coïncide exactement avec les 0,80 m, le seuil pris **pile** et à
+  un centimètre près, les deux comptes de zone qui dépassent d'**au plus une couche** le
+  compte d'un bloc, le blindage sans couche de remblai qui n'annonce **aucun** retrait, la
+  dernière couche pleine **non écrite** parce qu'elle n'apprend rien, le singulier des
+  retraits, la **source** des 20 cm nommée comme bordereau et **pas** comme F70-I avec son
+  autorité relativisée, la correction de `REMblai` vérifiée **dans les deux sens** (l'ancien
+  texte absent, le nouveau présent), et le plafond U+00FF ;
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de

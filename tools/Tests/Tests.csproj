@@ -55,6 +55,7 @@
     <Compile Include="TestsTranchee.cs" />
     <Compile Include="TestsEnrobage.cs" />
     <Compile Include="TestsRemblai.cs" />
+    <Compile Include="TestsCompactage.cs" />
     <Compile Include="TestsOffset.cs" />
     <Compile Include="TestsDefaut.cs" />
     <Compile Include="TestsGuides.cs" />
@@ -89,6 +90,7 @@
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/TrancheeRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/EnrobageRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/RemblaiRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/CompactageRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/AssainissementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Canalisations/CanalisationRules.cs" />
     <Compile Include="..\..\AutoCADExtensions\Modules\Canalisations\DiametresRules.cs" />

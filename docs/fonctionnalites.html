@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 3203 vérifications · 2026-11-28</p>
+  <p class="meta">31 commandes · 27 calques · 3366 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>3203</b><span>vérifications au banc</span></div>
+    <div><b>3366</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -199,7 +199,7 @@
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
-      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage et du remblai</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai et du compactage</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>treize</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>quatorze</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -1614,8 +1614,9 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
   hauteur de terre au-dessus du tuyau, <code>Lit</code>, la profondeur de fouille que le lit
   de pose impose, <code>Grillage</code>, le relevé du grillage avertisseur,
   <code>Tranchee</code>, la largeur de tranchée et le blindage, <code>ENrobage</code>, la
-  zone d'enrobage et son volume, et <code>REMblai</code>, le remblai proprement dit au-dessus
-  d'elle — les <strong>onze</strong> derniers appuyés sur le référentiel.</p>
+  zone d'enrobage et son volume, <code>REMblai</code>, le remblai proprement dit au-dessus
+  d'elle, et <code>COMpactage</code>, le nombre de couches et la méthode à préciser — les
+  <strong>douze</strong> derniers appuyés sur le référentiel.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -2915,7 +2916,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   <div class="tw"><table>
     <thead><tr><th>Exigence</th><th>Pourquoi elle n'est pas contrôlée</th></tr></thead>
     <tbody>
-      <tr><td>remblayage <strong>par couches successives</strong>, objectif de densification fixé au <strong>CCTP</strong></td><td>c'est le marché qui le fixe, et l'épaisseur des couches n'est chiffrée nulle part dans les sources dépouillées</td></tr>
+      <tr><td>remblayage <strong>par couches successives</strong>, objectif de densification fixé au <strong>CCTP</strong></td><td>c'est le marché qui fixe l'<strong>objectif</strong> — mais l'<strong>épaisseur</strong> de couche, elle, est connue : voir <code>COMpactage</code> ci-dessous, et la correction qui l'accompagne</td></tr>
       <tr><td>le compactage <strong>ne doit pas endommager le tuyau</strong></td><td>c'est une méthode de chantier</td></tr>
       <tr><td>le <strong>retrait du blindage par couche AVANT compactage</strong> est recommandé</td><td>idem — mais à rapprocher de <code>COTATION Tranchee</code> : <strong>là où le blindage est obligatoire, c'est son retrait qui conditionne le remblai</strong></td></tr>
     </tbody>
@@ -2949,6 +2950,125 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   posée</strong> par <code>COTATION Couverture</code>. Un banc vérifie que les deux passages se
   prononcent au même point, <code>ENrobage</code> depuis le bas (« remblai initial
   insuffisant ») et <code>REMblai</code> depuis le haut (« l'enrobage affleure »).</p>
+
+  <h3><code>COMpactage</code> : les couches, et une valeur que j'avais déclarée absente</h3>
+
+<pre><code>COTATION COMpactage
+  Nature du sol [Normal/Dur] &lt;Normal&gt;:</code></pre>
+
+  <h4>Une correction d'abord</h4>
+
+  <p><code>REMblai</code> affirmait que l'épaisseur des couches n'était <strong>chiffrée
+  nulle part</strong> dans les sources. C'était <strong>faux</strong>, et le dépouillement du
+  compactage l'a montré : elle est au <strong>bordereau type AROD</strong> —
+  <code>arod-devis-travaux/references/bordereau_type.md</code>, « Remblaiement et compactage
+  <strong>par couches de 20 cm</strong> », repris à l'identique dans
+  <code>comprehension_devis_travaux.md</code>.</p>
+
+  <div class="warn">
+    <p><strong>Pourquoi je l'avais manquée, et pourquoi ça compte.</strong> Je cherchais une
+    valeur de <em>prescription</em>, et elle est dans le <em>devis</em>. Le F70-I ne la donne
+    pas : il renvoie l'objectif de densification au <strong>CCTP</strong> (§5, citant F70
+    simpl. p. 55–62 et F70-I tableaux 6–7). Les 20 cm sont donc la <strong>pratique
+    AROD</strong>, qui vient remplir exactement la case que la norme laisse au marché. Les
+    deux sources ne se contredisent pas, elles se complètent — mais il faut dire
+    <strong>laquelle parle</strong>, parce qu'elles n'ont pas la même autorité : un CCTP
+    d'affaire peut changer les 20 cm, il ne peut pas changer le F70-I. Le texte de
+    <code>REMblai</code> porte la correction, et le banc vérifie maintenant l'inverse de ce
+    qu'il vérifiait.</p>
+  </div>
+
+  <h4>Deux zones, deux comptes</h4>
+
+  <p>L'exigence n'y est pas la même, donc un total unique aurait masqué la différence :</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Zone</th><th>Hauteur</th><th>Exigence propre</th></tr></thead>
+    <tbody>
+      <tr><td>zone d'enrobage</td><td><code>lit + Dext + 0,15</code></td><td>le compactage <strong>ne doit pas endommager le tuyau</strong> (§5)</td></tr>
+      <tr><td>remblai proprement dit</td><td><code>couverture − 0,15</code></td><td>couches successives, objectif au <strong>CCTP</strong></td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Le compte est l'arrondi <strong>au-dessus</strong> de la hauteur divisée par 0,20 m. Les
+  deux zones arrondissent <strong>chacune</strong> leur dernière couche, ce qui peut donner
+  <strong>une couche de plus</strong> que la fouille comptée d'un bloc — c'est voulu : on ne
+  compacte pas à cheval sur la génératrice supérieure. Le banc vérifie que l'écart ne dépasse
+  jamais une couche, et que les trente premiers multiples exacts de 0,20 m ne produisent pas
+  la couche de trop classique du <code>ceil</code> sur un flottant.</p>
+
+  <h4>La largeur de tranchée est une donnée de compactage</h4>
+
+  <p>C'est le référentiel qui le dit, et c'est facile à manquer : les largeurs du Tableau 11
+  vont <strong>au-delà</strong> des minima NF EN 1610 « pour permettre l'accès du personnel
+  <strong>et le compactage</strong> » (F70-I §6.7.4, p. 126).</p>
+
+  <p>La largeur que <code>COTATION Tranchee</code> calcule déjà n'est donc pas qu'une affaire
+  de pose : elle est la <strong>condition de faisabilité</strong> du compactage. Là où elle
+  manque, le nombre de couches ne veut plus rien dire.</p>
+
+  <h4>Le blindage et le compactage sont couplés</h4>
+
+  <p>Le référentiel recommande le retrait du blindage <strong>par couche, avant
+  compactage</strong>. Là où <code>COTATION Tranchee</code> rend le blindage obligatoire, le
+  nombre de couches du remblai est donc <strong>aussi</strong> le nombre d'opérations de
+  retrait.</p>
+
+  <div class="note">
+    <p>C'est une conséquence que <strong>ni l'un ni l'autre des deux passages ne tire
+    seul</strong> : la largeur dit que le blindage est obligatoire, la hauteur dit combien de
+    couches, et c'est leur produit qui est une donnée de chantier.</p>
+  </div>
+
+  <h4>Où la méthode doit changer</h4>
+
+  <p>Sous 0,80 m de couverture, le F70-I (p. 70) sort du domaine de son calcul mécanique et
+  demande « conditions spéciales / <strong>méthode de compactage adaptée</strong> à préciser
+  au marché ». Le plan sait <strong>où</strong>, le marché dit <strong>comment</strong>.</p>
+
+  <p>Le verdict est <strong>déduit</strong> de celui de <code>COTATION Couverture</code>,
+  jamais remesuré — un témoin balaye 151 centimètres de couverture et prouve que la déduction
+  coïncide <strong>exactement</strong> avec le seuil de 0,80 m.</p>
+
+<pre><code>  ── couches a compacter ──
+      R1 · 9 couches de 0.2 m (3 enrobage + 6 remblai), derniere 0.15 m
+      R2 · 5 couches de 0.2 m (3 enrobage + 2 remblai) · 2 retraits de blindage
+      R3 · 4 couches de 0.2 m (3 enrobage + 1 remblai) · methode adaptee a preciser au marche
+  18 couches de 0.2 m a compacter au total, dont 2 precedees d'un retrait de blindage.</code></pre>
+
+  <h4>Ce qui ne se chiffre pas — et pourquoi c'est un cas nouveau</h4>
+
+  <div class="tw"><table>
+    <thead><tr><th>Ce qui manque</th><th>De quelle nature</th></tr></thead>
+    <tbody>
+      <tr><td>l'<strong>objectif de densification</strong></td><td><strong>pas absent</strong> des sources : il y est <strong>désigné</strong> comme ne leur appartenant pas (renvoyé au CCTP). La nuance compte — une valeur absente pourrait être retrouvée ailleurs, une valeur renvoyée au marché ne peut pas l'être</td></tr>
+      <tr><td>la <strong>durée</strong> de location du matériel</td><td><code>prix_base.md</code> donne la pilonneuse à <strong>30 €</strong> et la plaque vibrante à <strong>56 €</strong>, <strong>par jour de location</strong> : le prix <em>et</em> l'unité sont nets, c'est la <strong>quantité</strong> qui manque, et aucune géométrie ne donne un nombre de jours</td></tr>
+      <tr><td>l'<strong>énergie</strong>, le nombre de passes par couche, le choix du matériel</td><td>méthodes de chantier, pas des grandeurs du plan</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="warn">
+    <p><strong>Troisième manque, de troisième nature.</strong> Pour le grillage, le prix était
+    <strong>sans unité</strong> ; pour l'enrobage, le <strong>matériau</strong> n'était pas
+    spécifié ; ici le prix et l'unité sont nets et le défaut est du côté du <strong>plan</strong>,
+    pas du référentiel. Le bordereau AROD tranche d'ailleurs la question à sa façon : le
+    remblaiement-compactage y est au <strong>forfait, quantité 1</strong> — le nombre de
+    couches change le <strong>chantier</strong>, pas le devis.</p>
+  </div>
+
+  <p>Et une réserve sur le compte lui-même : c'est un <strong>ordre de passes</strong>, pas une
+  prescription de mise en œuvre. Une dernière couche de quelques centimètres n'est pas une
+  passe, c'est un reliquat que le chantier répartit — la commande l'affiche quand elle est
+  partielle, et se tait quand elle tombe juste.</p>
+
+  <h4>Et ce passage ne dessine rien</h4>
+
+  <p>Quatrième de suite, et c'est devenu un principe plutôt qu'une excuse : <strong>les quatre
+  passages de mise en œuvre — <code>Grillage</code>, <code>ENrobage</code>,
+  <code>REMblai</code>, <code>COMpactage</code> — rapportent, ils ne redessinent pas ce qui est
+  déjà sur le plan.</strong> Tout ce que celui-ci pourrait poser l'est déjà : la couverture
+  insuffisante par <code>COTATION Couverture</code>, le blindage obligatoire par
+  <code>COTATION Tranchee</code>.</p>
 
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
@@ -3266,7 +3386,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                ChangementDirectionRules ★, RupturePenteRules ★,
                                CouvertureRules ★, LitDePoseRules ★,
                                GrillageRules ★, TrancheeRules ★,
-                               EnrobageRules ★, RemblaiRules ★,
+                               EnrobageRules ★, RemblaiRules ★, CompactageRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -3378,7 +3498,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>3203 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>3366 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -3600,6 +3720,20 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     ENrobage</code> de part et d'autre du remblai initial, les trois exigences de compactage
     nommées <strong>comme non contrôlées</strong>, le refus de chiffrer la réutilisation des
     déblais, et le plafond U+00FF ;</li>
+    <li><strong>le compactage</strong> : les <strong>trente premiers multiples exacts</strong>
+    de 0,20 m qui ne produisent pas la couche de trop du <code>ceil</code> sur un flottant,
+    l'arrondi au-dessus vérifié de part et d'autre d'un multiple, la dernière couche qui
+    <strong>refait la hauteur</strong> avec les couches pleines sur six hauteurs, la dernière
+    couche <strong>pleine</strong> et non nulle sur un multiple exact, le <strong>balayage de
+    151 centimètres</strong> prouvant que la méthode adaptée est déduite du verdict de
+    couverture et coïncide exactement avec les 0,80 m, le seuil pris <strong>pile</strong> et à
+    un centimètre près, les deux comptes de zone qui dépassent d'<strong>au plus une
+    couche</strong> le compte d'un bloc, le blindage sans couche de remblai qui n'annonce
+    <strong>aucun</strong> retrait, la dernière couche pleine <strong>non écrite</strong> parce
+    qu'elle n'apprend rien, le singulier des retraits, la <strong>source</strong> des 20 cm
+    nommée comme bordereau et <strong>pas</strong> comme F70-I avec son autorité relativisée,
+    la correction de <code>REMblai</code> vérifiée <strong>dans les deux sens</strong>
+    (l'ancien texte absent, le nouveau présent), et le plafond U+00FF ;</li>
     <li><strong>la largeur de tranchée</strong> : les <strong>quinze valeurs du Tableau
       11</strong> une par une et ses <strong>dix bornes</strong> — hautes pour le Dext, basses
       pour la profondeur —, les deux cases vides rendues en <code>NaN</code> et <strong>jamais

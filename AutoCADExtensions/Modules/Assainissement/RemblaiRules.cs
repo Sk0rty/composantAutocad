@@ -88,6 +88,11 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// constat de `COTATION Tranchee` : là où le blindage est obligatoire, c'est son
     /// retrait qui conditionne le remblai.
     ///
+    /// **Correction.** Ce passage a d'abord affirmé que l'épaisseur des couches n'était
+    /// chiffrée nulle part : elle l'est, à **0,20 m**, au bordereau type AROD — hors de la
+    /// prescription, dans le devis, ce qui explique qu'elle ait été manquée.
+    /// <see cref="CompactageRules"/> en tire le nombre de couches.
+    ///
     /// **Ce passage ne dessine rien**, comme `COTATION Grillage` et `COTATION ENrobage` :
     /// hauteur, volume et déblai sont des quantités de métré, et la seule non-conformité
     /// qu'il pourrait poser — l'enrobage qui affleure — est déjà posée par
@@ -336,10 +341,12 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// </summary>
         public const string Compactage =
             "COMPACTAGE -- trois exigences du referentiel (S5, citant F70 simpl. p.55-62 et"
-            + " F70-I tableaux 6-7), nommees et NON controlees, car aucune n'est une"
-            + " grandeur du plan. (1) Remblayage PAR COUCHES SUCCESSIVES, objectif de"
-            + " densification fixe au CCTP : c'est le marche qui le fixe, et l'epaisseur"
-            + " des couches n'est pas chiffree dans les sources depouillees. (2) Le"
+            + " F70-I tableaux 6-7). Les trois sont des exigences de MISE EN OEUVRE,"
+            + " NON controlees ici ; COTATION COMpactage en tire ce qui est calculable."
+            + " (1) Remblayage PAR COUCHES SUCCESSIVES, objectif de"
+            + " densification fixe au CCTP : c'est le marche qui fixe l'objectif, mais"
+            + " l'epaisseur de couche est connue -- 0,20 m au bordereau type AROD, voir"
+            + " COTATION COMpactage, qui compte les couches. (2) Le"
             + " compactage NE DOIT PAS ENDOMMAGER LE TUYAU. (3) Le mode de retrait du"
             + " blindage influe sur le dimensionnement, et le retrait PAR COUCHE AVANT"
             + " compactage est recommande -- a rapprocher du constat de COTATION Tranchee :"
@@ -357,8 +364,10 @@ namespace AutoCADExtensions.Modules.Assainissement
             + " du site et materiau d'apport changerait le cout du tout au tout, et la"
             + " seule ligne approchante de prix_base.md (« Benne Gravat 6m3 ») porte une"
             + " unite que le fichier signale lui-meme comme reprise telle quelle du"
-            + " classeur. Ni l'epaisseur des couches ni le nombre de passes ne sont"
-            + " chiffres non plus.";
+            + " classeur. Le nombre de passes par couche n'est pas chiffre non plus."
+            + " L'EPAISSEUR de couche, elle, l'est : 0,20 m au bordereau type AROD --"
+            + " corrige ici, ce passage affirmait d'abord qu'elle ne l'etait pas, et c'est"
+            + " COTATION COMpactage qui en tire le nombre de couches.";
 
         /// <summary>
         /// Pourquoi ce passage ne dessine rien — même raison que grillage et enrobage.

@@ -407,8 +407,10 @@ namespace ArodTests
 
             // Les trois exigences de compactage sont nommees, et nommees comme NON
             // controlees -- c'est la difference entre un rappel et une verification.
-            Banc.Verifie("le compactage est annonce non controle",
-                         RemblaiRules.Compactage.Contains("NON controlees"), true);
+            Banc.Verifie("les exigences de compactage sont annoncees non controlees ici",
+                         RemblaiRules.Compactage.Contains("NON controlees ici"), true);
+            Banc.Verifie("et le passage renvoie a celui qui les chiffre",
+                         RemblaiRules.Compactage.Contains("COTATION COMpactage"), true);
             Banc.Verifie("par couches successives", 
                          RemblaiRules.Compactage.Contains("PAR COUCHES SUCCESSIVES"), true);
             Banc.Verifie("objectif de densification au CCTP",
@@ -430,8 +432,19 @@ namespace ArodTests
                          RemblaiRules.HorsControle.Contains("SANS volume d'evacuation"), true);
             Banc.Verifie("la ligne de benne est citee avec sa reserve d'unite",
                          RemblaiRules.HorsControle.Contains("telle quelle"), true);
-            Banc.Verifie("l'epaisseur des couches est dite non chiffree",
-                         RemblaiRules.HorsControle.Contains("epaisseur des couches"), true);
+            // CORRECTION assumee : ce passage affirmait d'abord que l'epaisseur de couche
+            // n'etait chiffree nulle part. Elle l'est -- 0,20 m au bordereau type AROD,
+            // dans le devis et non dans la prescription, ce qui explique l'oubli. Le banc
+            // verifie maintenant que le texte dit le vrai, et nomme la correction.
+            Banc.Verifie("l'epaisseur de couche est dite CHIFFREE, au bordereau",
+                         RemblaiRules.HorsControle.Contains(
+                             "0,20 m au bordereau type AROD"), true);
+            Banc.Verifie("la correction est assumee dans le texte, pas effacee",
+                         RemblaiRules.HorsControle.Contains(
+                             "ce passage affirmait d'abord"), true);
+            Banc.Verifie("seul le nombre de passes par couche reste non chiffre",
+                         RemblaiRules.HorsControle.Contains("nombre de passes par couche"),
+                         true);
 
             // La place du grillage, et le fait qu'elle ne depende pas de la profondeur.
             string g = RemblaiRules.PlaceDuGrillage();

@@ -18,7 +18,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// <code>
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
     ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/
-    ///          REMblai]
+    ///          REMblai/COMpactage]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -68,7 +68,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             PromptKeywordOptions pko = new PromptKeywordOptions(
                 "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
-                + "ENrobage/REMblai] <Points>: ");
+                + "ENrobage/REMblai/COMpactage] <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
             pko.Keywords.Add("Branche");
@@ -85,6 +85,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("Tranchee");
             pko.Keywords.Add("ENrobage");
             pko.Keywords.Add("REMblai");
+            pko.Keywords.Add("COMpactage");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -107,6 +108,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "Tranchee") CoterTranchee(doc, db, ed);
             else if (mode == "ENrobage") CoterEnrobage(doc, db, ed);
             else if (mode == "REMblai") CoterRemblai(doc, db, ed);
+            else if (mode == "COMpactage") CoterCompactage(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -3214,6 +3216,170 @@ namespace AutoCADExtensions.Modules.Assainissement
                     ed.WriteMessage("\n  " + RemblaiRules.PourquoiAucunDessin);
                     ed.WriteMessage("\n  " + CouvertureRules.Reserve);
                     ed.WriteMessage("\n  " + LitDePoseRules.Reserve);
+                    FilEauCommands.Avertit(ed, res);
+                    foreach (string a in calcul.Avertissements) ed.WriteMessage("\n  ⚠ " + a);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+
+        /// <summary>
+        /// Relève le compactage : combien de couches par zone, où la méthode doit changer,
+        /// et combien de retraits de blindage cela représente. Ne dessine rien — voir
+        /// <see cref="CompactageRules.PourquoiAucunDessin"/>.
+        ///
+        /// Les hauteurs ne sont pas remesurées ici : elles viennent de
+        /// <see cref="EnrobageRules.HauteurM"/> et <see cref="RemblaiRules.HauteurM"/>, et
+        /// le verdict est **déduit** de <see cref="CouvertureRules.Juger"/>. Un seul
+        /// arbitre par grandeur, comme partout dans ce module.
+        ///
+        /// La largeur de tranchée est lue elle aussi, et pas pour un volume : le
+        /// référentiel en fait la **condition de faisabilité** du compactage (F70-I
+        /// §6.7.4 p. 126), et c'est elle qui dit si le blindage est obligatoire, donc si
+        /// les couches de remblai s'accompagnent d'un retrait.
+        /// </summary>
+        private static void CoterCompactage(Document doc, Database db, Editor ed)
+        {
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    NatureSol sol = DemandeNatureSol(ed);
+
+                    int verrous;
+                    List<OuvrageFilEau> ouvrages = res.Ouvrages(tr, out verrous);
+                    ResultatFilEau calcul = FilEauRules.Calculer(ouvrages, res.Canaux);
+
+                    BilanCompactage bilan = new BilanCompactage();
+                    Dictionary<VerdictCompactage, int> comptes =
+                        new Dictionary<VerdictCompactage, int>();
+                    List<string> lignes = new List<string>();
+                    int enterrees = 0;
+
+                    for (int i = 0; i < res.Canaux.Count && i < res.CanauxIds.Count; i++)
+                    {
+                        CanalFilEau c = res.Canaux[i];
+                        Polyline pl = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead) as Polyline;
+                        if (pl == null || pl.NumberOfVertices < 2) continue;
+
+                        PipeType t;
+                        double diametre;
+                        string materiau;
+                        Situation sit;
+                        double pente;
+                        if (!PipeCommands.LireXData(pl, out t, out diametre, out materiau,
+                                                    out sit, out pente)) continue;
+                        bilan.Examinees++;
+
+                        bool enterree = PenteRules.EstEnterree(sit);
+                        if (enterree) enterrees++;
+
+                        Profondeur pAmont, pAval;
+                        double profAmont = calcul.Profondeurs.TryGetValue(c.AmontId, out pAmont)
+                                           ? pAmont.Valeur : double.NaN;
+                        double profAval = calcul.Profondeurs.TryGetValue(c.AvalId, out pAval)
+                                          ? pAval.Valeur : double.NaN;
+
+                        // Le verdict se prend la ou la couverture est la plus faible : si
+                        // la methode doit changer quelque part sur le troncon, elle doit
+                        // etre precisee au marche pour le troncon.
+                        double couvAmont = CouvertureRules.Couverture(profAmont, diametre);
+                        double couvAval = CouvertureRules.Couverture(profAval, diametre);
+                        double couvMini = Math.Min(couvAmont, couvAval);
+                        VerdictCouverture vCouv = CouvertureRules.Juger(couvMini, enterree);
+                        VerdictCompactage v = CompactageRules.Juger(vCouv, enterree);
+
+                        // Les hauteurs viennent des deux autres passages, jamais d'une
+                        // mesure refaite ici. Le remblai se compte sur sa MOYENNE, comme
+                        // son volume : c'est la hauteur qu'on remblaie reellement.
+                        double hEnrobage = EnrobageRules.HauteurM(sol, diametre);
+                        double hRemblai = RemblaiRules.HauteurMoyenneM(couvAmont, couvAval);
+                        int couchesE = CompactageRules.Couches(hEnrobage);
+                        int couchesR = CompactageRules.Couches(hRemblai);
+                        double derniere = couchesR > 0
+                            ? CompactageRules.DerniereCoucheM(hRemblai)
+                            : CompactageRules.DerniereCoucheM(hEnrobage);
+
+                        // La largeur dit si le blindage est obligatoire -- donc si chaque
+                        // couche de remblai suit un retrait.
+                        double profondeurTranchee = LitDePoseRules.Fouille(profAval, sol);
+                        double largeur;
+                        VerdictTranchee vTr = TrancheeRules.Juger(diametre, profondeurTranchee,
+                                                                   enterree, out largeur);
+                        bool blindage = vTr == VerdictTranchee.BlindageObligatoire;
+
+                        int n;
+                        comptes[v] = comptes.TryGetValue(v, out n) ? n + 1 : 1;
+
+                        string ligne = CompactageRules.Ligne(c.AmontId, couchesE, couchesR,
+                                                              derniere, v, blindage);
+                        if (ligne == null)
+                        {
+                            if (v == VerdictCompactage.SansObjet) bilan.SansObjet++;
+                            else bilan.Indeterminees++;
+                            continue;
+                        }
+                        lignes.Add(ligne);
+
+                        bilan.Relevees++;
+                        if (v == VerdictCompactage.MethodeAdaptee) bilan.MethodeAdaptee++;
+                        bilan.Couches += couchesE + couchesR;
+                        if (blindage)
+                        {
+                            bilan.Blindees++;
+                            bilan.CouchesBlindees += couchesR;
+                        }
+                    }
+
+                    // Rien n'est ecrit dans le dessin.
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + CompactageRules.Bilan(bilan));
+
+                    VerdictCompactage[] ordre =
+                    {
+                        VerdictCompactage.MethodeAdaptee, VerdictCompactage.Courant,
+                        VerdictCompactage.Indeterminee, VerdictCompactage.SansObjet
+                    };
+                    foreach (VerdictCompactage v in ordre)
+                    {
+                        int n;
+                        if (!comptes.TryGetValue(v, out n) || n == 0) continue;
+                        ed.WriteMessage($"\n  {n} {CompactageRules.NomVerdict(v)}");
+                        string txt = CompactageRules.Explication(v);
+                        if (txt != null) ed.WriteMessage("\n      " + txt);
+                    }
+
+                    if (lignes.Count > 0)
+                    {
+                        ed.WriteMessage("\n  ── couches a compacter ──");
+                        foreach (string l in lignes) ed.WriteMessage("\n      " + l);
+                    }
+
+                    string total = CompactageRules.Total(bilan.Couches, bilan.CouchesBlindees);
+                    if (total != null) ed.WriteMessage("\n  " + total);
+
+                    string expl = CompactageRules.Explication(
+                        bilan.Relevees, bilan.Examinees, enterrees);
+                    if (expl != null) ed.WriteMessage("\n  " + expl);
+
+                    ed.WriteMessage("\n  " + CompactageRules.SourceEpaisseur);
+                    ed.WriteMessage("\n  " + CompactageRules.DeuxZones);
+                    ed.WriteMessage("\n  " + CompactageRules.LargeurEtCompactage);
+                    ed.WriteMessage("\n  " + CompactageRules.RetraitBlindage);
+                    ed.WriteMessage("\n  " + CompactageRules.Objectif);
+                    ed.WriteMessage("\n  " + CompactageRules.Materiel);
+                    ed.WriteMessage("\n  " + CompactageRules.Reserve);
+                    ed.WriteMessage("\n  " + CompactageRules.HorsControle);
+                    ed.WriteMessage("\n  " + CompactageRules.PourquoiAucunDessin);
                     FilEauCommands.Avertit(ed, res);
                     foreach (string a in calcul.Avertissements) ed.WriteMessage("\n  ⚠ " + a);
                 }
