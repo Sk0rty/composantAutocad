@@ -6,7 +6,7 @@
 
 ## En bref
 
-L'extension expose **31 commandes** dans AutoCAD. Elle est un **sous-ensemble volontaire**
+L'extension expose **30 commandes** dans AutoCAD. Elle est un **sous-ensemble volontaire**
 de l'application `arod-ecosystem` : l'app est la référence fonctionnelle (112 modules), et
 l'extension porte au fil de l'eau ce qui a du sens à la ligne de commande AutoCAD.
 
@@ -21,7 +21,7 @@ Trois règles qui gouvernent tout le reste :
    (aucun type AutoCAD) et donc testables hors AutoCAD ; les `*Commands.cs` dialoguent et
    dessinent. Le banc de test tient exactement cette frontière.
 
-## Les 31 commandes
+## Les 30 commandes
 
 | Commande | Module | Ce qu'elle pose | Calque | État |
 |---|---|---|---|---|
@@ -40,8 +40,7 @@ Trois règles qui gouvernent tout le reste :
 | `RACCORDER` | Canalisations | raccorde deux polylignes | — | ⚠ non vérifié |
 | `CANALMODIF` | Canalisations | change le Ø / matériau d'une canalisation **déjà tracée** | celui de l'origine | ✅ |
 | `CANALCONFIG` | Canalisations | défauts de saisie | — | ✅ |
-| `VOIRIE` | VRD | tracé de voirie | ❌ calques inventés | ❌ |
-| `RESEAU` | VRD | réseau divers | ❌ calques inventés | ❌ |
+| `VOIRIE` | VRD | axe, bords, chaussée, marquage | `A800-AMENAGEMENT EXTERIEUR` | ✅ **corrigée** |
 | `VRDCONFIG` | VRD | réglages VRD | — | ⚠ |
 | `COLONNE` | Assainissement | `C00`…`C04` + étiquette matériau | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
 | `REGARD` | Assainissement | `Regard NxN` + étiquette | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
@@ -265,6 +264,7 @@ AutoCADExtensions/
   GlobalUsings.cs              alias Application -> ApplicationServices.Core
   Modules/
     CalquesArod.cs             ★ PUR — les 27 calques, source de vérité
+    TypesDeLigne.cs            garde-fou des types de ligne du gabarit
     OffsetRules.cs ★           décalage d'un tracé existant      · OffsetCommands.cs
     AmenagementRules.cs ★      muret / clôture / bordure         · AmenagementCommands.cs
     DefautRules.cs ★           catalogue et étiquettes de défaut · DefautCommands.cs
@@ -274,7 +274,7 @@ AutoCADExtensions/
                                EtageRules ★, EtageCommands
     Canalisations/             CanalisationRules ★PUR, CanalisationConfig, PipeConfig, PipeCommands,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
-    VRD/                       VRDConfig, VRDCommands
+    VRD/                       VoirieRules ★, VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
                                FilEauRules ★, FilEauCommands, ReseauLecture,
                                CoupeRules ★, CoupeCommands,
@@ -304,13 +304,13 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)
 | Étiquette en double | les blocs dynamiques `R01Carre`/`G01grille` embarquent **leur propre** MTEXT figé ; on en ajoutait un second |
 | Réglage mort | `CANALCONFIG` annonçait « Raccordement auto : Activé » pour un réglage qui ne pilotait plus rien |
 | `CULOTTE` inventée | un bloc de deux traits de **50 et 100 unités** et un texte de 2,5 m, sans aucun rapport avec la canalisation. **Refondue** : voir plus bas |
+| Calques VRD inventés | `VOIRIE` écrivait sur `ROUTES`, `RUES`, `CHEMINS`, `PARKINGS`, `AXES_VOIRIE`, `MARQUAGE_SOL`. Tout est passé sur `A800-AMENAGEMENT EXTERIEUR` |
+| `VOIRIE` échouait | elle posait les types de ligne `CENTER` et `DASHED`, **absents** du gabarit. Affecter un type de ligne absent lève `eKeyNotFound` : la commande plantait dans un dessin AROD |
+| `Standards` inventés | une classe « Standards de voirie française » (largeurs minimales, rayons de courbure, pentes maximales) sans aucune source, et utilisée par rien. Supprimée |
 | Un attribut orphelin | en retirant l'ancienne `CULOTTE`, `[CommandMethod("CULOTTE")]` se serait appliqué à la méthode SUIVANTE : `RACCORDER` aurait répondu aux deux noms. Attrapé à l'inventaire |
 
 ### Encore faux
 
-- **`VOIRIE` / `RESEAU`** écrivent sur `ROUTES`, `RUES`, `PARKINGS`, `RESEAU_GAZ`… Aucun n'est
-  dans le gabarit. Le VRD devrait tomber sur `A800-AMENAGEMENT EXTERIEUR` ; les réseaux fins
-  (gaz, télécom, éclairage) **n'ont pas de calque AROD** — il faut trancher avant d'écrire.
 - **`RACCORDER`** n'a pas été relu depuis l'origine.
 - **Les hachures de mur** : les trois calques `AH*` existent et sont désormais exposés
   (`WallConfig.GetHatchLayerName`), mais **aucune commande ne les utilise encore**.
@@ -716,8 +716,8 @@ préférable à un profil qui échoue. Son motif mesurant 9,525 unités — 9,5 
 est réglée pour une quarantaine de tirets sur la longueur tracée, sans quoi un profil de 12 m
 n'en montrerait qu'un.
 
-> ⚠ Au passage : `VOIRIE` affecte le type de ligne `DASHED`, qui **n'est pas** dans la table du
-> gabarit. C'est un défaut préexistant de plus à la liste de cette commande déjà signalée.
+> Le garde-fou est partagé avec `VOIRIE` (`TypesDeLigne`) : c'est ce même défaut qui faisait
+> **échouer** `VOIRIE`, qui posait `CENTER` et `DASHED`, absents du gabarit.
 
 ### Une seule lecture du réseau
 
@@ -774,6 +774,98 @@ L'app attache à chaque niveau une **couleur** (huit hexadécimaux web cyclés),
 niveaux se superposent à l'écran. Dans la charte AROD, c'est le **calque** qui donne la
 couleur : inventer une correspondance ACI pour ces huit teintes serait une invention sans
 autorité. La visibilité et les planches, elles, n'ont pas d'équivalent dans un dessin.
+
+## Les calques VRD — et la commande qui a été supprimée
+
+C'était le dernier endroit où l'extension écrivait hors charte : **dix calques inventés** et
+une commande sans autorité.
+
+### Le relevé
+
+| Ce qu'écrivait le code | Dans les 27 du gabarit ? | Dans les 26 du design system ? |
+|---|---|---|
+| `ROUTES` `RUES` `CHEMINS` `PARKINGS` `AXES_VOIRIE` `MARQUAGE_SOL` | non | non |
+| `RESEAU_ELECTRIQUE` `RESEAU_GAZ` `RESEAU_TELECOM` `ECLAIRAGE_PUBLIC` | non | non |
+
+### La voirie : tranchée par un précédent
+
+Tout part sur **`A800-AMENAGEMENT EXTERIEUR`**, et ce n'est pas un choix par dépit :
+**`BORDURE` y dessine déjà des bordures de VOIRIE** — 14 types au catalogue — et `MURET` et
+`CLOTURE` y vont aussi. Une chaussée est de l'aménagement extérieur dans cette charte, au même
+titre que la bordure qui la borde. Un test vérifie que les deux commandes tombent bien sur le
+**même** calque.
+
+Un seul calque pour les quatre natures : la charte n'en a qu'un pour l'aménagement extérieur,
+et inventer `A810-VOIRIE` serait retomber dans le défaut qu'on corrige.
+
+**La couleur ne vient plus de la nature de voie.** L'ancien code posait du rouge pour une
+route, du vert pour une rue, du magenta pour un chemin. Dans la charte, c'est le **calque** qui
+donne la couleur ; une couleur d'entité par-dessus un calque de charte est hors charte. Les
+entités héritent.
+
+### `RESEAU` : supprimée
+
+Les réseaux **secs** — gaz, télécom, électricité, éclairage — n'ont **aucun** calque AROD :
+absents des 27 du gabarit, absents des 26 du design system, et le skill `arod-plan-cad` note
+lui-même, pour les calques de fond, « **à définir** ».
+
+Il n'y avait donc pas de relevé à faire mais une **décision à prendre**, et elle ne m'appartenait
+pas : j'ai posé la question avec les quatre options (supprimer, demander le calque à la saisie,
+tout sur `A800`, ou sur `A002-CADASTRE` comme fond de tiers). **Réponse : supprimer.**
+
+C'est le choix cohérent. La charte AROD est une charte d'**assainissement** ; un outil qui ne
+peut pas nommer son calque sans l'inventer n'y a pas sa place, et l'extension est déjà « un
+sous-ensemble volontaire ». Mettre un branchement gaz sur `A800` l'aurait rendu indistinguable
+d'un muret au gel de calque — sur un plan dont on se sert pour creuser, c'est pire que rien.
+
+### Le défaut qu'on ne voyait pas : `VOIRIE` échouait
+
+En relevant les types de ligne, j'ai trouvé autre chose. `VOIRIE` posait `CENTER` sur l'axe et
+`DASHED` sur le marquage. Or le gabarit ne porte que **sept** motifs, et ce sont des noms
+français :
+
+```
+Continuous · CONTINU        ligne continue
+CACHE                       tirets,          motif  9,525 u
+CACHEX2                     tirets,          motif  0,75  u
+INTERROMPU                  tirets longs,    motif 19,05  u
+RAYITAS                     tirets fins,     motif  0,375 u
+LIMITE1                     ligne-cercles,   motif 36,83  u
+ACAD_ISO12W100              tiret deux points, motif 21   u
+```
+
+`CENTER`, `DASHED`, `DASHDOT`, `DOT` sont les noms de l'`acad.lin` **anglais**. Affecter un type
+de ligne absent du dessin lève `eKeyNotFound` — donc **`VOIRIE` plantait** dans un dessin issu
+du gabarit, à la ligne de son axe. Exactement le même piège que le calque `RACCORDS`, déjà
+corrigé une fois dans ce dépôt.
+
+D'où `TypesDeLigne`, un garde-fou **partagé** avec les lignes de niveau de `COUPE` : on
+n'applique un motif que **s'il est dans le dessin**, et l'échelle est réglée pour que le motif
+se répète un nombre lisible de fois sur la longueur tracée — sans quoi un motif de 21 unités
+de planche couvrirait toute une rue d'un seul tiret. Si le motif manque, la commande le **dit**
+et trace en continu : mieux vaut un trait plein qu'une commande qui échoue.
+
+L'axe prend `ACAD_ISO12W100`, le seul motif d'**axe** du gabarit. Le marquage prend
+`INTERROMPU`. Ce n'est **pas** la reproduction d'un marquage réglementaire : l'écosystème AROD
+n'en déclare aucun.
+
+### Et des « normes » qui n'en étaient pas
+
+Le module portait une classe `Standards`, intitulée « **Standards de voirie française** » :
+largeurs minimales (6 m pour une route…), rayons de courbure minimaux (50 m…), pentes maximales
+(5 %…). **Aucune source** dans l'écosystème, et **aucun code ne l'utilisait**. Supprimée : une
+valeur réglementaire sans référence est pire qu'une valeur absente, parce qu'on la croit.
+
+Les largeurs proposées à l'invite (7 / 5 / 3 / 5 m) restent, mais dites pour ce qu'elles sont
+— des **ordres de grandeur**, pas une norme — et la commande le répète à l'écran.
+
+### Ce qui n'a PAS été touché, et qui reste à faire
+
+`VOIRIE` décale toujours son axe avec `GetOffsetCurves` d'AutoCAD, et trace en segments
+droits. Or le dépôt a déjà tout ce qu'il faut pour mieux : `MurRules.ContourTronconArc` et
+`MurArc.Offset`, vérifiés sur 40 combinaisons, et `SaisiePoint` qui donnerait à la voirie les
+**arcs** et les **guides**. Une voie de 7 m est géométriquement le même objet qu'un mur de 7 m.
+Ce n'était pas dans la question posée — les calques — donc ce n'est pas fait.
 
 ## `CULOTTE` — refondue : une culotte n'est pas un symbole
 
@@ -1113,7 +1205,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**1525 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**1556 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -1225,6 +1317,11 @@ Ce qu'il couvre :
   en plan pour les douze heures dont **12h et 6h qui n'en ont aucun**, et le plafond U+00FF
   tenu à la fois sur les libellés, les types et les qualificatifs — ces derniers devant
   rester accentués, ce que le banc vérifie aussi ;
+- **la voirie** : le calque des quatre natures appartient aux 27 et vaut `A800`, les six
+  anciens noms restent refusés, et c'est bien le **même** calque que celui de `BORDURE` — le
+  précédent qui a tranché ; le marquage admis sur une route et une rue, refusé sur un chemin
+  et un parking ; les mots-clés tapables dans AutoCAD (ni espace, ni accent) et relisibles
+  dans les deux sens, y compris le refus d'un mot-clé inconnu ;
 - **les repères** : auto-incrément sur un plan mêlant `R`/`G`/`C`/`T`/`SPH`, avec les vraies
   chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.
 
@@ -1245,8 +1342,8 @@ quitté la couche pure.
 
 ## Ce qui vient ensuite — ordre proposé
 
-1. ~~**Refonder `CULOTTE`**~~ — **fait**. Reste à **trancher les calques VRD** : `VOIRIE` et
-   `RESEAU` produisent encore du dessin hors charte.
+1. ~~**Refonder `CULOTTE`** et trancher les calques VRD~~ — **fait, les deux.** **Plus aucune
+   commande de l'extension ne produit de dessin hors charte.**
 2. ~~Justification, largeur en cours de tracé, patchs de raccord~~ — **fait**.
 3. ~~**Offset**~~ — **fait**.
 4. ~~Défauts~~ — **fait**.

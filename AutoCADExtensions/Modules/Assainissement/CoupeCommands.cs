@@ -326,14 +326,9 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// Ligne de niveau : tiretée, pour ne pas être lue comme le sol ou le fil d'eau
         /// (l'app les trace en `stroke-dasharray`).
         ///
-        /// Le type de ligne est `CACHE`, le seul motif tireté que le gabarit AROD porte
-        /// réellement dans sa table — et on ne l'applique QUE s'il est présent dans le
-        /// dessin : affecter un type de ligne absent lèverait une exception, et une ligne
-        /// continue reste préférable à un profil qui échoue.
-        ///
-        /// Son motif mesure 9,525 unités de dessin, soit 9,5 m ici : sans échelle, un
-        /// profil de 12 m ne montrerait qu'un tiret. On la règle pour une quarantaine de
-        /// tirets sur la longueur tracée.
+        /// Le motif et le garde-fou sont ceux de <see cref="TypesDeLigne"/>, partagés avec
+        /// `VOIRIE` : on n'applique un type de ligne que s'il est dans le dessin, sinon la
+        /// commande échouerait, et une ligne continue vaut mieux qu'un profil perdu.
         /// </summary>
         private static int LigneNiveau(Transaction tr, BlockTableRecord espace, string calque,
                                        double x1, double y1, double x2, double y2,
@@ -343,20 +338,9 @@ namespace AutoCADExtensions.Modules.Assainissement
             l.SetDatabaseDefaults();
             l.Layer = calque;
 
-            const string motif = "CACHE";
-            const double longueurMotif = 9.525;
-            LinetypeTable ltt = tr.GetObject(l.Database != null
-                ? l.Database.LinetypeTableId
-                : espace.Database.LinetypeTableId, OpenMode.ForRead) as LinetypeTable;
-            if (ltt != null && ltt.Has(motif))
-            {
-                l.Linetype = motif;
-                double voulu = longueur > 1e-9 ? longueur / 40.0 : longueurMotif;
-                double echelle = voulu / longueurMotif;
-                if (echelle < 0.01) echelle = 0.01;
-                if (echelle > 1.0) echelle = 1.0;
-                l.LinetypeScale = echelle;
-            }
+            Database db = espace.Database;
+            TypesDeLigne.Appliquer(tr, db, l, TypesDeLigne.Cache,
+                                   TypesDeLigne.LongueurCache, longueur, 40);
 
             espace.AppendEntity(l);
             tr.AddNewlyCreatedDBObject(l, true);

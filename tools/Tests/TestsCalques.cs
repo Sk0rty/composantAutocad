@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using AutoCADExtensions.Modules.VRD;
 using AutoCADExtensions.Modules;
 using AutoCADExtensions.Modules.Canalisations;
 
@@ -18,6 +20,7 @@ namespace ArodTests
             Reference();
             ToutCalqueProduitExiste();
             LesPieges();
+            Voirie();
         }
 
         private static void Reference()
@@ -41,6 +44,90 @@ namespace ArodTests
                 CalquesArod.CotesOuvrages.StartsWith("A6"), true);
             Banc.Verifie("sa couleur ACI est celle du design system",
                 (int)CalquesArod.CotesOuvragesAci, 5);
+        }
+
+        /// <summary>
+        /// La voirie : son calque doit etre DANS les 27, apres la correction des six noms
+        /// inventes (ROUTES, RUES, CHEMINS, PARKINGS, AXES_VOIRIE, MARQUAGE_SOL).
+        /// </summary>
+        private static void Voirie()
+        {
+            Banc.Groupe("VoirieRules — la voirie est dans la charte");
+
+            foreach (NatureVoie n
+                     in (NatureVoie[])
+                        Enum.GetValues(typeof(NatureVoie)))
+            {
+                string c = VoirieRules.Calque(n);
+                Banc.Verifie($"Calque({n}) dans les 27", CalquesArod.Existe(c), true);
+                Banc.Verifie($"Calque({n}) = A800", c, CalquesArod.AmenagementExterieur);
+            }
+
+            // Les anciens noms doivent rester refuses : s'ils revenaient, ce test
+            // tomberait avec celui des pieges plus bas.
+            foreach (string invente in new[] { "ROUTES", "RUES", "CHEMINS", "PARKINGS",
+                                               "AXES_VOIRIE", "MARQUAGE_SOL" })
+            {
+                Banc.Verifie($"« {invente} » reste hors charte",
+                    CalquesArod.Existe(invente), false);
+            }
+
+            // Le precedent qui a tranche : BORDURE dessine des bordures de VOIRIE, et
+            // elle est deja sur ce calque.
+            Banc.Verifie("meme calque que l'amenagement exterieur",
+                VoirieRules.Calque(
+                    NatureVoie.Route),
+                AmenagementRules.Calque);
+
+            Banc.Groupe("VoirieRules — natures de voie");
+            Banc.Verifie("largeur proposee route",
+                VoirieRules.LargeurProposee(
+                    NatureVoie.Route), 7.0);
+            Banc.Verifie("largeur proposee chemin",
+                VoirieRules.LargeurProposee(
+                    NatureVoie.Chemin), 3.0);
+
+            // Le marquage n'a de sens que sur une chaussee circulee.
+            Banc.Verifie("marquage sur une route",
+                VoirieRules.AdmetMarquage(
+                    NatureVoie.Route), true);
+            Banc.Verifie("marquage sur une rue",
+                VoirieRules.AdmetMarquage(
+                    NatureVoie.Rue), true);
+            Banc.Verifie("pas de marquage sur un chemin",
+                VoirieRules.AdmetMarquage(
+                    NatureVoie.Chemin), false);
+            Banc.Verifie("pas de marquage sur un parking",
+                VoirieRules.AdmetMarquage(
+                    NatureVoie.Parking), false);
+
+            // Les mots-cles sont tapables dans AutoCAD, et relisibles.
+            foreach (NatureVoie n
+                     in (NatureVoie[])
+                        Enum.GetValues(typeof(NatureVoie)))
+            {
+                string mc = VoirieRules.MotCle(n);
+                Banc.Verifie($"« {mc} » sans espace ni accent",
+                    mc.IndexOf(' ') < 0 && EstAscii(mc), true);
+                NatureVoie relu;
+                Banc.Verifie($"« {mc} » se relit",
+                    VoirieRules.NatureDepuisMotCle(
+                        mc.ToLowerInvariant(), out relu) && relu == n, true);
+            }
+
+            NatureVoie bidon;
+            Banc.Verifie("mot-cle inconnu refuse",
+                VoirieRules.NatureDepuisMotCle("autoroute",
+                    out bidon), false);
+            Banc.Verifie("mot-cle vide refuse",
+                VoirieRules.NatureDepuisMotCle("", out bidon),
+                false);
+        }
+
+        private static bool EstAscii(string s)
+        {
+            foreach (char c in s) if (c > 0x7F) return false;
+            return true;
         }
 
         private static void ToutCalqueProduitExiste()

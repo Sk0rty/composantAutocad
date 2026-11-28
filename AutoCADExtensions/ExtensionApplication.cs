@@ -88,9 +88,9 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n  CANALCONFIG  - Configurer les canalisations");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n🛣️  MODULE VRD:");
-            ed.WriteMessage("\n  VOIRIE       - Créer une voirie");
-            ed.WriteMessage("\n  RESEAU       - Créer un réseau");
-            ed.WriteMessage("\n  VRDCONFIG    - Configuration VRD");
+            ed.WriteMessage("\n  VOIRIE       - Tracer une voie : axe, bords, chaussee,"
+                + " marquage (A800-AMENAGEMENT EXTERIEUR)");
+            ed.WriteMessage("\n  VRDCONFIG    - Hachure de chaussee et marquage au sol");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F573\uFE0F  MODULE ASSAINISSEMENT:");
             ed.WriteMessage("\n  COLONNE      - Poser un element de colonne (C00..C04) + etiquette materiau");

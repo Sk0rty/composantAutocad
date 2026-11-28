@@ -49,6 +49,7 @@
     <Compile Include="../../AutoCADExtensions/Modules/Batiment/EtageRules.cs" />
     <Compile Include="..\..\AutoCADExtensions\Modules\Assainissement\CotationRules.cs" />
     <Compile Include="..\..\AutoCADExtensions\Modules\Canalisations\BranchementRules.cs" />
+    <Compile Include="..\..\AutoCADExtensions\Modules\VRD\VoirieRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/OffsetRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/GuidesRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/AmenagementRules.cs" />

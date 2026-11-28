@@ -106,12 +106,12 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 1525 vérifications · 2026-11-28</p>
+  <p class="meta">30 commandes · 27 calques · 1556 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
   <a href="#brief">En bref</a>
-  <a href="#commandes">Les 31 commandes</a>
+  <a href="#commandes">Les 30 commandes</a>
   <a href="#mur">Tracer un mur</a>
   <a href="#courbe">Murs courbes</a>
   <a href="#guides">Lignes de guidage</a>
@@ -120,6 +120,7 @@
   <a href="#fileau">Fil d'eau</a>
   <a href="#coupe">Profil en long</a>
   <a href="#etages">Étages</a>
+  <a href="#vrd">Calques VRD</a>
   <a href="#culotte">Culotte</a>
   <a href="#cotation">Cotation</a>
   <a href="#ouvertures">Portes &amp; ouvertures</a>
@@ -139,9 +140,9 @@
 <section id="brief">
   <h2><span class="n">01</span>En bref</h2>
   <div class="kpi">
-    <div><b>31</b><span>commandes AutoCAD</span></div>
-    <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>1525</b><span>vérifications au banc</span></div>
+    <div><b>30</b><span>commandes AutoCAD</span></div>
+    <div><b>30</b><span>calques du gabarit</span></div>
+    <div><b>1556</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -162,7 +163,7 @@
 </section>
 
 <section id="commandes">
-  <h2><span class="n">02</span>Les 31 commandes</h2>
+  <h2><span class="n">02</span>Les 30 commandes</h2>
   <div class="tw"><table>
     <thead><tr><th>Commande</th><th>Module</th><th>Ce qu'elle pose</th><th>Calque</th><th>État</th></tr></thead>
     <tbody>
@@ -181,8 +182,7 @@
       <tr><td><code>RACCORDER</code></td><td>Canalisations</td><td>raccorde deux polylignes</td><td>—</td><td><span class="pill warn">non vérifié</span></td></tr>
       <tr><td><code>CANALMODIF</code></td><td>Canalisations</td><td>change le Ø / matériau d'une canalisation <strong>déjà tracée</strong></td><td>celui de l'origine</td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>CANALCONFIG</code></td><td>Canalisations</td><td>défauts de saisie</td><td>—</td><td><span class="pill ok">OK</span></td></tr>
-      <tr><td><code>VOIRIE</code></td><td>VRD</td><td>tracé de voirie</td><td>calques inventés</td><td><span class="pill bad">hors charte</span></td></tr>
-      <tr><td><code>RESEAU</code></td><td>VRD</td><td>réseau divers</td><td>calques inventés</td><td><span class="pill bad">hors charte</span></td></tr>
+      <tr><td><code>VOIRIE</code></td><td>VRD</td><td>axe, bords, chaussée, marquage</td><td><code>A800-AMENAGEMENT EXTERIEUR</code></td><td><span class="pill ok">corrigée</span></td></tr>
       <tr><td><code>VRDCONFIG</code></td><td>VRD</td><td>réglages VRD</td><td>—</td><td><span class="pill warn">partiel</span></td></tr>
       <tr><td><code>COLONNE</code></td><td>Assainissement</td><td><code>C00</code>…<code>C04</code> + étiquette matériau</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>REGARD</code></td><td>Assainissement</td><td><code>Regard NxN</code> + étiquette</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
@@ -755,10 +755,11 @@
   mesurant 9,525 unités — 9,5 m ici — l'échelle est réglée pour une quarantaine de tirets sur
   la longueur tracée, sans quoi un profil de 12 m n'en montrerait qu'un.</p>
 
-  <div class="warn">
-    <p>Au passage : <code>VOIRIE</code> affecte le type de ligne <code>DASHED</code>, qui
-    <strong>n'est pas</strong> dans la table du gabarit. C'est un défaut préexistant de plus à
-    la liste de cette commande déjà signalée.</p>
+  <div class="note">
+    <p>Le garde-fou est <strong>partagé</strong> avec <code>VOIRIE</code>
+    (<code>TypesDeLigne</code>) : c'est ce même défaut qui faisait <strong>échouer</strong>
+    <code>VOIRIE</code>, qui posait <code>CENTER</code> et <code>DASHED</code>, absents du
+    gabarit.</p>
   </div>
 
   <div class="note">
@@ -825,8 +826,112 @@
   n'ont pas d'équivalent dans un dessin.</p>
 </section>
 
+<section id="vrd">
+  <h2><span class="n">11</span>Les calques VRD — et la commande supprimée</h2>
+  <p>C'était le dernier endroit où l'extension écrivait hors charte : <strong>dix calques
+  inventés</strong> et une commande sans autorité.</p>
+
+  <h3>Le relevé</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Ce qu'écrivait le code</th><th>Dans les 27 du gabarit ?</th><th>Dans les 26 du design system ?</th></tr></thead>
+    <tbody>
+      <tr><td><code>ROUTES</code> <code>RUES</code> <code>CHEMINS</code> <code>PARKINGS</code> <code>AXES_VOIRIE</code> <code>MARQUAGE_SOL</code></td><td>non</td><td>non</td></tr>
+      <tr><td><code>RESEAU_ELECTRIQUE</code> <code>RESEAU_GAZ</code> <code>RESEAU_TELECOM</code> <code>ECLAIRAGE_PUBLIC</code></td><td>non</td><td>non</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>La voirie : tranchée par un précédent</h3>
+  <p>Tout part sur <strong><code>A800-AMENAGEMENT EXTERIEUR</code></strong>, et ce n'est pas un
+  choix par dépit : <strong><code>BORDURE</code> y dessine déjà des bordures de VOIRIE</strong> —
+  14 types au catalogue — et <code>MURET</code> et <code>CLOTURE</code> y vont aussi. Une
+  chaussée est de l'aménagement extérieur dans cette charte, au même titre que la bordure qui la
+  borde. Un test vérifie que les deux commandes tombent bien sur le <strong>même</strong>
+  calque.</p>
+
+  <p>Un seul calque pour les quatre natures : la charte n'en a qu'un pour l'aménagement
+  extérieur, et inventer <code>A810-VOIRIE</code> serait retomber dans le défaut qu'on
+  corrige.</p>
+
+  <div class="note">
+    <p><strong>La couleur ne vient plus de la nature de voie.</strong> L'ancien code posait du
+    rouge pour une route, du vert pour une rue, du magenta pour un chemin. Dans la charte, c'est
+    le <strong>calque</strong> qui donne la couleur ; une couleur d'entité par-dessus un calque
+    de charte est hors charte. Les entités héritent.</p>
+  </div>
+
+  <h3><code>RESEAU</code> : supprimée</h3>
+  <p>Les réseaux <strong>secs</strong> — gaz, télécom, électricité, éclairage — n'ont
+  <strong>aucun</strong> calque AROD : absents des 27 du gabarit, absents des 26 du design
+  system, et le skill <code>arod-plan-cad</code> note lui-même, pour les calques de fond,
+  « <strong>à définir</strong> ».</p>
+
+  <p>Il n'y avait donc pas de relevé à faire mais une <strong>décision à prendre</strong>, et
+  elle ne m'appartenait pas : j'ai posé la question avec les quatre options (supprimer, demander
+  le calque à la saisie, tout sur <code>A800</code>, ou sur <code>A002-CADASTRE</code> comme fond
+  de tiers). <strong>Réponse : supprimer.</strong></p>
+
+  <p>C'est le choix cohérent. La charte AROD est une charte d'<strong>assainissement</strong> ;
+  un outil qui ne peut pas nommer son calque sans l'inventer n'y a pas sa place, et l'extension
+  est déjà « un sous-ensemble volontaire ». Mettre un branchement gaz sur <code>A800</code>
+  l'aurait rendu indistinguable d'un muret au gel de calque — sur un plan dont on se sert pour
+  creuser, c'est pire que rien.</p>
+
+  <h3>Le défaut qu'on ne voyait pas : <code>VOIRIE</code> échouait</h3>
+  <p>En relevant les types de ligne, j'ai trouvé autre chose. <code>VOIRIE</code> posait
+  <code>CENTER</code> sur l'axe et <code>DASHED</code> sur le marquage. Or le gabarit ne porte
+  que <strong>sept</strong> motifs, et ce sont des noms français :</p>
+
+<pre><code>Continuous · CONTINU        ligne continue
+CACHE                       tirets,            motif  9,525 u
+CACHEX2                     tirets,            motif  0,75  u
+INTERROMPU                  tirets longs,      motif 19,05  u
+RAYITAS                     tirets fins,       motif  0,375 u
+LIMITE1                     ligne-cercles,     motif 36,83  u
+ACAD_ISO12W100              tiret deux points, motif 21     u</code></pre>
+
+  <div class="note danger">
+    <p><code>CENTER</code>, <code>DASHED</code>, <code>DASHDOT</code>, <code>DOT</code> sont les
+    noms de l'<code>acad.lin</code> <strong>anglais</strong>. Affecter un type de ligne absent du
+    dessin lève <code>eKeyNotFound</code> — donc <strong><code>VOIRIE</code> plantait</strong>
+    dans un dessin issu du gabarit, à la ligne de son axe. Exactement le même piège que le calque
+    <code>RACCORDS</code>, déjà corrigé une fois dans ce dépôt.</p>
+  </div>
+
+  <p>D'où <code>TypesDeLigne</code>, un garde-fou <strong>partagé</strong> avec les lignes de
+  niveau de <code>COUPE</code> : on n'applique un motif que <strong>s'il est dans le
+  dessin</strong>, et l'échelle est réglée pour que le motif se répète un nombre lisible de fois
+  sur la longueur tracée — sans quoi un motif de 21 unités de planche couvrirait toute une rue
+  d'un seul tiret. Si le motif manque, la commande le <strong>dit</strong> et trace en continu :
+  mieux vaut un trait plein qu'une commande qui échoue.</p>
+
+  <p>L'axe prend <code>ACAD_ISO12W100</code>, le seul motif d'<strong>axe</strong> du gabarit. Le
+  marquage prend <code>INTERROMPU</code>. Ce n'est <strong>pas</strong> la reproduction d'un
+  marquage réglementaire : l'écosystème AROD n'en déclare aucun.</p>
+
+  <h3>Et des « normes » qui n'en étaient pas</h3>
+  <div class="warn">
+    <p>Le module portait une classe <code>Standards</code>, intitulée « <strong>Standards de
+    voirie française</strong> » : largeurs minimales (6 m pour une route…), rayons de courbure
+    minimaux (50 m…), pentes maximales (5 %…). <strong>Aucune source</strong> dans l'écosystème,
+    et <strong>aucun code ne l'utilisait</strong>. Supprimée : une valeur réglementaire sans
+    référence est pire qu'une valeur absente, parce qu'on la croit.</p>
+  </div>
+
+  <p>Les largeurs proposées à l'invite (7 / 5 / 3 / 5 m) restent, mais dites pour ce qu'elles
+  sont — des <strong>ordres de grandeur</strong>, pas une norme — et la commande le répète à
+  l'écran.</p>
+
+  <h3>Ce qui n'a PAS été touché, et qui reste à faire</h3>
+  <p><code>VOIRIE</code> décale toujours son axe avec <code>GetOffsetCurves</code> d'AutoCAD, et
+  trace en segments droits. Or le dépôt a déjà tout ce qu'il faut pour mieux :
+  <code>MurRules.ContourTronconArc</code> et <code>MurArc.Offset</code>, vérifiés sur 40
+  combinaisons, et <code>SaisiePoint</code> qui donnerait à la voirie les <strong>arcs</strong> et
+  les <strong>guides</strong>. Une voie de 7 m est géométriquement le même objet qu'un mur de
+  7 m. Ce n'était pas dans la question posée — les calques — donc ce n'est pas fait.</p>
+</section>
+
 <section id="culotte">
-  <h2><span class="n">11</span>CULOTTE — refondue : une culotte n'est pas un symbole</h2>
+  <h2><span class="n">12</span>CULOTTE — refondue : une culotte n'est pas un symbole</h2>
 
 <pre><code>CULOTTE          (alias BRANCHEMENT)</code></pre>
 
@@ -943,7 +1048,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
 </section>
 
 <section id="cotation">
-  <h2><span class="n">12</span>COTATION — coter, dans les deux sens du mot</h2>
+  <h2><span class="n">13</span>COTATION — coter, dans les deux sens du mot</h2>
 
 <pre><code>COTATION [Points/Canalisation/Branche] &lt;Points&gt;</code></pre>
 
@@ -1024,7 +1129,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="ouvertures">
-  <h2><span class="n">13</span>Portes et ouvertures</h2>
+  <h2><span class="n">14</span>Portes et ouvertures</h2>
   <p>La fonctionnalité qui sépare un outil de bâtiment d'un outil de dessin. Dans Revit comme
   dans ArchiCAD, une porte est <strong>hébergée</strong> par son mur et le perce.</p>
   <p>Sélection du mur → longueur (celle du bloc, ou saisie pour une baie) → position (métrage
@@ -1091,7 +1196,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="amenagement">
-  <h2><span class="n">14</span>Aménagement extérieur : muret, clôture, bordure</h2>
+  <h2><span class="n">15</span>Aménagement extérieur : muret, clôture, bordure</h2>
   <p>Les trois natures que l'outil Mur de l'app porte en plus des murs
   (<code>KIND_DEFAULTS</code> de <code>data/arod-wall-config.js</code>).
   <strong>Toutes les valeurs viennent de là</strong> — aucune n'est de mon cru.</p>
@@ -1154,7 +1259,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="offset">
-  <h2><span class="n">15</span>OFFSETAROD — dessiner un parallèle</h2>
+  <h2><span class="n">16</span>OFFSETAROD — dessiner un parallèle</h2>
   <p>Sélectionner un élément, donner une distance (<strong>10 cm par défaut</strong>), cliquer du
   côté voulu.</p>
 
@@ -1198,7 +1303,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="defaut">
-  <h2><span class="n">16</span>DEFAUT — annoter un défaut</h2>
+  <h2><span class="n">17</span>DEFAUT — annoter un défaut</h2>
 
   <h3>Une ligne de repère, pas un texte posé</h3>
   <p>Relevé dans le gabarit : <code>A700-OBSERVATIONS</code> porte <strong>34 MULTILEADER</strong>
@@ -1242,7 +1347,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="calques">
-  <h2><span class="n">17</span>Les 27 calques</h2>
+  <h2><span class="n">18</span>Les 27 calques</h2>
   <p>Relevés dans la table <code>LAYER</code> du gabarit. <strong>Aucun autre nom n'est
   admis</strong>, à UNE exception près, dite plus bas : <code>CalquesArod.Existe</code> le
   vérifie, et le banc rejoue toutes les combinaisons que le code peut produire.</p>
@@ -1295,12 +1400,13 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="archi">
-  <h2><span class="n">18</span>Architecture</h2>
+  <h2><span class="n">19</span>Architecture</h2>
 <pre><code>AutoCADExtensions/
   ExtensionApplication.cs      point d'entrée (IExtensionApplication) + commande AIDE
   GlobalUsings.cs              alias Application -&gt; ApplicationServices.Core
   Modules/
     CalquesArod.cs             ★ PUR — les 27 calques, source de vérité
+    TypesDeLigne.cs            garde-fou des types de ligne du gabarit
     OffsetRules.cs ★           décalage d'un tracé existant      · OffsetCommands.cs
     AmenagementRules.cs ★      muret / clôture / bordure         · AmenagementCommands.cs
     DefautRules.cs ★           catalogue et étiquettes de défaut · DefautCommands.cs
@@ -1310,7 +1416,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
                                EtageRules ★, EtageCommands
     Canalisations/             CanalisationRules ★, CanalisationConfig, PipeConfig, PipeCommands,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
-    VRD/                       VRDConfig, VRDCommands
+    VRD/                       VoirieRules ★, VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
                                FilEauRules ★, FilEauCommands, ReseauLecture,
                                CoupeRules ★, CoupeCommands,
@@ -1325,7 +1431,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="etat">
-  <h2><span class="n">19</span>Ce qui a été corrigé, et ce qui reste faux</h2>
+  <h2><span class="n">20</span>Ce qui a été corrigé, et ce qui reste faux</h2>
   <h3>Corrigé</h3>
   <div class="tw"><table>
     <thead><tr><th>Défaut</th><th>Ce qui se passait</th></tr></thead>
@@ -1339,15 +1445,14 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       <tr><td>Étiquette en double</td><td>les blocs dynamiques <code>R01Carre</code> / <code>G01grille</code> embarquent <strong>leur propre</strong> MTEXT figé ; on en ajoutait un second</td></tr>
       <tr><td>Réglage mort</td><td><code>CANALCONFIG</code> annonçait « Raccordement auto : Activé » pour un réglage qui ne pilotait plus rien</td></tr>
       <tr><td><code>CULOTTE</code> inventée</td><td>un bloc de deux traits de <strong>50 et 100 unités</strong> et un texte de 2,5 m, sans aucun rapport avec la canalisation. <strong>Refondue</strong></td></tr>
+      <tr><td>Calques VRD inventés</td><td><code>VOIRIE</code> écrivait sur <code>ROUTES</code>, <code>RUES</code>, <code>CHEMINS</code>, <code>PARKINGS</code>, <code>AXES_VOIRIE</code>, <code>MARQUAGE_SOL</code>. Tout est passé sur <code>A800-AMENAGEMENT EXTERIEUR</code></td></tr>
+      <tr><td><code>VOIRIE</code> échouait</td><td>elle posait les types de ligne <code>CENTER</code> et <code>DASHED</code>, <strong>absents</strong> du gabarit. Affecter un type de ligne absent lève <code>eKeyNotFound</code> : la commande plantait dans un dessin AROD</td></tr>
+      <tr><td><code>Standards</code> inventés</td><td>une classe « Standards de voirie française » (largeurs minimales, rayons de courbure, pentes maximales) sans aucune source, et utilisée par rien. Supprimée</td></tr>
       <tr><td>Un attribut orphelin</td><td>en retirant l'ancienne <code>CULOTTE</code>, <code>[CommandMethod("CULOTTE")]</code> se serait appliqué à la méthode SUIVANTE : <code>RACCORDER</code> aurait répondu aux deux noms. Attrapé à l'inventaire</td></tr>
     </tbody>
   </table></div>
   <h3>Encore faux</h3>
   <ul>
-    <li><strong><code>VOIRIE</code> / <code>RESEAU</code></strong> écrivent sur <code>ROUTES</code>,
-      <code>RUES</code>, <code>PARKINGS</code>, <code>RESEAU_GAZ</code>… Aucun n'est dans le gabarit.
-      Le VRD devrait tomber sur <code>A800-AMENAGEMENT EXTERIEUR</code> ; les réseaux fins (gaz,
-      télécom, éclairage) <strong>n'ont pas de calque AROD</strong> — il faut trancher avant d'écrire.</li>
     <li><strong><code>RACCORDER</code></strong> n'a pas été relu depuis l'origine.</li>
     <li><strong>Les hachures de mur</strong> : les trois calques <code>AH*</code> existent et sont
       désormais exposés (<code>WallConfig.GetHatchLayerName</code>), mais aucune commande ne les
@@ -1356,7 +1461,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="manque">
-  <h2><span class="n">20</span>Ce que l'app fait et que l'extension ne fait pas</h2>
+  <h2><span class="n">21</span>Ce que l'app fait et que l'extension ne fait pas</h2>
   <p>Chaque ligne existe <strong>déjà</strong> dans <code>arod-ecosystem</code> : le port est du
   travail de transcription, pas de conception.</p>
   <div class="tw"><table>
@@ -1380,7 +1485,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="agents">
-  <h2><span class="n">21</span>Agents et skills de l'écosystème</h2>
+  <h2><span class="n">22</span>Agents et skills de l'écosystème</h2>
   <p><code>arod-ecosystem</code> compte <strong>50 agents</strong> (<code>agents/*.md</code>) et
   <strong>23 skills</strong> (<code>skills/*/</code>). Ceux qui touchent au dessin :</p>
   <div class="tw"><table>
@@ -1411,9 +1516,9 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="tests">
-  <h2><span class="n">22</span>Le banc de test</h2>
+  <h2><span class="n">23</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>1525 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>1556 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -1538,6 +1643,12 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       qui n'en ont aucun</strong>, et le plafond U+00FF tenu à la fois sur les libellés, les
       types et les qualificatifs — ces derniers devant rester accentués, ce que le banc
       vérifie aussi ;</li>
+    <li><strong>la voirie</strong> : le calque des quatre natures appartient aux 27 et vaut
+      <code>A800</code>, les six anciens noms restent refusés, et c'est bien le
+      <strong>même</strong> calque que celui de <code>BORDURE</code> — le précédent qui a
+      tranché ; le marquage admis sur une route et une rue, refusé sur un chemin et un parking ;
+      les mots-clés tapables dans AutoCAD (ni espace, ni accent) et relisibles dans les deux
+      sens, y compris le refus d'un mot-clé inconnu ;</li>
     <li><strong>les repères</strong> : auto-incrément sur un plan mêlant <code>R</code>/<code>G</code>/<code>C</code>/<code>T</code>/<code>SPH</code>,
       avec les vraies chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.</li>
   </ul>
@@ -1550,7 +1661,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="ajouter">
-  <h2><span class="n">23</span>Ajouter une commande : la liste de contrôle</h2>
+  <h2><span class="n">24</span>Ajouter une commande : la liste de contrôle</h2>
   <ol>
     <li>Les <strong>décisions</strong> dans un <code>*Rules.cs</code> pur ; le <strong>dialogue et
       le dessin</strong> dans <code>*Commands.cs</code>.</li>
@@ -1567,11 +1678,11 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="suite">
-  <h2><span class="n">24</span>Ce qui vient ensuite</h2>
+  <h2><span class="n">25</span>Ce qui vient ensuite</h2>
   <ol>
-    <li><s>Refonder <code>CULOTTE</code></s> — <strong>fait</strong>. Reste à <strong>trancher
-      les calques VRD</strong> : <code>VOIRIE</code> et <code>RESEAU</code> produisent encore du
-      dessin hors charte.</li>
+    <li><s>Refonder <code>CULOTTE</code> et trancher les calques VRD</s> — <strong>fait, les
+      deux.</strong> <strong>Plus aucune commande de l'extension ne produit de dessin hors
+      charte.</strong></li>
     <li><s>Justification, largeur en cours de tracé, patchs de raccord</s> — <strong>fait</strong>.</li>
     <li><s>Offset</s> — <strong>fait</strong>.</li>
     <li><s>Défauts</s> — <strong>fait</strong>.</li>

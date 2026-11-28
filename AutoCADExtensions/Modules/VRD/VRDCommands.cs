@@ -3,461 +3,315 @@ using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.EditorInput;
 using Autodesk.AutoCAD.Geometry;
 using Autodesk.AutoCAD.Runtime;
+using AutoCADExtensions.Modules;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using Polyline = Autodesk.AutoCAD.DatabaseServices.Polyline;
 
 namespace AutoCADExtensions.Modules.VRD
 {
     /// <summary>
-    /// Commandes pour les outils VRD (Voirie et Réseaux Divers)
+    /// `VOIRIE` — tracer une voie, et `VRDCONFIG` pour ses options.
+    ///
+    /// **Ce qui a changé, et pourquoi.** Ce module écrivait sur six calques inventés
+    /// (`ROUTES`, `RUES`, `CHEMINS`, `PARKINGS`, `AXES_VOIRIE`, `MARQUAGE_SOL`) et posait
+    /// des types de ligne absents du gabarit (`CENTER`, `DASHED`) — ce qui faisait
+    /// **échouer** `VOIRIE` dans un dessin issu du gabarit AROD, puisque affecter un type
+    /// de ligne absent lève une exception. Tout part maintenant sur
+    /// `A800-AMENAGEMENT EXTERIEUR`, par le précédent de `BORDURE` ; voir
+    /// <see cref="VoirieRules"/>.
+    ///
+    /// **`RESEAU` a été SUPPRIMÉE.** Elle dessinait des réseaux secs (gaz, télécom,
+    /// électricité, éclairage) sur quatre calques inventés de plus. Or la charte AROD est
+    /// une charte d'ASSAINISSEMENT : ni les 27 calques du gabarit, ni les 26 du design
+    /// system ne nomment un réseau sec, et le skill `arod-plan-cad` note lui-même, pour les
+    /// calques de fond, « à définir ». Un outil qui ne peut pas nommer son calque sans
+    /// l'inventer n'a pas sa place ici — et l'extension est un sous-ensemble volontaire.
+    /// Décision prise avec l'utilisateur, pas à sa place.
     /// </summary>
     public class VRDCommands
     {
         [CommandMethod("VOIRIE")]
-        public void CreateRoad()
+        public void TracerVoirie()
         {
             Document doc = Application.DocumentManager.MdiActiveDocument;
             Database db = doc.Database;
             Editor ed = doc.Editor;
 
-            ed.WriteMessage("\n=== Création de voirie ===");
+            ed.WriteMessage("\n=== Tracé d'une voie ===");
 
-            // Demander le type de voie
-            PromptKeywordOptions pko = new PromptKeywordOptions("\nType de voie [Route/Rue/Chemin/Parking]: ",
-                "Route Rue Chemin Parking");
+            PromptKeywordOptions pko = new PromptKeywordOptions(
+                "\nNature de la voie [Route/Rue/Chemin/Parking] <Rue>: ");
+            pko.Keywords.Add("Route");
+            pko.Keywords.Add("Rue");
+            pko.Keywords.Add("Chemin");
+            pko.Keywords.Add("Parking");
+            pko.Keywords.Default = "Rue";
             pko.AllowNone = true;
             PromptResult pkr = ed.GetKeywords(pko);
+            if (pkr.Status != PromptStatus.OK && pkr.Status != PromptStatus.None) return;
 
-            RoadType roadType = RoadType.Rue; // Par défaut
-            if (pkr.Status == PromptStatus.OK)
+            NatureVoie nature;
+            if (pkr.Status != PromptStatus.OK
+                || !VoirieRules.NatureDepuisMotCle(pkr.StringResult, out nature))
             {
-                switch (pkr.StringResult)
-                {
-                    case "Route":
-                        roadType = RoadType.Route;
-                        break;
-                    case "Rue":
-                        roadType = RoadType.Rue;
-                        break;
-                    case "Chemin":
-                        roadType = RoadType.Chemin;
-                        break;
-                    case "Parking":
-                        roadType = RoadType.Parking;
-                        break;
-                }
+                nature = NatureVoie.Rue;
             }
 
-            // Obtenir la largeur de la voie
-            double width = VRDConfig.GetDefaultWidth(roadType);
-            PromptDoubleOptions pdo = new PromptDoubleOptions($"\nLargeur de la voie [m]: ")
+            PromptDoubleOptions pdo = new PromptDoubleOptions("\nLargeur de la voie [m]")
             {
-                DefaultValue = width,
+                DefaultValue = VoirieRules.LargeurProposee(nature),
+                UseDefaultValue = true,
                 AllowNegative = false,
                 AllowZero = false
             };
             PromptDoubleResult pdr = ed.GetDouble(pdo);
-            if (pdr.Status == PromptStatus.OK)
-            {
-                width = pdr.Value;
-            }
+            if (pdr.Status != PromptStatus.OK) return;
+            double largeur = pdr.Value;
 
-            ed.WriteMessage($"\nCréation de {VRDConfig.GetDisplayName(roadType)} - Largeur: {width} m");
-            ed.WriteMessage("\nCliquez pour définir l'axe de la voie:");
+            ed.WriteMessage($"\n{VoirieRules.Libelle(nature)} de {largeur.ToString("0.##", CultureInfo.InvariantCulture)} m"
+                + $" sur « {VoirieRules.Calque(nature)} »");
+            ed.WriteMessage("\n  La largeur proposée est un ordre de grandeur, pas une norme :"
+                + " l'écosystème AROD n'en déclare aucune.");
 
-            List<Point3d> axisPoints = new List<Point3d>();
-
+            List<Point3d> pointsAxe = new List<Point3d>();
             while (true)
             {
                 PromptPointOptions ppo = new PromptPointOptions(
-                    axisPoints.Count == 0
-                        ? "\nPoint de départ de l'axe: "
-                        : "\nPoint suivant (Entrée pour terminer): "
-                );
-
-                if (axisPoints.Count > 0)
+                    pointsAxe.Count == 0
+                        ? "\nPoint de départ de l'axe"
+                        : "\nPoint suivant (Entrée pour terminer)");
+                if (pointsAxe.Count > 0)
                 {
                     ppo.UseBasePoint = true;
-                    ppo.BasePoint = axisPoints[axisPoints.Count - 1];
+                    ppo.BasePoint = pointsAxe[pointsAxe.Count - 1];
                     ppo.UseDashedLine = true;
                     ppo.AllowNone = true;
                 }
-
                 PromptPointResult ppr = ed.GetPoint(ppo);
-
-                if (ppr.Status == PromptStatus.None && axisPoints.Count >= 2)
-                    break;
-
-                if (ppr.Status != PromptStatus.OK)
-                    return;
-
-                axisPoints.Add(ppr.Value);
+                if (ppr.Status == PromptStatus.None && pointsAxe.Count >= 2) break;
+                if (ppr.Status != PromptStatus.OK) return;
+                pointsAxe.Add(ppr.Value);
             }
 
-            if (axisPoints.Count < 2)
+            if (pointsAxe.Count < 2)
             {
-                ed.WriteMessage("\nAu moins 2 points sont nécessaires.");
+                ed.WriteMessage("\nIl faut au moins deux points.");
                 return;
             }
 
-            // Créer la voirie
             using (Transaction tr = db.TransactionManager.StartTransaction())
             {
                 try
                 {
+                    string calque = VoirieRules.Calque(nature);
+                    Assainissement.AssainissementDraw.EnsureLayer(tr, db, calque);
+
                     BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
-                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
 
-                    // Créer les calques nécessaires
-                    string layerName = VRDConfig.GetLayerName(roadType);
-                    EnsureLayerExists(db, tr, layerName, VRDConfig.GetColor(roadType));
-                    EnsureLayerExists(db, tr, "AXES_VOIRIE", Autodesk.AutoCAD.Colors.Color.FromColorIndex(
-                        Autodesk.AutoCAD.Colors.ColorMethod.ByAci, 8));
-
-                    // Créer l'axe (ligne centrale)
-                    Polyline axis = new Polyline();
-                    axis.SetDatabaseDefaults();
-
-                    for (int i = 0; i < axisPoints.Count; i++)
+                    Polyline axe = new Polyline();
+                    axe.SetDatabaseDefaults();
+                    for (int i = 0; i < pointsAxe.Count; i++)
                     {
-                        axis.AddVertexAt(i, new Point2d(axisPoints[i].X, axisPoints[i].Y), 0, 0, 0);
+                        axe.AddVertexAt(i, new Point2d(pointsAxe[i].X, pointsAxe[i].Y), 0, 0, 0);
                     }
+                    axe.Layer = calque;
 
-                    axis.Layer = "AXES_VOIRIE";
-                    axis.Linetype = "CENTER"; // Type de ligne axe
+                    double longueur = axe.Length;
 
-                    btr.AppendEntity(axis);
-                    tr.AddNewlyCreatedDBObject(axis, true);
+                    // Le motif d'AXE du gabarit, et seulement s'il y est. L'ancien code
+                    // posait « CENTER », absent de la table : la commande echouait la.
+                    bool axePointille = TypesDeLigne.Appliquer(tr, db, axe,
+                        TypesDeLigne.Axe, TypesDeLigne.LongueurAxe, longueur, 20);
 
-                    // Créer les bords de la voirie (offset de l'axe)
-                    DBObjectCollection leftOffsets = axis.GetOffsetCurves(width / 2);
-                    DBObjectCollection rightOffsets = axis.GetOffsetCurves(-width / 2);
+                    btr.AppendEntity(axe);
+                    tr.AddNewlyCreatedDBObject(axe, true);
 
-                    foreach (Entity ent in leftOffsets)
+                    int bords = 0;
+                    foreach (double d in new[] { largeur / 2, -largeur / 2 })
                     {
-                        if (ent is Polyline pline)
+                        DBObjectCollection cotes = axe.GetOffsetCurves(d);
+                        foreach (DBObject o in cotes)
                         {
-                            pline.Layer = layerName;
-                            btr.AppendEntity(pline);
-                            tr.AddNewlyCreatedDBObject(pline, true);
+                            Polyline pl = o as Polyline;
+                            if (pl == null) continue;
+                            pl.Layer = calque;
+                            // Le bord est un trait plein : l'axe seul est pointille.
+                            pl.Linetype = "ByLayer";
+                            pl.LinetypeScale = 1.0;
+                            btr.AppendEntity(pl);
+                            tr.AddNewlyCreatedDBObject(pl, true);
+                            bords++;
                         }
                     }
 
-                    foreach (Entity ent in rightOffsets)
+                    bool surface = false;
+                    if (VRDConfig.HachurerChaussee)
                     {
-                        if (ent is Polyline pline)
-                        {
-                            pline.Layer = layerName;
-                            btr.AppendEntity(pline);
-                            tr.AddNewlyCreatedDBObject(pline, true);
-                        }
+                        surface = Chaussee(tr, btr, pointsAxe, largeur, calque);
                     }
 
-                    // Ajouter la chaussée (hachures optionnelles)
-                    if (VRDConfig.AddRoadSurface)
+                    bool marquage = false;
+                    bool marquagePointille = false;
+                    if (VRDConfig.MarquageAuSol && VoirieRules.AdmetMarquage(nature))
                     {
-                        CreateRoadSurface(db, tr, btr, axisPoints, width, layerName);
-                    }
-
-                    // Ajouter le marquage au sol si nécessaire
-                    if (VRDConfig.AddRoadMarking && (roadType == RoadType.Route || roadType == RoadType.Rue))
-                    {
-                        CreateRoadMarking(db, tr, btr, axis);
+                        marquage = Marquage(tr, db, btr, axe, calque, longueur,
+                                            out marquagePointille);
                     }
 
                     tr.Commit();
-                    ed.WriteMessage($"\n✓ Voirie créée avec succès!");
-                }
-                catch (System.Exception ex)
-                {
-                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
-                }
-            }
-        }
 
-        [CommandMethod("RESEAU")]
-        public void CreateNetwork()
-        {
-            Document doc = Application.DocumentManager.MdiActiveDocument;
-            Database db = doc.Database;
-            Editor ed = doc.Editor;
+                    ed.WriteMessage($"\n✓ {VoirieRules.Libelle(nature)} tracée sur"
+                        + $" « {calque} » · {longueur.ToString("0.##", CultureInfo.InvariantCulture)} m"
+                        + $" · axe + {bords} bord(s)"
+                        + (surface ? " + chaussée" : "")
+                        + (marquage ? " + marquage" : ""));
 
-            ed.WriteMessage("\n=== Création de réseau ===");
-
-            // Demander le type de réseau
-            PromptKeywordOptions pko = new PromptKeywordOptions("\nType de réseau [Electrique/Gaz/Telecom/EclairagePublic]: ",
-                "Electrique Gaz Telecom EclairagePublic");
-            pko.AllowNone = true;
-            PromptResult pkr = ed.GetKeywords(pko);
-
-            NetworkType networkType = NetworkType.Electrique; // Par défaut
-            if (pkr.Status == PromptStatus.OK)
-            {
-                switch (pkr.StringResult)
-                {
-                    case "Electrique":
-                        networkType = NetworkType.Electrique;
-                        break;
-                    case "Gaz":
-                        networkType = NetworkType.Gaz;
-                        break;
-                    case "Telecom":
-                        networkType = NetworkType.Telecom;
-                        break;
-                    case "EclairagePublic":
-                        networkType = NetworkType.EclairagePublic;
-                        break;
-                }
-            }
-
-            ed.WriteMessage($"\nCréation de {VRDConfig.GetNetworkDisplayName(networkType)}");
-            ed.WriteMessage("\nCliquez pour définir le tracé du réseau:");
-
-            List<Point3d> points = new List<Point3d>();
-
-            while (true)
-            {
-                PromptPointOptions ppo = new PromptPointOptions(
-                    points.Count == 0
-                        ? "\nPoint de départ: "
-                        : "\nPoint suivant (Entrée pour terminer): "
-                );
-
-                if (points.Count > 0)
-                {
-                    ppo.UseBasePoint = true;
-                    ppo.BasePoint = points[points.Count - 1];
-                    ppo.UseDashedLine = true;
-                    ppo.AllowNone = true;
-                }
-
-                PromptPointResult ppr = ed.GetPoint(ppo);
-
-                if (ppr.Status == PromptStatus.None && points.Count >= 2)
-                    break;
-
-                if (ppr.Status != PromptStatus.OK)
-                    return;
-
-                points.Add(ppr.Value);
-            }
-
-            if (points.Count < 2)
-            {
-                ed.WriteMessage("\nAu moins 2 points sont nécessaires.");
-                return;
-            }
-
-            // Créer le réseau
-            using (Transaction tr = db.TransactionManager.StartTransaction())
-            {
-                try
-                {
-                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
-                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
-
-                    // Créer le calque
-                    string layerName = VRDConfig.GetNetworkLayerName(networkType);
-                    EnsureLayerExists(db, tr, layerName, VRDConfig.GetNetworkColor(networkType));
-
-                    // Créer la polyligne du réseau
-                    Polyline network = new Polyline();
-                    network.SetDatabaseDefaults();
-
-                    for (int i = 0; i < points.Count; i++)
+                    if (!axePointille)
                     {
-                        network.AddVertexAt(i, new Point2d(points[i].X, points[i].Y), 0, 0, 0);
+                        ed.WriteMessage($"\n  Ce dessin ne porte pas le motif"
+                            + $" « {TypesDeLigne.Axe} » : l'axe reste en trait continu."
+                            + " Mieux vaut un trait plein qu'une commande qui échoue.");
                     }
-
-                    network.Layer = layerName;
-                    network.Linetype = VRDConfig.GetNetworkLineType(networkType);
-
-                    btr.AppendEntity(network);
-                    tr.AddNewlyCreatedDBObject(network, true);
-
-                    // Ajouter des symboles aux nœuds si activé
-                    if (VRDConfig.AddNetworkSymbols)
+                    if (marquage && !marquagePointille)
                     {
-                        CreateNetworkSymbols(db, tr, btr, points, networkType);
+                        ed.WriteMessage($"\n  Ni le motif « {TypesDeLigne.Interrompu} » :"
+                            + " le marquage reste en trait continu.");
                     }
-
-                    tr.Commit();
-                    ed.WriteMessage($"\n✓ Réseau créé avec succès!");
+                    if (!VoirieRules.AdmetMarquage(nature) && VRDConfig.MarquageAuSol)
+                    {
+                        ed.WriteMessage($"\n  Pas de marquage sur un"
+                            + $" {VoirieRules.Libelle(nature).ToLowerInvariant()}.");
+                    }
                 }
-                catch (System.Exception ex)
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
                 {
+                    tr.Abort();
                     ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
                 }
             }
         }
 
         [CommandMethod("VRDCONFIG")]
-        public void ConfigureVRD()
+        public void ConfigurerVRD()
         {
             Document doc = Application.DocumentManager.MdiActiveDocument;
             Editor ed = doc.Editor;
 
-            ed.WriteMessage("\n╔════════════════════════════════════════════╗");
-            ed.WriteMessage("\n║  CONFIGURATION VRD                         ║");
-            ed.WriteMessage("\n╚════════════════════════════════════════════╝");
+            ed.WriteMessage("\n=== Configuration VRD ===");
 
-            // Ajouter surface de chaussée
-            PromptKeywordOptions pko1 = new PromptKeywordOptions(
-                $"\nAjouter surface de chaussée [{(VRDConfig.AddRoadSurface ? "Oui" : "Non")}]: ",
-                "Oui Non"
-            );
-            PromptResult pkr1 = ed.GetKeywords(pko1);
-            if (pkr1.Status == PromptStatus.OK)
-            {
-                VRDConfig.AddRoadSurface = pkr1.StringResult == "Oui";
-            }
+            VRDConfig.HachurerChaussee = DemandeOuiNon(ed, "Hachurer la chaussée",
+                                                       VRDConfig.HachurerChaussee);
+            VRDConfig.MarquageAuSol = DemandeOuiNon(ed, "Marquage au sol",
+                                                    VRDConfig.MarquageAuSol);
 
-            // Ajouter marquage au sol
-            PromptKeywordOptions pko2 = new PromptKeywordOptions(
-                $"\nAjouter marquage au sol [{(VRDConfig.AddRoadMarking ? "Oui" : "Non")}]: ",
-                "Oui Non"
-            );
-            PromptResult pkr2 = ed.GetKeywords(pko2);
-            if (pkr2.Status == PromptStatus.OK)
-            {
-                VRDConfig.AddRoadMarking = pkr2.StringResult == "Oui";
-            }
-
-            // Ajouter symboles de réseau
-            PromptKeywordOptions pko3 = new PromptKeywordOptions(
-                $"\nAjouter symboles réseau [{(VRDConfig.AddNetworkSymbols ? "Oui" : "Non")}]: ",
-                "Oui Non"
-            );
-            PromptResult pkr3 = ed.GetKeywords(pko3);
-            if (pkr3.Status == PromptStatus.OK)
-            {
-                VRDConfig.AddNetworkSymbols = pkr3.StringResult == "Oui";
-            }
-
-            ed.WriteMessage("\n✓ Configuration enregistrée:");
-            ed.WriteMessage($"\n  Surface chaussée: {(VRDConfig.AddRoadSurface ? "Oui" : "Non")}");
-            ed.WriteMessage($"\n  Marquage au sol: {(VRDConfig.AddRoadMarking ? "Oui" : "Non")}");
-            ed.WriteMessage($"\n  Symboles réseau: {(VRDConfig.AddNetworkSymbols ? "Oui" : "Non")}\n");
+            ed.WriteMessage("\n✓ Configuration :");
+            ed.WriteMessage($"\n  Chaussée hachurée : {(VRDConfig.HachurerChaussee ? "oui" : "non")}");
+            ed.WriteMessage($"\n  Marquage au sol   : {(VRDConfig.MarquageAuSol ? "oui" : "non")}");
+            ed.WriteMessage($"\n  Calque            : {CalquesArod.AmenagementExterieur}");
         }
 
-        private void EnsureLayerExists(Database db, Transaction tr, string layerName, Autodesk.AutoCAD.Colors.Color color)
+        private static bool DemandeOuiNon(Editor ed, string quoi, bool actuel)
         {
-            LayerTable lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
-            if (!lt.Has(layerName))
-            {
-                lt.UpgradeOpen();
-                LayerTableRecord ltr = new LayerTableRecord
-                {
-                    Name = layerName,
-                    Color = color
-                };
-                lt.Add(ltr);
-                tr.AddNewlyCreatedDBObject(ltr, true);
-            }
+            PromptKeywordOptions pko = new PromptKeywordOptions(
+                $"\n{quoi} [Oui/Non] <{(actuel ? "Oui" : "Non")}>: ");
+            pko.Keywords.Add("Oui");
+            pko.Keywords.Add("Non");
+            pko.Keywords.Default = actuel ? "Oui" : "Non";
+            pko.AllowNone = true;
+            PromptResult r = ed.GetKeywords(pko);
+            if (r.Status != PromptStatus.OK) return actuel;
+            return r.StringResult == "Oui";
         }
 
-        private void CreateRoadSurface(Database db, Transaction tr, BlockTableRecord btr, List<Point3d> axisPoints, double width, string layerName)
+        /// <summary>
+        /// La hachure de chaussée. Rend faux si AutoCAD la refuse — un contour qui se
+        /// recoupe, par exemple, ce qu'un axe à angle vif produit facilement.
+        /// </summary>
+        private static bool Chaussee(Transaction tr, BlockTableRecord btr,
+                                     List<Point3d> pointsAxe, double largeur, string calque)
         {
-            // Créer une hachure pour représenter la surface de la chaussée
             try
             {
-                Hatch hatch = new Hatch();
-                hatch.SetDatabaseDefaults();
-                hatch.Layer = layerName;
-                hatch.SetHatchPattern(HatchPatternType.PreDefined, "SOLID");
-                hatch.Associative = false;
+                Hatch hachure = new Hatch();
+                hachure.SetDatabaseDefaults();
+                hachure.Layer = calque;
+                hachure.SetHatchPattern(HatchPatternType.PreDefined, "SOLID");
+                hachure.HatchStyle = HatchStyle.Normal;
+                hachure.Associative = false;
+                btr.AppendEntity(hachure);
+                tr.AddNewlyCreatedDBObject(hachure, true);
 
-                btr.AppendEntity(hatch);
-                tr.AddNewlyCreatedDBObject(hatch, true);
-
-                // Créer le contour de la hachure
-                Point2dCollection boundary = new Point2dCollection();
-
-                // Côté gauche
-                for (int i = 0; i < axisPoints.Count; i++)
+                Point2dCollection contour = new Point2dCollection();
+                for (int i = 0; i < pointsAxe.Count; i++)
                 {
-                    Vector3d perpendicular = GetPerpendicular(axisPoints, i, width / 2);
-                    Point3d pt = axisPoints[i] + perpendicular;
-                    boundary.Add(new Point2d(pt.X, pt.Y));
+                    Vector3d n = Perpendiculaire(pointsAxe, i, largeur / 2);
+                    Point3d p = pointsAxe[i] + n;
+                    contour.Add(new Point2d(p.X, p.Y));
+                }
+                for (int i = pointsAxe.Count - 1; i >= 0; i--)
+                {
+                    Vector3d n = Perpendiculaire(pointsAxe, i, -largeur / 2);
+                    Point3d p = pointsAxe[i] + n;
+                    contour.Add(new Point2d(p.X, p.Y));
                 }
 
-                // Côté droit (en sens inverse)
-                for (int i = axisPoints.Count - 1; i >= 0; i--)
-                {
-                    Vector3d perpendicular = GetPerpendicular(axisPoints, i, -width / 2);
-                    Point3d pt = axisPoints[i] + perpendicular;
-                    boundary.Add(new Point2d(pt.X, pt.Y));
-                }
-
-                // AppendLoop n'accepte pas un contour de points seul : il lui faut la
-                // collection de bulges associee (un bulge par sommet). Contour
-                // polygonal => que des segments droits, donc des bulges nuls.
+                // AppendLoop exige un bulge par sommet : contour polygonal, donc tous nuls.
                 DoubleCollection bulges = new DoubleCollection();
-                for (int i = 0; i < boundary.Count; i++) bulges.Add(0.0);
+                for (int i = 0; i < contour.Count; i++) bulges.Add(0.0);
 
-                hatch.AppendLoop(HatchLoopTypes.Outermost, boundary, bulges);
-                hatch.EvaluateHatch(true);
+                hachure.AppendLoop(HatchLoopTypes.Outermost, contour, bulges);
+                hachure.EvaluateHatch(true);
+                return true;
             }
-            catch
+            catch (Autodesk.AutoCAD.Runtime.Exception)
             {
-                // En cas d'erreur, on ignore la hachure
+                return false;
             }
         }
 
-        private Vector3d GetPerpendicular(List<Point3d> points, int index, double offset)
+        private static Vector3d Perpendiculaire(List<Point3d> pts, int i, double decalage)
         {
-            Vector3d direction;
-
-            if (index == 0)
-            {
-                direction = (points[1] - points[0]).GetNormal();
-            }
-            else if (index == points.Count - 1)
-            {
-                direction = (points[index] - points[index - 1]).GetNormal();
-            }
+            Vector3d dir;
+            if (i == 0) dir = (pts[1] - pts[0]).GetNormal();
+            else if (i == pts.Count - 1) dir = (pts[i] - pts[i - 1]).GetNormal();
             else
             {
-                Vector3d dir1 = (points[index] - points[index - 1]).GetNormal();
-                Vector3d dir2 = (points[index + 1] - points[index]).GetNormal();
-                direction = ((dir1 + dir2) / 2).GetNormal();
+                Vector3d d1 = (pts[i] - pts[i - 1]).GetNormal();
+                Vector3d d2 = (pts[i + 1] - pts[i]).GetNormal();
+                dir = ((d1 + d2) / 2).GetNormal();
             }
-
-            return new Vector3d(-direction.Y, direction.X, 0) * offset;
+            return new Vector3d(-dir.Y, dir.X, 0) * decalage;
         }
 
-        private void CreateRoadMarking(Database db, Transaction tr, BlockTableRecord btr, Polyline axis)
+        /// <summary>
+        /// Le marquage axial, en tirets longs du gabarit. Ce n'est PAS la reproduction d'un
+        /// marquage réglementaire — l'écosystème AROD n'en déclare aucun — mais un trait
+        /// discontinu lisible à l'échelle de la voie.
+        /// </summary>
+        private static bool Marquage(Transaction tr, Database db, BlockTableRecord btr,
+                                     Polyline axe, string calque, double longueur,
+                                     out bool pointille)
         {
-            // Créer une ligne pointillée centrale pour le marquage au sol
+            pointille = false;
             try
             {
-                Polyline marking = (Polyline)axis.Clone();
-                marking.Layer = "MARQUAGE_SOL";
-                marking.Linetype = "DASHED";
-                marking.LinetypeScale = 2.0;
-
-                EnsureLayerExists(db, tr, "MARQUAGE_SOL", Autodesk.AutoCAD.Colors.Color.FromColorIndex(
-                    Autodesk.AutoCAD.Colors.ColorMethod.ByAci, 7)); // Blanc
-
-                btr.AppendEntity(marking);
-                tr.AddNewlyCreatedDBObject(marking, true);
+                Polyline marque = (Polyline)axe.Clone();
+                marque.Layer = calque;
+                marque.Linetype = "ByLayer";
+                marque.LinetypeScale = 1.0;
+                pointille = TypesDeLigne.Appliquer(tr, db, marque, TypesDeLigne.Interrompu,
+                    TypesDeLigne.LongueurInterrompu, longueur, Math.Max(1, longueur / 13.0));
+                btr.AppendEntity(marque);
+                tr.AddNewlyCreatedDBObject(marque, true);
+                return true;
             }
-            catch
+            catch (Autodesk.AutoCAD.Runtime.Exception)
             {
-                // Ignorer en cas d'erreur
-            }
-        }
-
-        private void CreateNetworkSymbols(Database db, Transaction tr, BlockTableRecord btr, List<Point3d> points, NetworkType networkType)
-        {
-            // Créer des cercles aux points de connexion
-            foreach (Point3d pt in points)
-            {
-                Circle symbol = new Circle(pt, Vector3d.ZAxis, 0.25);
-                symbol.Layer = VRDConfig.GetNetworkLayerName(networkType);
-
-                btr.AppendEntity(symbol);
-                tr.AddNewlyCreatedDBObject(symbol, true);
+                return false;
             }
         }
     }
