@@ -18,7 +18,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// <code>
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
     ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/
-    ///          REMblai/COMpactage/DEblai/REFection]
+    ///          REMblai/COMpactage/DEblai/REFection/CHantier]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -68,7 +68,8 @@ namespace AutoCADExtensions.Modules.Assainissement
             PromptKeywordOptions pko = new PromptKeywordOptions(
                 "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
-                + "ENrobage/REMblai/COMpactage/DEblai/REFection] <Points>: ");
+                + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier]"
+                + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
             pko.Keywords.Add("Branche");
@@ -88,6 +89,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("COMpactage");
             pko.Keywords.Add("DEblai");
             pko.Keywords.Add("REFection");
+            pko.Keywords.Add("CHantier");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -113,6 +115,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "COMpactage") CoterCompactage(doc, db, ed);
             else if (mode == "DEblai") CoterDeblai(doc, db, ed);
             else if (mode == "REFection") CoterRefection(doc, db, ed);
+            else if (mode == "CHantier") CoterChantier(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -3730,6 +3733,176 @@ namespace AutoCADExtensions.Modules.Assainissement
             PromptDoubleOptions opts = new PromptDoubleOptions(
                 "\nEpaisseur de dalle [m, Entree = non renseignee, aucune valeur au"
                 + " referentiel]: ")
+            {
+                DefaultValue = 0.0,
+                UseDefaultValue = true,
+                AllowNegative = false,
+                AllowZero = true
+            };
+            PromptDoubleResult r = ed.GetDouble(opts);
+            if (r.Status != PromptStatus.OK || r.Value <= 0) return double.NaN;
+            return r.Value;
+        }
+
+
+        /// <summary>
+        /// Relève l'installation de chantier : les **habilitations** que ce plan exige, la
+        /// durée de terrassement et le stationnement qu'elle représente, et la place du
+        /// forfait de Poste 0 dans la fourchette observée. Ne dessine rien — voir
+        /// <see cref="ChantierRules.PourquoiAucunDessin"/>.
+        ///
+        /// **Ce passage commence par un refus**, affiché avant tout résultat : la
+        /// signalisation de chantier proprement dite n'est dans aucune source dépouillée,
+        /// et rien ici n'en tient lieu.
+        ///
+        /// Les trois habilitations du nota du bordereau sont rattachées à la géométrie du
+        /// plan sans qu'aucun seuil ne soit redéfini : l'accès humain passe par
+        /// <see cref="RegardCoteRules.Acces"/>, donc par la NF EN 476 que
+        /// <c>COTATION Regards</c> applique déjà, et le fibrociment par le code matériau
+        /// que <c>CANALMODIF</c> enregistre.
+        /// </summary>
+        private static void CoterChantier(Document doc, Database db, Editor ed)
+        {
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    // Le refus d'abord : avant tout chiffre, ce que les sources ne donnent
+                    // pas. Le mettre apres les resultats laisserait croire a un oubli.
+                    ed.WriteMessage("\n⚠ " + ChantierRules.SignalisationAbsente);
+
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    double forfait = DemandeForfaitPosteZero(ed);
+
+                    BilanChantier bilan = new BilanChantier();
+                    List<string> amiantees = new List<string>();
+                    List<string> descentes = new List<string>();
+
+                    for (int i = 0; i < res.Canaux.Count && i < res.CanauxIds.Count; i++)
+                    {
+                        CanalFilEau c = res.Canaux[i];
+                        Polyline pl = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead) as Polyline;
+                        if (pl == null || pl.NumberOfVertices < 2) continue;
+
+                        PipeType t;
+                        double diametre;
+                        string materiau;
+                        Situation sit;
+                        double pente;
+                        if (!PipeCommands.LireXData(pl, out t, out diametre, out materiau,
+                                                    out sit, out pente)) continue;
+                        bilan.Examinees++;
+
+                        if (PenteRules.EstEnterree(sit))
+                        {
+                            bilan.Enterrees++;
+                            if (!double.IsNaN(c.Longueur) && c.Longueur > 0)
+                                bilan.LongueurM += c.Longueur;
+                        }
+
+                        // SS4 : le fibrociment, quelle que soit la situation. Une
+                        // canalisation amiantee en elevation se depose aussi.
+                        if (ChantierRules.EstAmiante(materiau))
+                        {
+                            bilan.Amiante++;
+                            amiantees.Add(c.AmontId);
+                        }
+                    }
+
+                    // CATEC : les ouvrages ou un agent descend. Le bareme est celui de
+                    // COTATION Regards, pas un second.
+                    foreach (string repere in res.Reperes)
+                    {
+                        bool duSymbole;
+                        double a, b;
+                        if (!DimensionOuvrage(tr, res, repere, out a, out b, out duSymbole))
+                            continue;
+                        bilan.Ouvrages++;
+
+                        bool estRegard = repere.StartsWith(RegardConfig.PrefixeRepere,
+                                                           StringComparison.OrdinalIgnoreCase);
+                        if (ChantierRules.AccesHumain(
+                                RegardCoteRules.Acces(a, b, estRegard)))
+                        {
+                            bilan.AccesHumain++;
+                            descentes.Add(repere);
+                        }
+                    }
+
+                    // Rien n'est ecrit dans le dessin.
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + ChantierRules.Bilan(bilan));
+
+                    List<Habilitation> habilitations = ChantierRules.Habilitations(
+                        bilan.Enterrees, bilan.AccesHumain, bilan.Amiante);
+                    if (habilitations.Count > 0)
+                    {
+                        ed.WriteMessage("\n  ── habilitations exigees ──");
+                        foreach (Habilitation h in habilitations)
+                        {
+                            int compte = h == Habilitation.AIPR ? bilan.Enterrees
+                                       : h == Habilitation.CATEC ? bilan.AccesHumain
+                                       : bilan.Amiante;
+                            ed.WriteMessage("\n      " + ChantierRules.NomHabilitation(h));
+                            ed.WriteMessage("\n        "
+                                + ChantierRules.PourquoiHabilitation(h, compte));
+                        }
+                    }
+
+                    if (descentes.Count > 0)
+                    {
+                        ed.WriteMessage("\n  CATEC -- ouvrages concernes : "
+                            + string.Join(", ", descentes.ToArray()));
+                    }
+                    if (amiantees.Count > 0)
+                    {
+                        ed.WriteMessage("\n  SS4 -- canalisations concernees : "
+                            + string.Join(", ", amiantees.ToArray()));
+                    }
+
+                    string total = ChantierRules.Total(bilan.LongueurM, forfait);
+                    if (total != null) ed.WriteMessage("\n  " + total);
+
+                    string expl = ChantierRules.Explication(bilan.Enterrees,
+                                                             bilan.Examinees);
+                    if (expl != null) ed.WriteMessage("\n  " + expl);
+
+                    ed.WriteMessage("\n  " + ChantierRules.PosteZero);
+                    ed.WriteMessage("\n  " + ChantierRules.Cantonnement);
+                    ed.WriteMessage("\n  " + ChantierRules.AnomalieStationnement);
+                    ed.WriteMessage("\n  " + ChantierRules.HorsControle);
+                    ed.WriteMessage("\n  " + ChantierRules.PourquoiAucunDessin);
+                    FilEauCommands.Avertit(ed, res);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Demande le forfait de Poste 0 annoncé au devis, pour le situer dans la
+        /// fourchette observée.
+        ///
+        /// Aucun défaut n'est proposé : le référentiel dit « métré : aucun », et une
+        /// valeur par défaut ferait passer une observation pour un barème. Entrée ou refus
+        /// rend NaN, et le forfait n'est alors simplement pas commenté.
+        /// </summary>
+        private static double DemandeForfaitPosteZero(Editor ed)
+        {
+            PromptDoubleOptions opts = new PromptDoubleOptions(
+                "\nForfait de Poste 0 annonce au devis [EUR, Entree = ne pas situer ;"
+                + " fourchette observee "
+                + ChantierRules.ForfaitMiniEuro.ToString("0.##",
+                    System.Globalization.CultureInfo.InvariantCulture)
+                + " a "
+                + ChantierRules.ForfaitMaxiEuro.ToString("0.##",
+                    System.Globalization.CultureInfo.InvariantCulture) + "]: ")
             {
                 DefaultValue = 0.0,
                 UseDefaultValue = true,

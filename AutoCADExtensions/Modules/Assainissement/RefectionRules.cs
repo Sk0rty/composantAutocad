@@ -451,11 +451,13 @@ namespace AutoCADExtensions.Modules.Assainissement
             "Hors de portee. La NATURE de la surface existante est une observation de"
             + " terrain, pas une donnee du dessin : elle est demandee, et « non renseignee »"
             + " reste un etat legitime -- mieux vaut cela que supposer une dalle. Le"
-            + " referentiel ne dit pas non plus le delai de sechage du beton, la"
-            + " signalisation de chantier, ni les regles de raccord d'aspect (« au plus"
+            + " referentiel ne dit pas non plus le delai de sechage du beton ni les"
+            + " regles de raccord d'aspect (« au plus"
             + " proche de l'existant » est un engagement de resultat, pas une quantite). Ce"
             + " passage dit COMBIEN de surface est touchee et combien de fois elle passe au"
-            + " devis ; il ne dit pas de quoi elle est faite.";
+            + " devis ; il ne dit pas de quoi elle est faite. Quant a la SIGNALISATION de"
+            + " chantier, elle n'est dans aucune source : COTATION CHantier le dit et"
+            + " releve ce que les sources portent a la place.";
 
         /// <summary>Pourquoi ce passage ne dessine rien.</summary>
         public const string PourquoiAucunDessin =

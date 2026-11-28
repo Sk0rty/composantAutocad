@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 3770 vérifications · 2026-11-28</p>
+  <p class="meta">31 commandes · 27 calques · 3913 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>3770</b><span>vérifications au banc</span></div>
+    <div><b>3913</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -199,7 +199,7 @@
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
-      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation et de la réfection de surface</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface et de l'installation de chantier</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>seize</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>dix-sept</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -1616,8 +1616,9 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
   <code>Tranchee</code>, la largeur de tranchée et le blindage, <code>ENrobage</code>, la
   zone d'enrobage et son volume, <code>REMblai</code>, le remblai proprement dit au-dessus
   d'elle, <code>COMpactage</code>, le nombre de couches et la méthode à préciser, et
-  <code>DEblai</code>, l'évacuation des déblais, et <code>REFection</code>, la réfection de
-  surface — les <strong>quatorze</strong> derniers appuyés sur le référentiel.</p>
+  <code>DEblai</code>, l'évacuation des déblais, <code>REFection</code>, la réfection de
+  surface, et <code>CHantier</code>, les habilitations et l'installation de chantier — les
+  <strong>quinze</strong> derniers appuyés sur le référentiel.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -3325,6 +3326,125 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   <p>Et il ne dessine rien, sixième de suite — l'emprise qu'il pourrait hachurer est exactement
   la tranchée, dont la largeur est déjà celle que <code>COTATION Tranchee</code> cote.</p>
 
+  <h3><code>CHantier</code> : un refus, puis trois habilitations que le plan sait déterminer</h3>
+
+<pre><code>COTATION CHantier
+  ⚠ LA SIGNALISATION DE CHANTIER PROPREMENT DITE N'EST PAS DANS LES SOURCES.
+  Forfait de Poste 0 annonce au devis [EUR, Entrée = ne pas situer ;
+                                       fourchette observée 300 à 1500]:</code></pre>
+
+  <h4>Le refus, et il passe avant tout résultat</h4>
+
+  <p><strong>Panneaux, balisage, alternat, distances d'implantation, barrières, cônes : rien
+  de tout cela ne figure dans le référentiel dépouillé</strong> — ni une quantité, ni un prix
+  unitaire. Le dépouillement a été complet, et il réserve même un faux ami : la seule
+  occurrence du mot « cône » dans <code>prix_base.json</code> désigne des <strong>cônes de
+  réduction de canalisation</strong>.</p>
+
+  <div class="warn">
+    <p>L'autorité en la matière est l'instruction interministérielle sur la signalisation
+    routière et les manuels de chantier qui en découlent. Ils ne sont pas dans le référentiel
+    AROD, et un schéma de balisage inventé ici serait exactement le genre de valeur fabriquée
+    que la maison s'interdit. <strong>Ce n'est pas une limite du code, c'est l'état des
+    sources</strong> — et le message est affiché <em>avant</em> les résultats, parce que le
+    mettre après laisserait croire à un oubli.</p>
+  </div>
+
+  <h4>Ce que les sources portent, en revanche</h4>
+
+  <p>Le bordereau a un <strong>Poste 0 — Amenée et repli de chantier</strong>, sept lignes
+  toutes au <strong>forfait, quantité 1</strong> : préparation du chantier · demande
+  d'autorisations administratives et de <strong>DICT</strong> · frais de stationnement ·
+  amenée et repli de l'équipe et du matériel · <strong>protection et nettoyage</strong> ·
+  dévoiement des effluents pendant les travaux · dossier de récolement.</p>
+
+  <p>Son métré est <strong>nul par construction</strong> — « forfait unique fonction de la
+  taille du chantier, <strong>observé 300 à 1500 €</strong> ». Le plan ne peut donc pas le
+  <strong>calculer</strong> ; il peut le <strong>situer</strong>, et un forfait hors fourchette
+  mérite une question. Ce n'est pas une non-conformité : il n'y a pas de barème.</p>
+
+  <h4>Et le nota du bordereau donne trois habilitations</h4>
+
+  <p>Une ligne discrète — « personnel agréé <strong>AIPR, CATEC, SS4</strong> » — que le plan
+  sait rattacher à sa propre géométrie :</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Habilitation</th><th>Ce qu'elle couvre</th><th>Ce que le plan lit</th></tr></thead>
+    <tbody>
+      <tr><td><strong>AIPR</strong></td><td>intervention à proximité des réseaux</td><td>toute canalisation <strong>enterrée</strong></td></tr>
+      <tr><td><strong>CATEC</strong></td><td>travail en espaces confinés</td><td>tout ouvrage où un agent <strong>descend</strong></td></tr>
+      <tr><td><strong>SS4</strong></td><td>amiante, sous-section 4</td><td>toute canalisation en <strong>fibrociment</strong> (code <code>FC</code>)</td></tr>
+    </tbody>
+  </table></div>
+
+  <p><strong>Aucun seuil n'est redéfini.</strong> L'accès humain passe par
+  <code>RegardCoteRules.Acces</code>, donc par les 1000 et 800 mm de la NF EN 476 que
+  <code>COTATION Regards</code> applique déjà ; le fibrociment par le code <code>FC</code> de
+  la bibliothèque de produits, qui porte en propre la mention « <strong>AMIANTE — diagnostic
+  obligatoire avant dépose</strong> » (décret 96-1133, interdiction 1997).</p>
+
+  <div class="note">
+    <p><strong>Le harnais est plus confiné, pas moins.</strong> Entre 800 et 1000 mm, l'accès
+    est « exceptionnel avec harnais » : c'est précisément une descente en espace confiné, et le
+    harnais en est l'équipement. CATEC s'applique donc aux <strong>deux</strong> cas —
+    l'exclure du second aurait été lire le barème à l'envers.</p>
+  </div>
+
+  <p>Et <strong>CATEC et SS4 ne dépendent pas de la situation des canalisations</strong> : un
+  réseau entièrement en élévation n'appelle pas l'AIPR, mais une canalisation amiantée s'y
+  dépose quand même, et un ouvrage s'y descend quand même. Le banc le vérifie.</p>
+
+  <h4>Le stationnement, et une anomalie signalée</h4>
+
+  <p><code>prix_base.md</code> donne « stationnement | <strong>jour</strong> | 80 ». La ligne
+  figure dans le bloc <strong>Personnel</strong> du fichier, dont la description est
+  « main-d'œuvre AROD/intérim, tarif jour » : un stationnement n'y est pas à sa place.</p>
+
+  <div class="note">
+    <p>Mais le classeur <strong>confirme</strong> ce rangement en listant « chef AROD, aide
+    AROD, aide intérim, <strong>stationnement</strong> » parmi les sous-parties
+    <em>personnel</em> de chaque feuille de coût. L'anomalie est donc <strong>signalée</strong>
+    et le prix employé tel quel : son unité ne fait aucun doute, seul son classement
+    surprend.</p>
+  </div>
+
+  <p>Et comme <code>DEblai</code> donne désormais les jours (cadence de 3 m/jour), le
+  stationnement s'estime : <strong>80 €/jour × jours</strong>. C'est un <strong>contrôle de
+  vraisemblance</strong> du forfait que le bordereau facture, pas son remplacement.</p>
+
+<pre><code>  ⚠ LA SIGNALISATION DE CHANTIER PROPREMENT DITE N'EST PAS DANS LES SOURCES. [...]
+  ✓ 5 canalisations enterrees · 2 ouvrages a descente humaine · 1 canalisation en fibrociment
+  ── habilitations exigees ──
+      AIPR
+        AIPR -- intervention a proximite des reseaux. Declenchee par 5 canalisations [...]
+      CATEC
+        CATEC -- travail en espaces confines. Declenchee par 2 ouvrages ou un agent DESCEND [...]
+      SS4
+        SS4 -- amiante, sous-section 4. Declenchee par 1 canalisation en FIBROCIMENT [...]
+  CATEC -- ouvrages concernes : R1, R4
+  SS4 -- canalisations concernees : R2
+  62.00 m de reseau enterre, soit 20.67 jours de terrassement a 3 m/jour.
+  Stationnement : 1653.33 EUR indicatifs a 80 EUR/jour. Forfait de Poste 0
+  annonce : 800.00 EUR -- Dans la fourchette observee (300 a 1500 EUR).</code></pre>
+
+  <h4>Ce qui reste hors de portée</h4>
+
+  <p>Outre la signalisation elle-même : le <strong>délai</strong> de la DICT et les exploitants
+  à prévenir, le <strong>résultat</strong> du diagnostic amiante (le plan dit
+  <strong>où</strong> il est obligatoire, pas ce qu'il trouvera), la durée réelle du chantier
+  au-delà de la cadence de terrassement, l'emprise au sol des installations, et la permission
+  de voirie — le référentiel nomme « autorisations administratives » sans les énumérer, et le
+  règlement de l'EPT prime localement.</p>
+
+  <p>Le cantonnement, lui, est un forfait <strong>conditionnel</strong> : son titre précise
+  « poste <strong>non facturé</strong> dans le cas où la copropriété peut le mettre à
+  disposition », et cette condition est une négociation, pas une donnée du plan.</p>
+
+  <p>Ce passage dit <strong>quelles</strong> habilitations ce plan exige et
+  <strong>pourquoi</strong> ; il ne dit pas comment baliser. Et il ne dessine rien, septième de
+  suite — ce qu'il serait utile de dessiner, le balisage, est précisément ce que les sources ne
+  donnent pas.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -3642,7 +3762,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                CouvertureRules ★, LitDePoseRules ★,
                                GrillageRules ★, TrancheeRules ★,
                                EnrobageRules ★, RemblaiRules ★, CompactageRules ★,
-                               DeblaiRules ★, RefectionRules ★,
+                               DeblaiRules ★, RefectionRules ★, ChantierRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -3754,7 +3874,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>3770 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>3913 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -4017,7 +4137,19 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     <code>DeblaiRules</code>, l'épaisseur manquante qui n'empêche <strong>que</strong> le
     béton, le défaut de finition qui n'est surtout <strong>pas</strong> la dalle, l'asphalte qui
     ne se laisse pas saisir comme finition, l'aller-retour des six mots-clés avec casse et
-    espaces, leur unicité, et le plafond U+00FF.</li>
+    espaces, leur unicité, et le plafond U+00FF ;</li>
+    <li><strong>l'installation de chantier</strong> : le <strong>refus</strong> vérifié dans
+    son propre texte (la signalisation absente, le faux ami des « cônes » désamorcé, l'autorité
+    réelle nommée), les trois habilitations déclenchées <strong>une par une</strong> puis
+    ensemble et <strong>dans l'ordre du nota</strong>, le témoin que les seuils d'accès humain
+    sont <strong>empruntés</strong> à <code>RegardCoteRules</code> et non redéfinis — vérifié à
+    1000, 800, pile 800, 799 et sur un 1200 × 600 où la <strong>petite cote gouverne</strong> —,
+    le harnais compté comme descente confinée, <code>CATEC</code> et <code>SS4</code> qui
+    <strong>survivent</strong> à un réseau tout en élévation là où <code>AIPR</code> tombe, un
+    code matériau qui <em>contient</em> <code>FC</code> sans l'être, un matériau inconnu qui
+    n'est <strong>pas</strong> une présomption d'amiante, les deux bornes de la fourchette
+    <strong>incluses</strong>, le forfait non renseigné qui ne se commente pas, le pluriel
+    accordé dans chaque explication, et le plafond U+00FF.</li>
     <li><strong>la largeur de tranchée</strong> : les <strong>quinze valeurs du Tableau
       11</strong> une par une et ses <strong>dix bornes</strong> — hautes pour le Dext, basses
       pour la profondeur —, les deux cases vides rendues en <code>NaN</code> et <strong>jamais

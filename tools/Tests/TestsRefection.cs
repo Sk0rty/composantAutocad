@@ -469,6 +469,10 @@ namespace ArodTests
             Banc.Verifie("« au plus proche de l'existant » est dit engagement, pas quantite",
                          RefectionRules.HorsControle.Contains("engagement de resultat"),
                          true);
+            // Complete depuis : ce passage renvoie desormais au passage qui traite la
+            // signalisation -- en disant qu'elle n'est dans aucune source.
+            Banc.Verifie("la signalisation est renvoyee au passage qui la traite",
+                         RefectionRules.HorsControle.Contains("COTATION CHantier"), true);
             Banc.Verifie("le passage dit qu'il ne dessine rien",
                          RefectionRules.PourquoiAucunDessin.Contains("ne DESSINE rien"),
                          true);

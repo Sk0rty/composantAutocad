@@ -117,7 +117,8 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n  COTATION     - Coter"
                 + " [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/"
                 + "Regards/Espacement/Direction/Rupture/Couverture/Lit/Grillage/"
-                + "Tranchee/ENrobage/REMblai/COMpactage/DEblai/REFection]"
+                + "Tranchee/ENrobage/REMblai/COMpactage/DEblai/REFection/"
+                + "CHantier]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -158,6 +159,8 @@ namespace AutoCADExtensions
                 + " 6 m3, quantite de devis (x1,1) et cout indicatif a 110 EUR/m3");
             ed.WriteMessage("\n     REFection : surface de tranchee a refaire, les 2 ou 3"
                 + " fois qu'elle passe au devis, volume de beton et prix de finition");
+            ed.WriteMessage("\n     CHantier : habilitations exigees (AIPR/CATEC/SS4),"
+                + " jours et stationnement ; la SIGNALISATION n'est dans aucune source");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

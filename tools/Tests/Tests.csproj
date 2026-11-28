@@ -58,6 +58,7 @@
     <Compile Include="TestsCompactage.cs" />
     <Compile Include="TestsDeblai.cs" />
     <Compile Include="TestsRefection.cs" />
+    <Compile Include="TestsChantier.cs" />
     <Compile Include="TestsOffset.cs" />
     <Compile Include="TestsDefaut.cs" />
     <Compile Include="TestsGuides.cs" />
@@ -95,6 +96,7 @@
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/CompactageRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/DeblaiRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/RefectionRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/ChantierRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/AssainissementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Canalisations/CanalisationRules.cs" />
     <Compile Include="..\..\AutoCADExtensions\Modules\Canalisations\DiametresRules.cs" />
