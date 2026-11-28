@@ -102,21 +102,27 @@ namespace AutoCADExtensions.Modules.Batiment
 
             ed.WriteMessage($"\n=== Création de {WallConfig.GetDisplayName(wallType)} ===");
             ed.WriteMessage($"\nCalque : {layerName} | hauteur {hauteur} m");
-            Resume(ed, largeur, justification, inverse);
+            Resume(ed, largeur, justification, inverse, false);
 
             List<Point3d> points = new List<Point3d>();
             // Une largeur PAR SEGMENT : c'est ce qui permet de la changer en route.
             List<double> largeurs = new List<double>();
             List<ChangementLargeur> changements = new List<ChangementLargeur>();
+            // Un bulge PAR SEGMENT, en parallele de `largeurs` : c'est ce qui porte les
+            // murs courbes. 0 = segment droit.
+            List<double> bulges = new List<double>();
+            bool modeArc = false;
             bool ferme = false;
 
             while (true)
             {
                 PromptPointOptions ppo = new PromptPointOptions(
-                    points.Count == 0 ? "\nPoint de départ" : "\nPoint suivant");
+                    points.Count == 0 ? "\nPoint de départ"
+                                      : (modeArc ? "\nPoint suivant (arc)" : "\nPoint suivant"));
                 ppo.Keywords.Add("Largeur");
                 ppo.Keywords.Add("Justification");
                 ppo.Keywords.Add("Inverser");
+                ppo.Keywords.Add("Arc");
                 if (points.Count >= 3) ppo.Keywords.Add("Fermer");
                 if (points.Count >= 1) ppo.Keywords.Add("Undo");
                 ppo.AllowNone = points.Count >= 2;
@@ -140,13 +146,22 @@ namespace AutoCADExtensions.Modules.Batiment
                     {
                         justification = MurRules.Suivante(justification);
                         WallConfig.Justification = justification;
-                        Resume(ed, largeur, justification, inverse);
+                        Resume(ed, largeur, justification, inverse, modeArc);
                     }
                     else if (k == "Inverser")
                     {
                         inverse = !inverse;
                         WallConfig.Inverse = inverse;
-                        Resume(ed, largeur, justification, inverse);
+                        Resume(ed, largeur, justification, inverse, modeArc);
+                    }
+                    else if (k == "Arc")
+                    {
+                        modeArc = !modeArc;
+                        ed.WriteMessage(modeArc
+                            ? "\n  Mode ARC : chaque point suivant trace un arc TANGENT au"
+                              + " segment précédent (le premier demande un point intermédiaire)."
+                            : "\n  Mode DROIT.");
+                        Resume(ed, largeur, justification, inverse, modeArc);
                     }
                     else if (k == "Fermer")
                     {
@@ -161,6 +176,10 @@ namespace AutoCADExtensions.Modules.Batiment
                             if (largeurs.Count > points.Count - 1 && largeurs.Count > 0)
                             {
                                 largeurs.RemoveAt(largeurs.Count - 1);
+                            }
+                            if (bulges.Count > points.Count - 1 && bulges.Count > 0)
+                            {
+                                bulges.RemoveAt(bulges.Count - 1);
                             }
                             // Un changement qui portait sur le segment retiré n'a plus
                             // d'objet : le laisser décalerait le mur sans segment à décaler.
@@ -177,7 +196,7 @@ namespace AutoCADExtensions.Modules.Batiment
                         {
                             // Avant le premier point : rien à raccorder.
                             largeur = nouvelle;
-                            Resume(ed, largeur, justification, inverse);
+                            Resume(ed, largeur, justification, inverse, modeArc);
                         }
                         else
                         {
@@ -203,14 +222,72 @@ namespace AutoCADExtensions.Modules.Batiment
 
                 Point3d p = ppr.Value;
 
-                // Dédoublonnage, puis contrôle de l'angle au sommet : un repli sur
-                // soi-même rend le contour faux, autant le refuser à la saisie.
                 if (points.Count > 0 && points[points.Count - 1].DistanceTo(p) < MurRules.TolerancePoint)
                 {
                     ed.WriteMessage("\n  Point confondu avec le précédent, ignoré.");
                     continue;
                 }
-                if (points.Count >= 2)
+
+                // Bulge du segment qui s'ouvre. En mode ARC il est TANGENT au segment
+                // précédent — c'est ce qui enchaîne les courbes sans cassure. Le PREMIER
+                // segment n'a pas de tangente à hériter : on demande alors un point
+                // intermédiaire, et l'arc passe par les trois points.
+                double bulge = 0;
+                if (modeArc && points.Count >= 1)
+                {
+                    Point3d prec = points[points.Count - 1];
+                    if (points.Count >= 2)
+                    {
+                        Point3d avant = points[points.Count - 2];
+                        double bulgePrec = bulges.Count >= 1 ? bulges[bulges.Count - 1] : 0;
+                        double tangente = MurArc.TangenteFin(avant.X, avant.Y, prec.X, prec.Y, bulgePrec);
+                        bulge = MurArc.BulgeTangent(prec.X, prec.Y, tangente, p.X, p.Y);
+                        if (Math.Abs(bulge) < MurArc.EpsBulge)
+                        {
+                            ed.WriteMessage("\n  Point à plus de 165° de la tangente : l'arc se"
+                                + " replierait en boucle, le segment est tracé droit.");
+                        }
+                    }
+                    else
+                    {
+                        PromptPointOptions pmo = new PromptPointOptions("\nPoint intermédiaire sur l'arc")
+                        {
+                            UseBasePoint = true,
+                            BasePoint = prec,
+                            UseDashedLine = true
+                        };
+                        PromptPointResult pmr = ed.GetPoint(pmo);
+                        if (pmr.Status != PromptStatus.OK) continue;
+                        bulge = MurArc.BulgeTroisPoints(prec.X, prec.Y, pmr.Value.X, pmr.Value.Y, p.X, p.Y);
+                        if (Math.Abs(bulge) < MurArc.EpsBulge)
+                        {
+                            ed.WriteMessage("\n  Les trois points sont alignés : segment tracé droit.");
+                        }
+                    }
+                }
+
+                // Un virage plus serré que la demi-largeur : la face intérieure du mur
+                // se recouperait, il n'existe pas de contour. Autant le refuser à la
+                // saisie, où l'utilisateur peut encore viser plus large.
+                if (Math.Abs(bulge) >= MurArc.EpsBulge)
+                {
+                    Point3d prec = points[points.Count - 1];
+                    double rayon = MurArc.RayonArc(prec.X, prec.Y, p.X, p.Y, bulge);
+                    if (rayon <= largeur / 2.0)
+                    {
+                        ed.WriteMessage($"\n  Rayon {rayon:0.###} m ≤ demi-largeur"
+                            + $" {largeur / 2.0:0.###} m : la face intérieure se recouperait."
+                            + " Point refusé.");
+                        continue;
+                    }
+                }
+
+                // Contrôle de l'angle au sommet : un repli sur soi-même rend le contour
+                // faux, autant le refuser à la saisie. Il ne vaut qu'entre deux segments
+                // DROITS — un arc tangent est lisse par construction, et l'angle de sa
+                // corde ne dit rien de la géométrie réelle.
+                bool precDroit = bulges.Count == 0 || Math.Abs(bulges[bulges.Count - 1]) < MurArc.EpsBulge;
+                if (points.Count >= 2 && Math.Abs(bulge) < MurArc.EpsBulge && precDroit)
                 {
                     Point3d a = points[points.Count - 2];
                     Point3d b = points[points.Count - 1];
@@ -223,13 +300,20 @@ namespace AutoCADExtensions.Modules.Batiment
                 }
 
                 points.Add(p);
-                if (points.Count >= 2) largeurs.Add(largeur);
+                if (points.Count >= 2)
+                {
+                    largeurs.Add(largeur);
+                    bulges.Add(bulge);
+                }
             }
 
             if (ferme && points.Count >= 3)
             {
+                // Le segment de fermeture est toujours droit : on n'a pas demandé d'arc
+                // pour lui.
                 points.Add(points[0]);
                 largeurs.Add(largeur);
+                bulges.Add(0);
             }
 
             if (points.Count < 2 || largeurs.Count == 0)
@@ -247,7 +331,7 @@ namespace AutoCADExtensions.Modules.Batiment
                 plat[2 * i + 1] = points[i].Y;
             }
             List<MurRules.Troncon> troncons = MurRules.DecouperTroncons(
-                plat, largeurs, changements, justification, inverse);
+                plat, bulges, largeurs, changements, justification, inverse);
             if (troncons == null || troncons.Count == 0)
             {
                 ed.WriteMessage("\nTracé inexploitable (segment de longueur nulle).");
@@ -308,11 +392,13 @@ namespace AutoCADExtensions.Modules.Batiment
         }
 
         /// <summary>Rappelle l'état courant après chaque bascule d'option.</summary>
-        private static void Resume(Editor ed, double largeur, Justification justification, bool inverse)
+        private static void Resume(Editor ed, double largeur, Justification justification,
+                                   bool inverse, bool modeArc)
         {
             ed.WriteMessage($"\n  Largeur {largeur * 100:0.#} cm · justification {MurRules.Libelle(justification)}"
                 + (inverse ? " (inversée)" : "")
-                + "  [L]argeur [J]ustification [I]nverser [F]ermer [U]ndo");
+                + (modeArc ? " · ARC" : "")
+                + "  [L]argeur [J]ustification [I]nverser [A]rc [F]ermer [U]ndo");
         }
 
         /// <summary>Saisie d'une largeur, refusée en dessous de <see cref="MurRules.LargeurMin"/>.</summary>
@@ -408,6 +494,23 @@ namespace AutoCADExtensions.Modules.Batiment
                                           WallType wallType, double width, double height,
                                           IList<double> axePlat)
         {
+            AddWallXData(tr, db, pline, wallType, width, height, axePlat, null);
+        }
+
+        /// <summary>
+        /// Même chose, pour un mur qui peut être COURBE.
+        ///
+        /// Les bulges voyagent dans le **Z des sommets de l'axe** : le Z du sommet `i`
+        /// porte le bulge du segment `i → i+1`, et celui du dernier sommet est inutilisé.
+        /// C'est la convention d'un sommet de polyligne AutoCAD, et elle a deux vertus
+        /// ici : l'axe reste une simple liste de points 1010, et un mur enregistré par
+        /// une version antérieure a des Z nuls, donc des bulges nuls — c'est-à-dire la
+        /// bonne valeur pour un mur droit. Rien à migrer.
+        /// </summary>
+        internal static void AddWallXData(Transaction tr, Database db, Polyline pline,
+                                          WallType wallType, double width, double height,
+                                          IList<double> axePlat, IList<double> bulges)
+        {
             RegAppTable rat = (RegAppTable)tr.GetObject(db.RegAppTableId, OpenMode.ForRead);
             if (!rat.Has(XDataApp))
             {
@@ -428,8 +531,10 @@ namespace AutoCADExtensions.Modules.Batiment
             {
                 for (int i = 0; i + 1 < axePlat.Count; i += 2)
                 {
+                    int seg = i / 2;
+                    double b = bulges != null && seg < bulges.Count ? bulges[seg] : 0;
                     vals.Add(new TypedValue((int)DxfCode.ExtendedDataXCoordinate,
-                                            new Point3d(axePlat[i], axePlat[i + 1], 0)));
+                                            new Point3d(axePlat[i], axePlat[i + 1], b)));
                 }
             }
 
@@ -449,10 +554,24 @@ namespace AutoCADExtensions.Modules.Batiment
         internal static bool LireXData(Entity ent, out WallType type, out double largeur,
                                        out double hauteur, out List<double> axePlat)
         {
+            List<double> bulges;
+            return LireXData(ent, out type, out largeur, out hauteur, out axePlat, out bulges);
+        }
+
+        /// <summary>
+        /// Même relecture, en rendant aussi les BULGES de l'axe — un bulge par segment,
+        /// lus dans le Z des sommets (voir <see cref="AddWallXData"/>). Un mur droit, ou
+        /// enregistré par une version antérieure, rend des bulges tous nuls.
+        /// </summary>
+        internal static bool LireXData(Entity ent, out WallType type, out double largeur,
+                                       out double hauteur, out List<double> axePlat,
+                                       out List<double> bulges)
+        {
             type = WallType.GroundFloor;
             largeur = 0;
             hauteur = 0;
             axePlat = new List<double>();
+            bulges = new List<double>();
             if (ent == null) return false;
 
             using (ResultBuffer rb = ent.GetXDataForApplication(XDataApp))
@@ -479,9 +598,13 @@ namespace AutoCADExtensions.Modules.Batiment
                         Point3d p = (Point3d)tv.Value;
                         axePlat.Add(p.X);
                         axePlat.Add(p.Y);
+                        bulges.Add(p.Z);
                     }
                 }
             }
+            // Le Z du DERNIER sommet n'ouvre aucun segment : il n'y a qu'un bulge de
+            // moins que de sommets.
+            if (bulges.Count > 0) bulges.RemoveAt(bulges.Count - 1);
             return largeur > 0 && axePlat.Count >= 4;
         }
     }

@@ -29,11 +29,13 @@
     <Compile Include="TestsCanalisation.cs" />
     <Compile Include="TestsCalques.cs" />
     <Compile Include="TestsMur.cs" />
+    <Compile Include="TestsMurArc.cs" />
     <Compile Include="TestsOffset.cs" />
     <Compile Include="TestsDefaut.cs" />
     <!-- Le vrai code, lie depuis le module -->
     <Compile Include="../../AutoCADExtensions/Modules/CalquesArod.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Batiment/MurRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Batiment/MurArc.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/OffsetRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/DefautRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/ColonneRules.cs" />

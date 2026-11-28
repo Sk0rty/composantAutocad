@@ -30,13 +30,15 @@ namespace AutoCADExtensions.Modules.Batiment
             for (int k = 0; k < troncons.Count; k++)
             {
                 MurRules.Troncon t = troncons[k];
-                double[] anneau = MurRules.ContourTroncon(t.AxePlat, t.Largeur);
+                // Contour qui gere les ARCS : sur un troncon droit il rend exactement
+                // l'ancien contour, bulges nuls.
+                Chemin anneau = MurRules.ContourTronconArc(t.AxePlat, t.Bulges, t.Largeur);
 
                 if (anneau != null)
                 {
                     Polyline pl = PolyligneFermee(anneau);
                     pl.Layer = layerName;
-                    WallCommands.AddWallXData(tr, db, pl, wallType, t.Largeur, hauteur, t.AxePlat);
+                    WallCommands.AddWallXData(tr, db, pl, wallType, t.Largeur, hauteur, t.AxePlat, t.Bulges);
                     btr.AppendEntity(pl);
                     tr.AddNewlyCreatedDBObject(pl, true);
                     nbContours++;
@@ -51,11 +53,26 @@ namespace AutoCADExtensions.Modules.Batiment
                     Point3d p1 = new Point3d(t.AxePlat[2 * i], t.AxePlat[2 * i + 1], 0);
                     Point3d p2 = new Point3d(t.AxePlat[2 * i + 2], t.AxePlat[2 * i + 3], 0);
                     if (p1.DistanceTo(p2) < MurRules.TolerancePoint) continue;
-                    Polyline rect = RectangleDeSegment(p1, p2, t.Largeur);
-                    rect.Layer = layerName;
-                    WallCommands.AddWallXData(tr, db, rect, wallType, t.Largeur, hauteur, t.AxePlat);
-                    btr.AppendEntity(rect);
-                    tr.AddNewlyCreatedDBObject(rect, true);
+
+                    double bulge = t.Bulges != null && i < t.Bulges.Length ? t.Bulges[i] : 0;
+                    Polyline piece = null;
+
+                    if (System.Math.Abs(bulge) >= MurArc.EpsBulge)
+                    {
+                        // Segment en arc : son rectangle de corde serait FAUX (il
+                        // couperait la courbe). On refait le contour sur ce seul
+                        // segment, ce qui donne le bon secteur annulaire.
+                        Chemin seul = MurRules.ContourTronconArc(
+                            new double[] { p1.X, p1.Y, p2.X, p2.Y },
+                            new double[] { bulge }, t.Largeur);
+                        if (seul != null) piece = PolyligneFermee(seul);
+                    }
+                    if (piece == null) piece = RectangleDeSegment(p1, p2, t.Largeur);
+
+                    piece.Layer = layerName;
+                    WallCommands.AddWallXData(tr, db, piece, wallType, t.Largeur, hauteur, t.AxePlat, t.Bulges);
+                    btr.AppendEntity(piece);
+                    tr.AddNewlyCreatedDBObject(piece, true);
                     nbReplis++;
                 }
             }
@@ -77,12 +94,30 @@ namespace AutoCADExtensions.Modules.Batiment
         /// </summary>
         internal static Polyline PolyligneFermee(double[] anneauPlat)
         {
+            return PolyligneFermee(new Chemin
+            {
+                Pts = anneauPlat,
+                Bulges = new double[anneauPlat.Length / 2]
+            });
+        }
+
+        /// <summary>
+        /// Polyligne FERMÉE avec ses arcs : le bulge d'indice `i` est celui du segment
+        /// `i → i+1`, le dernier refermant sur le premier — la convention d'AutoCAD, que
+        /// <see cref="MurRules.ContourTronconArc"/> respecte déjà.
+        ///
+        /// Un bulge perdu ici transformerait chaque arc en corde : le mur se dessinerait
+        /// droit alors que son axe est courbe.
+        /// </summary>
+        internal static Polyline PolyligneFermee(Chemin anneau)
+        {
             Polyline pl = new Polyline();
             pl.SetDatabaseDefaults();
-            int n = anneauPlat.Length / 2;
+            int n = anneau.NbPoints;
             for (int i = 0; i < n; i++)
             {
-                pl.AddVertexAt(i, new Point2d(anneauPlat[2 * i], anneauPlat[2 * i + 1]), 0, 0, 0);
+                double b = anneau.Bulges != null && i < anneau.Bulges.Length ? anneau.Bulges[i] : 0;
+                pl.AddVertexAt(i, new Point2d(anneau.Pts[2 * i], anneau.Pts[2 * i + 1]), b, 0, 0);
             }
             pl.Closed = true;
             return pl;

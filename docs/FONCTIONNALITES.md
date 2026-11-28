@@ -274,6 +274,46 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)
 - **Les hachures de mur** : les trois calques `AH*` existent et sont désormais exposés
   (`WallConfig.GetHatchLayerName`), mais **aucune commande ne les utilise encore**.
 
+## Murs courbes — comment ça marche
+
+Le mode **`[A]rc`** de `MURRDC` / `MURSOUSOL` / `CLOISON` fait de chaque point suivant un arc
+au lieu d'un segment droit. Deux cas :
+
+- **il y a déjà un segment** : l'arc part **tangent** à lui, donc les courbes s'enchaînent sans
+  cassure. Un seul clic suffit ;
+- **c'est le premier segment** : il n'y a aucune tangente à hériter, alors la commande demande
+  un **point intermédiaire** et fait passer l'arc par les trois points.
+
+Un arc est stocké comme AutoCAD le stocke : un **bulge** par segment, `tan(balayage / 4)`.
+Zéro = segment droit, positif = l'arc tourne vers la gauche du sens de tracé.
+
+**Ce qui rend l'épaisseur juste.** Décaler un arc concentriquement **conserve son balayage**,
+donc son bulge : seules les extrémités glissent le long du rayon. Les deux faces d'un mur
+courbe sont donc deux arcs *concentriques* dont les rayons diffèrent exactement de la largeur
+— pas une suite de cordes qui pincerait le mur dans les virages. Le banc de test le vérifie
+sur un quart de cercle : faces de rayon 0,9 et 1,1 pour un mur de 20 cm sur un axe de rayon 1.
+
+| Fichier | Rôle |
+|---|---|
+| `Modules/Batiment/MurArc.cs` | **pur** — `DonneesArc`, tangentes, `BulgeTangent`, `BulgeTroisPoints`, `RayonArc`, `Offset`, `Inverser` |
+| `MurRules.ContourTronconArc` | contour fermé d'un tronçon courbe, **un bulge par sommet** |
+| `MurDessin.PolyligneFermee(Chemin)` | pose les bulges sur la polyligne |
+
+**Les trois refus, et pourquoi ils existent plutôt qu'un dessin faux :**
+
+1. **rayon ≤ demi-largeur** → point refusé à la saisie. La face intérieure se recouperait ;
+   il n'existe aucun contour correct, autant le dire tant que l'utilisateur peut viser plus large ;
+2. **point à plus de 165° de la tangente** → l'arc se replierait en boucle presque fermée ;
+   le segment est tracé **droit**, avec un message ;
+3. **offset qui se scinde** (segment inversé, arc dont le balayage change de signe) →
+   `MurArc.Offset` rend `null` et le dessin retombe sur son repli, exactement comme l'app.
+
+**Report dans les XData.** Les bulges voyagent dans le **Z des sommets de l'axe** : le Z du
+sommet `i` porte le bulge du segment `i → i+1`. C'est la convention d'un sommet de polyligne
+AutoCAD, et elle a un effet utile — un mur enregistré par une version antérieure a des Z nuls,
+donc des bulges nuls, c'est-à-dire la bonne valeur pour un mur droit. **Rien à migrer.**
+C'est ce qui permet à `OFFSETAROD` de décaler un mur courbe *en restant courbe*.
+
 ## Ce que l'app fait et que l'extension ne fait pas
 
 C'est ta liste. Chaque ligne existe **déjà** dans `arod-ecosystem` : le port est du travail
@@ -283,7 +323,7 @@ de transcription, pas de conception.
 |---|---|---|
 | ~~Changer la **largeur** en cours de tracé~~ | — | ✅ **fait** — touche `L` |
 | ~~**Justification** axe / intérieur / extérieur~~ | — | ✅ **fait** — touche `J`, et `I` pour inverser |
-| **Murs courbes** | `modules/arod-wall-trace-state.js`, mode arc (`[A]`), bulge par segment | `Polyline.SetBulgeAt` |
+| ~~**Murs courbes**~~ | — | ✅ **fait** — touche `A`, arcs tangents, offset concentrique |
 | **Lignes de guidage** (parallèle, autre axe, autre point, intersections projetées) | `modules/arod-wall-aids.js` → `harvestAids`, `applyAids`, `snapDirection`, `alignmentCandidates` | un `Jig` avec accrochages personnalisés |
 | **Changer Ø ou matériau en cours de route** | `modules/arod-cana-multiedit.js` → `applyMultiEdit` | découper le tronçon + XData |
 | **Défauts** (étiquette au clic ou à une distance donnée, plusieurs d'un coup) | `modules/arod-defaut-severite.js`, `arod-obs-*` (catalogue, filtres, icônes) | commande `DEFAUT`, calque `A700-OBSERVATIONS` |
@@ -327,7 +367,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**399 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**707 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -345,7 +385,13 @@ Ce qu'il couvre :
   raccord en onglet, **contour d'un tronçon** (aire = longueur × largeur à l'onglet près),
   **découpage en tronçons**, **patchs de raccord** (patch à un angle, aucun patch sur un tracé
   droit, chanfrein quand l'onglet part trop loin), enveloppe convexe et ses dégénérescences,
-  seuil d'angle ;
+  seuil d'angle ;- **les murs courbes** : un quart de cercle unité dont le centre, le rayon et les tangentes sont
+  connus d'avance sert de référence — bulge `tan(π/8)`, offset concentrique qui conserve ce bulge,
+  rayons 0,9 et 1,1 pour un mur de 20 cm, bouchon de 0,20 m, arc par trois points, jonction
+  tangente sans raccord, chanfrein sur un repli à 180°, et les offsets qui **n'existent pas**
+  (rayon atteint, segment inversé) ; les 24 combinaisons forme × côté × distance où
+  `MurArc.Offset` doit concorder avec `MurRules.DecalerTrace`.
+
 - **l'offset** : côté du clic (segment le plus proche, projection bornée), décalage en onglet,
   colinéaires, sommet double recopié, et **l'accord des deux offsets** du dépôt sur
   40 combinaisons ;
@@ -376,9 +422,13 @@ quitté la couche pure.
 1. **Refonder `CULOTTE`** et trancher les calques VRD : deux commandes produisent aujourd'hui
    du dessin hors charte.
 2. ~~Justification, largeur en cours de tracé, patchs de raccord~~ — **fait**.
-3. **Offset** (`arod-offset-geometry.js`) : utile aux murs comme aux canalisations.
+3. ~~**Offset**~~ — **fait**.
 4. ~~Défauts~~ — **fait**.
-5. **Murs courbes** et **lignes de guidage** : les plus lourds, à faire avec un vrai `Jig`.
+5. ~~**Murs courbes**~~ — **fait**.
+6. **Lignes de guidage** (`arod-wall-aids.js`) : le dernier de ta liste, et le plus lourd —
+   il demande un vrai `Jig` AutoCAD (aperçu dynamique pendant le déplacement de la souris),
+   là où tout le reste tient en invites successives.
+7. **Changer Ø ou matériau en cours de route** (`arod-cana-multiedit.js`).
 
 **Fosses et bassins** restent bloqués, et pour deux raisons : le gabarit n'a aucun bloc pour
 eux, et le vocabulaire contrôlé AROD n'a aucun code de repère (`R / T / SPH / G / C` seulement).

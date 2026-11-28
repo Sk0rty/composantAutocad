@@ -106,13 +106,14 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">20 commandes · 27 calques · 399 vérifications · 2026-11-28</p>
+  <p class="meta">20 commandes · 27 calques · 707 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
   <a href="#brief">En bref</a>
   <a href="#commandes">Les 20 commandes</a>
   <a href="#mur">Tracer un mur</a>
+  <a href="#courbe">Murs courbes</a>
   <a href="#offset">Offset parallèle</a>
   <a href="#defaut">Défauts</a>
   <a href="#calques">Les 27 calques</a>
@@ -130,7 +131,7 @@
   <div class="kpi">
     <div><b>20</b><span>commandes AutoCAD</span></div>
     <div><b>27</b><span>calques du gabarit</span></div>
-    <div><b>399</b><span>vérifications au banc</span></div>
+    <div><b>707</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -181,7 +182,7 @@
 
 <section id="mur">
   <h2><span class="n">03</span>Tracer un mur : les options en cours de saisie</h2>
-  <p><code>MURSOUSOL</code>, <code>MURRDC</code> et <code>CLOISON</code> gardent cinq options
+  <p><code>MURSOUSOL</code>, <code>MURRDC</code> et <code>CLOISON</code> gardent six options
   accessibles <strong>sans quitter la commande</strong>, comme l'outil Mur de l'app :</p>
   <div class="tw"><table>
     <thead><tr><th>Touche</th><th>Effet</th></tr></thead>
@@ -189,6 +190,7 @@
       <tr><td><code>L</code></td><td><strong>Largeur</strong> : change la largeur pour les segments <strong>suivants</strong>, puis demande quelle face reste affleurante</td></tr>
       <tr><td><code>J</code></td><td><strong>Justification</strong> : cycle axe → face extérieure → face intérieure</td></tr>
       <tr><td><code>I</code></td><td><strong>Inverser</strong> : échange les deux faces</td></tr>
+      <tr><td><code>A</code></td><td><strong>Arc</strong> : bascule en mode courbe — voir <a href="#courbe">section 04</a></td></tr>
       <tr><td><code>F</code></td><td><strong>Fermer</strong> : referme le contour sur le premier point (à partir de 3 points)</td></tr>
       <tr><td><code>U</code></td><td><strong>Undo</strong> : retire le dernier point</td></tr>
     </tbody>
@@ -257,8 +259,64 @@
   vaut mieux qu'un mur manquant, et le message le signale.</p>
 </section>
 
+<section id="courbe">
+  <h2><span class="n">04</span>Murs courbes</h2>
+  <p>La touche <code>A</code> fait de chaque point suivant un <strong>arc</strong> au lieu d'un
+  segment droit. Deux cas, selon qu'il y a déjà de quoi hériter une tangente :</p>
+  <ul>
+    <li><strong>il y a déjà un segment</strong> — l'arc part <strong>tangent</strong> à lui, donc
+      les courbes s'enchaînent sans cassure. Un seul clic suffit ;</li>
+    <li><strong>c'est le premier segment</strong> — il n'y a aucune tangente à hériter, alors la
+      commande demande un <strong>point intermédiaire</strong> et fait passer l'arc par les
+      trois points.</li>
+  </ul>
+  <p>Un arc est stocké comme AutoCAD le stocke : un <strong>bulge</strong> par segment,
+  <code>tan(balayage / 4)</code>. Zéro = segment droit ; positif = l'arc tourne vers la gauche
+  du sens de tracé.</p>
+
+  <div class="note">
+    <p><strong>Ce qui rend l'épaisseur juste.</strong> Décaler un arc concentriquement
+    <strong>conserve son balayage</strong>, donc son bulge : seules les extrémités glissent le
+    long du rayon. Les deux faces d'un mur courbe sont donc deux arcs <em>concentriques</em> dont
+    les rayons diffèrent exactement de la largeur — et non une suite de cordes, qui pincerait le
+    mur dans les virages. Le banc le vérifie sur un quart de cercle : pour un axe de rayon 1 et
+    un mur de 20 cm, les faces ont pour rayons 0,9 et 1,1, et le bouchon mesure 0,20 m pile.</p>
+  </div>
+
+  <div class="tw"><table>
+    <thead><tr><th>Fichier</th><th>Rôle</th></tr></thead>
+    <tbody>
+      <tr><td><code>Modules/Batiment/MurArc.cs</code></td><td><strong>pur</strong> — <code>DonneesArc</code>, tangentes, <code>BulgeTangent</code>, <code>BulgeTroisPoints</code>, <code>RayonArc</code>, <code>Offset</code>, <code>Inverser</code></td></tr>
+      <tr><td><code>MurRules.ContourTronconArc</code></td><td>contour fermé d'un tronçon courbe, <strong>un bulge par sommet</strong></td></tr>
+      <tr><td><code>MurDessin.PolyligneFermee(Chemin)</code></td><td>pose les bulges sur la polyligne</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Les trois refus, et pourquoi ils valent mieux qu'un dessin faux</h3>
+  <ol>
+    <li><strong>rayon ≤ demi-largeur</strong> → point refusé à la saisie. La face intérieure se
+      recouperait ; il n'existe aucun contour correct, autant le dire tant que l'utilisateur peut
+      encore viser plus large ;</li>
+    <li><strong>point à plus de 165° de la tangente</strong> → l'arc se replierait en boucle
+      presque fermée ; le segment est tracé <strong>droit</strong>, avec un message ;</li>
+    <li><strong>offset qui se scinde</strong> (segment inversé, arc dont le balayage change de
+      signe) → <code>MurArc.Offset</code> rend <code>null</code> et le dessin retombe sur son
+      repli, exactement comme l'app.</li>
+  </ol>
+
+  <div class="note">
+    <p><strong>Report dans les XData.</strong> Les bulges voyagent dans le <strong>Z des sommets
+    de l'axe</strong> : le Z du sommet <code>i</code> porte le bulge du segment
+    <code>i → i+1</code>. C'est la convention d'un sommet de polyligne AutoCAD, et elle a un
+    effet utile — un mur enregistré par une version antérieure a des Z nuls, donc des bulges
+    nuls, c'est-à-dire la bonne valeur pour un mur droit. <strong>Rien à migrer.</strong> C'est
+    ce qui permet à <code>OFFSETAROD</code> de décaler un mur courbe <em>en restant
+    courbe</em>.</p>
+  </div>
+</section>
+
 <section id="offset">
-  <h2><span class="n">04</span>OFFSETAROD — dessiner un parallèle</h2>
+  <h2><span class="n">05</span>OFFSETAROD — dessiner un parallèle</h2>
   <p>Sélectionner un élément, donner une distance (<strong>10 cm par défaut</strong>), cliquer du
   côté voulu.</p>
 
@@ -302,7 +360,7 @@
 </section>
 
 <section id="defaut">
-  <h2><span class="n">05</span>DEFAUT — annoter un défaut</h2>
+  <h2><span class="n">06</span>DEFAUT — annoter un défaut</h2>
 
   <h3>Une ligne de repère, pas un texte posé</h3>
   <p>Relevé dans le gabarit : <code>A700-OBSERVATIONS</code> porte <strong>34 MULTILEADER</strong>
@@ -346,7 +404,7 @@
 </section>
 
 <section id="calques">
-  <h2><span class="n">06</span>Les 27 calques</h2>
+  <h2><span class="n">07</span>Les 27 calques</h2>
   <p>Relevés dans la table <code>LAYER</code> du gabarit. <strong>Aucun autre nom n'est admis</strong> :
   <code>CalquesArod.Existe</code> le vérifie, et le banc rejoue toutes les combinaisons que le
   code peut produire.</p>
@@ -374,7 +432,7 @@
 </section>
 
 <section id="archi">
-  <h2><span class="n">07</span>Architecture</h2>
+  <h2><span class="n">08</span>Architecture</h2>
 <pre><code>AutoCADExtensions/
   ExtensionApplication.cs      point d'entrée (IExtensionApplication) + commande AIDE
   GlobalUsings.cs              alias Application -&gt; ApplicationServices.Core
@@ -394,7 +452,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="etat">
-  <h2><span class="n">08</span>Ce qui a été corrigé, et ce qui reste faux</h2>
+  <h2><span class="n">09</span>Ce qui a été corrigé, et ce qui reste faux</h2>
   <h3>Corrigé</h3>
   <div class="tw"><table>
     <thead><tr><th>Défaut</th><th>Ce qui se passait</th></tr></thead>
@@ -427,7 +485,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="manque">
-  <h2><span class="n">09</span>Ce que l'app fait et que l'extension ne fait pas</h2>
+  <h2><span class="n">10</span>Ce que l'app fait et que l'extension ne fait pas</h2>
   <p>Chaque ligne existe <strong>déjà</strong> dans <code>arod-ecosystem</code> : le port est du
   travail de transcription, pas de conception.</p>
   <div class="tw"><table>
@@ -435,7 +493,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     <tbody>
       <tr><td><s>Changer la <strong>largeur</strong> en cours de tracé</s></td><td>—</td><td><span class="pill ok">fait</span> touche <code>L</code></td></tr>
       <tr><td><s><strong>Justification</strong> axe / intérieur / extérieur</s></td><td>—</td><td><span class="pill ok">fait</span> touche <code>J</code>, et <code>I</code> pour inverser</td></tr>
-      <tr><td><strong>Murs courbes</strong></td><td><code>modules/arod-wall-trace-state.js</code>, mode arc (<code>[A]</code>), bulge par segment</td><td><code>Polyline.SetBulgeAt</code></td></tr>
+      <tr><td><s><strong>Murs courbes</strong></s></td><td>—</td><td><span class="pill ok">fait</span> touche <code>A</code>, arcs tangents, offset concentrique</td></tr>
       <tr><td><strong>Lignes de guidage</strong> (parallèle, autre axe, autre point, intersections projetées)</td><td><code>modules/arod-wall-aids.js</code> → <code>harvestAids</code>, <code>applyAids</code>, <code>snapDirection</code>, <code>alignmentCandidates</code></td><td>un <code>Jig</code> avec accrochages personnalisés</td></tr>
       <tr><td><strong>Changer Ø ou matériau en cours de route</strong></td><td><code>modules/arod-cana-multiedit.js</code> → <code>applyMultiEdit</code></td><td>découper le tronçon + XData</td></tr>
       <tr><td><s><strong>Défauts</strong> (au clic ou à une distance donnée, plusieurs d'un coup)</s></td><td>—</td><td><span class="pill ok">fait</span> <code>DEFAUT</code></td></tr>
@@ -447,7 +505,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="agents">
-  <h2><span class="n">10</span>Agents et skills de l'écosystème</h2>
+  <h2><span class="n">11</span>Agents et skills de l'écosystème</h2>
   <p><code>arod-ecosystem</code> compte <strong>50 agents</strong> (<code>agents/*.md</code>) et
   <strong>23 skills</strong> (<code>skills/*/</code>). Ceux qui touchent au dessin :</p>
   <div class="tw"><table>
@@ -478,9 +536,9 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="tests">
-  <h2><span class="n">11</span>Le banc de test</h2>
+  <h2><span class="n">12</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>399 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>707 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -500,6 +558,13 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       largeur à l'onglet près), <strong>découpage en tronçons</strong>, <strong>patchs de
       raccord</strong> (patch à un angle, aucun patch sur un tracé droit, chanfrein quand l'onglet
       part trop loin), enveloppe convexe et ses dégénérescences, seuil d'angle ;</li>
+    <li><strong>les murs courbes</strong> : un quart de cercle unité dont le centre, le rayon et
+      les tangentes sont connus d'avance sert de référence — bulge <code>tan(π/8)</code>, offset
+      concentrique qui conserve ce bulge, rayon&nbsp;0,9 et&nbsp;1,1 pour un mur de 20&nbsp;cm,
+      bouchon de 0,20&nbsp;m, arc par trois points, jonction tangente sans raccord, chanfrein sur
+      un repli à 180°, et les offsets qui <strong>n'existent pas</strong> (rayon atteint,
+      segment inversé) ; les 24 combinaisons forme × côté × distance où
+      <code>MurArc.Offset</code> doit concorder avec <code>MurRules.DecalerTrace</code> ;</li>
     <li><strong>l'offset</strong> : côté du clic (segment le plus proche, projection bornée),
       décalage en onglet, colinéaires, sommet double recopié, et <strong>l'accord des deux
       offsets</strong> du dépôt sur 40 combinaisons ;</li>
@@ -519,7 +584,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="ajouter">
-  <h2><span class="n">12</span>Ajouter une commande : la liste de contrôle</h2>
+  <h2><span class="n">13</span>Ajouter une commande : la liste de contrôle</h2>
   <ol>
     <li>Les <strong>décisions</strong> dans un <code>*Rules.cs</code> pur ; le <strong>dialogue et
       le dessin</strong> dans <code>*Commands.cs</code>.</li>
@@ -536,15 +601,19 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="suite">
-  <h2><span class="n">13</span>Ce qui vient ensuite</h2>
+  <h2><span class="n">14</span>Ce qui vient ensuite</h2>
   <ol>
     <li><strong>Refonder <code>CULOTTE</code></strong> et trancher les calques VRD : deux commandes
       produisent aujourd'hui du dessin hors charte.</li>
     <li><s>Justification, largeur en cours de tracé, patchs de raccord</s> — <strong>fait</strong>.</li>
     <li><s>Offset</s> — <strong>fait</strong>.</li>
     <li><s>Défauts</s> — <strong>fait</strong>.</li>
-    <li><strong>Murs courbes</strong> et <strong>lignes de guidage</strong> : les plus lourds, à faire
-      avec un vrai <code>Jig</code>.</li>
+    <li><s>Murs courbes</s> — <strong>fait</strong>.</li>
+    <li><strong>Lignes de guidage</strong> (<code>arod-wall-aids.js</code>) : le dernier de ta
+      liste, et le plus lourd — il demande un vrai <code>Jig</code> AutoCAD (aperçu dynamique
+      pendant le déplacement de la souris), là où tout le reste tient en invites successives.</li>
+    <li><strong>Changer Ø ou matériau en cours de route</strong>
+      (<code>arod-cana-multiedit.js</code>).</li>
   </ol>
   <div class="note danger">
     <p><strong>Fosses et bassins</strong> restent bloqués, et pour deux raisons : le gabarit n'a

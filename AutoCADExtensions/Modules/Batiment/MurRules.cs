@@ -289,6 +289,11 @@ namespace AutoCADExtensions.Modules.Batiment
             public int SegFin;
             /// <summary>Décalage appliqué à l'axe.</summary>
             public double Decalage;
+            /// <summary>
+            /// Un bulge par segment de l'axe, ou null si le tronçon est entièrement
+            /// droit. Voir <see cref="MurArc"/> : c'est ce qui rend un mur courbe.
+            /// </summary>
+            public double[] Bulges;
         }
 
         /// <summary>
@@ -299,6 +304,26 @@ namespace AutoCADExtensions.Modules.Batiment
         /// Port de `buildVariableRuns`. Rend null si le tracé est inexploitable.
         /// </summary>
         public static List<Troncon> DecouperTroncons(IList<double> tracePlat,
+                                                    IList<double> largeurs,
+                                                    IList<ChangementLargeur> changements,
+                                                    Justification justification,
+                                                    bool inverse)
+        {
+            return DecouperTroncons(tracePlat, null, largeurs, changements, justification, inverse);
+        }
+
+        /// <summary>
+        /// Même découpage, pour un tracé qui peut contenir des ARCS :
+        /// <paramref name="bulges"/> porte un bulge par segment (null ⇒ tout droit).
+        ///
+        /// Un tronçon ayant par construction un décalage CONSTANT — les décalages ne
+        /// changent qu'aux frontières de largeur, qui sont justement les coupures —, le
+        /// décalage de son axe se fait à distance scalaire, et <see cref="MurArc.Offset"/>
+        /// suffit. C'est pourquoi les arcs n'ont pas demandé de réécrire
+        /// <see cref="DecalerTrace"/>, qui gère des décalages par segment.
+        /// </summary>
+        public static List<Troncon> DecouperTroncons(IList<double> tracePlat,
+                                                    IList<double> bulges,
                                                     IList<double> largeurs,
                                                     IList<ChangementLargeur> changements,
                                                     Justification justification,
@@ -326,11 +351,36 @@ namespace AutoCADExtensions.Modules.Batiment
                     sous[2 * i] = tracePlat[2 * (debut + i)];
                     sous[2 * i + 1] = tracePlat[2 * (debut + i) + 1];
                 }
-                double[] dec = new double[nptsT - 1];
-                for (int i = 0; i < dec.Length; i++) dec[i] = decalages[debut];
+                double[] sousBulges = null;
+                if (bulges != null)
+                {
+                    for (int i = 0; i < nptsT - 1; i++)
+                    {
+                        int idx = debut + i;
+                        double b = idx < bulges.Count ? bulges[idx] : 0;
+                        if (System.Math.Abs(b) < MurArc.EpsBulge) continue;
+                        if (sousBulges == null) sousBulges = new double[nptsT - 1];
+                        sousBulges[i] = b;
+                    }
+                }
 
-                double[] axe = DecalerTrace(sous, dec);
-                if (axe == null) return null;
+                double[] axe;
+                double[] axeBulges = null;
+                if (sousBulges != null)
+                {
+                    // Tronçon courbe : l'axe est décalé en gardant ses arcs.
+                    Chemin dec2 = MurArc.Offset(sous, sousBulges, decalages[debut]);
+                    if (dec2 == null) return null;
+                    axe = dec2.Pts;
+                    axeBulges = dec2.Bulges;
+                }
+                else
+                {
+                    double[] dec = new double[nptsT - 1];
+                    for (int i = 0; i < dec.Length; i++) dec[i] = decalages[debut];
+                    axe = DecalerTrace(sous, dec);
+                    if (axe == null) return null;
+                }
 
                 troncons.Add(new Troncon
                 {
@@ -338,7 +388,8 @@ namespace AutoCADExtensions.Modules.Batiment
                     Largeur = largeurs[debut],
                     SegDebut = debut,
                     SegFin = seg,
-                    Decalage = decalages[debut]
+                    Decalage = decalages[debut],
+                    Bulges = axeBulges
                 });
                 debut = seg;
             }
@@ -357,6 +408,78 @@ namespace AutoCADExtensions.Modules.Batiment
         /// retombe alors sur les rectangles par segment, comme l'app.
         /// </summary>
         public static double[] ContourTroncon(IList<double> axePlat, double largeur)
+        {
+            return ContourTronconDroit(axePlat, largeur);
+        }
+
+        /// <summary>
+        /// Contour fermé d'un tronçon qui peut contenir des ARCS.
+        ///
+        /// Même principe que <see cref="ContourTroncon"/> — face `+w/2`, bouchon, face
+        /// `−w/2` à l'envers, bouchon — mais les deux faces sont décalées par
+        /// <see cref="MurArc.Offset"/>, qui décale un arc CONCENTRIQUEMENT. L'épaisseur
+        /// du mur reste donc exacte dans un virage, au lieu d'être approchée par des
+        /// cordes.
+        ///
+        /// L'anneau rendu porte **un bulge par sommet** (convention d'une polyligne
+        /// fermée AutoCAD : le bulge d'indice `i` est celui du segment `i → i+1`, le
+        /// dernier refermant sur le premier). Les deux bouchons sont droits, donc de
+        /// bulge nul. Les bulges de la face retournée sont inversés ET changés de signe
+        /// — <see cref="MurArc.Inverser"/> ; l'oublier retourne la face.
+        ///
+        /// Rend null si l'un des deux offsets n'existe pas (rayon inférieur à la
+        /// demi-largeur dans un virage trop serré, segment qui s'inverse) : l'appelant
+        /// retombe sur son repli.
+        /// </summary>
+        public static Chemin ContourTronconArc(IList<double> axePlat, IList<double> bulges,
+                                               double largeur)
+        {
+            if (axePlat == null || !(largeur > 0)) return null;
+            if (axePlat.Count / 2 < 2) return null;
+
+            bool courbe = false;
+            if (bulges != null)
+                for (int i = 0; i < bulges.Count; i++)
+                    if (Math.Abs(bulges[i]) >= MurArc.EpsBulge) { courbe = true; break; }
+
+            if (!courbe)
+            {
+                // Tronçon droit : on garde le chemin éprouvé, bulges tous nuls.
+                double[] droit = ContourTronconDroit(axePlat, largeur);
+                if (droit == null) return null;
+                return new Chemin { Pts = droit, Bulges = new double[droit.Length / 2] };
+            }
+
+            double hw = largeur / 2.0;
+            Chemin plus = MurArc.Offset(axePlat, bulges, hw);
+            Chemin moins = MurArc.Offset(axePlat, bulges, -hw);
+            if (plus == null || moins == null) return null;
+
+            Chemin retour = MurArc.Inverser(moins);
+            int np = plus.NbPoints, nr = retour.NbPoints;
+            if (np < 2 || nr < 2) return null;
+
+            List<double> pts = new List<double>();
+            List<double> bul = new List<double>();
+
+            for (int i = 0; i < np; i++)
+            {
+                pts.Add(plus.Pts[2 * i]); pts.Add(plus.Pts[2 * i + 1]);
+                // Le dernier sommet de la face amorce le BOUCHON, qui est droit.
+                bul.Add(i < np - 1 ? plus.Bulges[i] : 0.0);
+            }
+            for (int i = 0; i < nr; i++)
+            {
+                pts.Add(retour.Pts[2 * i]); pts.Add(retour.Pts[2 * i + 1]);
+                // Idem : le dernier amorce le bouchon de fermeture.
+                bul.Add(i < nr - 1 ? retour.Bulges[i] : 0.0);
+            }
+
+            if (pts.Count < 6) return null;
+            return new Chemin { Pts = pts.ToArray(), Bulges = bul.ToArray() };
+        }
+
+        private static double[] ContourTronconDroit(IList<double> axePlat, double largeur)
         {
             if (axePlat == null || !(largeur > 0)) return null;
             int np = axePlat.Count / 2;
@@ -425,9 +548,25 @@ namespace AutoCADExtensions.Modules.Batiment
                 double debBx = B.AxePlat[0], debBy = B.AxePlat[1];
                 double apBx = B.AxePlat[2], apBy = B.AxePlat[3];
 
+                // Direction au BOUT de A et au DÉPART de B. Avec un arc, ce n'est pas
+                // la direction de la corde mais celle de la TANGENTE : sans cela le
+                // patch d'un raccord de largeur en pleine courbe serait de travers.
                 double dAx, dAy, dBx, dBy;
-                if (!Unitaire(finAx - avAx, finAy - avAy, out dAx, out dAy)) continue;
-                if (!Unitaire(apBx - debBx, apBy - debBy, out dBx, out dBy)) continue;
+                double bulA = DernierBulge(A.Bulges);
+                double bulB = PremierBulge(B.Bulges);
+                if (Math.Abs(bulA) >= MurArc.EpsBulge)
+                {
+                    double ang = MurArc.TangenteFin(avAx, avAy, finAx, finAy, bulA);
+                    dAx = Math.Cos(ang); dAy = Math.Sin(ang);
+                }
+                else if (!Unitaire(finAx - avAx, finAy - avAy, out dAx, out dAy)) continue;
+
+                if (Math.Abs(bulB) >= MurArc.EpsBulge)
+                {
+                    double ang = MurArc.TangenteDebut(debBx, debBy, apBx, apBy, bulB);
+                    dBx = Math.Cos(ang); dBy = Math.Sin(ang);
+                }
+                else if (!Unitaire(apBx - debBx, apBy - debBy, out dBx, out dBy)) continue;
 
                 // Normales « +d » = (−dy, dx), comme partout ailleurs.
                 double gAx = -dAy, gAy = dAx;
@@ -458,6 +597,20 @@ namespace AutoCADExtensions.Modules.Batiment
                 if (patch != null) patchs.Add(patch);
             }
             return patchs;
+        }
+
+        /// <summary>Bulge du dernier segment d'un tronçon, 0 si droit.</summary>
+        private static double DernierBulge(double[] bulges)
+        {
+            if (bulges == null || bulges.Length == 0) return 0;
+            return bulges[bulges.Length - 1];
+        }
+
+        /// <summary>Bulge du premier segment d'un tronçon, 0 si droit.</summary>
+        private static double PremierBulge(double[] bulges)
+        {
+            if (bulges == null || bulges.Length == 0) return 0;
+            return bulges[0];
         }
 
         /// <summary>

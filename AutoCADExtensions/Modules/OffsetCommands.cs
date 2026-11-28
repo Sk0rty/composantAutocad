@@ -65,8 +65,9 @@ namespace AutoCADExtensions.Modules
                     WallType wallType;
                     double largeurMur, hauteurMur;
                     List<double> axeMur;
+                    List<double> bulgesMur;
                     bool estMur = WallCommands.LireXData(ent, out wallType, out largeurMur,
-                                                         out hauteurMur, out axeMur);
+                                                         out hauteurMur, out axeMur, out bulgesMur);
 
                     // Initialisés avant l'appel : le court-circuit de `!estMur &&` empêche
                     // le compilateur de prouver que les `out` sont renseignés sur tous les
@@ -83,9 +84,14 @@ namespace AutoCADExtensions.Modules
                     }
 
                     List<double> axe;
+                    // Les bulges de l'axe : un par segment, nuls si tout est droit. Sans
+                    // eux, décaler un mur ou une canalisation COURBE la redresserait en
+                    // cordes — un parallèle qui ne serait plus parallèle.
+                    List<double> bulges;
                     if (estMur)
                     {
                         axe = axeMur;
+                        bulges = bulgesMur;
                     }
                     else
                     {
@@ -93,18 +99,26 @@ namespace AutoCADExtensions.Modules
                         Polyline pl = ent as Polyline;
                         if (pl == null) { ed.WriteMessage("\nIl faut une polyligne."); tr.Abort(); return; }
                         axe = new List<double>();
+                        bulges = new List<double>();
                         for (int i = 0; i < pl.NumberOfVertices; i++)
                         {
                             Point2d p = pl.GetPoint2dAt(i);
                             axe.Add(p.X);
                             axe.Add(p.Y);
+                            if (i < pl.NumberOfVertices - 1) bulges.Add(pl.GetBulgeAt(i));
                         }
                         if (pl.Closed && pl.NumberOfVertices >= 2)
                         {
+                            // Le segment de fermeture porte le bulge du DERNIER sommet.
+                            bulges.Add(pl.GetBulgeAt(pl.NumberOfVertices - 1));
                             axe.Add(axe[0]);
                             axe.Add(axe[1]);
                         }
                     }
+
+                    bool courbe = false;
+                    for (int i = 0; i < bulges.Count; i++)
+                        if (Math.Abs(bulges[i]) >= MurArc.EpsBulge) { courbe = true; break; }
 
                     if (axe.Count < 4)
                     {
@@ -135,12 +149,32 @@ namespace AutoCADExtensions.Modules
                         return;
                     }
 
-                    double[] axeDecale = OffsetRules.DecalerPolyligne(axe, distance, cote.Cote);
-                    if (axeDecale == null)
+                    // Un tracé courbe passe par l'offset à arcs, qui décale chaque arc
+                    // CONCENTRIQUEMENT ; un tracé droit garde le chemin éprouvé.
+                    double[] axeDecale;
+                    double[] bulgesDecales = null;
+                    if (courbe)
                     {
-                        ed.WriteMessage("\nDécalage impossible sur ce tracé.");
-                        tr.Abort();
-                        return;
+                        Chemin dec = MurArc.Offset(axe, bulges, distance * cote.Cote);
+                        if (dec == null)
+                        {
+                            ed.WriteMessage("\nDécalage impossible : un virage est plus serré"
+                                + " que la distance demandée, le parallèle se recouperait.");
+                            tr.Abort();
+                            return;
+                        }
+                        axeDecale = dec.Pts;
+                        bulgesDecales = dec.Bulges;
+                    }
+                    else
+                    {
+                        axeDecale = OffsetRules.DecalerPolyligne(axe, distance, cote.Cote);
+                        if (axeDecale == null)
+                        {
+                            ed.WriteMessage("\nDécalage impossible sur ce tracé.");
+                            tr.Abort();
+                            return;
+                        }
                     }
 
                     BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
@@ -150,16 +184,17 @@ namespace AutoCADExtensions.Modules
                     string message;
                     if (estMur)
                     {
-                        message = PoserMur(tr, db, btr, axeDecale, wallType, largeurMur, hauteurMur);
+                        message = PoserMur(tr, db, btr, axeDecale, bulgesDecales, wallType,
+                                           largeurMur, hauteurMur);
                     }
                     else if (estCana)
                     {
-                        message = PoserCanalisation(tr, db, btr, axeDecale, pipeType, diametre,
-                                                    materiau, situation);
+                        message = PoserCanalisation(tr, db, btr, axeDecale, bulgesDecales,
+                                                    pipeType, diametre, materiau, situation);
                     }
                     else
                     {
-                        message = PoserPolyligneSimple(tr, btr, axeDecale, ent);
+                        message = PoserPolyligneSimple(tr, btr, axeDecale, bulgesDecales, ent);
                     }
 
                     tr.Commit();
@@ -182,7 +217,7 @@ namespace AutoCADExtensions.Modules
         /// l'axe décalé est déjà, par construction, l'axe du nouveau mur.
         /// </summary>
         private static string PoserMur(Transaction tr, Database db, BlockTableRecord btr,
-                                       double[] axeDecale, WallType wallType,
+                                       double[] axeDecale, double[] bulges, WallType wallType,
                                        double largeur, double hauteur)
         {
             int nseg = axeDecale.Length / 2 - 1;
@@ -190,7 +225,7 @@ namespace AutoCADExtensions.Modules
             for (int i = 0; i < nseg; i++) largeurs[i] = largeur;
 
             List<MurRules.Troncon> troncons = MurRules.DecouperTroncons(
-                axeDecale, largeurs, null, Justification.Axe, false);
+                axeDecale, bulges, largeurs, null, Justification.Axe, false);
             if (troncons == null) return "rien posé (tracé inexploitable)";
 
             List<double[]> patchs = MurRules.PatchsDeRaccord(troncons);
@@ -211,7 +246,8 @@ namespace AutoCADExtensions.Modules
         /// étiquette, par le même code que CANALISATION.
         /// </summary>
         private static string PoserCanalisation(Transaction tr, Database db, BlockTableRecord btr,
-                                                double[] axeDecale, PipeType pipeType,
+                                                double[] axeDecale, double[] bulges,
+                                                PipeType pipeType,
                                                 double diametre, string materiau, Situation situation)
         {
             string calque = CanalisationRules.Calque(pipeType, situation);
@@ -223,7 +259,10 @@ namespace AutoCADExtensions.Modules
             int np = axeDecale.Length / 2;
             for (int i = 0; i < np; i++)
             {
-                pl.AddVertexAt(i, new Point2d(axeDecale[2 * i], axeDecale[2 * i + 1]), 0, 0, 0);
+                // Le bulge conserve les ARCS du tracé d'origine : sans lui, le
+                // parallèle d'une canalisation courbe serait une suite de cordes.
+                double b = bulges != null && i < bulges.Length ? bulges[i] : 0;
+                pl.AddVertexAt(i, new Point2d(axeDecale[2 * i], axeDecale[2 * i + 1]), b, 0, 0);
             }
             pl.Layer = calque;
             pl.ConstantWidth = CanalisationRules.LargeurTrait;
@@ -242,7 +281,8 @@ namespace AutoCADExtensions.Modules
         /// le calque de l'originale. Mieux que de refuser, et on l'a dit avant de le faire.
         /// </summary>
         private static string PoserPolyligneSimple(Transaction tr, BlockTableRecord btr,
-                                                   double[] axeDecale, Entity origine)
+                                                   double[] axeDecale, double[] bulges,
+                                                   Entity origine)
         {
             Polyline src = origine as Polyline;
             Polyline pl = new Polyline();
@@ -250,7 +290,10 @@ namespace AutoCADExtensions.Modules
             int np = axeDecale.Length / 2;
             for (int i = 0; i < np; i++)
             {
-                pl.AddVertexAt(i, new Point2d(axeDecale[2 * i], axeDecale[2 * i + 1]), 0, 0, 0);
+                // Le bulge conserve les ARCS du tracé d'origine : sans lui, le
+                // parallèle d'une canalisation courbe serait une suite de cordes.
+                double b = bulges != null && i < bulges.Length ? bulges[i] : 0;
+                pl.AddVertexAt(i, new Point2d(axeDecale[2 * i], axeDecale[2 * i + 1]), b, 0, 0);
             }
             pl.Layer = origine.Layer;
             if (src != null)
