@@ -55,9 +55,20 @@ namespace AutoCADExtensions.Modules.Canalisations
 
         /// <summary>
         /// Codes matériau proposés, et leur libellé. Ce sont les codes AROD qui préfixent
-        /// l'étiquette de plan (`FØ125`, `GØ150`), repris du référentiel maison
-        /// `data/diametres_canalisations.md` — on ne les invente pas ici.
+        /// l'étiquette de plan (`FØ125`, `GØ150`) — on ne les invente pas ici.
         /// Un code absent de cette liste reste saisissable à la main.
+        ///
+        /// **Référence corrigée.** Ce commentaire citait `data/diametres_canalisations.md`.
+        /// Ce fichier **n'existe pas** dans le dépôt de l'app : vérifié, aucun fichier de
+        /// ce nom, et aucun autre ne s'y réfère. Le référentiel réel est
+        /// `skills/arod-pieces/references/bibliotheque_produits.json`, qui porte les codes,
+        /// les normes, les séries de DN et leurs sources — voir
+        /// <see cref="DiametresRules"/>.
+        ///
+        /// **Trois citations corrigées d'après elle**, et deux mises à nu :
+        /// le PP est sous `NF EN 1852-1`, pas `NF EN 1451-1` ; le cuivre et l'acier n'ont
+        /// aucune norme à citer dans le référentiel, et le dire vaut mieux que d'en
+        /// nommer une qu'il ne porte pas.
         /// </summary>
         public static readonly IList<KeyValuePair<string, string>> Materiaux =
             new List<KeyValuePair<string, string>>
@@ -66,11 +77,21 @@ namespace AutoCADExtensions.Modules.Canalisations
                 new KeyValuePair<string, string>("FD",  "fonte ductile réseau (NF EN 598)"),
                 new KeyValuePair<string, string>("PVC", "PVC évacuation (NF EN 1329-1)"),
                 new KeyValuePair<string, string>("G",   "grès vitrifié (NF EN 295-1)"),
-                new KeyValuePair<string, string>("Cu",  "cuivre (NF EN 1057)"),
+                // La bibliothèque de pièces porte le cuivre avec « norme : — » et pour
+                // seule source la légende du gabarit. `NF EN 1057` existe bel et bien,
+                // mais le référentiel de la maison ne la cite pas pour ce matériau : on
+                // ne lui en attribue donc pas une.
+                new KeyValuePair<string, string>("Cu",  "cuivre (norme non citée au référentiel)"),
                 new KeyValuePair<string, string>("Pb",  "plomb (sans série en vigueur)"),
                 new KeyValuePair<string, string>("Zn",  "zinc, descente EP (NF EN 612)"),
-                new KeyValuePair<string, string>("A",   "acier galvanisé (NF EN 1123)"),
-                new KeyValuePair<string, string>("PP",  "polypropylène (NF EN 1451-1)")
+                // L'acier ne figure PAS parmi les 17 codes matériau de la bibliothèque.
+                // Il reste proposé — on en rencontre — mais sans norme inventée.
+                new KeyValuePair<string, string>("A",   "acier (hors référentiel AROD)"),
+                // `NF EN 1852-1` et non `NF EN 1451-1` : c'est la norme que la
+                // bibliothèque cite, avec sa série de DN et sa source (PP MASTER). Elle
+                // note aussi le PP comme le « matériau imposé AROD » pour l'enterré
+                // gravitaire.
+                new KeyValuePair<string, string>("PP",  "polypropylène enterré (NF EN 1852-1)")
             }.AsReadOnly();
 
         /// <summary>

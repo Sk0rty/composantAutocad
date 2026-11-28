@@ -275,6 +275,7 @@ AutoCADExtensions/
                                OuvertureRules ★, OuvertureCommands,
                                EtageRules ★, EtageCommands
     Canalisations/             CanalisationRules ★PUR, CanalisationConfig, PipeConfig, PipeCommands,
+                               DiametresRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -322,12 +323,12 @@ Les 30 commandes ont toutes été relues, aucune ne produit de dessin hors chart
 géométrie inventée, et le dernier poste — les trois calques de hachures exposés mais
 inutilisés — est traité (voir *Les hachures de mur*).
 
-Ce qui reste ouvert n'est pas un défaut mais un **manque de source**, et il tient en une
-ligne : trois diamètres `a_verifier` (acier EN 1123-2, PP EN 1451-1, cuivre), qui demandent
-des normes payantes.
+**Et plus rien n'est en attente de source.** Les trois diamètres `a_verifier` que je citais
+encore — « acier EN 1123-2, PP EN 1451-1, cuivre, qui demandent des normes payantes » —
+étaient une erreur sur les trois points : voir *Les diamètres par matériau*.
 
-> Les fosses et bassins, que j'avais notés bloqués pour la même raison, ne le sont plus : le
-> relevé a montré que la question était mal posée. Voir *Les fosses et les bassins*.
+> Les fosses et bassins, que j'avais aussi notés bloqués, ne le sont plus non plus : dans les
+> deux cas le relevé a montré que la question était mal posée. Voir *Les fosses et les bassins*.
 
 ## Murs courbes — comment ça marche
 
@@ -788,6 +789,86 @@ L'app attache à chaque niveau une **couleur** (huit hexadécimaux web cyclés),
 niveaux se superposent à l'écran. Dans la charte AROD, c'est le **calque** qui donne la
 couleur : inventer une correspondance ACI pour ces huit teintes serait une invention sans
 autorité. La visibilité et les planches, elles, n'ont pas d'équivalent dans un dessin.
+
+## Les diamètres par matériau — et la fin du `a_verifier`
+
+Je traînais depuis plusieurs tours : « trois diamètres `a_verifier` (acier EN 1123-2, PP
+EN 1451-1, cuivre), qui demandent des normes payantes ». **C'était faux sur les trois
+points.**
+
+### Ce que la bibliothèque de pièces porte vraiment
+
+`skills/arod-pieces/references/bibliotheque_produits.json` a un bloc `normes_produits` — une
+table transversale des normes produit par matériau — et un bloc `diametres_courants_mm`. Soit
+**huit séries de DN**, chacune avec sa norme, son type de DN et sa source :
+
+| Matériau | Norme | Type de DN | DN (mm) |
+|---|---|---|---|
+| fonte de bâtiment | `NF EN 877` | intérieur | 40 → 600 |
+| fonte ductile | `NF EN 598` | intérieur | 80 → 600 |
+| PVC enterré | `NF EN 1401-1` | **extérieur** | 110 → 630 |
+| grès vitrifié | `NF EN 295` | intérieur | 100 → 300 |
+| béton | `NF EN 1916` | intérieur | 300 → 1200 |
+| **PP enterré** | **`NF EN 1852-1`** | **extérieur** | **110 → 500** |
+| évacuation bâtiment | série DTU | extérieur | 32 → 200 |
+| **fonte, relevée sur le gabarit** | *aucune — c'est un relevé* | intérieur | 75 → 300 |
+
+**Le type de DN n'est pas décoratif** : il dit si le nombre est l'intérieur ou l'extérieur, ce
+qui change tout au dimensionnement. La bibliothèque le précise pour chaque série, et
+l'extension le reporte à l'invite.
+
+Et le relevé du gabarit porte **135** et **180**, que `NF EN 877` n'a pas. C'est exactement
+pourquoi il est gardé à part, et le banc vérifie cet écart dans les deux sens.
+
+### Les trois, un par un
+
+**Le PP était résolu et je citais la mauvaise norme.** La bibliothèque le donne sous
+`NF EN 1852-1` + `NF EN 13476-2`, DN/OD 110 à 500, sourcé sur le dossier technique PP MASTER
+(Pipelife) — et elle le note « **matériau imposé AROD** » pour l'enterré gravitaire.
+L'extension citait `NF EN 1451-1`, sans source. Corrigé.
+
+**Le cuivre et l'acier ne sont pas bloqués par une norme payante.** Ils sont bloqués par la
+bibliothèque elle-même :
+
+- le **cuivre** y figure avec `norme : "—"` et pour seule source « la légende du gabarit ».
+  L'extension lui attribuait `NF EN 1057`. Cette norme existe, mais le référentiel de la maison
+  ne la cite pas pour ce matériau : on ne lui en attribue donc pas une ;
+- l'**acier** ne figure **pas du tout** parmi les 17 codes matériau de la bibliothèque.
+  L'extension citait `NF EN 1123`. Il reste proposé — on en rencontre sur le terrain — mais
+  désormais sans norme inventée.
+
+Il n'y avait donc **rien à aller chercher** : il y avait à le **dire**. Et c'est ce que la
+commande fait, matériau par matériau.
+
+### Ce que ça change à l'invite
+
+```
+CANALISATION   → type → situation → matériau → DIAMÈTRE → pente
+```
+
+Le diamètre est demandé **après** le matériau et la situation, et pas avant comme il l'était.
+C'est cet ordre qui permet de proposer la série : la bibliothèque **ne donne pas les mêmes DN
+au PVC de bâtiment et au PVC enterré** — elle les distingue par deux codes, deux normes et deux
+séries. Le 32 n'existe qu'en élévation, le 630 qu'en enterré ; le banc vérifie les deux.
+
+La série est **proposée, pas imposée** : la bibliothèque les dit « courantes », pas
+exhaustives, et un relevé tombe parfois entre deux. Une valeur hors série est donc **acceptée**,
+et la commande dit seulement laquelle en est la plus proche.
+
+Quand il n'y a pas de série, elle dit **pourquoi**, et que le Ø reste libre. C'est tout
+l'intérêt du travail : « la bibliothèque n'en cite aucune » est une information utilisable,
+là où « a_verifier » ne l'était pas.
+
+### Au passage, deux défauts attrapés
+
+- **une référence morte.** `CanalisationRules` citait `data/diametres_canalisations.md` comme
+  son référentiel maison. **Ce fichier n'existe pas** dans le dépôt de l'app — vérifié, et
+  rien d'autre ne s'y réfère. Les trois citations sont redirigées vers la bibliothèque de
+  pièces, qui est le référentiel réel ;
+- **un commentaire orphelin.** La documentation du choix de matériau flottait une centaine de
+  lignes au-dessus de sa méthode, collée juste avant le résumé d'une **autre** — qu'elle
+  documentait donc à tort. Déplacée. C'est le second de ce genre dans ce fichier, après
+  l'attribut orphelin de `CULOTTE`.
 
 ## Les fosses et les bassins — une question mal posée
 
@@ -1607,7 +1688,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**1884 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**1997 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -1757,6 +1838,13 @@ Ce qu'il couvre :
   avec et sans article, le bassin qui n'en porte **jamais** même avec un territoire, et les
   deux messages de refus qui citent bien les renvois de l'écosystème et les préfixes de repère
   existants ;
+- **les diamètres** : les huit séries sourcées, chacune avec des DN, une source, un type de DN
+  déclaré, **strictement croissante** et en millimètres entiers ; les `135` et `180` du relevé
+  du gabarit que `NF EN 877` **n'a pas**, vérifié dans les deux sens ; le PP sous `1852-1` et
+  **pas** sous `1451-1` ; les quatre matériaux sans série dont le message explique l'absence et
+  dit que le Ø reste libre ; la **situation** qui change la série du PVC (le 32 réservé à
+  l'élévation, le 630 à l'enterré) et qui ne change rien à la fonte ; le plus proche dans les
+  deux sens, au-delà des bornes, pile au milieu, et chaque DN qui est son propre plus proche ;
 - **les repères** : auto-incrément sur un plan mêlant `R`/`G`/`C`/`T`/`SPH`, avec les vraies
   chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.
 

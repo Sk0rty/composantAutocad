@@ -50,17 +50,6 @@ namespace AutoCADExtensions.Modules.Canalisations
                 }
             }
 
-            // Demander le diamètre
-            PromptDoubleOptions pdo = new PromptDoubleOptions("\nDiamètre de la canalisation [mm]: ")
-            {
-                DefaultValue = PipeConfig.GetDefaultDiameter(pipeType),
-                AllowNegative = false,
-                AllowZero = false
-            };
-            PromptDoubleResult pdr = ed.GetDouble(pdo);
-            double diameter = pdr.Status == PromptStatus.OK ? pdr.Value : PipeConfig.GetDefaultDiameter(pipeType);
-            CanalisationConfig.DiametreMm = diameter;
-
             // La SITUATION choisit le calque : enterre, en elevation, ou suppose. Sans
             // elle on dessinait tout au meme endroit, sur un calque inexistant de surcroit.
             Situation situation;
@@ -69,6 +58,17 @@ namespace AutoCADExtensions.Modules.Canalisations
             // Le MATERIAU : il prefixe l'etiquette (« FØ125 ») et n'existait pas du tout.
             string materiau;
             if (!PromptMateriau(ed, out materiau)) return;
+
+            // Le DIAMÈTRE, demandé APRÈS le matériau et la situation — et pas avant, comme
+            // il l'était. C'est l'ordre qui permet de proposer la SÉRIE sourcée du
+            // matériau : la bibliothèque de pièces ne donne pas les mêmes DN au PVC de
+            // bâtiment et au PVC enterré.
+            double diameter;
+            if (!PromptDiametre(ed, pipeType, materiau,
+                                situation == Situation.Enterree
+                                || situation == Situation.SupposeeEnterree,
+                                out diameter)) return;
+            CanalisationConfig.DiametreMm = diameter;
 
             // La PENTE de la portion : elle part dans les XData, et c'est elle que FILEAU
             // relit ensuite tronçon par tronçon.
@@ -599,6 +599,59 @@ namespace AutoCADExtensions.Modules.Canalisations
             }
         }
 
+        /// <summary>
+        /// Le diamètre, avec la SÉRIE sourcée du matériau quand la bibliothèque de pièces
+        /// en donne une.
+        ///
+        /// La série est **proposée, pas imposée** : la bibliothèque les dit « courantes »,
+        /// pas exhaustives, et un relevé tombe parfois entre deux. Une valeur hors série
+        /// est donc acceptée, et la commande dit simplement laquelle en est la plus
+        /// proche.
+        ///
+        /// Quand il n'y a pas de série, elle dit POURQUOI — c'est tout l'intérêt : le
+        /// cuivre et l'acier ne sont pas bloqués par une norme payante mais par une
+        /// absence dans le référentiel de la maison.
+        /// </summary>
+        private static bool PromptDiametre(Editor ed, PipeType pipeType, string materiau,
+                                           bool enterre, out double diametre)
+        {
+            diametre = PipeConfig.GetDefaultDiameter(pipeType);
+
+            SerieDiametres serie = DiametresRules.Serie(materiau, enterre);
+            if (serie != null)
+            {
+                ed.WriteMessage($"\nSérie {serie.Norme} · {serie.TypeDN}");
+                ed.WriteMessage($"\n  {DiametresRules.Texte(serie)}");
+                ed.WriteMessage($"\n  source : {serie.Source}");
+            }
+            else
+            {
+                string pourquoi = DiametresRules.Pourquoi(materiau, enterre);
+                if (pourquoi != null) ed.WriteMessage("\n" + pourquoi);
+            }
+
+            PromptDoubleOptions pdo = new PromptDoubleOptions("\nDiamètre [mm]")
+            {
+                DefaultValue = diametre,
+                UseDefaultValue = true,
+                AllowNegative = false,
+                AllowZero = false
+            };
+            PromptDoubleResult r = ed.GetDouble(pdo);
+            if (r.Status != PromptStatus.OK) return false;
+            diametre = r.Value;
+
+            if (serie != null && !DiametresRules.DansLaSerie(serie, diametre))
+            {
+                double proche = DiametresRules.PlusProche(serie, diametre);
+                ed.WriteMessage($"\n  ⚠ {diametre.ToString("0.##", CultureInfo.InvariantCulture)}"
+                    + $" n'est pas dans la série : le plus proche est"
+                    + $" {proche.ToString("0.##", CultureInfo.InvariantCulture)}."
+                    + " Accepté — la série est courante, pas exhaustive.");
+            }
+            return true;
+        }
+
         private static bool DemandeCanalisation(Editor ed, string invite, out ObjectId id)
         {
             id = ObjectId.Null;
@@ -727,12 +780,6 @@ namespace AutoCADExtensions.Modules.Canalisations
         }
 
         /// <summary>
-        /// Matériau de la canalisation : son code préfixe l'étiquette de plan. Les codes
-        /// proposés viennent du référentiel maison (`data/diametres_canalisations.md`) ;
-        /// « Autre » laisse saisir un code libre, parce que figer la liste ici reviendrait
-        /// à refuser un matériau relevé sur le terrain.
-        /// </summary>
-        /// <summary>
         /// Demande s'il faut annoter les changements sur `A700-OBSERVATIONS`.
         ///
         /// La question est POSÉE, et pas tranchée d'office, parce que les deux réponses se
@@ -813,6 +860,17 @@ namespace AutoCADExtensions.Modules.Canalisations
             return true;
         }
 
+        /// <summary>
+        /// Matériau de la canalisation : son code préfixe l'étiquette de plan.
+        /// « Autre » laisse saisir un code libre, parce que figer la liste ici reviendrait
+        /// à refuser un matériau relevé sur le terrain.
+        ///
+        /// **Deux corrections.** Ce commentaire était ORPHELIN : il flottait une centaine
+        /// de lignes plus haut, juste avant le résumé d'une autre méthode, donc il la
+        /// documentait à tort. Et il citait `data/diametres_canalisations.md`, qui
+        /// n'existe pas dans le dépôt de l'app : le référentiel réel est
+        /// `bibliotheque_produits.json`, cf. <see cref="DiametresRules"/>.
+        /// </summary>
         internal static bool PromptMateriau(Editor ed, out string materiau)
         {
             materiau = CanalisationConfig.Materiau;

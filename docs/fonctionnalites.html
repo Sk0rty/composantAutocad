@@ -106,7 +106,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 1884 vérifications · 2026-11-28</p>
+  <p class="meta">31 commandes · 27 calques · 1997 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -120,6 +120,7 @@
   <a href="#fileau">Fil d'eau</a>
   <a href="#coupe">Profil en long</a>
   <a href="#etages">Étages</a>
+  <a href="#diametres">Diamètres</a>
   <a href="#fosses">Fosses &amp; bassins</a>
   <a href="#hachures">Hachures de mur</a>
   <a href="#raccorder">Raccorder</a>
@@ -145,7 +146,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>1884</b><span>vérifications au banc</span></div>
+    <div><b>1997</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -830,8 +831,98 @@
   n'ont pas d'équivalent dans un dessin.</p>
 </section>
 
+<section id="diametres">
+  <h2><span class="n">11</span>Les diamètres par matériau — et la fin du <code>a_verifier</code></h2>
+  <p>Je traînais depuis plusieurs tours : « trois diamètres <code>a_verifier</code> (acier
+  EN 1123-2, PP EN 1451-1, cuivre), qui demandent des normes payantes ». <strong>C'était faux
+  sur les trois points.</strong></p>
+
+  <h3>Ce que la bibliothèque de pièces porte vraiment</h3>
+  <p><code>skills/arod-pieces/references/bibliotheque_produits.json</code> a un bloc
+  <code>normes_produits</code> — une table transversale des normes produit par matériau — et un
+  bloc <code>diametres_courants_mm</code>. Soit <strong>huit séries de DN</strong>, chacune avec
+  sa norme, son type de DN et sa source :</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Matériau</th><th>Norme</th><th>Type de DN</th><th>DN (mm)</th></tr></thead>
+    <tbody>
+      <tr><td>fonte de bâtiment</td><td><code>NF EN 877</code></td><td>intérieur</td><td>40 → 600</td></tr>
+      <tr><td>fonte ductile</td><td><code>NF EN 598</code></td><td>intérieur</td><td>80 → 600</td></tr>
+      <tr><td>PVC enterré</td><td><code>NF EN 1401-1</code></td><td><strong>extérieur</strong></td><td>110 → 630</td></tr>
+      <tr><td>grès vitrifié</td><td><code>NF EN 295</code></td><td>intérieur</td><td>100 → 300</td></tr>
+      <tr><td>béton</td><td><code>NF EN 1916</code></td><td>intérieur</td><td>300 → 1200</td></tr>
+      <tr><td><strong>PP enterré</strong></td><td><strong><code>NF EN 1852-1</code></strong></td><td><strong>extérieur</strong></td><td><strong>110 → 500</strong></td></tr>
+      <tr><td>évacuation bâtiment</td><td>série DTU</td><td>extérieur</td><td>32 → 200</td></tr>
+      <tr><td><strong>fonte, relevée sur le gabarit</strong></td><td><em>aucune — c'est un relevé</em></td><td>intérieur</td><td>75 → 300</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="note">
+    <p><strong>Le type de DN n'est pas décoratif</strong> : il dit si le nombre est l'intérieur
+    ou l'extérieur, ce qui change tout au dimensionnement. La bibliothèque le précise pour chaque
+    série, et l'extension le reporte à l'invite.</p>
+  </div>
+
+  <p>Et le relevé du gabarit porte <strong>135</strong> et <strong>180</strong>, que
+  <code>NF EN 877</code> n'a pas. C'est exactement pourquoi il est gardé à part, et le banc
+  vérifie cet écart dans les deux sens.</p>
+
+  <h3>Les trois, un par un</h3>
+  <p><strong>Le PP était résolu et je citais la mauvaise norme.</strong> La bibliothèque le donne
+  sous <code>NF EN 1852-1</code> + <code>NF EN 13476-2</code>, DN/OD 110 à 500, sourcé sur le
+  dossier technique PP MASTER (Pipelife) — et elle le note « <strong>matériau imposé AROD</strong> »
+  pour l'enterré gravitaire. L'extension citait <code>NF EN 1451-1</code>, sans source.
+  Corrigé.</p>
+
+  <p><strong>Le cuivre et l'acier ne sont pas bloqués par une norme payante.</strong> Ils sont
+  bloqués par la bibliothèque elle-même :</p>
+  <ul>
+    <li>le <strong>cuivre</strong> y figure avec <code>norme : "—"</code> et pour seule source
+      « la légende du gabarit ». L'extension lui attribuait <code>NF EN 1057</code>. Cette norme
+      existe, mais le référentiel de la maison ne la cite pas pour ce matériau : on ne lui en
+      attribue donc pas une ;</li>
+    <li>l'<strong>acier</strong> ne figure <strong>pas du tout</strong> parmi les 17 codes
+      matériau de la bibliothèque. L'extension citait <code>NF EN 1123</code>. Il reste proposé —
+      on en rencontre sur le terrain — mais désormais sans norme inventée.</li>
+  </ul>
+
+  <p>Il n'y avait donc <strong>rien à aller chercher</strong> : il y avait à le <strong>dire</strong>.
+  Et c'est ce que la commande fait, matériau par matériau.</p>
+
+  <h3>Ce que ça change à l'invite</h3>
+
+<pre><code>CANALISATION   → type → situation → matériau → DIAMÈTRE → pente</code></pre>
+
+  <p>Le diamètre est demandé <strong>après</strong> le matériau et la situation, et pas avant
+  comme il l'était. C'est cet ordre qui permet de proposer la série : la bibliothèque <strong>ne
+  donne pas les mêmes DN au PVC de bâtiment et au PVC enterré</strong> — elle les distingue par
+  deux codes, deux normes et deux séries. Le 32 n'existe qu'en élévation, le 630 qu'en enterré ;
+  le banc vérifie les deux.</p>
+
+  <p>La série est <strong>proposée, pas imposée</strong> : la bibliothèque les dit « courantes »,
+  pas exhaustives, et un relevé tombe parfois entre deux. Une valeur hors série est donc
+  <strong>acceptée</strong>, et la commande dit seulement laquelle en est la plus proche.</p>
+
+  <p>Quand il n'y a pas de série, elle dit <strong>pourquoi</strong>, et que le Ø reste libre.
+  C'est tout l'intérêt du travail : « la bibliothèque n'en cite aucune » est une information
+  utilisable, là où « a_verifier » ne l'était pas.</p>
+
+  <h3>Au passage, deux défauts attrapés</h3>
+  <ul>
+    <li><strong>une référence morte.</strong> <code>CanalisationRules</code> citait
+      <code>data/diametres_canalisations.md</code> comme son référentiel maison. <strong>Ce
+      fichier n'existe pas</strong> dans le dépôt de l'app — vérifié, et rien d'autre ne s'y
+      réfère. Les trois citations sont redirigées vers la bibliothèque de pièces, qui est le
+      référentiel réel ;</li>
+    <li><strong>un commentaire orphelin.</strong> La documentation du choix de matériau flottait
+      une centaine de lignes au-dessus de sa méthode, collée juste avant le résumé d'une
+      <strong>autre</strong> — qu'elle documentait donc à tort. Déplacée. C'est le second de ce
+      genre dans ce fichier, après l'attribut orphelin de <code>CULOTTE</code>.</li>
+  </ul>
+</section>
+
 <section id="fosses">
-  <h2><span class="n">11</span>Les fosses et les bassins — une question mal posée</h2>
+  <h2><span class="n">12</span>Les fosses et les bassins — une question mal posée</h2>
   <p>J'avais noté ce poste <strong>bloqué</strong> : « le gabarit n'a ni bloc ni code repère ».
   Les deux manques sont réels — et ce n'était pas le sujet.</p>
 
@@ -1063,7 +1154,7 @@ int. 2.50 x 1.20 m · plaques 0.80 x 0.80 m · ARTICLE 31 (T1)</code></pre>
 </section>
 
 <section id="hachures">
-  <h2><span class="n">12</span>Les hachures de mur — deux autorités qui divergent</h2>
+  <h2><span class="n">13</span>Les hachures de mur — deux autorités qui divergent</h2>
   <p>Le dernier poste de la liste « encore faux ». Ce n'était pas un dessin faux mais une
   <strong>capacité inutilisée</strong> : les trois calques existaient,
   <code>WallConfig.GetHatchLayerName</code> les exposait déjà, et aucune commande ne les
@@ -1145,7 +1236,7 @@ int. 2.50 x 1.20 m · plaques 0.80 x 0.80 m · ARTICLE 31 (T1)</code></pre>
 </section>
 
 <section id="raccorder">
-  <h2><span class="n">13</span>RACCORDER — refondue : six défauts, dont trois destructeurs</h2>
+  <h2><span class="n">14</span>RACCORDER — refondue : six défauts, dont trois destructeurs</h2>
   <p>La dernière commande du dépôt qui n'avait <strong>jamais été relue</strong> depuis
   l'origine. L'audit en a tiré ceci :</p>
 
@@ -1222,7 +1313,7 @@ int. 2.50 x 1.20 m · plaques 0.80 x 0.80 m · ARTICLE 31 (T1)</code></pre>
 </section>
 
 <section id="vrd">
-  <h2><span class="n">14</span>Les calques VRD — et la commande supprimée</h2>
+  <h2><span class="n">15</span>Les calques VRD — et la commande supprimée</h2>
   <p>C'était le dernier endroit où l'extension écrivait hors charte : <strong>dix calques
   inventés</strong> et une commande sans autorité.</p>
 
@@ -1380,7 +1471,7 @@ ACAD_ISO12W100              tiret deux points, motif 21     u</code></pre>
 </section>
 
 <section id="culotte">
-  <h2><span class="n">15</span>CULOTTE — refondue : une culotte n'est pas un symbole</h2>
+  <h2><span class="n">16</span>CULOTTE — refondue : une culotte n'est pas un symbole</h2>
 
 <pre><code>CULOTTE          (alias BRANCHEMENT)</code></pre>
 
@@ -1497,7 +1588,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
 </section>
 
 <section id="cotation">
-  <h2><span class="n">16</span>COTATION — coter, dans les deux sens du mot</h2>
+  <h2><span class="n">17</span>COTATION — coter, dans les deux sens du mot</h2>
 
 <pre><code>COTATION [Points/Canalisation/Branche] &lt;Points&gt;</code></pre>
 
@@ -1578,7 +1669,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="ouvertures">
-  <h2><span class="n">17</span>Portes et ouvertures</h2>
+  <h2><span class="n">18</span>Portes et ouvertures</h2>
   <p>La fonctionnalité qui sépare un outil de bâtiment d'un outil de dessin. Dans Revit comme
   dans ArchiCAD, une porte est <strong>hébergée</strong> par son mur et le perce.</p>
   <p>Sélection du mur → longueur (celle du bloc, ou saisie pour une baie) → position (métrage
@@ -1645,7 +1736,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="amenagement">
-  <h2><span class="n">18</span>Aménagement extérieur : muret, clôture, bordure</h2>
+  <h2><span class="n">19</span>Aménagement extérieur : muret, clôture, bordure</h2>
   <p>Les trois natures que l'outil Mur de l'app porte en plus des murs
   (<code>KIND_DEFAULTS</code> de <code>data/arod-wall-config.js</code>).
   <strong>Toutes les valeurs viennent de là</strong> — aucune n'est de mon cru.</p>
@@ -1708,7 +1799,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="offset">
-  <h2><span class="n">19</span>OFFSETAROD — dessiner un parallèle</h2>
+  <h2><span class="n">20</span>OFFSETAROD — dessiner un parallèle</h2>
   <p>Sélectionner un élément, donner une distance (<strong>10 cm par défaut</strong>), cliquer du
   côté voulu.</p>
 
@@ -1752,7 +1843,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="defaut">
-  <h2><span class="n">20</span>DEFAUT — annoter un défaut</h2>
+  <h2><span class="n">21</span>DEFAUT — annoter un défaut</h2>
 
   <h3>Une ligne de repère, pas un texte posé</h3>
   <p>Relevé dans le gabarit : <code>A700-OBSERVATIONS</code> porte <strong>34 MULTILEADER</strong>
@@ -1796,7 +1887,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="calques">
-  <h2><span class="n">21</span>Les 27 calques</h2>
+  <h2><span class="n">22</span>Les 27 calques</h2>
   <p>Relevés dans la table <code>LAYER</code> du gabarit. <strong>Aucun autre nom n'est
   admis</strong>, à UNE exception près, dite plus bas : <code>CalquesArod.Existe</code> le
   vérifie, et le banc rejoue toutes les combinaisons que le code peut produire.</p>
@@ -1849,7 +1940,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="archi">
-  <h2><span class="n">22</span>Architecture</h2>
+  <h2><span class="n">23</span>Architecture</h2>
 <pre><code>AutoCADExtensions/
   ExtensionApplication.cs      point d'entrée (IExtensionApplication) + commande AIDE
   GlobalUsings.cs              alias Application -&gt; ApplicationServices.Core
@@ -1865,6 +1956,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
                                OuvertureRules ★, OuvertureCommands,
                                EtageRules ★, EtageCommands
     Canalisations/             CanalisationRules ★, CanalisationConfig, PipeConfig, PipeCommands,
+                               DiametresRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1883,7 +1975,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="etat">
-  <h2><span class="n">23</span>Ce qui a été corrigé, et ce qui reste faux</h2>
+  <h2><span class="n">24</span>Ce qui a été corrigé, et ce qui reste faux</h2>
   <h3>Corrigé</h3>
   <div class="tw"><table>
     <thead><tr><th>Défaut</th><th>Ce qui se passait</th></tr></thead>
@@ -1909,16 +2001,16 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     <p><strong>Rien.</strong> La liste est vide. Les 31 commandes ont toutes été relues, aucune
     ne produit de dessin hors charte ni de géométrie inventée, et le dernier poste — les trois
     calques de hachures exposés mais inutilisés — est traité.</p>
-    <p>Ce qui reste ouvert n'est pas un défaut mais un <strong>manque de source</strong>, et il
-    tient en une ligne : trois diamètres <code>a_verifier</code> (acier EN 1123-2, PP EN 1451-1,
-    cuivre), qui demandent des normes payantes.</p>
-    <p>Les fosses et bassins, que j'avais notés bloqués pour la même raison, ne le sont plus : le
-    relevé a montré que la question était mal posée.</p>
+    <p><strong>Et plus rien n'est en attente de source.</strong> Les trois diamètres
+    <code>a_verifier</code> que je citais encore — « acier EN 1123-2, PP EN 1451-1, cuivre, qui
+    demandent des normes payantes » — étaient une erreur sur les trois points.</p>
+    <p>Les fosses et bassins, que j'avais aussi notés bloqués, ne le sont plus non plus : dans les
+    deux cas le relevé a montré que la question était mal posée.</p>
   </div>
 </section>
 
 <section id="manque">
-  <h2><span class="n">24</span>Ce que l'app fait et que l'extension ne fait pas</h2>
+  <h2><span class="n">25</span>Ce que l'app fait et que l'extension ne fait pas</h2>
   <p>Chaque ligne existe <strong>déjà</strong> dans <code>arod-ecosystem</code> : le port est du
   travail de transcription, pas de conception.</p>
   <div class="tw"><table>
@@ -1942,7 +2034,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="agents">
-  <h2><span class="n">25</span>Agents et skills de l'écosystème</h2>
+  <h2><span class="n">26</span>Agents et skills de l'écosystème</h2>
   <p><code>arod-ecosystem</code> compte <strong>50 agents</strong> (<code>agents/*.md</code>) et
   <strong>23 skills</strong> (<code>skills/*/</code>). Ceux qui touchent au dessin :</p>
   <div class="tw"><table>
@@ -1973,9 +2065,9 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="tests">
-  <h2><span class="n">26</span>Le banc de test</h2>
+  <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>1884 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>1997 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -2161,6 +2253,15 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       dans le bon sens, le débord qui augmente dans les deux directions à 45° mais où 90° fait
       rentrer <strong>mieux</strong> dans l'axe et <strong>moins bien</strong> en travers, et
       l'invariant du débordement total qui tient encore avec une rotation ;</li>
+    <li><strong>les diamètres</strong> : les huit séries sourcées, chacune avec des DN, une
+      source, un type de DN déclaré, <strong>strictement croissante</strong> et en millimètres
+      entiers ; les <code>135</code> et <code>180</code> du relevé du gabarit que
+      <code>NF EN 877</code> <strong>n'a pas</strong>, vérifié dans les deux sens ; le PP sous
+      <code>1852-1</code> et <strong>pas</strong> sous <code>1451-1</code> ; les quatre matériaux
+      sans série dont le message explique l'absence et dit que le Ø reste libre ; la
+      <strong>situation</strong> qui change la série du PVC (le 32 réservé à l'élévation, le 630
+      à l'enterré) et qui ne change rien à la fonte ; le plus proche dans les deux sens, au-delà
+      des bornes, pile au milieu, et chaque DN qui est son propre plus proche ;</li>
     <li><strong>les repères</strong> : auto-incrément sur un plan mêlant <code>R</code>/<code>G</code>/<code>C</code>/<code>T</code>/<code>SPH</code>,
       avec les vraies chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.</li>
   </ul>
@@ -2173,7 +2274,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="ajouter">
-  <h2><span class="n">27</span>Ajouter une commande : la liste de contrôle</h2>
+  <h2><span class="n">28</span>Ajouter une commande : la liste de contrôle</h2>
   <ol>
     <li>Les <strong>décisions</strong> dans un <code>*Rules.cs</code> pur ; le <strong>dialogue et
       le dessin</strong> dans <code>*Commands.cs</code>.</li>
@@ -2190,7 +2291,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="suite">
-  <h2><span class="n">28</span>Ce qui vient ensuite</h2>
+  <h2><span class="n">29</span>Ce qui vient ensuite</h2>
   <ol>
     <li><s>Refonder <code>CULOTTE</code> et trancher les calques VRD</s> — <strong>fait, les
       deux.</strong> <strong>Plus aucune commande de l'extension ne produit de dessin hors
