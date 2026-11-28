@@ -380,6 +380,19 @@ en est un et qu'on peut refermer dessus.
 |---|---|
 | `Modules/GuidesRules.cs` | **pur** — `NormDir`, `DedupeDirections`, `AccrocheDirection`, `Appliquer`, `Augmenter`, `Recolte` |
 | `Modules/GuidesDessin.cs` | récolte dans la base, et le `DrawJig` qui affiche |
+| `Modules/SaisiePoint.cs` | la saisie d'un point, **partagée par les cinq commandes qui tracent** |
+
+**Une seule saisie pour tout le monde.** Murs, murets, clôtures, bordures et canalisations
+passent par le même `SaisiePoint.Demander` — aperçu dynamique, repli sur l'invite simple,
+mode arc tangent. Il y en avait deux copies le temps d'écrire les clôtures ; en écrire une
+troisième pour les canalisations aurait garanti qu'elles divergent. Ce qui reste **propre** à
+chaque commande, ce sont ses mots-clés et ce qu'elle en fait : la boucle elle-même ne se
+partage pas, parce qu'un mur porte une largeur et une justification dont une clôture n'a aucun
+usage.
+
+Au passage, le réglage des aides a quitté `WallConfig` pour `SaisiePoint` : il n'avait plus de
+sens dans la configuration des murs dès que cinq commandes le partageaient. `MURCONFIG`
+continue de le régler, par délégation.
 
 **Deux chemins de saisie, et c'est voulu.** Avec les aides, la saisie passe par un
 `DrawJig` — seul moyen de *montrer* quelque chose avant le clic, là où `GetPoint` ne rend la
@@ -400,7 +413,14 @@ commande reste utilisable, et `MURCONFIG` règle le défaut.
 |---|---|
 | `D` | **Diamètre** : nouveau Ø à partir du **prochain** segment |
 | `M` | **Matériau** : nouveau code matériau, à partir du prochain segment |
+| `A` | **Arc** : canalisation courbe, arc tangent au segment précédent |
+| `G` | **Guides** : aperçu dynamique et accrochages |
 | `U` | **Undo** : retire le dernier point |
+
+Les touches `A` et `G` sont **exactement** les mêmes que pour les murs, et pour une raison
+simple : une canalisation suit les mêmes alignements qu'eux, et un collecteur en courbe est un
+cas courant. Le bulge voyage ensuite jusqu'au bout — `DecouperTroncons` le porte, la polyligne
+le reçoit, `OFFSETAROD` le relit, et `CANALMODIF` sait couper **dans** un arc.
 
 Les changements sont **cumulatifs**, exactement comme la largeur d'un mur : chacun ne touche
 que ce qu'il nomme et vaut jusqu'au suivant. On peut donc changer le matériau seul, le Ø
@@ -602,7 +622,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**987 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**999 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -638,6 +658,10 @@ Ce qu'il couvre :
 - **l'offset** : côté du clic (segment le plus proche, projection bornée), décalage en onglet,
   colinéaires, sommet double recopié, et **l'accord des deux offsets** du dépôt sur
   40 combinaisons ;
+- **les canalisations courbes** : la longueur développée d'un collecteur droit-puis-courbe,
+  le découpage qui **ne perd rien** (la somme des longueurs des portions redonne celle du
+  tracé — et le même calcul en ignorant les bulges serait plus court, ce qui donne du mordant
+  au contrôle), et un métrage en pleine courbe qui tombe bien **sur l'arc** ;
 - **les changements en cours de route** : découpage en portions homogènes, frontière
   partagée par les deux portions, cumul de deux changements, dernier gagnant au même
   segment, et les trois cas qui **ne coupent pas** (valeurs identiques, changement vide,
@@ -687,8 +711,7 @@ quitté la couche pure.
    entièrement traitée.**
 8. ~~**Modifier une canalisation DÉJÀ dessinée**~~ — **fait** (`CANALMODIF`).
 9. ~~**Muret, clôture, bordure**~~ — **fait** (`MURET`, `CLOTURE`, `BORDURE`).
-10. **Étendre les guides et les arcs à `CANALISATION`** : les deux mécanismes sont là, purs et
-    testés ; il ne reste qu'à brancher la boucle de saisie des canalisations dessus.
+10. ~~**Étendre les guides et les arcs à `CANALISATION`**~~ — **fait**.
 11. **Les autres pistes BIM**, si elles reviennent : objets natifs AutoCAD Architecture / MEP
     (`AecDbWall`, `AecDbPipe` — exige une de ces verticales installée), export IFC du plan, ou
     un greffon Revit séparé. Écartées pour l'instant au profit des natures manquantes.

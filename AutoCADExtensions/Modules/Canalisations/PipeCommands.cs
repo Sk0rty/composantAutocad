@@ -6,6 +6,8 @@ using Autodesk.AutoCAD.Runtime;
 using System;
 using System.Collections.Generic;
 
+using AutoCADExtensions.Modules;
+
 namespace AutoCADExtensions.Modules.Canalisations
 {
     /// <summary>
@@ -72,8 +74,16 @@ namespace AutoCADExtensions.Modules.Canalisations
             ed.WriteMessage($"\nÉtiquette de départ : {CanalisationRules.Etiquette(materiau, diameter)}"
                 + $" · calque : {layerName}");
 
-            ed.WriteMessage("\n  en cours de tracé : [D]iamètre [M]atériau [U]ndo"
+            ed.WriteMessage("\n  en cours de tracé : [D]iamètre [M]atériau [A]rc [G]uides [U]ndo"
                 + " · Entrée pour terminer");
+
+            // Mêmes arcs et mêmes aides de tracé que les murs : une canalisation suit les
+            // mêmes alignements qu'eux, et un collecteur en courbe est un cas courant.
+            List<double> bulges = new List<double>();
+            bool modeArc = false;
+            SaisiePoint.ContexteAides ctx = new SaisiePoint.ContexteAides(SaisiePoint.GuidesActives);
+            ctx.Recolter(ed, db);
+            ctx.Annoncer(ed);
 
             List<Point3d> points = new List<Point3d>();
             // Les changements EN COURS DE ROUTE, cumulatifs comme la largeur d'un mur :
@@ -85,38 +95,51 @@ namespace AutoCADExtensions.Modules.Canalisations
 
             while (true)
             {
-                PromptPointOptions ppo = new PromptPointOptions(
-                    points.Count == 0 ? "\nPoint de départ" : "\nPoint suivant");
-                ppo.Keywords.Add("Diametre");
-                ppo.Keywords.Add("Materiau");
-                if (points.Count >= 1) ppo.Keywords.Add("Undo");
-                ppo.AllowNone = points.Count >= 2;
+                List<string> mots = new List<string> { "Diametre", "Materiau", "Arc", "Guides" };
+                if (points.Count >= 1) mots.Add("Undo");
 
-                if (points.Count > 0)
+                string invite = points.Count == 0 ? "Point de départ"
+                                                  : (modeArc ? "Point suivant (arc)" : "Point suivant");
+
+                SaisiePoint.Resultat saisie = SaisiePoint.Demander(
+                    ed, invite, mots, points.Count >= 2, points, bulges, ctx, modeArc);
+
+                if (saisie.Quoi == GuidesDessin.Issue.Terminer) break;
+                if (saisie.Quoi == GuidesDessin.Issue.Annuler) return;
+
+                if (saisie.Quoi == GuidesDessin.Issue.MotCle)
                 {
-                    ppo.UseBasePoint = true;
-                    ppo.BasePoint = points[points.Count - 1];
-                    ppo.UseDashedLine = true;
-                }
-
-                PromptPointResult ppr = ed.GetPoint(ppo);
-
-                if (ppr.Status == PromptStatus.None && points.Count >= 2) break;
-
-                if (ppr.Status == PromptStatus.Keyword)
-                {
-                    string k = ppr.StringResult;
+                    string k = saisie.MotCle;
 
                     if (k == "Undo")
                     {
                         if (points.Count > 0)
                         {
                             points.RemoveAt(points.Count - 1);
+                            if (bulges.Count > points.Count - 1 && bulges.Count > 0)
+                                bulges.RemoveAt(bulges.Count - 1);
                             // Un changement qui portait sur un segment disparu n'a plus
                             // d'objet. Celui qui attend le PROCHAIN segment, lui, reste.
                             changements.RemoveAll(c => c.SegIndex >= points.Count);
                             ed.WriteMessage($"\n  {points.Count} point(s) restant(s).");
                         }
+                        continue;
+                    }
+
+                    if (k == "Arc")
+                    {
+                        modeArc = !modeArc;
+                        ed.WriteMessage(modeArc
+                            ? "\n  Mode ARC : chaque point suivant trace un arc TANGENT au"
+                              + " segment précédent (le premier demande un point intermédiaire)."
+                            : "\n  Mode DROIT.");
+                        continue;
+                    }
+
+                    if (k == "Guides")
+                    {
+                        SaisiePoint.GuidesActives = ctx.Basculer(ed, db);
+                        ctx.Annoncer(ed);
                         continue;
                     }
 
@@ -181,9 +204,28 @@ namespace AutoCADExtensions.Modules.Canalisations
                     continue;
                 }
 
-                if (ppr.Status != PromptStatus.OK) return;
+                Point3d p = saisie.Point;
 
-                points.Add(ppr.Value);
+                if (points.Count > 0
+                    && points[points.Count - 1].DistanceTo(p) < Modules.Batiment.MurRules.TolerancePoint)
+                {
+                    ed.WriteMessage("\n  Point confondu avec le précédent, ignoré.");
+                    continue;
+                }
+
+                double bulge = 0;
+                if (modeArc)
+                {
+                    string motifArc;
+                    if (!SaisiePoint.BulgeModeArc(ed, points, bulges, p, out bulge, out motifArc)) continue;
+                    if (motifArc != null) ed.WriteMessage("\n  " + motifArc);
+                }
+
+                string ditAides = GuidesRules.Libelle(saisie.Ajust);
+                if (ditAides != null) ed.WriteMessage("\n  ↳ " + ditAides);
+
+                points.Add(p);
+                if (points.Count >= 2) bulges.Add(bulge);
             }
 
             if (points.Count < 2)
@@ -202,7 +244,7 @@ namespace AutoCADExtensions.Modules.Canalisations
                 plat[2 * i + 1] = points[i].Y;
             }
             List<CanalisationRules.TronconCana> troncons = CanalisationRules.DecouperTroncons(
-                plat, null, changements, diameter, materiau);
+                plat, bulges, changements, diameter, materiau);
             if (troncons == null || troncons.Count == 0)
             {
                 ed.WriteMessage("\nTracé inexploitable.");
@@ -714,6 +756,11 @@ namespace AutoCADExtensions.Modules.Canalisations
             {
                 longueurs.Add(points[i].DistanceTo(points[i + 1]));
             }
+            // Note : la flèche se place au milieu de la CORDE du plus long segment. Sur un
+            // segment en arc elle est donc légèrement en retrait de la courbe — visible
+            // seulement sur un arc très ouvert, et préférable à une étiquette qui
+            // basculerait de segment selon le mode de mesure.
+
 
             int seg = CanalisationRules.SegmentLePlusLong(longueurs);
             if (seg < 0) return "aucune flèche (tracé trop court)";

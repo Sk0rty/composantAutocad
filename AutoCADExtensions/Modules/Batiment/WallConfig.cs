@@ -46,10 +46,16 @@ namespace AutoCADExtensions.Modules.Batiment
         public static bool Inverse { get; set; } = false;
 
         /// <summary>
-        /// Aides de tracé actives (touche « Guides »). Actives par défaut : elles aident
-        /// plus qu'elles ne gênent, et la touche `G` les coupe en un geste.
+        /// Aides de tracé actives (touche « Guides »). Le réglage est PARTAGÉ avec les
+        /// autres commandes qui tracent — canalisations, clôtures, bordures — et vit donc
+        /// dans <see cref="Modules.SaisiePoint"/> ; cette propriété n'est plus qu'un accès
+        /// pour `MURCONFIG`.
         /// </summary>
-        public static bool Guides { get; set; } = true;
+        public static bool Guides
+        {
+            get { return Modules.SaisiePoint.GuidesActives; }
+            set { Modules.SaisiePoint.GuidesActives = value; }
+        }
 
         private static readonly double BasementWallHeight = 2.50;    // 2.5 m
         private static readonly double GroundFloorWallHeight = 2.50; // 2.5 m

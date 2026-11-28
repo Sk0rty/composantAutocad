@@ -21,6 +21,67 @@ namespace ArodTests
             Refus();
             CodesEtTextes();
             Metrage();
+            CanalisationCourbe();
+        }
+
+        private static void CanalisationCourbe()
+        {
+            Banc.Groupe("Canalisation COURBE — le decoupage ne perd rien");
+
+            // Un collecteur droit puis en quart de cercle, avec un changement de diametre
+            // en pleine courbe. C'est le cas que le mode arc de CANALISATION produit.
+            double Q = Math.Sqrt(2) - 1;
+            double[] trace = { 0, 0, 1, 0, 2, 1, 3, 1 };
+            double[] bul = { 0, Q, 0 };
+            double[] larg = { 125, 125, 160 };          // changement au 3e segment
+
+            // L'arc va de (1,0) a (2,1) : sa corde vaut sqrt(2) et, pour un bulge de
+            // tan(pi/8), son RAYON vaut 1 — donc sa longueur developpee vaut pi/2, soit
+            // 11 % de plus que sa corde.
+            double avant = CanalisationRules.LongueurDeveloppee(trace, bul);
+            Banc.Verifie("longueur developpee du trace", avant, 1 + Math.PI / 2 + 1);
+            Banc.Verifie("  -> et c'est plus que les cordes",
+                avant - CanalisationRules.LongueurDeveloppee(trace, null),
+                Math.PI / 2 - Math.Sqrt(2));
+
+            List<CanalisationRules.ChangementCana> ch = new List<CanalisationRules.ChangementCana>
+            {
+                new CanalisationRules.ChangementCana { SegIndex = 2, DiametreMm = 160 }
+            };
+            List<CanalisationRules.TronconCana> t = CanalisationRules.DecouperTroncons(
+                trace, bul, ch, 125, "PVC");
+
+            Banc.Verifie("deux portions", t.Count, 2);
+            Banc.Verifie("1re portion : l'arc est dedans", t[0].Bulges[1], Q);
+            Banc.Verifie("1re portion : diametre", t[0].DiametreMm, 125.0);
+            Banc.Verifie("2e portion : droite", t[1].Bulges, null);
+            Banc.Verifie("2e portion : diametre", t[1].DiametreMm, 160.0);
+
+            // L'INVARIANT qui compte : la somme des longueurs developpees des portions
+            // redonne celle du trace. Un bulge perdu au decoupage se verrait ici — la
+            // corde d'un quart de cercle est 10 % plus courte que son arc.
+            double apres = 0;
+            for (int k = 0; k < t.Count; k++)
+                apres += CanalisationRules.LongueurDeveloppee(t[k].Pts, t[k].Bulges);
+            Banc.Verifie("les portions refont la longueur totale", apres, avant);
+
+            // Et pour montrer que le controle a du mordant : la meme somme en IGNORANT
+            // les bulges serait plus courte.
+            double cordes = 0;
+            for (int k = 0; k < t.Count; k++)
+                cordes += CanalisationRules.LongueurDeveloppee(t[k].Pts, null);
+            Banc.Verifie("sans les bulges, ce serait plus court", cordes < avant - 0.05, true);
+
+            // Un metrage au milieu de la portion courbe doit tomber SUR l'arc.
+            // Mi-arc : 1 m de droit, puis la moitie de pi/2.
+            CanalisationRules.Insertion ins = CanalisationRules.InsererAuMetrage(
+                t[0].Pts, t[0].Bulges, 1 + Math.PI / 4);
+            Banc.Verifie("metrage en pleine courbe : un sommet de plus",
+                ins.Pts.Length / 2, t[0].Pts.Length / 2 + 1);
+            // Le quart de cercle va de (1,0) a (2,1), centre (1,1), rayon 1 : son milieu
+            // est a 45 deg, donc en (1 + sin45 ; 1 - cos45).
+            Banc.Verifie("  -> x sur l'arc", ins.Pts[4], 1 + Math.Sqrt(2) / 2);
+            Banc.Verifie("  -> y sur l'arc", ins.Pts[5], 1 - Math.Sqrt(2) / 2);
         }
 
         private static void Metrage()

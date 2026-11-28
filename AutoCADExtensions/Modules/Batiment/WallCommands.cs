@@ -142,19 +142,9 @@ namespace AutoCADExtensions.Modules.Batiment
 
             // Les aides de tracé : récoltées UNE FOIS, parce qu'un mouvement de souris
             // doit coûter un parcours de la récolte, pas un parcours du dessin.
-            Aides aides = null;
-            double tolAides = 0;
-            if (guides)
-            {
-                using (Transaction trA = db.TransactionManager.StartTransaction())
-                {
-                    try { aides = GuidesDessin.Recolter(trA, db); }
-                    catch (Autodesk.AutoCAD.Runtime.Exception) { aides = null; }
-                    trA.Abort();                       // lecture seule
-                }
-                tolAides = GuidesRules.Tolerance(GuidesDessin.HauteurVue(ed));
-                AnnonceAides(ed, aides, tolAides);
-            }
+            SaisiePoint.ContexteAides ctx = new SaisiePoint.ContexteAides(guides);
+            ctx.Recolter(ed, db);
+            ctx.Annoncer(ed);
 
             while (true)
             {
@@ -165,10 +155,8 @@ namespace AutoCADExtensions.Modules.Batiment
                 string invite = points.Count == 0 ? "Point de départ"
                                                   : (modeArc ? "Point suivant (arc)" : "Point suivant");
 
-                Saisie saisie = DemandePoint(ed, invite, mots,
-                                             points.Count >= 2, points, bulges,
-                                             guides ? aides : null, guides ? tolAides : 0,
-                                             modeArc, guides);
+                SaisiePoint.Resultat saisie = SaisiePoint.Demander(
+                    ed, invite, mots, points.Count >= 2, points, bulges, ctx, modeArc);
 
                 if (saisie.Quoi == GuidesDessin.Issue.Terminer) break;   // Entrée = terminer
                 if (saisie.Quoi == GuidesDessin.Issue.Annuler) return;
@@ -179,23 +167,9 @@ namespace AutoCADExtensions.Modules.Batiment
 
                     if (k == "Guides")
                     {
-                        guides = !guides;
+                        guides = ctx.Basculer(ed, db);
                         WallConfig.Guides = guides;
-                        if (guides)
-                        {
-                            using (Transaction trA = db.TransactionManager.StartTransaction())
-                            {
-                                try { aides = GuidesDessin.Recolter(trA, db); }
-                                catch (Autodesk.AutoCAD.Runtime.Exception) { aides = null; }
-                                trA.Abort();
-                            }
-                            tolAides = GuidesRules.Tolerance(GuidesDessin.HauteurVue(ed));
-                            AnnonceAides(ed, aides, tolAides);
-                        }
-                        else
-                        {
-                            ed.WriteMessage("\n  Aides de tracé DÉSACTIVÉES.");
-                        }
+                        ctx.Annoncer(ed);
                         Resume(ed, largeur, justification, inverse, modeArc, guides);
                         continue;
                     }
@@ -280,7 +254,8 @@ namespace AutoCADExtensions.Modules.Batiment
 
                 // Ce que les aides ont fait, dit en clair : un point qui saute sans
                 // explication est pire qu'un point qui ne saute pas.
-                if (saisie.Libelle != null) ed.WriteMessage("\n  ↳ " + saisie.Libelle);
+                string ditAides = GuidesRules.Libelle(saisie.Ajust);
+                if (ditAides != null) ed.WriteMessage("\n  ↳ " + ditAides);
 
                 if (points.Count > 0 && points[points.Count - 1].DistanceTo(p) < MurRules.TolerancePoint)
                 {
@@ -293,37 +268,11 @@ namespace AutoCADExtensions.Modules.Batiment
                 // segment n'a pas de tangente à hériter : on demande alors un point
                 // intermédiaire, et l'arc passe par les trois points.
                 double bulge = 0;
-                if (modeArc && points.Count >= 1)
+                if (modeArc)
                 {
-                    Point3d prec = points[points.Count - 1];
-                    if (points.Count >= 2)
-                    {
-                        Point3d avant = points[points.Count - 2];
-                        double bulgePrec = bulges.Count >= 1 ? bulges[bulges.Count - 1] : 0;
-                        double tangente = MurArc.TangenteFin(avant.X, avant.Y, prec.X, prec.Y, bulgePrec);
-                        bulge = MurArc.BulgeTangent(prec.X, prec.Y, tangente, p.X, p.Y);
-                        if (Math.Abs(bulge) < MurArc.EpsBulge)
-                        {
-                            ed.WriteMessage("\n  Point à plus de 165° de la tangente : l'arc se"
-                                + " replierait en boucle, le segment est tracé droit.");
-                        }
-                    }
-                    else
-                    {
-                        PromptPointOptions pmo = new PromptPointOptions("\nPoint intermédiaire sur l'arc")
-                        {
-                            UseBasePoint = true,
-                            BasePoint = prec,
-                            UseDashedLine = true
-                        };
-                        PromptPointResult pmr = ed.GetPoint(pmo);
-                        if (pmr.Status != PromptStatus.OK) continue;
-                        bulge = MurArc.BulgeTroisPoints(prec.X, prec.Y, pmr.Value.X, pmr.Value.Y, p.X, p.Y);
-                        if (Math.Abs(bulge) < MurArc.EpsBulge)
-                        {
-                            ed.WriteMessage("\n  Les trois points sont alignés : segment tracé droit.");
-                        }
-                    }
+                    string motifArc;
+                    if (!SaisiePoint.BulgeModeArc(ed, points, bulges, p, out bulge, out motifArc)) continue;
+                    if (motifArc != null) ed.WriteMessage("\n  " + motifArc);
                 }
 
                 // Un virage plus serré que la demi-largeur : la face intérieure du mur
@@ -460,133 +409,6 @@ namespace AutoCADExtensions.Modules.Batiment
                 + (modeArc ? " · ARC" : "")
                 + (guides ? " · guides" : "")
                 + "  [L]argeur [J]ustification [I]nverser [A]rc [G]uides [F]ermer [U]ndo");
-        }
-
-        /// <summary>Dit ce que la récolte a trouvé, et le dit quand elle n'a rien trouvé.</summary>
-        private static void AnnonceAides(Editor ed, Aides aides, double tol)
-        {
-            if (aides == null)
-            {
-                ed.WriteMessage("\n  Aides de tracé : récolte impossible, elles resteront inertes.");
-                return;
-            }
-            ed.WriteMessage($"\n  Aides de tracé : {aides.Directions.Length} direction(s),"
-                + $" {aides.NbPoints} point(s) clé(s), {aides.NbSegments} face(s)"
-                + (tol > 0 ? $" · tolérance {tol:0.###} m" : " · vue inconnue, alignements inertes"));
-            if (aides.Tronque)
-            {
-                ed.WriteMessage($"\n  (dessin très fourni : récolte écourtée à"
-                    + $" {GuidesRules.MaxSegments} faces)");
-            }
-        }
-
-        /// <summary>Ce qu'une saisie de point a rendu.</summary>
-        private struct Saisie
-        {
-            internal GuidesDessin.Issue Quoi;
-            internal Point3d Point;
-            internal string MotCle;
-            /// <summary>Ce que les aides ont accroché, ou null.</summary>
-            internal string Libelle;
-        }
-
-        /// <summary>
-        /// Saisit un point, avec les aides de tracé si elles sont actives.
-        ///
-        /// Deux chemins, et c'est voulu : avec les aides on passe par un
-        /// <see cref="GuidesDessin.JigPoint"/>, seul moyen de MONTRER les guides pendant
-        /// que la souris bouge ; sans elles on garde l'invite `GetPoint` d'origine, qui est
-        /// éprouvée. La touche `G` bascule entre les deux — si le jig se comportait mal sur
-        /// une version d'AutoCAD, la commande reste utilisable.
-        /// </summary>
-        private static Saisie DemandePoint(Editor ed, string invite, List<string> mots,
-                                           bool permetEntree, List<Point3d> points,
-                                           List<double> bulges, Aides aides, double tol,
-                                           bool modeArc, bool guides)
-        {
-            Saisie res = new Saisie();
-            bool aAncre = points.Count > 0;
-            Point3d ancre = aAncre ? points[points.Count - 1] : Point3d.Origin;
-
-            if (!guides || aides == null)
-            {
-                PromptPointOptions ppo = new PromptPointOptions("\n" + invite);
-                for (int i = 0; i < mots.Count; i++) ppo.Keywords.Add(mots[i]);
-                ppo.AllowNone = permetEntree;
-                if (aAncre)
-                {
-                    ppo.UseBasePoint = true;
-                    ppo.BasePoint = ancre;
-                    ppo.UseDashedLine = true;
-                }
-
-                PromptPointResult ppr = ed.GetPoint(ppo);
-                if (ppr.Status == PromptStatus.None) res.Quoi = GuidesDessin.Issue.Terminer;
-                else if (ppr.Status == PromptStatus.Keyword)
-                {
-                    res.Quoi = GuidesDessin.Issue.MotCle;
-                    res.MotCle = ppr.StringResult;
-                }
-                else if (ppr.Status == PromptStatus.OK)
-                {
-                    res.Quoi = GuidesDessin.Issue.Point;
-                    res.Point = ppr.Value;
-                }
-                else res.Quoi = GuidesDessin.Issue.Annuler;
-                return res;
-            }
-
-            // Le tracé déjà posé, à afficher pendant le déplacement.
-            double[] plat = new double[points.Count * 2];
-            for (int i = 0; i < points.Count; i++)
-            {
-                plat[2 * i] = points[i].X;
-                plat[2 * i + 1] = points[i].Y;
-            }
-
-            // La tangente au bout du tracé, pour l'aperçu de l'arc.
-            bool aTangente = false;
-            double tangente = 0;
-            if (points.Count >= 2)
-            {
-                Point3d av = points[points.Count - 2];
-                double bPrec = bulges.Count >= 1 ? bulges[bulges.Count - 1] : 0;
-                tangente = MurArc.TangenteFin(av.X, av.Y, ancre.X, ancre.Y, bPrec);
-                aTangente = true;
-            }
-
-            string messageEtMots = "\n" + invite + " [" + string.Join("/", mots.ToArray()) + "]: ";
-            string motsGlobaux = string.Join(" ", mots.ToArray());
-
-            // Les aides, plus les faces du tracé en cours : c'est ce qui permet de
-            // refermer un rectangle sur l'alignement de son premier point.
-            Aides aidesVives = GuidesRules.Augmenter(aides, plat, bulges);
-
-            GuidesDessin.JigPoint jig = new GuidesDessin.JigPoint(
-                aAncre, ancre, aidesVives, tol, modeArc, messageEtMots, motsGlobaux, permetEntree,
-                plat, bulges.ToArray(), aTangente, tangente);
-
-            try
-            {
-                ed.Drag(jig);
-            }
-            catch (Autodesk.AutoCAD.Runtime.Exception)
-            {
-                // Le jig n'a pas abouti : on le dit et on retombe sur l'invite simple
-                // plutôt que de perdre le tracé en cours.
-                ed.WriteMessage("\n  Aperçu dynamique indisponible, saisie simple.");
-                return DemandePoint(ed, invite, mots, permetEntree, points, bulges, null, 0,
-                                    modeArc, false);
-            }
-
-            res.Quoi = jig.Resultat;
-            res.MotCle = jig.MotCle;
-            if (jig.Resultat == GuidesDessin.Issue.Point)
-            {
-                res.Point = jig.Point;
-                res.Libelle = GuidesRules.Libelle(jig.Ajust);
-            }
-            return res;
         }
 
         /// <summary>Saisie d'une largeur, refusée en dessous de <see cref="MurRules.LargeurMin"/>.</summary>

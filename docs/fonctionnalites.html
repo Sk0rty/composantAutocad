@@ -106,7 +106,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">24 commandes · 27 calques · 987 vérifications · 2026-11-28</p>
+  <p class="meta">24 commandes · 27 calques · 999 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -135,7 +135,7 @@
   <div class="kpi">
     <div><b>24</b><span>commandes AutoCAD</span></div>
     <div><b>27</b><span>calques du gabarit</span></div>
-    <div><b>987</b><span>vérifications au banc</span></div>
+    <div><b>999</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -389,8 +389,22 @@
     <tbody>
       <tr><td><code>Modules/GuidesRules.cs</code></td><td><strong>pur</strong> — <code>NormDir</code>, <code>DedupeDirections</code>, <code>AccrocheDirection</code>, <code>Appliquer</code>, <code>Augmenter</code>, <code>Recolte</code></td></tr>
       <tr><td><code>Modules/GuidesDessin.cs</code></td><td>récolte dans la base, et le <code>DrawJig</code> qui affiche</td></tr>
+      <tr><td><code>Modules/SaisiePoint.cs</code></td><td>la saisie d'un point, <strong>partagée par les cinq commandes qui tracent</strong></td></tr>
     </tbody>
   </table></div>
+
+  <div class="note">
+    <p><strong>Une seule saisie pour tout le monde.</strong> Murs, murets, clôtures, bordures et
+    canalisations passent par le même <code>SaisiePoint.Demander</code> — aperçu dynamique,
+    repli sur l'invite simple, mode arc tangent. Il y en avait deux copies le temps d'écrire les
+    clôtures ; en écrire une troisième pour les canalisations aurait garanti qu'elles divergent.
+    Ce qui reste <strong>propre</strong> à chaque commande, ce sont ses mots-clés et ce qu'elle
+    en fait : la boucle elle-même ne se partage pas, parce qu'un mur porte une largeur et une
+    justification dont une clôture n'a aucun usage. Au passage, le réglage des aides a quitté
+    <code>WallConfig</code> pour <code>SaisiePoint</code> : il n'avait plus de sens dans la
+    configuration des murs dès que cinq commandes le partageaient. <code>MURCONFIG</code>
+    continue de le régler, par délégation.</p>
+  </div>
 
   <p><strong>Deux chemins de saisie, et c'est voulu.</strong> Avec les aides, la saisie passe
   par un <code>DrawJig</code> — seul moyen de <em>montrer</em> quelque chose avant le clic, là
@@ -415,9 +429,16 @@
     <tbody>
       <tr><td><code>D</code></td><td><strong>Diamètre</strong> : nouveau Ø à partir du <strong>prochain</strong> segment</td></tr>
       <tr><td><code>M</code></td><td><strong>Matériau</strong> : nouveau code matériau, à partir du prochain segment</td></tr>
+      <tr><td><code>A</code></td><td><strong>Arc</strong> : canalisation courbe, arc tangent au segment précédent</td></tr>
+      <tr><td><code>G</code></td><td><strong>Guides</strong> : aperçu dynamique et accrochages</td></tr>
       <tr><td><code>U</code></td><td><strong>Undo</strong> : retire le dernier point</td></tr>
     </tbody>
   </table></div>
+  <p>Les touches <code>A</code> et <code>G</code> sont <strong>exactement</strong> les mêmes que
+  pour les murs, et pour une raison simple : une canalisation suit les mêmes alignements qu'eux,
+  et un collecteur en courbe est un cas courant. Le bulge voyage ensuite jusqu'au bout —
+  <code>DecouperTroncons</code> le porte, la polyligne le reçoit, <code>OFFSETAROD</code> le
+  relit, et <code>CANALMODIF</code> sait couper <strong>dans</strong> un arc.</p>
   <p>Les changements sont <strong>cumulatifs</strong>, exactement comme la largeur d'un mur :
   chacun ne touche que ce qu'il nomme et vaut jusqu'au suivant. On peut donc changer le
   matériau seul, le Ø seul, ou les deux au même point.</p>
@@ -827,7 +848,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">16</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>987 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>999 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -865,6 +886,11 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     <li><strong>l'offset</strong> : côté du clic (segment le plus proche, projection bornée),
       décalage en onglet, colinéaires, sommet double recopié, et <strong>l'accord des deux
       offsets</strong> du dépôt sur 40 combinaisons ;</li>
+    <li><strong>les canalisations courbes</strong> : la longueur développée d'un collecteur
+      droit-puis-courbe, le découpage qui <strong>ne perd rien</strong> (la somme des longueurs
+      des portions redonne celle du tracé — et le même calcul en ignorant les bulges serait plus
+      court, ce qui donne du mordant au contrôle), et un métrage en pleine courbe qui tombe bien
+      <strong>sur l'arc</strong> ;</li>
     <li><strong>les changements en cours de route</strong> : découpage en portions homogènes,
       frontière partagée par les deux portions, cumul de deux changements, dernier gagnant au
       même segment, et les trois cas qui <strong>ne coupent pas</strong> (valeurs identiques,
@@ -927,9 +953,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       (<code>CANALMODIF</code>).</li>
     <li><s>Muret, clôture, bordure</s> — <strong>fait</strong> (<code>MURET</code>,
       <code>CLOTURE</code>, <code>BORDURE</code>).</li>
-    <li><strong>Étendre les guides et les arcs à <code>CANALISATION</code></strong> : les deux
-      mécanismes sont là, purs et testés ; il ne reste qu'à brancher la boucle de saisie des
-      canalisations dessus.</li>
+    <li><s>Étendre les guides et les arcs à <code>CANALISATION</code></s> — <strong>fait</strong>.</li>
     <li><strong>Les autres pistes BIM</strong>, si elles reviennent : objets natifs AutoCAD
       Architecture / MEP (<code>AecDbWall</code>, <code>AecDbPipe</code> — exige une de ces
       verticales installée), export IFC du plan, ou un greffon Revit séparé. Écartées pour
