@@ -93,6 +93,8 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n  CANIVEAU     - Poser un caniveau-grille oriente + etiquette");
             ed.WriteMessage("\n  TE           - Poser un te de visite / pied de chute + repere");
             ed.WriteMessage("\n  SIPHON       - Poser un siphon de sol / siphon te + repere");
+            ed.WriteMessage("\n  FILEAU       - Caler automatiquement les profondeurs du reseau");
+            ed.WriteMessage("\n     couronne contre couronne (fascicule 70) ; le sens vient du trace");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

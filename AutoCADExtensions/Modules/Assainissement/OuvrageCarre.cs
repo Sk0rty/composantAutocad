@@ -143,6 +143,9 @@ namespace AutoCADExtensions.Modules.Assainissement
                         bref.Layer = ColonneConfig.LayerName;
                         espace.AppendEntity(bref);
                         tr.AddNewlyCreatedDBObject(bref, true);
+                        // Le repère sur le SYMBOLE : c'est ce qui rend le réseau
+                        // reconstituable pour le calcul du fil d'eau.
+                        AssainissementDraw.MarquerRepere(tr, db, bref, repere);
                         symbolePose = nomBloc;
                     }
                     else if (bt.Has(spec.BlocGeometrie))
@@ -151,6 +154,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                         bref.Layer = ColonneConfig.LayerName;
                         espace.AppendEntity(bref);
                         tr.AddNewlyCreatedDBObject(bref, true);
+                        AssainissementDraw.MarquerRepere(tr, db, bref, repere);
 
                         string etatRetenu = AssainissementDraw.SetVisibiliteState(
                             bref, RegardRules.EtatsVisibiliteCandidats(taille.Value));

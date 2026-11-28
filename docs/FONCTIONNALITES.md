@@ -6,7 +6,7 @@
 
 ## En bref
 
-L'extension expose **26 commandes** dans AutoCAD. Elle est un **sous-ensemble volontaire**
+L'extension expose **27 commandes** dans AutoCAD. Elle est un **sous-ensemble volontaire**
 de l'application `arod-ecosystem` : l'app est la référence fonctionnelle (112 modules), et
 l'extension porte au fil de l'eau ce qui a du sens à la ligne de commande AutoCAD.
 
@@ -21,7 +21,7 @@ Trois règles qui gouvernent tout le reste :
    (aucun type AutoCAD) et donc testables hors AutoCAD ; les `*Commands.cs` dialoguent et
    dessinent. Le banc de test tient exactement cette frontière.
 
-## Les 26 commandes
+## Les 27 commandes
 
 | Commande | Module | Ce qu'elle pose | Calque | État |
 |---|---|---|---|---|
@@ -49,6 +49,7 @@ Trois règles qui gouvernent tout le reste :
 | `CANIVEAU` | Assainissement | `G00caniveau` orienté | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
 | `TE` | Assainissement | té de visite / pied de chute | calque de la canalisation | ✅ |
 | `SIPHON` | Assainissement | siphon de sol / siphon té | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
+| `FILEAU` | Assainissement | cale les profondeurs de tout le réseau | attribut `FILEAUREGARD` | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -249,6 +250,7 @@ AutoCADExtensions/
     Canalisations/             CanalisationRules ★PUR, CanalisationConfig, PipeConfig, PipeCommands
     VRD/                       VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
+                               FilEauRules ★, FilEauCommands,
                                OuvrageCarre, OuvragePonctuel, AssainissementDraw,
                                *Config, *Commands
 tools/
@@ -518,6 +520,78 @@ Une étiquette **sans** ce marquage n'est pas touchée — l'effacer au jugé ri
 celle d'une voisine. Quand c'est le cas, la commande **le signale** : une canalisation tracée
 avant cette version peut donc garder son ancienne étiquette, et tu es prévenu.
 
+## `FILEAU` — caler automatiquement les profondeurs
+
+L'équivalent de la pente et des cotes de radier de Revit MEP, avec la convention AROD. Le
+calcul tient en une ligne, et elle vient du métier :
+
+```
+prof_aval = prof_amont + (Ø_aval − Ø_amont)/1000 + L × pente/100
+```
+
+**Pourquoi le terme en diamètre.** Au passage d'un ouvrage, les tuyaux sont raccordés
+**couronne contre couronne** — « alignement par le dessus », convention **fascicule 70**, qui
+évite les remous quand la section change. Donc `Ø_aval − prof_aval = Ø_amont − prof_amont`.
+Conséquence contre-intuitive à garder en tête : **réduire** le diamètre à l'aval **remonte**
+le fil d'eau, puisque les couronnes restent alignées. Prendre la formule à l'envers ferait
+remonter le réseau.
+
+**Trois règles qui font la justesse du résultat :**
+
+1. **plusieurs amonts sur un même aval ⇒ on garde le pire** (la profondeur maximale). C'est
+   le radier amont le plus bas qui impose le fil d'eau aval ; prendre le premier arrivé
+   donnerait un réseau qui remonte. Le banc vérifie que l'ordre de déclaration n'y change
+   rien, et que ce maximum **se propage** au-delà ;
+2. une profondeur **déjà écrite** est respectée — c'est un relevé de terrain — mais elle sert
+   de **contrainte** à l'aval ;
+3. un regard de **tête** sans profondeur part à la couverture minimale : **0,80 m**
+   (fascicule 70 sous voirie légère ; 0,60 sous trottoir ou cour), réglable à l'invite.
+
+### Comment le réseau est reconstitué depuis le dessin
+
+| Ce qu'il faut | D'où ça vient |
+|---|---|
+| la position d'un ouvrage | son **symbole** (`Regard NxN`, `Grille NxN`, siphon, caniveau…) |
+| son **repère** (`R1`, `G2`…) | ses **XData**, écrites à la pose |
+| le sens d'écoulement | **le tracé** : premier point = amont, dernier = aval |
+| la longueur d'un tronçon | sa longueur **développée** — un collecteur en courbe est plus long que sa corde |
+| le diamètre | les XData de la canalisation |
+| où écrire | l'attribut **`FILEAUREGARD`** du bloc `txtRegard` |
+
+Le sens d'écoulement est déjà la convention de la **flèche de sens**, qui s'oriente sur le
+tracé : il n'y a rien de nouveau à apprendre, et un tronçon tracé à l'envers se voit sur le
+plan.
+
+**Ce qu'il a fallu ajouter.** Le repère était porté par le bloc d'**étiquette** seul, posé à
+un second point cliqué et sans lien avec le symbole. Or le calcul a besoin des deux : la
+position vient du symbole — c'est là qu'arrivent les canalisations — et le repère est la clé
+du réseau. Les relier par la plus courte distance serait un pari dès que deux ouvrages sont
+proches ; le symbole porte donc désormais son repère en XData. Un ouvrage posé avant cette
+version n'en a pas : il est **ignoré et compté**, et la commande dit de le reposer.
+
+### Le format écrit
+
+`Fe : 0.85`, deux décimales, point décimal — c'est `RegardRules.FormatFilEau` qui met en
+forme, donc **un seul endroit** décide du format du gabarit, et c'est la forme que relit
+`skills/arod-plan-lecture/scripts/profondeurs.py`. Quand le fil d'eau n'est pas connu, le
+gabarit écrit `-`, et c'est ce que la commande relit comme « pas de contrainte ».
+
+### Ce que la commande dit, et qu'elle ne masque pas
+
+- **la pente n'est pas enregistrée par tronçon** : elle est demandée une fois pour tout le
+  réseau, et la commande le précise à l'écran. L'enregistrer par canalisation est la suite
+  naturelle ;
+- les canalisations **non raccordées** (plus de 60 cm du centre d'un ouvrage — une
+  demi-cote de regard 120x120) sont listées avec leur étiquette et le bout en défaut ;
+- les ouvrages **sans étiquette** : leur fil d'eau est calculé mais n'a nulle part à
+  s'écrire ;
+- un réseau **sans aucun regard de tête** est signalé — c'est impossible pour du gravitaire,
+  donc un sens de tracé à revoir. **Ajout par rapport à l'app**, qui rendait silencieusement
+  un résultat vide ;
+- et toutes les profondeurs sont **listées** en fin de commande, avec leur origine (relevé
+  conservé / tête de réseau / calculée) : un calcul silencieux n'apprend rien sur un réseau
+  qu'on découvre.
+
 ## Ouvertures : `PORTE` et `OUVERTURE`
 
 La fonctionnalité qui sépare un outil de bâtiment d'un outil de dessin. Dans Revit comme
@@ -681,7 +755,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**1103 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**1168 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -717,6 +791,12 @@ Ce qu'il couvre :
 - **l'offset** : côté du clic (segment le plus proche, projection bornée), décalage en onglet,
   colinéaires, sommet double recopié, et **l'accord des deux offsets** du dépôt sur
   40 combinaisons ;
+- **le fil d'eau** : la formule du fascicule 70 (pente seule, diamètre seul, les deux), le
+  raccord couronne contre couronne **dans les deux sens** (agrandir enfonce, réduire remonte),
+  une branche de trois regards, le choix du **pire** amont et sa propagation au-delà,
+  l'indépendance à l'ordre de déclaration, le verrou qui contraint l'aval sans être écrasé,
+  les formes de réseau dégénérées (isolé, orphelin, bouclé, bout inconnu, longueur négative),
+  l'insensibilité à la casse des repères, et la tolérance de raccord ;
 - **les ouvertures** : les largeurs de percement **mesurées** (et l'écart constant de 8 cm
   d'huisserie, qui montre que la mesure est cohérente), les noms de bloc exacts, l'invariant
   « amont + ouverture + aval = le mur », la porte en extrémité qui ne laisse pas d'amont, le
@@ -782,10 +862,9 @@ quitté la couche pure.
 11. ~~**Ouvertures**~~ — **fait** (`PORTE`, `OUVERTURE`).
 12. **Les autres fonctionnalités de type Revit / ArchiCAD que l'app porte déjà**, par ordre
     d'intérêt décroissant pour l'extension :
-    - **fil d'eau automatique** (`arod-fil-eau.js`) — l'équivalent de la pente et des cotes
-      de radier de Revit MEP, mais avec la convention AROD : raccord couronne contre couronne
-      au passage d'un regard, fascicule 70. C'est du cœur de métier, et la profondeur des
-      regards en découle ;
+    - ~~**fil d'eau automatique**~~ — **fait** (`FILEAU`) ;
+    - **enregistrer la pente PAR tronçon** dans les XData de canalisation : `FILEAU` la
+      demande aujourd'hui une fois pour tout le réseau, ce qui est juste mais grossier ;
     - **cotation** (`arod-cotation.js`) — `L = 12.50 m   ΔH = −0.45 m   p = 3.6 %` ;
     - **étages** (`arod-etages-store.js`, qui se dit lui-même « inspiré de Revit (Levels) ») —
       altitude NGF par niveau ;

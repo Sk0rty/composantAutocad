@@ -26,6 +26,7 @@
     <Compile Include="Banc.cs" />
     <Compile Include="TestsColonne.cs" />
     <Compile Include="TestsRegard.cs" />
+    <Compile Include="TestsFilEau.cs" />
     <Compile Include="TestsCanalisation.cs" />
     <Compile Include="TestsCalques.cs" />
     <Compile Include="TestsCanaChangements.cs" />
@@ -47,6 +48,7 @@
     <Compile Include="../../AutoCADExtensions/Modules/DefautRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/ColonneRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/RegardRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/FilEauRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/AssainissementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Canalisations/CanalisationRules.cs" />
   </ItemGroup>

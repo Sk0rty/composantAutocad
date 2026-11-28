@@ -18,6 +18,60 @@ namespace AutoCADExtensions.Modules.Assainissement
     {
 
         /// <summary>Crée le calque s'il manque (couleur DuBloc par défaut, comme le gabarit).</summary>
+        /// <summary>Nom d'application des XData qui rattachent un symbole à son repère.</summary>
+        internal const string XDataAppOuvrage = "AUTOCADEXT_OUVRAGE";
+
+        /// <summary>
+        /// Écrit le REPÈRE de l'ouvrage dans les XData de son symbole.
+        ///
+        /// Le repère est l'identité d'un ouvrage dans le réseau, mais il n'était porté que
+        /// par le bloc d'ÉTIQUETTE, posé à un second point cliqué et sans lien avec le
+        /// symbole. Or le calcul du fil d'eau a besoin des deux : la POSITION vient du
+        /// symbole — c'est là qu'arrivent les canalisations — et le repère est la clé du
+        /// réseau. Les relier par la plus courte distance serait un pari dès que deux
+        /// ouvrages sont proches ; ce marquage le rend exact.
+        /// </summary>
+        internal static void MarquerRepere(Transaction tr, Database db, Entity ent, string repere)
+        {
+            if (ent == null || string.IsNullOrWhiteSpace(repere)) return;
+
+            RegAppTable rat = (RegAppTable)tr.GetObject(db.RegAppTableId, OpenMode.ForRead);
+            if (!rat.Has(XDataAppOuvrage))
+            {
+                rat.UpgradeOpen();
+                RegAppTableRecord ratr = new RegAppTableRecord { Name = XDataAppOuvrage };
+                rat.Add(ratr);
+                tr.AddNewlyCreatedDBObject(ratr, true);
+            }
+
+            using (ResultBuffer rb = new ResultBuffer(
+                new TypedValue((int)DxfCode.ExtendedDataRegAppName, XDataAppOuvrage),
+                new TypedValue((int)DxfCode.ExtendedDataAsciiString, repere.Trim())))
+            {
+                ent.XData = rb;
+            }
+        }
+
+        /// <summary>
+        /// Repère marqué sur une entité, ou null. Un ouvrage posé par une version
+        /// antérieure n'en porte pas : l'appelant doit le DIRE plutôt que de deviner.
+        /// </summary>
+        internal static string LireRepere(Entity ent)
+        {
+            if (ent == null) return null;
+            using (ResultBuffer rb = ent.GetXDataForApplication(XDataAppOuvrage))
+            {
+                if (rb == null) return null;
+                foreach (TypedValue tv in rb)
+                {
+                    if (tv.TypeCode != (short)DxfCode.ExtendedDataAsciiString) continue;
+                    string v = System.Convert.ToString(tv.Value);
+                    if (!string.IsNullOrWhiteSpace(v)) return v.Trim();
+                }
+            }
+            return null;
+        }
+
         internal static void EnsureLayer(Transaction tr, Database db, string nom)
         {
             LayerTable lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);

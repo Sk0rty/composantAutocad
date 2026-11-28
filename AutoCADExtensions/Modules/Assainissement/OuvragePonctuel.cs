@@ -119,6 +119,9 @@ namespace AutoCADExtensions.Modules.Assainissement
                     bref.Layer = calque;
                     espace.AppendEntity(bref);
                     tr.AddNewlyCreatedDBObject(bref, true);
+                    // Le repère sur le symbole, comme pour les ouvrages carrés : un siphon
+                    // ou un caniveau est un nœud du réseau comme un autre.
+                    AssainissementDraw.MarquerRepere(tr, db, bref, repere);
 
                     MText mtext = new MText();
                     mtext.SetDatabaseDefaults();
