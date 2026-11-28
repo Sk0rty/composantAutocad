@@ -9,7 +9,13 @@ namespace AutoCADExtensions.Modules.Batiment
     {
         Basement,      // Mur de sous-sol
         GroundFloor,   // Mur de RDC
-        Partition      // Cloison
+        Partition,     // Cloison
+        /// <summary>
+        /// Muret d'aménagement extérieur. Dessiné comme un mur — contour à deux faces,
+        /// arcs, justification, guides — mais plus bas et sur `A800`. Les valeurs viennent
+        /// de `KIND_DEFAULTS` de l'app, via <see cref="Modules.AmenagementRules"/>.
+        /// </summary>
+        Muret
     }
 
     /// <summary>
@@ -62,6 +68,8 @@ namespace AutoCADExtensions.Modules.Batiment
                     return GroundFloorWallWidth;
                 case WallType.Partition:
                     return PartitionWallWidth;
+                case WallType.Muret:
+                    return Modules.AmenagementRules.Epaisseur(Modules.NatureAmenagement.Muret);
                 default:
                     return DefaultWidth;
             }
@@ -96,6 +104,8 @@ namespace AutoCADExtensions.Modules.Batiment
                     return GroundFloorWallHeight;
                 case WallType.Partition:
                     return PartitionWallHeight;
+                case WallType.Muret:
+                    return Modules.AmenagementRules.Hauteur(Modules.NatureAmenagement.Muret);
                 default:
                     return DefaultHeight;
             }
@@ -120,6 +130,8 @@ namespace AutoCADExtensions.Modules.Batiment
                     return CalquesArod.MursRdc;
                 case WallType.Partition:
                     return CalquesArod.CloisonsCaves;
+                case WallType.Muret:
+                    return Modules.AmenagementRules.Calque;
                 default:
                     return CalquesArod.MursRdc;
             }
@@ -175,6 +187,8 @@ namespace AutoCADExtensions.Modules.Batiment
                     return "Mur de RDC";
                 case WallType.Partition:
                     return "Cloison";
+                case WallType.Muret:
+                    return Modules.AmenagementRules.Libelle(Modules.NatureAmenagement.Muret);
                 default:
                     return "Mur";
             }

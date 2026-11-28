@@ -284,7 +284,8 @@ namespace AutoCADExtensions.Modules.Canalisations
                         List<Point3d> ptsT = new List<Point3d>();
                         for (int i = 0; i < npt; i++)
                             ptsT.Add(new Point3d(t.Pts[2 * i], t.Pts[2 * i + 1], 0));
-                        poses.Add(PoserFleche(tr, db, btr, ptsT, layerName, t.Materiau, t.DiametreMm));
+                        poses.Add(PoserFleche(tr, db, btr, ptsT, layerName, t.Materiau, t.DiametreMm,
+                                              pline.Handle.ToString()));
                     }
 
                     // Les annotations de changement, si elles ont été acceptées.
@@ -631,7 +632,7 @@ namespace AutoCADExtensions.Modules.Canalisations
             return new Point3d(ptFrontiere.X - dy * ecart, ptFrontiere.Y + dx * ecart, 0);
         }
 
-        private static bool PromptMateriau(Editor ed, out string materiau)
+        internal static bool PromptMateriau(Editor ed, out string materiau)
         {
             materiau = CanalisationConfig.Materiau;
 
@@ -688,6 +689,26 @@ namespace AutoCADExtensions.Modules.Canalisations
                                           IList<Point3d> points, string calque,
                                           string materiau, double diametreMm)
         {
+            return PoserFleche(tr, db, btr, points, calque, materiau, diametreMm, null);
+        }
+
+        /// <summary>Nom d'application des XData qui rattachent une flèche à sa portion.</summary>
+        internal const string XDataAppFleche = "AUTOCADEXT_FLECHE";
+
+        /// <summary>
+        /// Même pose, en MARQUANT la flèche du handle de la polyligne qu'elle étiquette.
+        ///
+        /// C'est ce qui rend une portion MODIFIABLE après coup : sans ce marquage, la seule
+        /// façon de retrouver la flèche d'une canalisation serait de chercher un bloc
+        /// « près du milieu du plus long segment », ce qui tombe faux dès que deux
+        /// canalisations se croisent. Avec lui, `CANALMODIF` la retrouve à coup sûr et peut
+        /// la refaire au bon diamètre.
+        /// </summary>
+        internal static string PoserFleche(Transaction tr, Database db, BlockTableRecord btr,
+                                          IList<Point3d> points, string calque,
+                                          string materiau, double diametreMm,
+                                          string handleProprietaire)
+        {
             List<double> longueurs = new List<double>();
             for (int i = 0; i < points.Count - 1; i++)
             {
@@ -715,6 +736,7 @@ namespace AutoCADExtensions.Modules.Canalisations
                 BlockReference bref = Modules.Assainissement.AssainissementDraw.InsererBlocAvecAttributs(
                     tr, btr, bt[CanalisationConfig.BlockFleche], milieu, calque, valeurs);
                 bref.Rotation = angle;
+                MarqueProprietaire(tr, db, bref, handleProprietaire);
 
                 return "flèche « " + CanalisationRules.Etiquette(materiau, diametreMm)
                      + " » sur « " + calque + " »";
@@ -735,6 +757,7 @@ namespace AutoCADExtensions.Modules.Canalisations
 
             btr.AppendEntity(mtext);
             tr.AddNewlyCreatedDBObject(mtext, true);
+            MarqueProprietaire(tr, db, mtext, handleProprietaire);
 
             return "« " + CanalisationConfig.BlockFleche + " » absent du dessin : étiquette "
                  + "en MTEXT, sans flèche (ouvre le gabarit AROD pour l'avoir)";
@@ -795,7 +818,78 @@ namespace AutoCADExtensions.Modules.Canalisations
         /// qui n'était pas encore dans la base. Le matériau et la situation s'y ajoutent :
         /// ils servent à relire le plan.
         /// </summary>
-        private static void AddPipeXData(Transaction tr, Database db, Polyline pline,
+        /// <summary>
+        /// Écrit le handle de la polyligne propriétaire dans les XData de l'étiquette.
+        /// Sans propriétaire, ne fait rien — une flèche posée par une version antérieure
+        /// n'en porte pas, et `CANALMODIF` le dira plutôt que de deviner.
+        /// </summary>
+        private static void MarqueProprietaire(Transaction tr, Database db, Entity ent,
+                                               string handleProprietaire)
+        {
+            if (ent == null || string.IsNullOrWhiteSpace(handleProprietaire)) return;
+
+            RegAppTable rat = (RegAppTable)tr.GetObject(db.RegAppTableId, OpenMode.ForRead);
+            if (!rat.Has(XDataAppFleche))
+            {
+                rat.UpgradeOpen();
+                RegAppTableRecord ratr = new RegAppTableRecord { Name = XDataAppFleche };
+                rat.Add(ratr);
+                tr.AddNewlyCreatedDBObject(ratr, true);
+            }
+
+            using (ResultBuffer rb = new ResultBuffer(
+                new TypedValue((int)DxfCode.ExtendedDataRegAppName, XDataAppFleche),
+                new TypedValue((int)DxfCode.ExtendedDataAsciiString, handleProprietaire)))
+            {
+                ent.XData = rb;
+            }
+        }
+
+        /// <summary>
+        /// Supprime les étiquettes rattachées à une polyligne. Rend leur nombre.
+        ///
+        /// Une étiquette sans marquage n'est PAS touchée : l'effacer au jugé risquerait de
+        /// retirer celle d'une canalisation voisine.
+        /// </summary>
+        internal static int EffaceEtiquettes(Transaction tr, Database db, string handle)
+        {
+            if (string.IsNullOrWhiteSpace(handle)) return 0;
+            int n = 0;
+
+            BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+            BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+
+            foreach (ObjectId id in btr)
+            {
+                Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                if (ent == null) continue;
+                if (!(ent is BlockReference) && !(ent is MText)) continue;
+
+                using (ResultBuffer rb = ent.GetXDataForApplication(XDataAppFleche))
+                {
+                    if (rb == null) continue;
+                    bool correspond = false;
+                    foreach (TypedValue tv in rb)
+                    {
+                        if (tv.TypeCode != (short)DxfCode.ExtendedDataAsciiString) continue;
+                        if (string.Equals(Convert.ToString(tv.Value), handle, StringComparison.Ordinal))
+                        {
+                            correspond = true;
+                            break;
+                        }
+                    }
+                    if (!correspond) continue;
+                }
+
+                ent.UpgradeOpen();
+                ent.Erase();
+                n++;
+            }
+            return n;
+        }
+
+        internal static void AddPipeXData(Transaction tr, Database db, Polyline pline,
                                          PipeType pipeType, double diameter,
                                          string materiau, Situation situation)
         {

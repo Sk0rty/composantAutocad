@@ -272,7 +272,10 @@ namespace AutoCADExtensions.Modules
             List<Point3d> pts = new List<Point3d>();
             for (int i = 0; i < np; i++) pts.Add(new Point3d(axeDecale[2 * i], axeDecale[2 * i + 1], 0));
 
-            string fleche = PipeCommands.PoserFleche(tr, db, btr, pts, calque, materiau, diametre);
+            // Le handle rattache l'étiquette à SA polyligne : c'est ce qui rendra cette
+            // canalisation modifiable après coup par CANALMODIF.
+            string fleche = PipeCommands.PoserFleche(tr, db, btr, pts, calque, materiau, diametre,
+                                                     pl.Handle.ToString());
             return $"canalisation sur « {calque} » · {fleche}";
         }
 

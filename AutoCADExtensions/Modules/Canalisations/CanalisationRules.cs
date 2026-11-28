@@ -288,6 +288,127 @@ namespace AutoCADExtensions.Modules.Canalisations
             return troncons;
         }
 
+        /// <summary>Un tracé avec un sommet inséré en cours de route.</summary>
+        public sealed class Insertion
+        {
+            /// <summary>Le tracé, sommet inséré compris.</summary>
+            public double[] Pts;
+            /// <summary>Les bulges adaptés — un arc coupé en deux en donne deux.</summary>
+            public double[] Bulges;
+            /// <summary>Index du sommet inséré, donc aussi du premier segment APRÈS lui.</summary>
+            public int IndexNouveau;
+        }
+
+        /// <summary>
+        /// Longueur DÉVELOPPÉE d'un tracé : un arc compte pour son arc, pas pour sa corde.
+        /// C'est la longueur que mesure un métrage d'inspection.
+        /// </summary>
+        public static double LongueurDeveloppee(IList<double> pts, IList<double> bulges)
+        {
+            return Modules.Batiment.MurArc.LongueurChemin(pts, bulges);
+        }
+
+        /// <summary>
+        /// Insère un sommet à <paramref name="distance"/> mètres de l'amont, le long de la
+        /// longueur DÉVELOPPÉE — c'est ainsi que se lit un métrage d'inspection : « à 12 m,
+        /// le Ø passe à 125 ».
+        ///
+        /// Un arc coupé en deux donne DEUX arcs du même cercle : le bulge valant
+        /// `tan(balayage / 4)`, les moitiés valent `tan(balayage·f / 4)` et
+        /// `tan(balayage·(1−f) / 4)`. Prendre la corde à la place déplacerait le trait.
+        ///
+        /// Rend **null** si la distance tombe sur une extrémité ou au-delà : il n'y a alors
+        /// rien à couper, et couper dans le vide donnerait un sommet double.
+        /// </summary>
+        public static Insertion InsererAuMetrage(IList<double> pts, IList<double> bulges,
+                                                 double distance)
+        {
+            if (pts == null) return null;
+            int np = pts.Count / 2;
+            if (np < 2) return null;
+
+            double total = LongueurDeveloppee(pts, bulges);
+            if (!(total > 0)) return null;
+            // Les extrémités ne coupent rien.
+            if (distance <= 1e-9 || distance >= total - 1e-9) return null;
+
+            double reste = distance;
+            for (int i = 0; i + 1 < np; i++)
+            {
+                double ax = pts[2 * i], ay = pts[2 * i + 1];
+                double bx = pts[2 * i + 2], by = pts[2 * i + 3];
+                double b = bulges != null && i < bulges.Count ? bulges[i] : 0;
+                double L = Modules.Batiment.MurArc.LongueurSegment(ax, ay, bx, by, b);
+                if (L <= 1e-12) continue;
+
+                if (reste > L - 1e-9) { reste -= L; continue; }
+
+                if (reste <= 1e-9)
+                {
+                    // Le métrage tombe PILE sur un sommet existant : il suffit de le
+                    // désigner. Insérer ici donnerait un sommet double, donc un segment
+                    // de longueur nulle, que tout le reste du module refuse à juste titre.
+                    double[] copie = new double[np * 2];
+                    for (int k = 0; k < np * 2; k++) copie[k] = pts[k];
+                    double[] copieB = new double[np - 1];
+                    for (int k = 0; k < np - 1; k++)
+                        copieB[k] = bulges != null && k < bulges.Count ? bulges[k] : 0;
+                    return new Insertion { Pts = copie, Bulges = copieB, IndexNouveau = i };
+                }
+
+                double f = reste / L;
+                double nx, ny, b1, b2;
+
+                if (Math.Abs(b) < 1e-9)
+                {
+                    nx = ax + (bx - ax) * f;
+                    ny = ay + (by - ay) * f;
+                    b1 = 0; b2 = 0;
+                }
+                else
+                {
+                    double cx, cy, r, a0, sweep;
+                    Modules.Batiment.MurArc.DonneesArc(ax, ay, bx, by, b,
+                                                       out cx, out cy, out r, out a0, out sweep);
+                    double ang = a0 + sweep * f;
+                    nx = cx + r * Math.Cos(ang);
+                    ny = cy + r * Math.Sin(ang);
+                    b1 = Math.Tan(sweep * f / 4.0);
+                    b2 = Math.Tan(sweep * (1 - f) / 4.0);
+                }
+
+                // Reconstruction : le sommet s'insère juste après le segment coupé.
+                int nouveauIndex = i + 1;
+                double[] sortiePts = new double[(np + 1) * 2];
+                double[] sortieBulges = new double[np];      // np segments après insertion
+                for (int k = 0; k <= i; k++)
+                {
+                    sortiePts[2 * k] = pts[2 * k];
+                    sortiePts[2 * k + 1] = pts[2 * k + 1];
+                    sortieBulges[k] = bulges != null && k < bulges.Count ? bulges[k] : 0;
+                }
+                sortiePts[2 * nouveauIndex] = nx;
+                sortiePts[2 * nouveauIndex + 1] = ny;
+                sortieBulges[i] = b1;
+                sortieBulges[nouveauIndex] = b2;
+                for (int k = i + 1; k < np; k++)
+                {
+                    sortiePts[2 * (k + 1)] = pts[2 * k];
+                    sortiePts[2 * (k + 1) + 1] = pts[2 * k + 1];
+                    if (k + 1 < np)
+                        sortieBulges[k + 1] = bulges != null && k < bulges.Count ? bulges[k] : 0;
+                }
+
+                return new Insertion
+                {
+                    Pts = sortiePts,
+                    Bulges = sortieBulges,
+                    IndexNouveau = nouveauIndex
+                };
+            }
+            return null;
+        }
+
         /// <summary>
         /// Code d'un changement de section : `AUG` si elle augmente, `RED` si elle
         /// diminue, null s'il n'y a pas de changement mesurable.

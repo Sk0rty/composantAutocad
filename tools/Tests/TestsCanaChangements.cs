@@ -20,6 +20,96 @@ namespace ArodTests
             SansEffet();
             Refus();
             CodesEtTextes();
+            Metrage();
+        }
+
+        private static void Metrage()
+        {
+            Banc.Groupe("CanalisationRules.InsererAuMetrage — couper a un metrage");
+
+            // Deux segments de 10 m : la longueur developpee vaut 20.
+            double[] t = { 0, 0, 10, 0, 20, 0 };
+            Banc.Verifie("longueur developpee d'un trace droit",
+                CanalisationRules.LongueurDeveloppee(t, null), 20.0);
+
+            // Couper a 15 m : dans le second segment, a mi-longueur.
+            CanalisationRules.Insertion i15 = CanalisationRules.InsererAuMetrage(t, null, 15);
+            Banc.Verifie("15 m : un sommet de plus", i15.Pts.Length / 2, 4);
+            Banc.Verifie("15 m : index du sommet insere", i15.IndexNouveau, 2);
+            Banc.Verifie("15 m : x du sommet", i15.Pts[4], 15.0);
+            Banc.Verifie("15 m : y du sommet", i15.Pts[5], 0.0);
+            Banc.Verifie("15 m : les sommets d'origine suivent", i15.Pts[6], 20.0);
+            Banc.Verifie("15 m : trois segments", i15.Bulges.Length, 3);
+
+            // Couper a 5 m : dans le premier segment.
+            CanalisationRules.Insertion i5 = CanalisationRules.InsererAuMetrage(t, null, 5);
+            Banc.Verifie("5 m : index du sommet insere", i5.IndexNouveau, 1);
+            Banc.Verifie("5 m : x du sommet", i5.Pts[2], 5.0);
+            Banc.Verifie("5 m : le sommet d'origine suit", i5.Pts[4], 10.0);
+
+            // PILE sur un sommet existant : rien n'est insere, le sommet est simplement
+            // designe. Inserer donnerait un sommet double, donc un segment de longueur
+            // nulle, que tout le reste du module refuse.
+            CanalisationRules.Insertion i10 = CanalisationRules.InsererAuMetrage(t, null, 10);
+            Banc.Verifie("pile sur un sommet : aucun ajout", i10.Pts.Length / 2, 3);
+            Banc.Verifie("pile sur un sommet : il est designe", i10.IndexNouveau, 1);
+            Banc.Verifie("pile sur un sommet : c'est le bon", i10.Pts[2], 10.0);
+
+            // Les extremites ne coupent rien.
+            Banc.Verifie("0 m -> null", CanalisationRules.InsererAuMetrage(t, null, 0), null);
+            Banc.Verifie("20 m (le bout) -> null", CanalisationRules.InsererAuMetrage(t, null, 20), null);
+            Banc.Verifie("au-dela -> null", CanalisationRules.InsererAuMetrage(t, null, 25), null);
+            Banc.Verifie("negatif -> null", CanalisationRules.InsererAuMetrage(t, null, -3), null);
+            Banc.Verifie("un seul point -> null",
+                CanalisationRules.InsererAuMetrage(new double[] { 0, 0 }, null, 1), null);
+
+            // Le metrage suit le TRACE, pas le vol d'oiseau : sur un coude 3-4-5, 7 m
+            // tombe a 2 m sur la seconde branche.
+            double[] coude = { 0, 0, 3, 0, 3, 4 };
+            CanalisationRules.Insertion ic = CanalisationRules.InsererAuMetrage(coude, null, 5);
+            Banc.Verifie("coude : x", ic.Pts[4], 3.0);
+            Banc.Verifie("coude : y a 2 m sur la 2e branche", ic.Pts[5], 2.0);
+
+            Banc.Groupe("CanalisationRules.InsererAuMetrage — couper dans un ARC");
+
+            // Quart de cercle unite de (1,0) a (0,1), bulge tan(pi/8). Sa longueur
+            // developpee vaut pi/2, pas la corde sqrt(2) : c'est ce que mesure un metrage.
+            double Q = Math.Sqrt(2) - 1;
+            double[] arc = { 1, 0, 0, 1 };
+            double[] bul = { Q };
+            Banc.Verifie("longueur developpee d'un arc",
+                CanalisationRules.LongueurDeveloppee(arc, bul), Math.PI / 2);
+
+            // A mi-arc : le point est a 45 deg sur le cercle unite.
+            CanalisationRules.Insertion ia = CanalisationRules.InsererAuMetrage(arc, bul, Math.PI / 4);
+            Banc.Verifie("mi-arc : trois sommets", ia.Pts.Length / 2, 3);
+            Banc.Verifie("mi-arc : x du sommet", ia.Pts[2], Math.Sqrt(2) / 2);
+            Banc.Verifie("mi-arc : y du sommet", ia.Pts[3], Math.Sqrt(2) / 2);
+
+            // Les deux moities sont des arcs de MEME cercle : le bulge valant
+            // tan(balayage / 4), chaque moitie vaut tan(pi/16). Prendre la corde a la
+            // place aurait deplace le trait.
+            Banc.Verifie("mi-arc : bulge de la 1re moitie", ia.Bulges[0], Math.Tan(Math.PI / 16));
+            Banc.Verifie("mi-arc : bulge de la 2e moitie", ia.Bulges[1], Math.Tan(Math.PI / 16));
+
+            // La verification qui compte : les deux moities ont le MEME centre et le MEME
+            // rayon que l'arc d'origine.
+            double cx, cy, r, a0, sweep;
+            AutoCADExtensions.Modules.Batiment.MurArc.DonneesArc(
+                ia.Pts[0], ia.Pts[1], ia.Pts[2], ia.Pts[3], ia.Bulges[0],
+                out cx, out cy, out r, out a0, out sweep);
+            Banc.Verifie("1re moitie : meme centre x", cx, 0.0);
+            Banc.Verifie("1re moitie : meme centre y", cy, 0.0);
+            Banc.Verifie("1re moitie : meme rayon", r, 1.0);
+            AutoCADExtensions.Modules.Batiment.MurArc.DonneesArc(
+                ia.Pts[2], ia.Pts[3], ia.Pts[4], ia.Pts[5], ia.Bulges[1],
+                out cx, out cy, out r, out a0, out sweep);
+            Banc.Verifie("2e moitie : meme centre x", cx, 0.0);
+            Banc.Verifie("2e moitie : meme rayon", r, 1.0);
+
+            // Et la somme des deux longueurs redonne celle de l'arc.
+            Banc.Verifie("les deux moities refont l'arc",
+                CanalisationRules.LongueurDeveloppee(ia.Pts, ia.Bulges), Math.PI / 2);
         }
 
         /// <summary>Un trace droit de quatre points : trois segments de 10 m.</summary>

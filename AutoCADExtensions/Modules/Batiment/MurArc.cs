@@ -94,6 +94,82 @@ namespace AutoCADExtensions.Modules.Batiment
         }
 
         /// <summary>
+        /// Longueur DÉVELOPPÉE d'un chemin : chaque arc compte pour son arc, pas pour sa
+        /// corde. C'est la longueur qu'on mesure sur le terrain, et celle le long de
+        /// laquelle se répartissent des poteaux ou se lit un métrage.
+        /// </summary>
+        public static double LongueurChemin(IList<double> pts, IList<double> bulges)
+        {
+            if (pts == null) return 0;
+            int np = pts.Count / 2;
+            double total = 0;
+            for (int i = 0; i + 1 < np; i++)
+            {
+                double b = bulges != null && i < bulges.Count ? bulges[i] : 0;
+                total += LongueurSegment(pts[2 * i], pts[2 * i + 1],
+                                         pts[2 * i + 2], pts[2 * i + 3], b);
+            }
+            return total;
+        }
+
+        /// <summary>
+        /// Point situé à <paramref name="distance"/> le long de la longueur développée.
+        /// Hors bornes, le point est ramené à l'extrémité et <paramref name="plafonne"/>
+        /// le dit — un appelant qui répartit des poteaux doit savoir qu'il a dépassé.
+        /// Rend false si le chemin n'a pas de longueur exploitable.
+        /// </summary>
+        public static bool PointSurChemin(IList<double> pts, IList<double> bulges, double distance,
+                                          out double x, out double y, out bool plafonne)
+        {
+            x = 0; y = 0; plafonne = false;
+            if (pts == null) return false;
+            int np = pts.Count / 2;
+            if (np < 2) return false;
+
+            double total = LongueurChemin(pts, bulges);
+            if (!(total > 0)) return false;
+
+            double d = distance;
+            if (d <= 0) { d = 0; plafonne = distance < 0; }
+            if (d >= total) { d = total; plafonne = distance > total; }
+
+            double reste = d;
+            for (int i = 0; i + 1 < np; i++)
+            {
+                double ax = pts[2 * i], ay = pts[2 * i + 1];
+                double bx = pts[2 * i + 2], by = pts[2 * i + 3];
+                double b = bulges != null && i < bulges.Count ? bulges[i] : 0;
+                double L = LongueurSegment(ax, ay, bx, by, b);
+                if (L <= 1e-12) continue;
+
+                if (reste > L + 1e-9) { reste -= L; continue; }
+
+                double f = L > 0 ? reste / L : 0;
+                if (f > 1) f = 1;
+
+                if (Math.Abs(b) < EpsBulge)
+                {
+                    x = ax + (bx - ax) * f;
+                    y = ay + (by - ay) * f;
+                }
+                else
+                {
+                    double cx, cy, r, a0, sweep;
+                    DonneesArc(ax, ay, bx, by, b, out cx, out cy, out r, out a0, out sweep);
+                    double ang = a0 + sweep * f;
+                    x = cx + r * Math.Cos(ang);
+                    y = cy + r * Math.Sin(ang);
+                }
+                return true;
+            }
+
+            // Tout consommé sans retomber dans un segment : c'est le dernier sommet.
+            x = pts[2 * (np - 1)];
+            y = pts[2 * (np - 1) + 1];
+            return true;
+        }
+
+        /// <summary>
         /// Rayon d'un segment en arc, ou 0 s'il est droit. Sert à refuser un virage plus
         /// serré que la demi-largeur du mur, qui se recouperait lui-même.
         /// </summary>

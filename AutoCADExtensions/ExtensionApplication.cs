@@ -64,6 +64,9 @@ namespace AutoCADExtensions
                 + " (le 1er demande un point intermediaire)");
             ed.WriteMessage("\n     [G]uides : apercu dynamique, directions et alignements"
                 + " des murs existants (actif par defaut)");
+            ed.WriteMessage("\n  MURET        - Muret d'amenagement exterieur (A800)");
+            ed.WriteMessage("\n  CLOTURE      - Cloture : axe + poteaux tous les 2,5 m (A800)");
+            ed.WriteMessage("\n  BORDURE      - Bordure de voirie, 14 types au catalogue (A800)");
             ed.WriteMessage("\n  MURCONFIG    - Configurer les propriétés des murs");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n🚰 MODULE CANALISATIONS:");
@@ -73,6 +76,7 @@ namespace AutoCADExtensions
                 + " sa fleche, son etiquette");
             ed.WriteMessage("\n  CULOTTE      - Placer une culotte de branchement");
             ed.WriteMessage("\n  RACCORDER    - Raccorder des canalisations");
+            ed.WriteMessage("\n  CANALMODIF   - Changer le Ø / materiau d'une canalisation DEJA tracee");
             ed.WriteMessage("\n  CANALCONFIG  - Configurer les canalisations");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n🛣️  MODULE VRD:");

@@ -27,6 +27,17 @@ namespace AutoCADExtensions.Modules.Batiment
             CreateWall(WallType.GroundFloor);
         }
 
+        /// <summary>
+        /// Muret d'aménagement extérieur : le MÊME outil que les murs — contour en onglet,
+        /// arcs, justification, largeur en cours de tracé, guides — avec les valeurs de
+        /// l'app (ép. 0,20 / h 0,80) et le calque `A800-AMENAGEMENT EXTERIEUR`.
+        /// </summary>
+        [CommandMethod("MURET")]
+        public void CreateMuret()
+        {
+            CreateWall(WallType.Muret);
+        }
+
         [CommandMethod("CLOISON")]
         public void CreatePartition()
         {

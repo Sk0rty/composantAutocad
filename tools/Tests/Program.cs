@@ -31,6 +31,7 @@ namespace ArodTests
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();
+            TestsAmenagement.Tout();
 
             return Banc.Bilan();
         }

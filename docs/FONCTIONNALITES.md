@@ -6,7 +6,7 @@
 
 ## En bref
 
-L'extension expose **20 commandes** dans AutoCAD. Elle est un **sous-ensemble volontaire**
+L'extension expose **24 commandes** dans AutoCAD. Elle est un **sous-ensemble volontaire**
 de l'application `arod-ecosystem` : l'app est la référence fonctionnelle (112 modules), et
 l'extension porte au fil de l'eau ce qui a du sens à la ligne de commande AutoCAD.
 
@@ -21,7 +21,7 @@ Trois règles qui gouvernent tout le reste :
    (aucun type AutoCAD) et donc testables hors AutoCAD ; les `*Commands.cs` dialoguent et
    dessinent. Le banc de test tient exactement cette frontière.
 
-## Les 20 commandes
+## Les 24 commandes
 
 | Commande | Module | Ce qu'elle pose | Calque | État |
 |---|---|---|---|---|
@@ -29,10 +29,14 @@ Trois règles qui gouvernent tout le reste :
 | `MURSOUSOL` | Bâtiment | mur de sous-sol, largeur variable | `A220-MURS SSOL` | ✅ |
 | `MURRDC` | Bâtiment | mur de RDC, largeur variable | `A210-MURS RDC` | ✅ |
 | `CLOISON` | Bâtiment | cloison de cave, largeur variable | `A230-CLOISONS CAVES` | ✅ |
+| `MURET` | Bâtiment | muret d'aménagement extérieur | `A800-AMENAGEMENT EXTERIEUR` | ✅ |
+| `CLOTURE` | Aménagement | axe + poteaux tous les 2,5 m | `A800-AMENAGEMENT EXTERIEUR` | ✅ |
+| `BORDURE` | Aménagement | axe + côté de chute + type | `A800-AMENAGEMENT EXTERIEUR` | ✅ |
 | `MURCONFIG` | Bâtiment | réglages de mur | — | ✅ |
 | `CANALISATION` | Canalisations | polyligne + flèche étiquetée | `A5x0` selon effluent/situation | ✅ |
 | `CULOTTE` | Canalisations | bloc de culotte | `A600-ELEMENT ASSAINISSEMENT` | ❌ géométrie inventée |
 | `RACCORDER` | Canalisations | raccorde deux polylignes | — | ⚠ non vérifié |
+| `CANALMODIF` | Canalisations | change le Ø / matériau d'une canalisation **déjà tracée** | celui de l'origine | ✅ |
 | `CANALCONFIG` | Canalisations | défauts de saisie | — | ✅ |
 | `VOIRIE` | VRD | tracé de voirie | ❌ calques inventés | ❌ |
 | `RESEAU` | VRD | réseau divers | ❌ calques inventés | ❌ |
@@ -235,6 +239,7 @@ AutoCADExtensions/
   Modules/
     CalquesArod.cs             ★ PUR — les 27 calques, source de vérité
     OffsetRules.cs ★           décalage d'un tracé existant      · OffsetCommands.cs
+    AmenagementRules.cs ★      muret / clôture / bordure         · AmenagementCommands.cs
     DefautRules.cs ★           catalogue et étiquettes de défaut · DefautCommands.cs
     GuidesRules.cs ★           aides de tracé                    · GuidesDessin.cs (jig)
     Batiment/                  WallConfig, WallCommands, MurRules ★, MurArc ★, MurDessin
@@ -453,6 +458,97 @@ texte sur le trait, et un clic la remplace.
 > fiable de retrouver la flèche d'une portion pour la refaire, ce qui demande de la marquer
 > en XData à la pose.
 
+## `CANALMODIF` — modifier une canalisation déjà tracée
+
+C'est l'autre moitié du changement en cours de route. `CANALISATION` le fait **pendant** le
+tracé, donc il faut le savoir d'avance ; `CANALMODIF` reprend un tracé existant, ce qui est
+le cas réel quand on reporte un rapport d'inspection : « à 12 m, le Ø passe à 125 ».
+
+Sélection → **métrage** depuis l'amont (ou un point cliqué, projeté sur le tracé) → nouveau Ø
+et/ou matériau → la canalisation est **remplacée** par deux portions, chacune avec ses XData,
+sa flèche et son étiquette. Le résultat est identique à ce que produit `CANALISATION` quand
+on change en cours de tracé : les deux chemins aboutissent au même dessin.
+
+**Le métrage suit le tracé développé**, arcs compris : sur un coude 3-4-5, 5 m tombe à 2 m sur
+la seconde branche. Et quand le métrage coupe **dans un arc**, l'arc est coupé en deux arcs
+du **même cercle** — le bulge valant `tan(balayage / 4)`, les moitiés valent
+`tan(balayage·f / 4)` et `tan(balayage·(1−f) / 4)`. Prendre la corde à la place déplacerait
+le trait ; le banc vérifie que les deux moitiés gardent le centre et le rayon d'origine.
+
+Deux refus plutôt qu'un dessin faux :
+
+- **le métrage tombe sur une extrémité** → il n'y a rien à couper, et la commande le dit :
+  pour changer toute la canalisation, il faut la retracer ;
+- **le métrage tombe pile sur un sommet existant** → aucun sommet n'est inséré, celui qui
+  existe est simplement désigné. Insérer donnerait un sommet double, donc un segment de
+  longueur nulle, que tout le reste du module refuse à juste titre.
+
+### Ce qu'il a fallu ajouter pour que ce soit fiable
+
+Retrouver la flèche d'une canalisation pour la refaire au bon diamètre n'était pas possible :
+la seule piste aurait été de chercher un bloc « près du milieu du plus long segment », ce qui
+tombe faux dès que deux canalisations se croisent. Chaque étiquette porte donc maintenant,
+en XData, **le handle de la polyligne qu'elle étiquette** (`AUTOCADEXT_FLECHE`). `CANALMODIF`
+la retrouve à coup sûr.
+
+Une étiquette **sans** ce marquage n'est pas touchée — l'effacer au jugé risquerait de retirer
+celle d'une voisine. Quand c'est le cas, la commande **le signale** : une canalisation tracée
+avant cette version peut donc garder son ancienne étiquette, et tu es prévenu.
+
+## Aménagement extérieur : muret, clôture, bordure
+
+Les trois natures que l'outil Mur de l'app porte en plus des murs
+(`KIND_DEFAULTS` de `data/arod-wall-config.js`). **Toutes les valeurs viennent de là** —
+aucune n'est de mon cru.
+
+| Commande | Épaisseur | Hauteur | Matériau | Dessin |
+|---|---|---|---|---|
+| `MURET` | 0,20 m | 0,80 m | béton | **comme un mur** : contour en onglet, arcs, justification, largeur variable, guides |
+| `CLOTURE` | 0,05 m | 1,50 m | grillage | **axe seul** + un poteau (cercle r 0,04 m) tous les 2,5 m |
+| `BORDURE` | selon le type | selon le type | béton | **axe** + côté de chute décalé + le type écrit au milieu |
+
+**Le calque : `A800-AMENAGEMENT EXTERIEUR`.** Ce n'est pas un choix de ma part — l'app
+**exporte déjà** ces trois natures vers exactement cette chaîne (`DXF_LAYER_AMENAGEMENT`), et
+elle fait partie des 27 calques du gabarit. Les trois partageant un seul calque, ce sont les
+XData (`AUTOCADEXT_AMENAGEMENT` : nature, épaisseur, hauteur, type) qui permettent de les
+distinguer ensuite. C'est le prix du choix de tout mettre sur `A800`.
+
+**Pourquoi le muret est dans `WallCommands` et les deux autres non.** L'app rend la clôture et
+la bordure en **axe simple**, pas en contour à deux faces (`_clotureOf` / `_bordureOf` de
+`arod-elemlin-render.js`) — un grillage de 5 cm n'a pas d'épaisseur sur un plan, son épaisseur
+sert au repérage. Le muret, lui, est bien un mur bas : il hérite donc gratuitement de tout
+l'outil Mur.
+
+### Les poteaux de clôture
+
+Trois règles reprises de `_renderCloture`, et chacune a sa raison :
+
+- la répartition suit la **longueur développée** — un arc compte pour son arc, pas pour sa
+  corde, sinon les poteaux se resserreraient dans les virages. Le banc le vérifie sur un quart
+  de cercle : le poteau du milieu tombe à 45° **sur le cercle**, là où une répartition sur la
+  corde l'aurait mis en (0,5 ; 0,5) ;
+- les abscisses valent `k · espacement` **exactement**, recalculées et non accumulées : une
+  addition répétée dériverait sur une longue clôture. Sur 100 m tous les 10 cm, le 1001ᵉ
+  poteau tombe pile à 100 ;
+- sur un tracé **fermé**, le poteau de l'abscisse totale est celui du départ : il n'est pas
+  doublé.
+
+Un espacement absurdement fin rend **aucun** poteau plutôt que de noyer le dessin : c'est une
+saisie fautive, pas une clôture.
+
+### Le catalogue de bordures
+
+Quatorze types (`T1`…`T4`, `A1`, `A2`, `P1`, `P2`, `CS1`…`CS4`, `I1`, `pierre`), avec leurs
+épaisseurs et hauteurs.
+
+> **Sur la norme.** L'app documente ces valeurs comme **indicatives**, reprises de la v1.31.
+> La norme **NF P 98-302 est payante** : cette table ne la reproduit pas, elle est celle que
+> l'écosystème porte déjà, et c'est à ce titre qu'elle est reprise. La commande le dit à
+> l'écran. Pour un ouvrage à coter, c'est la norme qui tranche, pas cette table.
+
+Le banc contrôle aussi que les quatorze codes sont **tapables** dans une invite AutoCAD — ni
+espace, ni accent, et tous distincts. Un mot-clé fautif n'est refusé qu'à l'exécution.
+
 ## Ce que l'app fait et que l'extension ne fait pas
 
 C'est ta liste. Chaque ligne existe **déjà** dans `arod-ecosystem` : le port est du travail
@@ -506,7 +602,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**883 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**987 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -547,6 +643,15 @@ Ce qu'il couvre :
   segment, et les trois cas qui **ne coupent pas** (valeurs identiques, changement vide,
   segment inexistant) ; les codes `AUG`/`RED`, les textes, l'ordre section-puis-matériau,
   et un contrôle qu'aucun caractère ne dépasse U+00FF ;
+- **l'aménagement extérieur** : les valeurs des trois natures contre `KIND_DEFAULTS`, le
+  calque contrôlé présent dans les 27 du gabarit, la répartition des poteaux sur un tracé
+  droit / coudé / **en arc** (le poteau du milieu tombe sur le cercle, pas sur la corde),
+  l'exactitude des abscisses sur 1001 poteaux, le non-doublement sur un tracé fermé, les
+  refus (espacement absurde, longueur nulle), les 14 types de bordure et le fait que leurs
+  codes soient tapables dans une invite ;
+- **le métrage** : longueur développée, insertion dans un segment droit et **dans un arc**
+  (les deux moitiés gardent le centre et le rayon), le sommet existant désigné au lieu d'être
+  doublé, et les quatre refus de bornes ;
 - **les défauts** : les treize libellés du vocabulaire contrôlé avec leurs accents, les
   mots-clés tapables dans AutoCAD (ni espace, ni accent, tous distincts), l'étiquette
   multiligne, la sévérité hors bornes ignorée, et le **métrage le long du tracé** avec son
@@ -580,11 +685,13 @@ quitté la couche pure.
 6. ~~**Lignes de guidage**~~ — **fait**.
 7. ~~**Changer Ø ou matériau en cours de route**~~ — **fait**. **Ta liste d'origine est
    entièrement traitée.**
-8. **Modifier une canalisation DÉJÀ dessinée** (« à 12 m, le Ø passe à 125 ») : l'autre
-   lecture de « en cours de route ». La mécanique existe ; il manque un marquage XData de la
-   flèche pour pouvoir la refaire.
-9. **Étendre les guides et les arcs à `CANALISATION`** : les deux mécanismes sont là, purs et
-   testés ; il ne reste qu'à brancher la boucle de saisie des canalisations dessus.
+8. ~~**Modifier une canalisation DÉJÀ dessinée**~~ — **fait** (`CANALMODIF`).
+9. ~~**Muret, clôture, bordure**~~ — **fait** (`MURET`, `CLOTURE`, `BORDURE`).
+10. **Étendre les guides et les arcs à `CANALISATION`** : les deux mécanismes sont là, purs et
+    testés ; il ne reste qu'à brancher la boucle de saisie des canalisations dessus.
+11. **Les autres pistes BIM**, si elles reviennent : objets natifs AutoCAD Architecture / MEP
+    (`AecDbWall`, `AecDbPipe` — exige une de ces verticales installée), export IFC du plan, ou
+    un greffon Revit séparé. Écartées pour l'instant au profit des natures manquantes.
 
 **Fosses et bassins** restent bloqués, et pour deux raisons : le gabarit n'a aucun bloc pour
 eux, et le vocabulaire contrôlé AROD n'a aucun code de repère (`R / T / SPH / G / C` seulement).
