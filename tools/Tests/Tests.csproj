@@ -40,6 +40,7 @@
     <Compile Include="TestsBranchement.cs" />
     <Compile Include="TestsRaccord.cs" />
     <Compile Include="TestsHachureMur.cs" />
+    <Compile Include="TestsFosse.cs" />
     <Compile Include="TestsOffset.cs" />
     <Compile Include="TestsDefaut.cs" />
     <Compile Include="TestsGuides.cs" />
@@ -61,6 +62,7 @@
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/ColonneRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/RegardRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/FilEauRules.cs" />
+    <Compile Include="..\..\AutoCADExtensions\Modules\Assainissement\FosseRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/CoupeRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/AssainissementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Canalisations/CanalisationRules.cs" />

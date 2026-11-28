@@ -110,6 +110,10 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n  FILEAU       - Caler automatiquement les profondeurs du reseau");
             ed.WriteMessage("\n  COUPE        - Profil en long d'une branche (A002-LEGENDE),"
                 + " avec les niveaux declares par ETAGE");
+            ed.WriteMessage("\n  FOSSE        - Relever une ancienne fosse (CONSTAT du"
+                + " reglement, 13 territoires) ou un bassin existant");
+            ed.WriteMessage("\n     emprise relevee sur A600, constat en ligne de repere sur"
+                + " A700 ; aucun dimensionnement de bassin");
             ed.WriteMessage("\n  COTATION     - Coter [Points/Canalisation/Branche]"
                 + " (A610-COTES OUVRAGES)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"

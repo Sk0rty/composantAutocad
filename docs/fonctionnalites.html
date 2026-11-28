@@ -106,12 +106,12 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">30 commandes · 27 calques · 1683 vérifications · 2026-11-28</p>
+  <p class="meta">31 commandes · 27 calques · 1759 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
   <a href="#brief">En bref</a>
-  <a href="#commandes">Les 30 commandes</a>
+  <a href="#commandes">Les 31 commandes</a>
   <a href="#mur">Tracer un mur</a>
   <a href="#courbe">Murs courbes</a>
   <a href="#guides">Lignes de guidage</a>
@@ -120,6 +120,7 @@
   <a href="#fileau">Fil d'eau</a>
   <a href="#coupe">Profil en long</a>
   <a href="#etages">Étages</a>
+  <a href="#fosses">Fosses &amp; bassins</a>
   <a href="#hachures">Hachures de mur</a>
   <a href="#raccorder">Raccorder</a>
   <a href="#vrd">Calques VRD</a>
@@ -142,9 +143,9 @@
 <section id="brief">
   <h2><span class="n">01</span>En bref</h2>
   <div class="kpi">
-    <div><b>30</b><span>commandes AutoCAD</span></div>
-    <div><b>30</b><span>calques du gabarit</span></div>
-    <div><b>1683</b><span>vérifications au banc</span></div>
+    <div><b>31</b><span>commandes AutoCAD</span></div>
+    <div><b>31</b><span>calques du gabarit</span></div>
+    <div><b>1759</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -165,7 +166,7 @@
 </section>
 
 <section id="commandes">
-  <h2><span class="n">02</span>Les 30 commandes</h2>
+  <h2><span class="n">02</span>Les 31 commandes</h2>
   <div class="tw"><table>
     <thead><tr><th>Commande</th><th>Module</th><th>Ce qu'elle pose</th><th>Calque</th><th>État</th></tr></thead>
     <tbody>
@@ -195,6 +196,7 @@
       <tr><td><code>FILEAU</code></td><td>Assainissement</td><td>cale les profondeurs de tout le réseau</td><td>attribut <code>FILEAUREGARD</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
+      <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
       <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, ou <code>L</code> / <code>dH</code> / <code>p</code> d'un réseau</td><td><code>A610-COTES OUVRAGES</code></td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
@@ -828,8 +830,144 @@
   n'ont pas d'équivalent dans un dessin.</p>
 </section>
 
+<section id="fosses">
+  <h2><span class="n">11</span>Les fosses et les bassins — une question mal posée</h2>
+  <p>J'avais noté ce poste <strong>bloqué</strong> : « le gabarit n'a ni bloc ni code repère ».
+  Les deux manques sont réels — et ce n'était pas le sujet.</p>
+
+  <h3>Ce que trois sources disent</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Source</th><th>Ce qu'elle dit</th></tr></thead>
+    <tbody>
+      <tr><td>le <strong>gabarit</strong></td><td>aucun bloc de fosse ni de bassin, relevé sur ses <strong>138</strong></td></tr>
+      <tr><td>le <strong>vocabulaire contrôlé</strong></td><td>aucun code repère, et aucune de ses <strong>34</strong> entrées ne les nomme</td></tr>
+      <tr><td><code>constat_article_index.json</code></td><td>une famille entière nommée <strong><code>ancienne_fosse</code></strong>, déclinée sur les <strong>13 territoires</strong>, titres « SUPPRESSION DES ANCIENNES INSTALLATIONS (FOSSES…) »</td></tr>
+      <tr><td><code>questions_canoniques.md</code></td><td><code>Q038b</code> : « Ancienne fosse d'aisance présente ? », article « suppression des fosses »</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="note">
+    <p><strong>Une fosse n'est pas un ouvrage à dessiner : c'est un CONSTAT à relever, dont
+    l'issue réglementaire est la suppression.</strong> Exactement comme la culotte s'est révélée
+    être une observation et non un symbole. Ce qui se dessine, c'est son <strong>emprise
+    relevée</strong> et le constat qui s'y attache.</p>
+  </div>
+
+  <h3>Les 13 constats, et leurs articles</h3>
+  <p>Le texte <strong>et</strong> l'article varient d'un territoire à l'autre. Trois formulations
+  distinctes :</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Territoire</th><th>Article</th><th>Constat</th></tr></thead>
+    <tbody>
+      <tr><td>T1</td><td><code>ARTICLE 31</code></td><td>Ancienne fosse d'aisance</td></tr>
+      <tr><td>T2</td><td><code>ARTICLE 36</code></td><td>Ancienne fosse d'aisance</td></tr>
+      <tr><td>T4</td><td><code>ARTICLE 43</code></td><td>Ancienne fosse d'aisance</td></tr>
+      <tr><td>T5</td><td><code>ART 2.5</code></td><td>Ancienne fosse d'aisance</td></tr>
+      <tr><td>T6</td><td><code>ARTICLE 44</code></td><td>Ancienne fosse d'aisance</td></tr>
+      <tr><td>T7</td><td><code>ARTICLE 53</code></td><td>Ancienne fosse d'aisance</td></tr>
+      <tr><td>T8</td><td><code>ARTICLE 46</code></td><td>Ancienne fosse d'aisance</td></tr>
+      <tr><td>T9</td><td><code>ARTICLE 50</code></td><td>Ancienne fosse d'aisance</td></tr>
+      <tr><td>T10</td><td><code>ARTICLE 43</code></td><td>Ancienne fosse d'aisance</td></tr>
+      <tr><td>T11</td><td><code>ARTICLE 31</code></td><td>Ancienne fosse d'aisance <strong>non neutralisée</strong></td></tr>
+      <tr><td>T12</td><td><code>ARTICLE 43</code></td><td>Ancienne fosse d'aisance</td></tr>
+      <tr><td>CPS</td><td><code>ARTICLE 54</code></td><td><strong>Fosse septique</strong> non supprimée malgré existence du branchement</td></tr>
+      <tr><td>VGP</td><td><code>ARTICLE 31</code></td><td><strong>Fosse septique</strong> non supprimée malgré existence du branchement</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Trois choses s'y lisent, et le banc les vérifie :</p>
+  <ul>
+    <li><strong><code>T3</code> n'existe pas.</strong> Le classeur passe de T2 à T4. L'inventer
+      serait ajouter un territoire ;</li>
+    <li><strong><code>ART 2.5</code> ne s'écrit pas comme les autres.</strong> Le normaliser en
+      « ARTICLE 2.5 » serait le réécrire ;</li>
+    <li><strong>l'index porte lui-même la règle de la maison</strong>, dans son en-tête :
+      « <strong>Aucun n° d'article inventé</strong> ».</li>
+  </ul>
+
+  <p>Le territoire est <strong>facultatif</strong> à l'invite. Sans lui, l'étiquette porte le
+  constat mais <strong>aucun article</strong>, et la commande le dit : un article faux serait pire
+  qu'un article absent. Il n'y a pas de territoire par défaut.</p>
+
+  <h3>Ce que la commande pose : deux rectangles, deux traits</h3>
+
+<pre><code>FOSSE   [Fosse/Bassin] → territoire → [Rectangle/Rond]
+        → côtes INTÉRIEURES → côtes des PLAQUES (facultatives)
+        → coin + direction + côté</code></pre>
+
+  <div class="tw"><table>
+    <thead><tr><th>Ce qui est dessiné</th><th>Trait</th><th>Pourquoi</th></tr></thead>
+    <tbody>
+      <tr><td>la <strong>dimension intérieure</strong> de l'ouvrage</td><td><strong><code>CACHE</code></strong> (tireté)</td><td>elle est <strong>enterrée</strong> : on ne la voit pas depuis la surface</td></tr>
+      <tr><td>les <strong>plaques</strong> de couverture</td><td><strong>trait plein</strong></td><td>elles sont <strong>au sol</strong>, donc visibles</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Les deux sur <code>A600-ELEMENT ASSAINISSEMENT</code>, et le constat en ligne de repère sur
+  <code>A700-OBSERVATIONS</code> :</p>
+
+<pre><code>Ancienne fosse d'aisance
+int. 2.50 x 1.20 m · plaques 0.80 x 0.80 m · ARTICLE 31 (T1)</code></pre>
+
+  <p>C'est la convention du dessin, et <code>CACHE</code> est le motif tireté que le gabarit
+  porte réellement ; le garde-fou de <code>TypesDeLigne</code> s'applique, donc si le dessin ne
+  l'a pas, l'ouvrage reste en trait continu <strong>et la commande le dit</strong> — en précisant
+  qu'il devient alors indistinguable des plaques.</p>
+
+  <div class="note">
+    <p><strong>Deux mesures, pas une.</strong> L'intérieur et les plaques ne se déduisent pas
+    l'un de l'autre : une dalle déborde ou non, et c'est la <strong>dimension intérieure</strong>
+    qui dit le volume de l'ouvrage. L'étiquette porte donc les deux. Les plaques sont
+    <strong>facultatives</strong> : une fosse dont on n'a pas mesuré la dalle se relève quand
+    même.</p>
+  </div>
+
+  <p><strong>Aucune dimension n'est proposée à l'invite</strong>, et c'est voulu : le gabarit n'a
+  pas de bloc de fosse, donc rien à suggérer. Une fosse mesurée est une donnée ; une fosse
+  standard serait une invention.</p>
+
+  <h3>Le positionnement : par un COIN</h3>
+  <p>C'est le geste réel d'un relevé. On <strong>accroche un coin qui existe déjà</strong> —
+  l'angle d'un mur, un coin de dalle — puis on donne la <strong>direction</strong> du grand côté
+  et le <strong>côté</strong> où l'ouvrage se développe.</p>
+
+  <div class="note">
+    <p><strong>Les côtes saisies font loi, pas les clics.</strong> Le second point ne donne que
+    la <strong>direction</strong>, jamais la longueur : sinon un clic approximatif deviendrait une
+    mesure. Le banc vérifie l'invariant qui compte — le coin accroché <strong>est</strong> bien
+    l'un des quatre coins du rectangle obtenu, à 10⁻⁹ près, y compris sur un ouvrage tourné.</p>
+  </div>
+
+  <p>Un <strong>cercle</strong> se positionne par son centre : un cercle n'a pas de coin.</p>
+
+  <p>Les plaques sont dessinées <strong>concentriques</strong> à l'ouvrage, et la commande le
+  <strong>dit</strong> : leur décalage n'est pas demandé, faute de l'avoir relevé. À déplacer si
+  le relevé dit autre chose.</p>
+
+  <p><strong>Et pas de repère.</strong> Le vocabulaire contrôlé n'a pas de code pour une fosse,
+  là où il en a pour les regards (<code>R</code>), les grilles (<code>G</code>), les caniveaux
+  (<code>C</code>), les tés (<code>T</code>) et les siphons (<code>SPH</code>). La commande le
+  <strong>dit</strong> plutôt que d'en inventer un : un préfixe inventé rendrait le plan illisible
+  à la chaîne de relecture.</p>
+
+  <h3>Les bassins : relevés, jamais dimensionnés</h3>
+  <div class="warn">
+    <p>Un bassin de rétention n'apparaît dans l'écosystème que comme un <strong>renvoi vers
+    l'extérieur</strong> : <code>dimensionnement_collecteurs</code> le range dans « À compléter
+    par le web (hors corpus local) », et <code>dimensionnement_ep_dtu60-11</code> dit « hors
+    DTU 60.11 : voir règlements EPT / Instruction technique 1977 / NF EN 752 ».</p>
+  </div>
+
+  <p>Donc la commande relève l'<strong>emprise</strong> d'un bassin existant — c'est une mesure de
+  terrain comme une autre — et <strong>ne dimensionne rien</strong> : ni volume, ni débit de fuite,
+  ni période de retour. Elle l'annonce à l'invite, avec ces trois renvois. Et son étiquette ne
+  porte <strong>jamais</strong> d'article, même si un territoire a été saisi : l'écosystème n'a
+  aucun constat à lui opposer.</p>
+</section>
+
 <section id="hachures">
-  <h2><span class="n">11</span>Les hachures de mur — deux autorités qui divergent</h2>
+  <h2><span class="n">12</span>Les hachures de mur — deux autorités qui divergent</h2>
   <p>Le dernier poste de la liste « encore faux ». Ce n'était pas un dessin faux mais une
   <strong>capacité inutilisée</strong> : les trois calques existaient,
   <code>WallConfig.GetHatchLayerName</code> les exposait déjà, et aucune commande ne les
@@ -911,7 +1049,7 @@
 </section>
 
 <section id="raccorder">
-  <h2><span class="n">12</span>RACCORDER — refondue : six défauts, dont trois destructeurs</h2>
+  <h2><span class="n">13</span>RACCORDER — refondue : six défauts, dont trois destructeurs</h2>
   <p>La dernière commande du dépôt qui n'avait <strong>jamais été relue</strong> depuis
   l'origine. L'audit en a tiré ceci :</p>
 
@@ -988,7 +1126,7 @@
 </section>
 
 <section id="vrd">
-  <h2><span class="n">13</span>Les calques VRD — et la commande supprimée</h2>
+  <h2><span class="n">14</span>Les calques VRD — et la commande supprimée</h2>
   <p>C'était le dernier endroit où l'extension écrivait hors charte : <strong>dix calques
   inventés</strong> et une commande sans autorité.</p>
 
@@ -1146,7 +1284,7 @@ ACAD_ISO12W100              tiret deux points, motif 21     u</code></pre>
 </section>
 
 <section id="culotte">
-  <h2><span class="n">14</span>CULOTTE — refondue : une culotte n'est pas un symbole</h2>
+  <h2><span class="n">15</span>CULOTTE — refondue : une culotte n'est pas un symbole</h2>
 
 <pre><code>CULOTTE          (alias BRANCHEMENT)</code></pre>
 
@@ -1263,7 +1401,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
 </section>
 
 <section id="cotation">
-  <h2><span class="n">15</span>COTATION — coter, dans les deux sens du mot</h2>
+  <h2><span class="n">16</span>COTATION — coter, dans les deux sens du mot</h2>
 
 <pre><code>COTATION [Points/Canalisation/Branche] &lt;Points&gt;</code></pre>
 
@@ -1344,7 +1482,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="ouvertures">
-  <h2><span class="n">16</span>Portes et ouvertures</h2>
+  <h2><span class="n">17</span>Portes et ouvertures</h2>
   <p>La fonctionnalité qui sépare un outil de bâtiment d'un outil de dessin. Dans Revit comme
   dans ArchiCAD, une porte est <strong>hébergée</strong> par son mur et le perce.</p>
   <p>Sélection du mur → longueur (celle du bloc, ou saisie pour une baie) → position (métrage
@@ -1411,7 +1549,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="amenagement">
-  <h2><span class="n">17</span>Aménagement extérieur : muret, clôture, bordure</h2>
+  <h2><span class="n">18</span>Aménagement extérieur : muret, clôture, bordure</h2>
   <p>Les trois natures que l'outil Mur de l'app porte en plus des murs
   (<code>KIND_DEFAULTS</code> de <code>data/arod-wall-config.js</code>).
   <strong>Toutes les valeurs viennent de là</strong> — aucune n'est de mon cru.</p>
@@ -1474,7 +1612,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="offset">
-  <h2><span class="n">18</span>OFFSETAROD — dessiner un parallèle</h2>
+  <h2><span class="n">19</span>OFFSETAROD — dessiner un parallèle</h2>
   <p>Sélectionner un élément, donner une distance (<strong>10 cm par défaut</strong>), cliquer du
   côté voulu.</p>
 
@@ -1518,7 +1656,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="defaut">
-  <h2><span class="n">19</span>DEFAUT — annoter un défaut</h2>
+  <h2><span class="n">20</span>DEFAUT — annoter un défaut</h2>
 
   <h3>Une ligne de repère, pas un texte posé</h3>
   <p>Relevé dans le gabarit : <code>A700-OBSERVATIONS</code> porte <strong>34 MULTILEADER</strong>
@@ -1562,7 +1700,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="calques">
-  <h2><span class="n">20</span>Les 27 calques</h2>
+  <h2><span class="n">21</span>Les 27 calques</h2>
   <p>Relevés dans la table <code>LAYER</code> du gabarit. <strong>Aucun autre nom n'est
   admis</strong>, à UNE exception près, dite plus bas : <code>CalquesArod.Existe</code> le
   vérifie, et le banc rejoue toutes les combinaisons que le code peut produire.</p>
@@ -1615,7 +1753,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="archi">
-  <h2><span class="n">21</span>Architecture</h2>
+  <h2><span class="n">22</span>Architecture</h2>
 <pre><code>AutoCADExtensions/
   ExtensionApplication.cs      point d'entrée (IExtensionApplication) + commande AIDE
   GlobalUsings.cs              alias Application -&gt; ApplicationServices.Core
@@ -1636,6 +1774,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
                                FilEauRules ★, FilEauCommands, ReseauLecture,
+                               FosseRules ★, FosseCommands,
                                CoupeRules ★, CoupeCommands,
                                CotationRules ★, CotationCommands,
                                OuvrageCarre, OuvragePonctuel, AssainissementDraw,
@@ -1648,7 +1787,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="etat">
-  <h2><span class="n">22</span>Ce qui a été corrigé, et ce qui reste faux</h2>
+  <h2><span class="n">23</span>Ce qui a été corrigé, et ce qui reste faux</h2>
   <h3>Corrigé</h3>
   <div class="tw"><table>
     <thead><tr><th>Défaut</th><th>Ce qui se passait</th></tr></thead>
@@ -1671,17 +1810,19 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
   </table></div>
   <h3>Encore faux</h3>
   <div class="note">
-    <p><strong>Rien.</strong> La liste est vide. Les 30 commandes ont toutes été relues, aucune
+    <p><strong>Rien.</strong> La liste est vide. Les 31 commandes ont toutes été relues, aucune
     ne produit de dessin hors charte ni de géométrie inventée, et le dernier poste — les trois
     calques de hachures exposés mais inutilisés — est traité.</p>
-    <p>Ce qui reste ouvert n'est pas un défaut mais un <strong>manque de source</strong> : trois
-    diamètres <code>a_verifier</code> (acier EN 1123-2, PP EN 1451-1, cuivre), et les fosses et
-    bassins, pour lesquels le gabarit n'a ni bloc ni code repère.</p>
+    <p>Ce qui reste ouvert n'est pas un défaut mais un <strong>manque de source</strong>, et il
+    tient en une ligne : trois diamètres <code>a_verifier</code> (acier EN 1123-2, PP EN 1451-1,
+    cuivre), qui demandent des normes payantes.</p>
+    <p>Les fosses et bassins, que j'avais notés bloqués pour la même raison, ne le sont plus : le
+    relevé a montré que la question était mal posée.</p>
   </div>
 </section>
 
 <section id="manque">
-  <h2><span class="n">23</span>Ce que l'app fait et que l'extension ne fait pas</h2>
+  <h2><span class="n">24</span>Ce que l'app fait et que l'extension ne fait pas</h2>
   <p>Chaque ligne existe <strong>déjà</strong> dans <code>arod-ecosystem</code> : le port est du
   travail de transcription, pas de conception.</p>
   <div class="tw"><table>
@@ -1705,7 +1846,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="agents">
-  <h2><span class="n">24</span>Agents et skills de l'écosystème</h2>
+  <h2><span class="n">25</span>Agents et skills de l'écosystème</h2>
   <p><code>arod-ecosystem</code> compte <strong>50 agents</strong> (<code>agents/*.md</code>) et
   <strong>23 skills</strong> (<code>skills/*/</code>). Ceux qui touchent au dessin :</p>
   <div class="tw"><table>
@@ -1736,9 +1877,9 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="tests">
-  <h2><span class="n">25</span>Le banc de test</h2>
+  <h2><span class="n">26</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>1683 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>1759 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -1895,6 +2036,18 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       l'<strong>espace</strong> d'<code>AH2</code> et les tirets d'<code>AH1</code> et
       <code>AH3</code>, les mots-clés tapables et relisibles, et le libellé qui donne
       l'espacement réel au point décimal ;</li>
+    <li><strong>les fosses</strong> : les 13 constats du classeur maître avec leurs articles,
+      l'<strong>absence de <code>T3</code></strong> qui est celle de la source, la forme
+      <code>ART 2.5</code> gardée telle quelle, les <strong>trois</strong> formulations
+      distinctes du constat, l'absence de repli sur un territoire par défaut, les emprises
+      rectangle et ronde avec leurs surfaces et leurs six refus de côtes, l'étiquette qui porte
+      les <strong>deux</strong> emprises (et n'écrit pas une plaque à moitié mesurée), avec et
+      sans article, le bassin qui n'en porte <strong>jamais</strong> même avec un territoire, les
+      deux messages de refus qui citent bien les renvois de l'écosystème et les préfixes de
+      repère existants, et le positionnement <strong>par un coin</strong> : centre déduit dans
+      les quatre configurations de direction et de côté, côtés du rectangle conservés en
+      rotation, et surtout l'invariant que le coin accroché <strong>est</strong> l'un des quatre
+      coins obtenus ;</li>
     <li><strong>les repères</strong> : auto-incrément sur un plan mêlant <code>R</code>/<code>G</code>/<code>C</code>/<code>T</code>/<code>SPH</code>,
       avec les vraies chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.</li>
   </ul>
@@ -1907,7 +2060,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="ajouter">
-  <h2><span class="n">26</span>Ajouter une commande : la liste de contrôle</h2>
+  <h2><span class="n">27</span>Ajouter une commande : la liste de contrôle</h2>
   <ol>
     <li>Les <strong>décisions</strong> dans un <code>*Rules.cs</code> pur ; le <strong>dialogue et
       le dessin</strong> dans <code>*Commands.cs</code>.</li>
@@ -1924,7 +2077,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="suite">
-  <h2><span class="n">27</span>Ce qui vient ensuite</h2>
+  <h2><span class="n">28</span>Ce qui vient ensuite</h2>
   <ol>
     <li><s>Refonder <code>CULOTTE</code> et trancher les calques VRD</s> — <strong>fait, les
       deux.</strong> <strong>Plus aucune commande de l'extension ne produit de dessin hors

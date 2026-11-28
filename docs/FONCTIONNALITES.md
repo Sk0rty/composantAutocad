@@ -6,7 +6,7 @@
 
 ## En bref
 
-L'extension expose **30 commandes** dans AutoCAD. Elle est un **sous-ensemble volontaire**
+L'extension expose **31 commandes** dans AutoCAD. Elle est un **sous-ensemble volontaire**
 de l'application `arod-ecosystem` : l'app est la référence fonctionnelle (112 modules), et
 l'extension porte au fil de l'eau ce qui a du sens à la ligne de commande AutoCAD.
 
@@ -21,7 +21,7 @@ Trois règles qui gouvernent tout le reste :
    (aucun type AutoCAD) et donc testables hors AutoCAD ; les `*Commands.cs` dialoguent et
    dessinent. Le banc de test tient exactement cette frontière.
 
-## Les 30 commandes
+## Les 31 commandes
 
 | Commande | Module | Ce qu'elle pose | Calque | État |
 |---|---|---|---|---|
@@ -51,6 +51,7 @@ Trois règles qui gouvernent tout le reste :
 | `FILEAU` | Assainissement | cale les profondeurs de tout le réseau | attribut `FILEAUREGARD` | ✅ |
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
+| `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
 | `COTATION` | Outils | cote AutoCAD, ou `L` / `dH` / `p` d'un réseau | `A610-COTES OUVRAGES` | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
@@ -279,6 +280,7 @@ AutoCADExtensions/
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
                                FilEauRules ★, FilEauCommands, ReseauLecture,
+                               FosseRules ★, FosseCommands,
                                CoupeRules ★, CoupeCommands,
                                CotationRules ★, CotationCommands,
                                OuvrageCarre, OuvragePonctuel, AssainissementDraw,
@@ -320,9 +322,12 @@ Les 30 commandes ont toutes été relues, aucune ne produit de dessin hors chart
 géométrie inventée, et le dernier poste — les trois calques de hachures exposés mais
 inutilisés — est traité (voir *Les hachures de mur*).
 
-Ce qui reste ouvert n'est pas un défaut mais un **manque de source** : trois diamètres
-`a_verifier` (acier EN 1123-2, PP EN 1451-1, cuivre), et les fosses et bassins, pour lesquels
-le gabarit n'a ni bloc ni code repère.
+Ce qui reste ouvert n'est pas un défaut mais un **manque de source**, et il tient en une
+ligne : trois diamètres `a_verifier` (acier EN 1123-2, PP EN 1451-1, cuivre), qui demandent
+des normes payantes.
+
+> Les fosses et bassins, que j'avais notés bloqués pour la même raison, ne le sont plus : le
+> relevé a montré que la question était mal posée. Voir *Les fosses et les bassins*.
 
 ## Murs courbes — comment ça marche
 
@@ -783,6 +788,126 @@ L'app attache à chaque niveau une **couleur** (huit hexadécimaux web cyclés),
 niveaux se superposent à l'écran. Dans la charte AROD, c'est le **calque** qui donne la
 couleur : inventer une correspondance ACI pour ces huit teintes serait une invention sans
 autorité. La visibilité et les planches, elles, n'ont pas d'équivalent dans un dessin.
+
+## Les fosses et les bassins — une question mal posée
+
+J'avais noté ce poste **bloqué** : « le gabarit n'a ni bloc ni code repère ». Les deux manques
+sont réels — et ce n'était pas le sujet.
+
+### Ce que trois sources disent
+
+| Source | Ce qu'elle dit |
+|---|---|
+| le **gabarit** | aucun bloc de fosse ni de bassin, relevé sur ses **138** |
+| le **vocabulaire contrôlé** | aucun code repère, et aucune de ses **34** entrées ne les nomme |
+| `constat_article_index.json` | une famille entière nommée **`ancienne_fosse`**, déclinée sur les **13 territoires**, titres « SUPPRESSION DES ANCIENNES INSTALLATIONS (FOSSES…) » |
+| `questions_canoniques.md` | `Q038b` : « Ancienne fosse d'aisance présente ? », article « suppression des fosses » |
+
+> **Une fosse n'est pas un ouvrage à dessiner : c'est un CONSTAT à relever, dont l'issue
+> réglementaire est la suppression.** Exactement comme la culotte s'est révélée être une
+> observation et non un symbole. Ce qui se dessine, c'est son **emprise relevée** et le constat
+> qui s'y attache.
+
+### Les 13 constats, et leurs articles
+
+Le texte **et** l'article varient d'un territoire à l'autre. Trois formulations distinctes :
+
+| Territoire | Article | Constat |
+|---|---|---|
+| T1 | `ARTICLE 31` | Ancienne fosse d'aisance |
+| T2 | `ARTICLE 36` | Ancienne fosse d'aisance |
+| T4 | `ARTICLE 43` | Ancienne fosse d'aisance |
+| T5 | `ART 2.5` | Ancienne fosse d'aisance |
+| T6 | `ARTICLE 44` | Ancienne fosse d'aisance |
+| T7 | `ARTICLE 53` | Ancienne fosse d'aisance |
+| T8 | `ARTICLE 46` | Ancienne fosse d'aisance |
+| T9 | `ARTICLE 50` | Ancienne fosse d'aisance |
+| T10 | `ARTICLE 43` | Ancienne fosse d'aisance |
+| T11 | `ARTICLE 31` | Ancienne fosse d'aisance **non neutralisée** |
+| T12 | `ARTICLE 43` | Ancienne fosse d'aisance |
+| CPS | `ARTICLE 54` | **Fosse septique** non supprimée malgré existence du branchement |
+| VGP | `ARTICLE 31` | **Fosse septique** non supprimée malgré existence du branchement |
+
+Trois choses s'y lisent, et le banc les vérifie :
+
+- **`T3` n'existe pas.** Le classeur passe de T2 à T4. L'inventer serait ajouter un
+  territoire ;
+- **`ART 2.5` ne s'écrit pas comme les autres.** Le normaliser en « ARTICLE 2.5 » serait le
+  réécrire ;
+- **l'index porte lui-même la règle de la maison**, dans son en-tête :
+  « **Aucun n° d'article inventé** ».
+
+Le territoire est **facultatif** à l'invite. Sans lui, l'étiquette porte le constat mais
+**aucun article**, et la commande le dit : un article faux serait pire qu'un article absent. Il
+n'y a pas de territoire par défaut.
+
+### Ce que la commande pose : deux rectangles, deux traits
+
+```
+FOSSE   [Fosse/Bassin] → territoire → [Rectangle/Rond]
+        → côtes INTÉRIEURES → côtes des PLAQUES (facultatives)
+        → coin + direction + côté
+```
+
+| Ce qui est dessiné | Trait | Pourquoi |
+|---|---|---|
+| la **dimension intérieure** de l'ouvrage | **`CACHE`** (tireté) | elle est **enterrée** : on ne la voit pas depuis la surface |
+| les **plaques** de couverture | **trait plein** | elles sont **au sol**, donc visibles |
+
+Les deux sur `A600-ELEMENT ASSAINISSEMENT`, et le constat en ligne de repère sur
+`A700-OBSERVATIONS` :
+
+```
+Ancienne fosse d'aisance
+int. 2.50 x 1.20 m · plaques 0.80 x 0.80 m · ARTICLE 31 (T1)
+```
+
+C'est la convention du dessin, et `CACHE` est le motif tireté que le gabarit porte
+réellement ; le garde-fou de `TypesDeLigne` s'applique, donc si le dessin ne l'a pas,
+l'ouvrage reste en trait continu **et la commande le dit** — en précisant qu'il devient alors
+indistinguable des plaques.
+
+**Deux mesures, pas une.** L'intérieur et les plaques ne se déduisent pas l'un de l'autre :
+une dalle déborde ou non, et c'est la **dimension intérieure** qui dit le volume de l'ouvrage.
+L'étiquette porte donc les deux. Les plaques sont **facultatives** : une fosse dont on n'a pas
+mesuré la dalle se relève quand même.
+
+**Aucune dimension n'est proposée à l'invite**, et c'est voulu : le gabarit n'a pas de bloc de
+fosse, donc rien à suggérer. Une fosse mesurée est une donnée ; une fosse standard serait une
+invention.
+
+### Le positionnement : par un COIN
+
+C'est le geste réel d'un relevé. On **accroche un coin qui existe déjà** — l'angle d'un mur,
+un coin de dalle — puis on donne la **direction** du grand côté et le **côté** où l'ouvrage se
+développe.
+
+> **Les côtes saisies font loi, pas les clics.** Le second point ne donne que la
+> **direction**, jamais la longueur : sinon un clic approximatif deviendrait une mesure. Le
+> banc vérifie l'invariant qui compte — le coin accroché **est** bien l'un des quatre coins du
+> rectangle obtenu, à 10⁻⁹ près, y compris sur un ouvrage tourné.
+
+Un **cercle** se positionne par son centre : un cercle n'a pas de coin.
+
+Les plaques sont dessinées **concentriques** à l'ouvrage, et la commande le **dit** : leur
+décalage n'est pas demandé, faute de l'avoir relevé. À déplacer si le relevé dit autre chose.
+
+**Et pas de repère.** Le vocabulaire contrôlé n'a pas de code pour une fosse, là où il en a
+pour les regards (`R`), les grilles (`G`), les caniveaux (`C`), les tés (`T`) et les siphons
+(`SPH`). La commande le **dit** plutôt que d'en inventer un : un préfixe inventé rendrait le
+plan illisible à la chaîne de relecture.
+
+### Les bassins : relevés, jamais dimensionnés
+
+Un bassin de rétention n'apparaît dans l'écosystème que comme un **renvoi vers l'extérieur** :
+`dimensionnement_collecteurs` le range dans « À compléter par le web (hors corpus local) », et
+`dimensionnement_ep_dtu60-11` dit « hors DTU 60.11 : voir règlements EPT / Instruction
+technique 1977 / NF EN 752 ».
+
+Donc la commande relève l'**emprise** d'un bassin existant — c'est une mesure de terrain comme
+une autre — et **ne dimensionne rien** : ni volume, ni débit de fuite, ni période de retour.
+Elle l'annonce à l'invite, avec ces trois renvois. Et son étiquette ne porte **jamais**
+d'article, même si un territoire a été saisi : l'écosystème n'a aucun constat à lui opposer.
 
 ## Les hachures de mur — deux autorités qui divergent
 
@@ -1399,7 +1524,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**1683 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**1759 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -1537,6 +1662,13 @@ Ce qu'il couvre :
   — et que ce soit assumé — les trois calques présents dans les 27, distincts, différents de
   ceux des murs, avec l'**espace** d'`AH2` et les tirets d'`AH1` et `AH3`, les mots-clés
   tapables et relisibles, et le libellé qui donne l'espacement réel au point décimal ;
+- **les fosses** : les 13 constats du classeur maître avec leurs articles, l'**absence de
+  `T3`** qui est celle de la source, la forme `ART 2.5` gardée telle quelle, les **trois**
+  formulations distinctes du constat, l'absence de repli sur un territoire par défaut, les
+  emprises rectangle et ronde avec leurs surfaces et leurs six refus de côtes, l'étiquette
+  avec et sans article, le bassin qui n'en porte **jamais** même avec un territoire, et les
+  deux messages de refus qui citent bien les renvois de l'écosystème et les préfixes de repère
+  existants ;
 - **les repères** : auto-incrément sur un plan mêlant `R`/`G`/`C`/`T`/`SPH`, avec les vraies
   chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.
 

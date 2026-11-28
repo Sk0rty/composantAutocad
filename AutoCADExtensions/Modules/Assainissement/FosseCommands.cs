@@ -1,0 +1,385 @@
+using Autodesk.AutoCAD.ApplicationServices;
+using Autodesk.AutoCAD.DatabaseServices;
+using Autodesk.AutoCAD.EditorInput;
+using Autodesk.AutoCAD.Geometry;
+using Autodesk.AutoCAD.Runtime;
+using AutoCADExtensions.Modules;
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using Polyline = Autodesk.AutoCAD.DatabaseServices.Polyline;
+
+namespace AutoCADExtensions.Modules.Assainissement
+{
+    /// <summary>
+    /// `FOSSE` — relever une ancienne fosse ou un bassin existant.
+    ///
+    /// **Le relevé a changé la question.** Ce poste était noté bloqué « faute de bloc au
+    /// gabarit et de code repère ». Les deux manques sont réels, mais ce n'est pas le
+    /// sujet : l'index des constats du règlement porte une famille entière nommée
+    /// `ancienne_fosse`, déclinée sur les 13 territoires, dont les titres sont
+    /// « SUPPRESSION DES ANCIENNES INSTALLATIONS (FOSSES…) ».
+    ///
+    /// Donc une fosse n'est pas un ouvrage à dessiner : c'est un **constat à relever**,
+    /// dont l'issue est la suppression. Le détail est dans <see cref="FosseRules"/>.
+    ///
+    /// Ce que la commande pose : l'**emprise relevée** sur
+    /// `A600-ELEMENT ASSAINISSEMENT`, et le **constat** en ligne de repère sur
+    /// `A700-OBSERVATIONS`, avec son article quand le territoire est connu.
+    /// </summary>
+    public class FosseCommands
+    {
+        [CommandMethod("FOSSE")]
+        public void PoserFosse()
+        {
+            Document doc = Application.DocumentManager.MdiActiveDocument;
+            Database db = doc.Database;
+            Editor ed = doc.Editor;
+
+            NatureFosse nature;
+            if (!DemandeNature(ed, out nature)) return;
+
+            ConstatFosse constat = null;
+            if (nature == NatureFosse.Fosse)
+            {
+                if (!DemandeTerritoire(ed, out constat)) return;
+            }
+            else
+            {
+                ed.WriteMessage("\n  " + FosseRules.RefusDimensionnement());
+                ed.WriteMessage("\n  Et le vocabulaire contrôlé AROD n'a AUCUN constat pour"
+                    + " un bassin : l'étiquette ne portera donc pas d'article.");
+            }
+
+            // ── les côtes INTÉRIEURES : celles qui disent le volume de l'ouvrage
+            FormeFosse forme;
+            double a, b;
+            if (!DemandeInterieur(ed, out forme, out a, out b)) return;
+
+            // ── les plaques, facultatives, et toujours rectangulaires : une dalle de
+            // couverture se mesure en longueur et largeur, même sur une fosse ronde.
+            double plaqueA = 0, plaqueB = 0;
+            if (!DemandePlaques(ed, out plaqueA, out plaqueB)) return;
+            bool avecPlaques = FosseRules.AvecPlaques(plaqueA, plaqueB);
+
+            string etiquette = FosseRules.Etiquette(nature, constat, forme, a, b,
+                                                    plaqueA, plaqueB);
+            if (etiquette == null)
+            {
+                ed.WriteMessage("\nEmprise intérieure inexploitable.");
+                return;
+            }
+
+            // ── le positionnement
+            double cx, cy, rotation;
+            if (!DemandePosition(ed, forme, a, b, out cx, out cy, out rotation)) return;
+            Point3d centre = new Point3d(cx, cy, 0);
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    AssainissementDraw.EnsureLayer(tr, db, CalquesArod.ElementAssainissement);
+                    AssainissementDraw.EnsureLayer(tr, db, CalquesArod.Observations);
+
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
+
+                    // ── la dimension RÉELLE de l'ouvrage, en TRAIT CACHÉ : elle est
+                    // enterrée, on ne la voit pas depuis la surface. C'est la convention
+                    // du dessin, et `CACHE` est le motif tireté du gabarit.
+                    bool cacheApplique;
+                    if (forme == FormeFosse.Rond)
+                    {
+                        Circle c = new Circle();
+                        c.SetDatabaseDefaults();
+                        c.Center = centre;
+                        c.Radius = a / 2.0;
+                        c.Normal = Vector3d.ZAxis;
+                        c.Layer = CalquesArod.ElementAssainissement;
+                        cacheApplique = TypesDeLigne.Appliquer(tr, db, c, TypesDeLigne.Cache,
+                            TypesDeLigne.LongueurCache, Math.PI * a, 12);
+                        btr.AppendEntity(c);
+                        tr.AddNewlyCreatedDBObject(c, true);
+                    }
+                    else
+                    {
+                        Polyline pl = Rectangle(
+                            FosseRules.Coins(cx, cy, a, b, rotation));
+                        pl.Layer = CalquesArod.ElementAssainissement;
+                        cacheApplique = TypesDeLigne.Appliquer(tr, db, pl, TypesDeLigne.Cache,
+                            TypesDeLigne.LongueurCache, 2 * (a + b), 12);
+                        btr.AppendEntity(pl);
+                        tr.AddNewlyCreatedDBObject(pl, true);
+                    }
+
+                    // ── les plaques, en TRAIT PLEIN : elles sont visibles au sol.
+                    // Concentriques à l'ouvrage, à défaut d'une mesure de leur décalage —
+                    // et c'est dit, plutôt que supposé en silence.
+                    if (avecPlaques)
+                    {
+                        Polyline pp = Rectangle(
+                            FosseRules.Coins(cx, cy, plaqueA, plaqueB, rotation));
+                        pp.Layer = CalquesArod.ElementAssainissement;
+                        pp.Linetype = "ByLayer";
+                        pp.LinetypeScale = 1.0;
+                        btr.AppendEntity(pp);
+                        tr.AddNewlyCreatedDBObject(pp, true);
+                    }
+
+                    PromptPointOptions po = new PromptPointOptions("\nPosition du texte")
+                    {
+                        BasePoint = centre,
+                        UseBasePoint = true,
+                        UseDashedLine = true
+                    };
+                    PromptPointResult ptTexte = ed.GetPoint(po);
+                    if (ptTexte.Status != PromptStatus.OK) { tr.Abort(); return; }
+
+                    string pose = DefautCommands.PoserLigneDeRepere(tr, db, btr,
+                        centre, ptTexte.Value, etiquette, CalquesArod.Observations);
+
+                    tr.Commit();
+
+                    double surface = FosseRules.Surface(forme, a, b);
+                    ed.WriteMessage($"\n✓ {FosseRules.LibelleNature(nature)}"
+                        + $" · intérieur {FosseRules.TexteEmprise(forme, a, b)}"
+                        + (double.IsNaN(surface) ? ""
+                           : $" ({surface.ToString("0.##", CultureInfo.InvariantCulture)} m²)")
+                        + (avecPlaques
+                           ? $" · plaques {FosseRules.TexteEmprise(FormeFosse.Rectangle, plaqueA, plaqueB)}"
+                           : " · sans plaque relevée")
+                        + $" sur « {CalquesArod.ElementAssainissement} »");
+
+                    ed.WriteMessage("\n  L'ouvrage est en trait CACHÉ (il est enterré)"
+                        + (avecPlaques ? ", les plaques en trait plein (elles sont au sol)." : "."));
+                    if (!cacheApplique)
+                    {
+                        ed.WriteMessage($"\n  ⚠ Ce dessin ne porte pas le motif"
+                            + $" « {TypesDeLigne.Cache} » : l'ouvrage reste en trait continu,"
+                            + " donc indistinguable des plaques. Mieux vaut un trait plein"
+                            + " qu'une commande qui échoue.");
+                    }
+                    if (avecPlaques)
+                    {
+                        ed.WriteMessage("\n  Plaques CONCENTRIQUES à l'ouvrage : leur décalage"
+                            + " n'a pas été demandé, faute de l'avoir relevé. Déplace-les si"
+                            + " le relevé dit autre chose.");
+                    }
+
+                    ed.WriteMessage($"\n  {pose} sur « {CalquesArod.Observations} »");
+                    if (constat != null)
+                    {
+                        ed.WriteMessage($"\n  Constat « {FosseRules.Famille} » du territoire"
+                            + $" {constat.Territoire} : {constat.Article}");
+                        ed.WriteMessage("\n  L'issue réglementaire de ce constat est la"
+                            + " SUPPRESSION de la fosse.");
+                    }
+                    else if (nature == NatureFosse.Fosse)
+                    {
+                        ed.WriteMessage("\n  Territoire non précisé : l'étiquette ne porte"
+                            + " pas d'article. Un article faux serait pire qu'un article"
+                            + " absent.");
+                    }
+                    ed.WriteMessage("\n  " + FosseRules.PasDeRepere());
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>Polyligne fermée sur quatre coins plats.</summary>
+        private static Polyline Rectangle(double[] coins)
+        {
+            Polyline pl = new Polyline();
+            pl.SetDatabaseDefaults();
+            for (int i = 0; i < 4; i++)
+            {
+                pl.AddVertexAt(i, new Point2d(coins[2 * i], coins[2 * i + 1]), 0, 0, 0);
+            }
+            pl.Closed = true;
+            return pl;
+        }
+
+        /// <summary>
+        /// Le positionnement.
+        ///
+        /// Pour un rectangle : par un **COIN**, puis la direction de son grand côté, puis
+        /// le côté où le corps se développe. C'est le geste réel d'un relevé — on accroche
+        /// un coin qui existe déjà, l'angle d'un mur ou un coin de dalle, et l'ouvrage part
+        /// de là. Les côtes restent SAISIES : le second point ne donne que la DIRECTION,
+        /// jamais la longueur, sinon un clic approximatif deviendrait une mesure.
+        ///
+        /// Pour un cercle : par son centre. Un cercle n'a pas de coin.
+        /// </summary>
+        private static bool DemandePosition(Editor ed, FormeFosse forme,
+                                            double longueur, double largeur,
+                                            out double cx, out double cy, out double rotation)
+        {
+            cx = 0; cy = 0; rotation = 0;
+
+            if (forme == FormeFosse.Rond)
+            {
+                PromptPointResult c = ed.GetPoint("\nCentre de la fosse");
+                if (c.Status != PromptStatus.OK) return false;
+                cx = c.Value.X;
+                cy = c.Value.Y;
+                return true;
+            }
+
+            PromptPointResult coin = ed.GetPoint(
+                "\nCoin de l'ouvrage (accroche un coin existant)");
+            if (coin.Status != PromptStatus.OK) return false;
+
+            PromptAngleOptions pao = new PromptAngleOptions(
+                "\nDirection du grand côté depuis ce coin")
+            {
+                UseBasePoint = true,
+                BasePoint = coin.Value,
+                UseDashedLine = true
+            };
+            PromptDoubleResult pa = ed.GetAngle(pao);
+            if (pa.Status != PromptStatus.OK) return false;
+            rotation = pa.Value;
+
+            PromptKeywordOptions pko = new PromptKeywordOptions(
+                "\nDe quel côté de cette direction est l'ouvrage [Gauche/Droite] <Gauche>: ");
+            pko.Keywords.Add("Gauche");
+            pko.Keywords.Add("Droite");
+            pko.Keywords.Default = "Gauche";
+            pko.AllowNone = true;
+            PromptResult pr = ed.GetKeywords(pko);
+            if (pr.Status != PromptStatus.OK && pr.Status != PromptStatus.None) return false;
+            int cote = (pr.Status == PromptStatus.OK && pr.StringResult == "Droite") ? -1 : 1;
+
+            if (!FosseRules.CentreDepuisCoin(coin.Value.X, coin.Value.Y, rotation,
+                                             longueur, largeur, cote, out cx, out cy))
+            {
+                ed.WriteMessage("\nCôtes inexploitables.");
+                return false;
+            }
+            ed.WriteMessage($"\n  Coin accroché · direction"
+                + $" {(rotation * 180.0 / Math.PI).ToString("0.#", CultureInfo.InvariantCulture)}°"
+                + $" · ouvrage à {(cote > 0 ? "gauche" : "droite")}"
+                + " · les côtes saisies font loi, pas les clics.");
+            return true;
+        }
+
+        private static bool DemandeNature(Editor ed, out NatureFosse nature)
+        {
+            nature = NatureFosse.Fosse;
+            PromptKeywordOptions pko = new PromptKeywordOptions(
+                "\nNature [Fosse/Bassin] <Fosse>: ");
+            pko.Keywords.Add("Fosse");
+            pko.Keywords.Add("Bassin");
+            pko.Keywords.Default = "Fosse";
+            pko.AllowNone = true;
+            PromptResult r = ed.GetKeywords(pko);
+            if (r.Status != PromptStatus.OK && r.Status != PromptStatus.None) return false;
+            if (r.Status == PromptStatus.OK && r.StringResult == "Bassin")
+                nature = NatureFosse.Bassin;
+            return true;
+        }
+
+        /// <summary>
+        /// Le territoire, pour que l'étiquette porte le bon article. Facultatif : sans
+        /// lui, l'étiquette ne porte pas d'article du tout, et c'est dit. Il n'y a pas de
+        /// territoire par défaut — en choisir un donnerait un article faux.
+        /// </summary>
+        private static bool DemandeTerritoire(Editor ed, out ConstatFosse constat)
+        {
+            constat = null;
+            List<string> codes = FosseRules.Territoires();
+            ed.WriteMessage($"\nLe constat « {FosseRules.Famille} » et son article varient"
+                + $" selon le territoire ({codes.Count} au classeur maître) :");
+            foreach (ConstatFosse c in FosseRules.Constats)
+            {
+                ed.WriteMessage($"\n  {c.Territoire,-4} {c.Article,-12} {c.Question}");
+            }
+
+            PromptStringOptions pso = new PromptStringOptions(
+                "\nTerritoire, Entrée = sans article: ") { AllowSpaces = false };
+            PromptResult r = ed.GetString(pso);
+            if (r.Status != PromptStatus.OK) return false;
+
+            string t = (r.StringResult ?? string.Empty).Trim();
+            if (t.Length == 0) return true;
+
+            constat = FosseRules.Constat(t);
+            if (constat == null)
+            {
+                ed.WriteMessage($"\n« {t} » n'est pas un territoire du classeur :"
+                    + " l'étiquette ira sans article.");
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Les côtes INTÉRIEURES de l'ouvrage. Aucune valeur par défaut proposée : le
+        /// gabarit n'a pas de bloc de fosse, donc aucune dimension à suggérer. Une fosse
+        /// mesurée est une donnée ; une fosse standard serait une invention.
+        /// </summary>
+        private static bool DemandeInterieur(Editor ed, out FormeFosse forme,
+                                             out double a, out double b)
+        {
+            forme = FormeFosse.Rectangle;
+            a = 0; b = 0;
+
+            PromptKeywordOptions pko = new PromptKeywordOptions(
+                "\nForme de l'ouvrage [Rectangle/Rond] <Rectangle>: ");
+            pko.Keywords.Add("Rectangle");
+            pko.Keywords.Add("Rond");
+            pko.Keywords.Default = "Rectangle";
+            pko.AllowNone = true;
+            PromptResult r = ed.GetKeywords(pko);
+            if (r.Status != PromptStatus.OK && r.Status != PromptStatus.None) return false;
+            if (r.Status == PromptStatus.OK && r.StringResult == "Rond") forme = FormeFosse.Rond;
+
+            if (forme == FormeFosse.Rond)
+            {
+                return Mesure(ed, "Diamètre INTÉRIEUR relevé [m]", true, out a);
+            }
+            if (!Mesure(ed, "Longueur INTÉRIEURE relevée [m]", true, out a)) return false;
+            return Mesure(ed, "Largeur INTÉRIEURE relevée [m]", true, out b);
+        }
+
+        /// <summary>
+        /// Les plaques de couverture, FACULTATIVES : une fosse dont on n'a pas mesuré la
+        /// dalle se relève quand même. Entrée les saute.
+        /// </summary>
+        private static bool DemandePlaques(Editor ed, out double a, out double b)
+        {
+            a = 0; b = 0;
+            if (!Mesure(ed, "Longueur des plaques [m], Entrée = aucune", false, out a))
+                return false;
+            if (a <= 0) return true;
+            if (!Mesure(ed, "Largeur des plaques [m]", true, out b)) return false;
+            return true;
+        }
+
+        private static bool Mesure(Editor ed, string invite, bool obligatoire, out double v)
+        {
+            v = 0;
+            PromptDoubleOptions pdo = new PromptDoubleOptions("\n" + invite)
+            {
+                AllowNegative = false,
+                AllowZero = false,
+                AllowNone = !obligatoire
+            };
+            if (!obligatoire)
+            {
+                pdo.DefaultValue = 0.0;
+                pdo.UseDefaultValue = false;
+            }
+            PromptDoubleResult r = ed.GetDouble(pdo);
+            if (r.Status == PromptStatus.None && !obligatoire) return true;
+            if (r.Status != PromptStatus.OK) return false;
+            v = r.Value;
+            return true;
+        }
+    }
+}
