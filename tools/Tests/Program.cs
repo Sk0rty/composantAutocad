@@ -50,6 +50,7 @@ namespace ArodTests
             TestsGrillage.Tout();
             TestsTranchee.Tout();
             TestsEnrobage.Tout();
+            TestsRemblai.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();

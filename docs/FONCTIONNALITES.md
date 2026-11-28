@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée et de l'enrobage** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage et du remblai** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -281,7 +281,7 @@ AutoCADExtensions/
                                ChangementDirectionRules ★, RupturePenteRules ★,
                                CouvertureRules ★, LitDePoseRules ★,
                                GrillageRules ★, TrancheeRules ★,
-                               EnrobageRules ★,
+                               EnrobageRules ★, RemblaiRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1473,14 +1473,15 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et huit modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique des Ø de
-tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`, celle des
-pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de la distance
-entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`, celui des
-changements de pente, `Couverture`, celui de la hauteur de terre au-dessus du tuyau, et
-`Lit`, la profondeur de fouille que le lit de pose impose, `Grillage`, le relevé du
-grillage avertisseur, `Tranchee`, la largeur de tranchée et le blindage, et `ENrobage`, la
-zone d'enrobage et son volume — les dix derniers appuyés sur le référentiel.
+Et **treize** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
+celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
+la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
+celui des changements de pente, `Couverture`, celui de la hauteur de terre au-dessus du
+tuyau, `Lit`, la profondeur de fouille que le lit de pose impose, `Grillage`, le relevé du
+grillage avertisseur, `Tranchee`, la largeur de tranchée et le blindage, `ENrobage`, la
+zone d'enrobage et son volume, et `REMblai`, le remblai proprement dit au-dessus d'elle —
+les **onze** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -2536,6 +2537,127 @@ même constante. Un banc vérifie l'accord des deux passages de part et d'autre 
 
 Hauteur et volume sont des quantités de métré : elles vont en console.
 
+### `REMblai` : le remblai proprement dit, et le pavage qui prouve les deux calculs
+
+```
+COTATION REMblai
+  Nature du sol [Normal/Dur] <Normal>:
+```
+
+**Où il commence.** La même phrase du référentiel que pour l'enrobage, lue jusqu'au bout.
+`regles_conception.md` §5, citant F70-I §5.1.2.2.2 et F70 simpl. p. 56 : « lit de pose →
+assise → remblai latéral → remblai initial = zone d'enrobage ; **puis remblai proprement
+dit** ». Le remblai initial tient ses 0,15 m au-dessus de la génératrice supérieure
+(F70-I p. 72) : le remblai proprement dit part donc de là et monte au terrain.
+
+```
+hauteur de remblai = couverture - remblai initial = couverture - 0,15 m
+```
+
+#### Le pavage : la vérification qui rend les deux calculs solidaires
+
+C'est ce qui donne confiance au chiffre, et ça tombe juste :
+
+```
+enrobage          = lit + Dext + 0,15
+remblai           = couverture - 0,15 = (Fe - Dext) - 0,15
+enrobage+remblai  = lit + Fe = profondeur de fouille
+```
+
+Les deux zones **pavent** la tranchée, sans trou ni recouvrement. Ce n'est pas une
+coïncidence : ce sont les **deux seules** zones du F70-I, et la fouille n'a pas de
+troisième étage. Le banc en fait un témoin sur un balayage de 60 cas — cinq fils d'eau,
+six diamètres, deux natures de sol.
+
+> Pourquoi le vérifier, puisque c'est de l'algèbre ? Parce qu'une erreur de **0,15 m** dans
+> un sens ou dans l'autre serait **invisible** sur chacun des deux calculs pris séparément,
+> et ne se verrait que sur leur somme. Le sol dur le montre bien : il épaissit l'enrobage de
+> 0,05 m **et** approfondit la fouille d'autant, le remblai ne bouge pas — le témoin n'est
+> pas trivial.
+
+#### La hauteur varie : la moyenne est exacte, pas commode
+
+Le terrain est plat — les profondeurs se mesurent depuis lui — et le fil d'eau est en
+pente : la hauteur de remblai varie donc **linéairement** d'un bout à l'autre. Sa moyenne
+est la valeur **exacte** du volume d'un prisme à fond incliné et à dessus plat, pas une
+approximation. Prendre un seul bout minorerait (l'amont) ou majorerait (l'aval) tout le
+tronçon.
+
+Mais le **verdict** ne se prend pas sur la moyenne :
+
+| Grandeur | Prise sur | Pourquoi |
+|---|---|---|
+| le **volume** | la **moyenne** des deux bouts | exacte pour une variation linéaire |
+| le **verdict** et le test du grillage | le **point le plus mince** | c'est là que le remblai manque d'abord |
+| la **largeur** | la profondeur **aval** | comme `Tranchee` et `ENrobage` : une largeur du Tableau 11 est un palier, on prend le plus défavorable |
+
+Un remblai peut être suffisant **en moyenne** et trop mince à un bout. Le plus mince est
+normalement l'amont — mais pas toujours : sur une **contre-pente** c'est l'aval, et c'est
+pourquoi la commande passe un minimum plutôt qu'un bout nommé.
+
+#### Le volume ne retire pas le tuyau
+
+Contrairement à `ENrobage`, qui soustrait la section de la conduite parce qu'elle occupe la
+place : ici le tuyau est **entièrement en dessous** — il est dans l'enrobage. Section
+pleine, donc. Un banc vérifie que l'écart entre les deux volumes vaut **exactement** `πr²`.
+
+```
+  ── remblais ──
+      R1 · remblai 0.85 m de haut en moyenne, 127.50 m3
+      R2 · remblai 0.40 m de haut en moyenne, 60.00 m3 · trop mince pour le grillage
+      R3 · pas de remblai : l'enrobage affleure
+  240.00 m3 de deblai (toute la fouille), dont 127.50 m3 de remblai proprement dit.
+  Section PLEINE pour le remblai -- le tuyau est en dessous, dans l'enrobage -- sur
+  la longueur DEVELOPPEE.
+```
+
+#### Où passe le grillage avertisseur — et pourquoi il est là
+
+Le grillage est posé à 0,30 m au-dessus de la génératrice supérieure (F70-I §6.8.3.3
+p. 133), le remblai initial en occupe 0,15 : le grillage est donc **dans ce remblai**, à
+**0,15 m au-dessus de sa base**. Cette hauteur **ne dépend pas** de la profondeur de la
+conduite, les deux constantes étant fixes — le banc le vérifie sur quatre couvertures.
+
+> Et cela dit sa raison d'être : il est la **première chose** qu'un terrassier rencontre
+> après le remblai courant, avant d'avoir atteint quoi que ce soit de fragile. Si la
+> couverture descend sous 0,30 m, le remblai n'a plus l'épaisseur de l'accueillir — et le
+> seuil coïncide, au banc, avec celui que `COTATION Grillage` refuse déjà.
+
+#### Le compactage : nommé, pas contrôlé
+
+Trois exigences du référentiel (§5, citant F70 simpl. p. 55–62 et F70-I tableaux 6–7), et
+**aucune n'est une grandeur du plan** :
+
+| Exigence | Pourquoi elle n'est pas contrôlée |
+|---|---|
+| remblayage **par couches successives**, objectif de densification fixé au **CCTP** | c'est le marché qui le fixe, et l'épaisseur des couches n'est chiffrée nulle part dans les sources dépouillées |
+| le compactage **ne doit pas endommager le tuyau** | c'est une méthode de chantier |
+| le **retrait du blindage par couche AVANT compactage** est recommandé | idem — mais à rapprocher de `COTATION Tranchee` : **là où le blindage est obligatoire, c'est son retrait qui conditionne le remblai** |
+
+Elles sont donc **rappelées à chaque passage**. Nommer une exigence qu'on ne peut pas
+vérifier vaut mieux que la taire : elle ne disparaît pas du chantier parce que le plan
+l'ignore.
+
+#### Ce que le référentiel ne dit pas du remblai
+
+Le référentiel dépouillé ne dit **pas si les déblais sont réutilisables** en remblai
+proprement dit : c'est une question de nature de sol et d'aptitude au compactage, renvoyée
+au CCTP. Le volume est donc donné **sans prix et sans volume d'évacuation**.
+
+> Trancher entre matériau du site et matériau d'apport changerait le coût **du tout au
+> tout**. Et la seule ligne approchante de `prix_base.md` — « Benne Gravat 6m3 » — porte une
+> unité que le fichier signale **lui-même** comme « reprise telle quelle du classeur ».
+> Troisième refus de chiffrer, après le grillage (prix sans unité) et l'enrobage (matériau
+> non spécifié) : les manques diffèrent, la conclusion non.
+
+#### Et ce passage ne dessine rien
+
+Comme `Grillage` et `ENrobage` : hauteur, volume et déblai sont des **quantités de métré**,
+elles vont en console. Et la seule non-conformité qu'il pourrait poser — l'enrobage qui
+affleure, donc pas de remblai — est **déjà posée** par `COTATION Couverture`. Un banc
+vérifie que les deux passages se prononcent au même point, `ENrobage` depuis le bas
+(« remblai initial insuffisant ») et `REMblai` depuis le haut (« l'enrobage affleure »).
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -2720,7 +2842,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**3069 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**3203 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -2887,6 +3009,20 @@ Ce qu'il couvre :
   d'autre, le pluriel irrégulier de « remblais initiaux insuffisants », le zéro sans signe,
   le plafond U+00FF, la distinction **ignoré / déduit** vérifiée dans le texte lui-même, et
   le parallèle avec le grillage sur les deux manques de prix ;
+- **le remblai proprement dit** : le **pavage** de la fouille prouvé sur un balayage de
+  **60 cas** — enrobage plus remblai égale profondeur de fouille, au `1e-9` —, avec le
+  contre-exemple qui le rend non trivial (le sol dur épaissit l'enrobage **et** approfondit
+  la fouille du même montant, le remblai ne bouge pas), la hauteur négative **non corrigée
+  en zéro** pour que le cas reste visible, la moyenne strictement **entre** les deux bouts
+  et égale à leur demi-somme avec la preuve que chaque bout seul minorerait ou majorerait,
+  la section **pleine** vérifiée à `πr²` près contre celle de l'enrobage, le déblai égal à
+  la somme des deux zones en volumes, les **deux hauteurs** qui ne disent pas la même chose
+  (suffisant en moyenne, trop mince à un bout), la place du grillage **constante** sur
+  quatre couvertures et son seuil qui coïncide avec celui de `COTATION Grillage`, le volume
+  rendu `NaN` et **jamais zéro** quand il n'y a pas de remblai, l'accord prouvé avec
+  `COTATION ENrobage` de part et d'autre du remblai initial, les trois exigences de
+  compactage nommées **comme non contrôlées**, le refus de chiffrer la réutilisation des
+  déblais, et le plafond U+00FF ;
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de

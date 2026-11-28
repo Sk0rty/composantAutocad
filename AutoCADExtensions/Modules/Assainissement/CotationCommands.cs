@@ -17,7 +17,8 @@ namespace AutoCADExtensions.Modules.Assainissement
     ///
     /// <code>
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
-    ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage]
+    ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/
+    ///          REMblai]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -67,7 +68,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             PromptKeywordOptions pko = new PromptKeywordOptions(
                 "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
-                + "ENrobage] <Points>: ");
+                + "ENrobage/REMblai] <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
             pko.Keywords.Add("Branche");
@@ -83,6 +84,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("Grillage");
             pko.Keywords.Add("Tranchee");
             pko.Keywords.Add("ENrobage");
+            pko.Keywords.Add("REMblai");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -104,6 +106,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "Grillage") CoterGrillage(doc, db, ed);
             else if (mode == "Tranchee") CoterTranchee(doc, db, ed);
             else if (mode == "ENrobage") CoterEnrobage(doc, db, ed);
+            else if (mode == "REMblai") CoterRemblai(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -3055,6 +3058,162 @@ namespace AutoCADExtensions.Modules.Assainissement
                     ed.WriteMessage("\n  " + EnrobageRules.HorsControle);
                     ed.WriteMessage("\n  " + EnrobageRules.PourquoiAucunDessin);
                     ed.WriteMessage("\n  " + CouvertureRules.Reserve);
+                    FilEauCommands.Avertit(ed, res);
+                    foreach (string a in calcul.Avertissements) ed.WriteMessage("\n  ⚠ " + a);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+
+        /// <summary>
+        /// Relève le remblai proprement dit : sa hauteur, son volume, et le déblai total
+        /// de la fouille. Ne dessine rien — voir
+        /// <see cref="RemblaiRules.PourquoiAucunDessin"/>.
+        ///
+        /// Deux choix de mesure, tous deux dictés par la géométrie plutôt que par la
+        /// commodité. Les **volumes** se prennent sur la **moyenne** des deux bouts : le
+        /// terrain est plat, le fil d'eau est en pente, la hauteur varie donc linéairement
+        /// et sa moyenne est exacte, pas approchée. Le **verdict** et le test du grillage
+        /// se prennent au contraire sur le **point le plus mince**, parce que c'est là que
+        /// le remblai manque d'abord. La **largeur**, elle, reste celle de la profondeur
+        /// aval, comme dans <c>COTATION Tranchee</c> et <c>COTATION ENrobage</c> : une
+        /// largeur de Tableau 11 est un palier, et on prend le plus défavorable.
+        /// </summary>
+        private static void CoterRemblai(Document doc, Database db, Editor ed)
+        {
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    NatureSol sol = DemandeNatureSol(ed);
+
+                    int verrous;
+                    List<OuvrageFilEau> ouvrages = res.Ouvrages(tr, out verrous);
+                    ResultatFilEau calcul = FilEauRules.Calculer(ouvrages, res.Canaux);
+
+                    BilanRemblai bilan = new BilanRemblai();
+                    Dictionary<VerdictRemblai, int> comptes =
+                        new Dictionary<VerdictRemblai, int>();
+                    List<string> lignes = new List<string>();
+                    int enterrees = 0;
+
+                    for (int i = 0; i < res.Canaux.Count && i < res.CanauxIds.Count; i++)
+                    {
+                        CanalFilEau c = res.Canaux[i];
+                        Polyline pl = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead) as Polyline;
+                        if (pl == null || pl.NumberOfVertices < 2) continue;
+
+                        PipeType t;
+                        double diametre;
+                        string materiau;
+                        Situation sit;
+                        double pente;
+                        if (!PipeCommands.LireXData(pl, out t, out diametre, out materiau,
+                                                    out sit, out pente)) continue;
+                        bilan.Examinees++;
+
+                        bool enterree = PenteRules.EstEnterree(sit);
+                        if (enterree) enterrees++;
+
+                        Profondeur pAmont, pAval;
+                        double profAmont = calcul.Profondeurs.TryGetValue(c.AmontId, out pAmont)
+                                           ? pAmont.Valeur : double.NaN;
+                        double profAval = calcul.Profondeurs.TryGetValue(c.AvalId, out pAval)
+                                          ? pAval.Valeur : double.NaN;
+
+                        double couvAmont = CouvertureRules.Couverture(profAmont, diametre);
+                        double couvAval = CouvertureRules.Couverture(profAval, diametre);
+
+                        // La mesure : la moyenne, exacte pour un prisme a fond incline.
+                        double hauteurMoy = RemblaiRules.HauteurMoyenneM(couvAmont, couvAval);
+                        // Le verdict : le point le plus mince. Math.Min propage le NaN,
+                        // ce qui est le comportement voulu -- un bout inconnu rend le
+                        // minimum inconnu.
+                        double hauteurMini = Math.Min(RemblaiRules.HauteurM(couvAmont),
+                                                      RemblaiRules.HauteurM(couvAval));
+
+                        // La largeur se prend sur l'aval, comme COTATION Tranchee.
+                        double profondeurTranchee = LitDePoseRules.Fouille(profAval, sol);
+                        double largeur;
+                        TrancheeRules.Juger(diametre, profondeurTranchee, enterree, out largeur);
+
+                        double volume = RemblaiRules.VolumeM3(largeur, hauteurMoy, c.Longueur);
+                        double fouilleMoy = RemblaiRules.Moyenne(
+                            LitDePoseRules.Fouille(profAmont, sol),
+                            LitDePoseRules.Fouille(profAval, sol));
+                        double deblai = RemblaiRules.DeblaiM3(largeur, fouilleMoy, c.Longueur);
+
+                        VerdictRemblai v = RemblaiRules.Juger(hauteurMini, enterree);
+                        int n;
+                        comptes[v] = comptes.TryGetValue(v, out n) ? n + 1 : 1;
+
+                        string ligne = RemblaiRules.Ligne(c.AmontId, hauteurMoy, hauteurMini,
+                                                           volume, v);
+                        if (ligne == null)
+                        {
+                            if (v == VerdictRemblai.SansObjet) bilan.SansObjet++;
+                            else bilan.Indeterminees++;
+                            continue;
+                        }
+                        lignes.Add(ligne);
+
+                        if (v == VerdictRemblai.PasDeRemblai) bilan.SansRemblai++;
+                        else
+                        {
+                            bilan.Relevees++;
+                            if (!RemblaiRules.GrillageDedans(hauteurMini)) bilan.SansGrillage++;
+                        }
+                        if (!double.IsNaN(volume) && volume > 0) bilan.VolumeM3 += volume;
+                        if (!double.IsNaN(deblai) && deblai > 0) bilan.DeblaiM3 += deblai;
+                    }
+
+                    // Rien n'est ecrit dans le dessin.
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + RemblaiRules.Bilan(bilan));
+
+                    VerdictRemblai[] ordre =
+                    {
+                        VerdictRemblai.PasDeRemblai, VerdictRemblai.Calcule,
+                        VerdictRemblai.Indeterminee, VerdictRemblai.SansObjet
+                    };
+                    foreach (VerdictRemblai v in ordre)
+                    {
+                        int n;
+                        if (!comptes.TryGetValue(v, out n) || n == 0) continue;
+                        ed.WriteMessage($"\n  {n} {RemblaiRules.NomVerdict(v)}");
+                        string txt = RemblaiRules.Explication(v);
+                        if (txt != null) ed.WriteMessage("\n      " + txt);
+                    }
+
+                    if (lignes.Count > 0)
+                    {
+                        ed.WriteMessage("\n  ── remblais ──");
+                        foreach (string l in lignes) ed.WriteMessage("\n      " + l);
+                    }
+
+                    string total = RemblaiRules.Total(bilan.VolumeM3, bilan.DeblaiM3);
+                    if (total != null) ed.WriteMessage("\n  " + total);
+
+                    string expl = RemblaiRules.Explication(
+                        bilan.Relevees, bilan.Examinees, enterrees);
+                    if (expl != null) ed.WriteMessage("\n  " + expl);
+
+                    ed.WriteMessage("\n  " + RemblaiRules.Partition);
+                    ed.WriteMessage("\n  " + RemblaiRules.PlaceDuGrillage());
+                    ed.WriteMessage("\n  " + RemblaiRules.Compactage);
+                    ed.WriteMessage("\n  " + RemblaiRules.HorsControle);
+                    ed.WriteMessage("\n  " + RemblaiRules.PourquoiAucunDessin);
+                    ed.WriteMessage("\n  " + CouvertureRules.Reserve);
+                    ed.WriteMessage("\n  " + LitDePoseRules.Reserve);
                     FilEauCommands.Avertit(ed, res);
                     foreach (string a in calcul.Avertissements) ed.WriteMessage("\n  ⚠ " + a);
                 }
