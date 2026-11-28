@@ -6,7 +6,7 @@
 
 ## En bref
 
-L'extension expose **24 commandes** dans AutoCAD. Elle est un **sous-ensemble volontaire**
+L'extension expose **26 commandes** dans AutoCAD. Elle est un **sous-ensemble volontaire**
 de l'application `arod-ecosystem` : l'app est la référence fonctionnelle (112 modules), et
 l'extension porte au fil de l'eau ce qui a du sens à la ligne de commande AutoCAD.
 
@@ -21,7 +21,7 @@ Trois règles qui gouvernent tout le reste :
    (aucun type AutoCAD) et donc testables hors AutoCAD ; les `*Commands.cs` dialoguent et
    dessinent. Le banc de test tient exactement cette frontière.
 
-## Les 24 commandes
+## Les 26 commandes
 
 | Commande | Module | Ce qu'elle pose | Calque | État |
 |---|---|---|---|---|
@@ -29,6 +29,8 @@ Trois règles qui gouvernent tout le reste :
 | `MURSOUSOL` | Bâtiment | mur de sous-sol, largeur variable | `A220-MURS SSOL` | ✅ |
 | `MURRDC` | Bâtiment | mur de RDC, largeur variable | `A210-MURS RDC` | ✅ |
 | `CLOISON` | Bâtiment | cloison de cave, largeur variable | `A230-CLOISONS CAVES` | ✅ |
+| `PORTE` | Bâtiment | perce un mur + pose une porte du gabarit | celui du mur percé | ✅ |
+| `OUVERTURE` | Bâtiment | perce un mur (baie, sans bloc) | celui du mur percé | ✅ |
 | `MURET` | Bâtiment | muret d'aménagement extérieur | `A800-AMENAGEMENT EXTERIEUR` | ✅ |
 | `CLOTURE` | Aménagement | axe + poteaux tous les 2,5 m | `A800-AMENAGEMENT EXTERIEUR` | ✅ |
 | `BORDURE` | Aménagement | axe + côté de chute + type | `A800-AMENAGEMENT EXTERIEUR` | ✅ |
@@ -242,7 +244,8 @@ AutoCADExtensions/
     AmenagementRules.cs ★      muret / clôture / bordure         · AmenagementCommands.cs
     DefautRules.cs ★           catalogue et étiquettes de défaut · DefautCommands.cs
     GuidesRules.cs ★           aides de tracé                    · GuidesDessin.cs (jig)
-    Batiment/                  WallConfig, WallCommands, MurRules ★, MurArc ★, MurDessin
+    Batiment/                  WallConfig, WallCommands, MurRules ★, MurArc ★, MurDessin,
+                               OuvertureRules ★, OuvertureCommands
     Canalisations/             CanalisationRules ★PUR, CanalisationConfig, PipeConfig, PipeCommands
     VRD/                       VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
@@ -515,6 +518,62 @@ Une étiquette **sans** ce marquage n'est pas touchée — l'effacer au jugé ri
 celle d'une voisine. Quand c'est le cas, la commande **le signale** : une canalisation tracée
 avant cette version peut donc garder son ancienne étiquette, et tu es prévenu.
 
+## Ouvertures : `PORTE` et `OUVERTURE`
+
+La fonctionnalité qui sépare un outil de bâtiment d'un outil de dessin. Dans Revit comme
+dans ArchiCAD, une porte est **hébergée** par son mur et le perce.
+
+Sélection du mur → longueur (celle du bloc, ou saisie pour une baie) → position (métrage ou
+point cliqué) → côté du débattement. Le mur est **retracé en deux tronçons** séparés par le
+vide de l'ouverture, par le même code que la commande de tracé : les bouchons de contour des
+deux bouts sont exactement les **jambages**. Pas de découpage de polygone, donc pas de
+nouveau code géométrique — et les murs courbes sont percés aussi bien que les droits, les
+deux morceaux restant des arcs du même cercle.
+
+### Ce que j'ai dû mesurer, et pourquoi ça change tout
+
+Les cinq blocs de porte du gabarit sont **définis mais jamais insérés** — comme
+`R02Rectangle`. Le gabarit donne donc leurs noms, mais ni le calque ni la convention de pose.
+Trois choses ont été relevées **directement sur leur géométrie** :
+
+| Bloc | Nom du vantail | Percement **mesuré** |
+|---|---|---|
+| `Porte73 avec symétries` | 73 cm | **0,81 m** |
+| `Porte83 avec symétries` | 83 cm | **0,91 m** |
+| `Porte93 avec symétries` | 93 cm | **1,01 m** |
+| `Porte double` | — | **1,54 m** |
+
+- **la largeur n'est pas celle du nom** : c'est le vantail **plus 8 cm d'huisserie**. Déduire
+  0,73 m du nom `Porte73` aurait percé 8 cm trop court, sur chaque porte du plan ;
+- **l'origine du bloc est au jambage gauche**, pas au milieu (étendue X de 0 à la largeur).
+  Insérer au milieu de l'ouverture décalerait la porte d'une demi-largeur ;
+- **le Y va de 0 à 0,07** : l'huisserie est dessinée pour une **cloison de 7 cm**, ce que
+  confirme la description du bloc (« Porte largeur 73 pour cloison de 7 »). Le Y=0 est donc
+  une **face** du mur, pas son axe — d'où le décalage d'une demi-épaisseur à l'insertion.
+
+**La limite, dite et non masquée.** Sur un mur plus épais que 7 cm, les traits d'huisserie du
+bloc ne traversent pas l'épaisseur. La commande **le signale**, et ne redimensionne **pas** le
+bloc : mettre une porte à l'échelle déformerait le vantail et son arc de débattement. Le
+percement du mur, lui, est exact quelle que soit l'épaisseur.
+
+`PORTE CF Ventousée` est **exclue** du placement automatique : son origine n'est pas à un
+jambage et sa géométrie enjambe l'origine (X de −0,43 à 1,00, Y négatif). La placer
+demanderait une convention que le gabarit ne donne pas.
+
+**Le calque** est celui du mur percé — la charte n'a aucun calque de menuiserie, et une porte
+appartient au plan de son mur. C'est un défaut raisonné, pas un calque inventé.
+
+### Trois refus plutôt qu'un mur faux
+
+1. **l'ouverture dépasse** d'un bout → refusée, et la commande annonce l'intervalle de
+   métrage acceptable. On ne la recentre **pas** d'autorité : l'utilisateur a visé un endroit,
+   et déplacer sa porte sans le dire serait pire que de refuser ;
+2. **elle couvre tout le mur** → il ne resterait rien ;
+3. **moins de 5 cm** → ce n'est plus une ouverture.
+
+Une ouverture qui commence **exactement au bout** du mur est acceptée : il n'y a alors pas de
+morceau amont, et c'est la bonne réponse — une porte en extrémité de mur existe.
+
 ## Aménagement extérieur : muret, clôture, bordure
 
 Les trois natures que l'outil Mur de l'app porte en plus des murs
@@ -622,7 +681,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**999 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**1103 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -658,6 +717,14 @@ Ce qu'il couvre :
 - **l'offset** : côté du clic (segment le plus proche, projection bornée), décalage en onglet,
   colinéaires, sommet double recopié, et **l'accord des deux offsets** du dépôt sur
   40 combinaisons ;
+- **les ouvertures** : les largeurs de percement **mesurées** (et l'écart constant de 8 cm
+  d'huisserie, qui montre que la mesure est cohérente), les noms de bloc exacts, l'invariant
+  « amont + ouverture + aval = le mur », la porte en extrémité qui ne laisse pas d'amont, le
+  percement d'un mur **courbe** dont les deux morceaux restent sur le cercle, le point
+  d'insertion décalé d'une demi-épaisseur de part et d'autre, et les dix refus de bornes ;
+- **les sous-chemins** : la longueur de `[0 ; d]` vaut `d` pour sept valeurs de `d`, la
+  portion centrale d'un arc reste sur son cercle, et la tangente au métrage (0°, 90°, puis
+  90 / 135 / 180° le long d'un quart de cercle) ;
 - **les canalisations courbes** : la longueur développée d'un collecteur droit-puis-courbe,
   le découpage qui **ne perd rien** (la somme des longueurs des portions redonne celle du
   tracé — et le même calcul en ignorant les bulges serait plus court, ce qui donne du mordant
@@ -712,9 +779,38 @@ quitté la couche pure.
 8. ~~**Modifier une canalisation DÉJÀ dessinée**~~ — **fait** (`CANALMODIF`).
 9. ~~**Muret, clôture, bordure**~~ — **fait** (`MURET`, `CLOTURE`, `BORDURE`).
 10. ~~**Étendre les guides et les arcs à `CANALISATION`**~~ — **fait**.
-11. **Les autres pistes BIM**, si elles reviennent : objets natifs AutoCAD Architecture / MEP
-    (`AecDbWall`, `AecDbPipe` — exige une de ces verticales installée), export IFC du plan, ou
-    un greffon Revit séparé. Écartées pour l'instant au profit des natures manquantes.
+11. ~~**Ouvertures**~~ — **fait** (`PORTE`, `OUVERTURE`).
+12. **Les autres fonctionnalités de type Revit / ArchiCAD que l'app porte déjà**, par ordre
+    d'intérêt décroissant pour l'extension :
+    - **fil d'eau automatique** (`arod-fil-eau.js`) — l'équivalent de la pente et des cotes
+      de radier de Revit MEP, mais avec la convention AROD : raccord couronne contre couronne
+      au passage d'un regard, fascicule 70. C'est du cœur de métier, et la profondeur des
+      regards en découle ;
+    - **cotation** (`arod-cotation.js`) — `L = 12.50 m   ΔH = −0.45 m   p = 3.6 %` ;
+    - **étages** (`arod-etages-store.js`, qui se dit lui-même « inspiré de Revit (Levels) ») —
+      altitude NGF par niveau ;
+    - **coupe verticale / profil en long** (`arod-coupe-verticale.js`).
+
+### L'export IFC : écarté, et pourquoi
+
+Demandé puis écarté après enquête. Le point de blocage n'était pas la difficulté mais la
+**vérifiabilité** : IFC-SPF est un format **positionnel**, où `IfcWall(guid, hist, nom, desc,
+type, placement, repr, tag, predefined)` ne tolère ni attribut en trop ni ordre approché. Un
+fichier écrit de mémoire serait syntaxiquement plausible et refusé — ou mal interprété — à
+l'import, c'est-à-dire le pire mode de panne : on croirait que l'export fonctionne.
+
+Or la source autoritative n'était pas atteignable depuis le conteneur : le site
+buildingSMART répond un **403 Cloudflare** aux clients automatisés, et les trois autres voies
+(installer `ifcopenshell` depuis PyPI, attacher le dépôt du schéma, récupérer la page par un
+agent) ont été refusées par les permissions de la session.
+
+**Ce qui est déjà prêt** si la question revient : chaque élément porte en XData ce qu'un
+export IFC demande — hauteur et épaisseur des murs, murets, clôtures et bordures ; diamètre,
+matériau et situation par portion de canalisation ; contours exacts et arcs concentriques. Et
+l'écosystème a déjà son vocabulaire IFC **en lecture** (`methodes_conversion_plans.md` §5 :
+`IfcFlowSegment`, `IfcFlowFitting`, `IfcDistributionChamberElement`, `IfcBuildingStorey`,
+`IfcUnitAssignment`), qui serait la cible naturelle de l'export pour que `arod-plan-3d`
+relise ce que l'extension écrit. Il ne manque que la syntaxe, et un moyen de la vérifier.
 
 **Fosses et bassins** restent bloqués, et pour deux raisons : le gabarit n'a aucun bloc pour
 eux, et le vocabulaire contrôlé AROD n'a aucun code de repère (`R / T / SPH / G / C` seulement).

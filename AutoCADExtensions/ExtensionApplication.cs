@@ -64,6 +64,8 @@ namespace AutoCADExtensions
                 + " (le 1er demande un point intermediaire)");
             ed.WriteMessage("\n     [G]uides : apercu dynamique, directions et alignements"
                 + " des murs existants (actif par defaut)");
+            ed.WriteMessage("\n  PORTE        - Percer un mur et y poser une porte du gabarit");
+            ed.WriteMessage("\n  OUVERTURE    - Percer un mur (baie, sans bloc)");
             ed.WriteMessage("\n  MURET        - Muret d'amenagement exterieur (A800)");
             ed.WriteMessage("\n  CLOTURE      - Cloture : axe + poteaux tous les 2,5 m (A800)");
             ed.WriteMessage("\n  BORDURE      - Bordure de voirie, 14 types au catalogue (A800)");

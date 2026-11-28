@@ -28,6 +28,7 @@ namespace ArodTests
             TestsRegard.Tout();
             TestsMur.Tout();
             TestsMurArc.Tout();
+            TestsOuverture.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();

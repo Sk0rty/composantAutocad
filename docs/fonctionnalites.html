@@ -106,17 +106,18 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">24 commandes · 27 calques · 999 vérifications · 2026-11-28</p>
+  <p class="meta">26 commandes · 27 calques · 1103 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
   <a href="#brief">En bref</a>
-  <a href="#commandes">Les 24 commandes</a>
+  <a href="#commandes">Les 26 commandes</a>
   <a href="#mur">Tracer un mur</a>
   <a href="#courbe">Murs courbes</a>
   <a href="#guides">Lignes de guidage</a>
   <a href="#cana-chg">Ø / matériau en route</a>
   <a href="#canalmodif">CANALMODIF</a>
+  <a href="#ouvertures">Portes &amp; ouvertures</a>
   <a href="#amenagement">Muret, clôture, bordure</a>
   <a href="#offset">Offset parallèle</a>
   <a href="#defaut">Défauts</a>
@@ -133,9 +134,9 @@
 <section id="brief">
   <h2><span class="n">01</span>En bref</h2>
   <div class="kpi">
-    <div><b>24</b><span>commandes AutoCAD</span></div>
+    <div><b>26</b><span>commandes AutoCAD</span></div>
     <div><b>27</b><span>calques du gabarit</span></div>
-    <div><b>999</b><span>vérifications au banc</span></div>
+    <div><b>1103</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -156,7 +157,7 @@
 </section>
 
 <section id="commandes">
-  <h2><span class="n">02</span>Les 24 commandes</h2>
+  <h2><span class="n">02</span>Les 26 commandes</h2>
   <div class="tw"><table>
     <thead><tr><th>Commande</th><th>Module</th><th>Ce qu'elle pose</th><th>Calque</th><th>État</th></tr></thead>
     <tbody>
@@ -164,6 +165,8 @@
       <tr><td><code>MURSOUSOL</code></td><td>Bâtiment</td><td>mur de sous-sol, largeur variable</td><td><code>A220-MURS SSOL</code></td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>MURRDC</code></td><td>Bâtiment</td><td>mur de RDC, largeur variable</td><td><code>A210-MURS RDC</code></td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>CLOISON</code></td><td>Bâtiment</td><td>cloison de cave, largeur variable</td><td><code>A230-CLOISONS CAVES</code></td><td><span class="pill ok">OK</span></td></tr>
+      <tr><td><code>PORTE</code></td><td>Bâtiment</td><td>perce un mur + pose une porte du gabarit</td><td>celui du mur percé</td><td><span class="pill ok">ok</span></td></tr>
+      <tr><td><code>OUVERTURE</code></td><td>Bâtiment</td><td>perce un mur (baie, sans bloc)</td><td>celui du mur percé</td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>MURET</code></td><td>Bâtiment</td><td>muret d'aménagement extérieur</td><td><code>A800-AMENAGEMENT EXTERIEUR</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>CLOTURE</code></td><td>Aménagement</td><td>axe + poteaux tous les 2,5 m</td><td><code>A800-AMENAGEMENT EXTERIEUR</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>BORDURE</code></td><td>Aménagement</td><td>axe + côté de chute + type</td><td><code>A800-AMENAGEMENT EXTERIEUR</code></td><td><span class="pill ok">ok</span></td></tr>
@@ -558,8 +561,75 @@
   </div>
 </section>
 
+<section id="ouvertures">
+  <h2><span class="n">08</span>Portes et ouvertures</h2>
+  <p>La fonctionnalité qui sépare un outil de bâtiment d'un outil de dessin. Dans Revit comme
+  dans ArchiCAD, une porte est <strong>hébergée</strong> par son mur et le perce.</p>
+  <p>Sélection du mur → longueur (celle du bloc, ou saisie pour une baie) → position (métrage
+  ou point cliqué) → côté du débattement. Le mur est <strong>retracé en deux tronçons</strong>
+  séparés par le vide de l'ouverture, par le même code que la commande de tracé : les bouchons
+  de contour des deux bouts sont exactement les <strong>jambages</strong>. Pas de découpage de
+  polygone, donc pas de nouveau code géométrique — et les murs courbes sont percés aussi bien
+  que les droits, les deux morceaux restant des arcs du même cercle.</p>
+
+  <h3>Ce qu'il a fallu mesurer, et pourquoi ça change tout</h3>
+  <p>Les cinq blocs de porte du gabarit sont <strong>définis mais jamais insérés</strong> —
+  comme <code>R02Rectangle</code>. Le gabarit donne donc leurs noms, mais ni le calque ni la
+  convention de pose. Trois choses ont été relevées <strong>directement sur leur
+  géométrie</strong> :</p>
+  <div class="tw"><table>
+    <thead><tr><th>Bloc</th><th>Nom du vantail</th><th>Percement <strong>mesuré</strong></th></tr></thead>
+    <tbody>
+      <tr><td><code>Porte73 avec symétries</code></td><td>73 cm</td><td><strong>0,81 m</strong></td></tr>
+      <tr><td><code>Porte83 avec symétries</code></td><td>83 cm</td><td><strong>0,91 m</strong></td></tr>
+      <tr><td><code>Porte93 avec symétries</code></td><td>93 cm</td><td><strong>1,01 m</strong></td></tr>
+      <tr><td><code>Porte double</code></td><td>—</td><td><strong>1,54 m</strong></td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><strong>la largeur n'est pas celle du nom</strong> : c'est le vantail <strong>plus 8 cm
+      d'huisserie</strong>. Déduire 0,73 m du nom <code>Porte73</code> aurait percé 8 cm trop
+      court, sur chaque porte du plan ;</li>
+    <li><strong>l'origine du bloc est au jambage gauche</strong>, pas au milieu (étendue X de 0
+      à la largeur). Insérer au milieu de l'ouverture décalerait la porte d'une
+      demi-largeur ;</li>
+    <li><strong>le Y va de 0 à 0,07</strong> : l'huisserie est dessinée pour une <strong>cloison
+      de 7 cm</strong>, ce que confirme la description du bloc (« Porte largeur 73 pour cloison
+      de 7 »). Le Y=0 est donc une <strong>face</strong> du mur, pas son axe — d'où le décalage
+      d'une demi-épaisseur à l'insertion.</li>
+  </ul>
+
+  <div class="note danger">
+    <p><strong>La limite, dite et non masquée.</strong> Sur un mur plus épais que 7 cm, les
+    traits d'huisserie du bloc ne traversent pas l'épaisseur. La commande <strong>le
+    signale</strong>, et ne redimensionne <strong>pas</strong> le bloc : mettre une porte à
+    l'échelle déformerait le vantail et son arc de débattement. Le percement du mur, lui, est
+    exact quelle que soit l'épaisseur. <code>PORTE CF Ventousée</code> est
+    <strong>exclue</strong> du placement automatique : son origine n'est pas à un jambage et sa
+    géométrie enjambe l'origine, donc la placer demanderait une convention que le gabarit ne
+    donne pas.</p>
+  </div>
+
+  <p><strong>Le calque</strong> est celui du mur percé — la charte n'a aucun calque de
+  menuiserie, et une porte appartient au plan de son mur. C'est un défaut raisonné, pas un
+  calque inventé.</p>
+
+  <h3>Trois refus plutôt qu'un mur faux</h3>
+  <ol>
+    <li><strong>l'ouverture dépasse</strong> d'un bout → refusée, et la commande annonce
+      l'intervalle de métrage acceptable. On ne la recentre <strong>pas</strong> d'autorité :
+      l'utilisateur a visé un endroit, et déplacer sa porte sans le dire serait pire que de
+      refuser ;</li>
+    <li><strong>elle couvre tout le mur</strong> → il ne resterait rien ;</li>
+    <li><strong>moins de 5 cm</strong> → ce n'est plus une ouverture.</li>
+  </ol>
+  <p>Une ouverture qui commence <strong>exactement au bout</strong> du mur est acceptée : il n'y
+  a alors pas de morceau amont, et c'est la bonne réponse — une porte en extrémité de mur
+  existe.</p>
+</section>
+
 <section id="amenagement">
-  <h2><span class="n">08</span>Aménagement extérieur : muret, clôture, bordure</h2>
+  <h2><span class="n">09</span>Aménagement extérieur : muret, clôture, bordure</h2>
   <p>Les trois natures que l'outil Mur de l'app porte en plus des murs
   (<code>KIND_DEFAULTS</code> de <code>data/arod-wall-config.js</code>).
   <strong>Toutes les valeurs viennent de là</strong> — aucune n'est de mon cru.</p>
@@ -622,7 +692,7 @@
 </section>
 
 <section id="offset">
-  <h2><span class="n">09</span>OFFSETAROD — dessiner un parallèle</h2>
+  <h2><span class="n">10</span>OFFSETAROD — dessiner un parallèle</h2>
   <p>Sélectionner un élément, donner une distance (<strong>10 cm par défaut</strong>), cliquer du
   côté voulu.</p>
 
@@ -666,7 +736,7 @@
 </section>
 
 <section id="defaut">
-  <h2><span class="n">10</span>DEFAUT — annoter un défaut</h2>
+  <h2><span class="n">11</span>DEFAUT — annoter un défaut</h2>
 
   <h3>Une ligne de repère, pas un texte posé</h3>
   <p>Relevé dans le gabarit : <code>A700-OBSERVATIONS</code> porte <strong>34 MULTILEADER</strong>
@@ -710,7 +780,7 @@
 </section>
 
 <section id="calques">
-  <h2><span class="n">11</span>Les 27 calques</h2>
+  <h2><span class="n">12</span>Les 27 calques</h2>
   <p>Relevés dans la table <code>LAYER</code> du gabarit. <strong>Aucun autre nom n'est admis</strong> :
   <code>CalquesArod.Existe</code> le vérifie, et le banc rejoue toutes les combinaisons que le
   code peut produire.</p>
@@ -738,7 +808,7 @@
 </section>
 
 <section id="archi">
-  <h2><span class="n">12</span>Architecture</h2>
+  <h2><span class="n">13</span>Architecture</h2>
 <pre><code>AutoCADExtensions/
   ExtensionApplication.cs      point d'entrée (IExtensionApplication) + commande AIDE
   GlobalUsings.cs              alias Application -&gt; ApplicationServices.Core
@@ -762,7 +832,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="etat">
-  <h2><span class="n">13</span>Ce qui a été corrigé, et ce qui reste faux</h2>
+  <h2><span class="n">14</span>Ce qui a été corrigé, et ce qui reste faux</h2>
   <h3>Corrigé</h3>
   <div class="tw"><table>
     <thead><tr><th>Défaut</th><th>Ce qui se passait</th></tr></thead>
@@ -795,7 +865,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="manque">
-  <h2><span class="n">14</span>Ce que l'app fait et que l'extension ne fait pas</h2>
+  <h2><span class="n">15</span>Ce que l'app fait et que l'extension ne fait pas</h2>
   <p>Chaque ligne existe <strong>déjà</strong> dans <code>arod-ecosystem</code> : le port est du
   travail de transcription, pas de conception.</p>
   <div class="tw"><table>
@@ -815,7 +885,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="agents">
-  <h2><span class="n">15</span>Agents et skills de l'écosystème</h2>
+  <h2><span class="n">16</span>Agents et skills de l'écosystème</h2>
   <p><code>arod-ecosystem</code> compte <strong>50 agents</strong> (<code>agents/*.md</code>) et
   <strong>23 skills</strong> (<code>skills/*/</code>). Ceux qui touchent au dessin :</p>
   <div class="tw"><table>
@@ -846,9 +916,9 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="tests">
-  <h2><span class="n">16</span>Le banc de test</h2>
+  <h2><span class="n">17</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>999 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>1103 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -886,6 +956,15 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     <li><strong>l'offset</strong> : côté du clic (segment le plus proche, projection bornée),
       décalage en onglet, colinéaires, sommet double recopié, et <strong>l'accord des deux
       offsets</strong> du dépôt sur 40 combinaisons ;</li>
+    <li><strong>les ouvertures</strong> : les largeurs de percement <strong>mesurées</strong>
+      (et l'écart constant de 8 cm d'huisserie, qui montre que la mesure est cohérente), les
+      noms de bloc exacts, l'invariant « amont + ouverture + aval = le mur », la porte en
+      extrémité qui ne laisse pas d'amont, le percement d'un mur <strong>courbe</strong> dont
+      les deux morceaux restent sur le cercle, le point d'insertion décalé d'une demi-épaisseur
+      de part et d'autre, et les dix refus de bornes ;</li>
+    <li><strong>les sous-chemins</strong> : la longueur de <code>[0 ; d]</code> vaut
+      <code>d</code> pour sept valeurs de <code>d</code>, la portion centrale d'un arc reste sur
+      son cercle, et la tangente au métrage ;</li>
     <li><strong>les canalisations courbes</strong> : la longueur développée d'un collecteur
       droit-puis-courbe, le découpage qui <strong>ne perd rien</strong> (la somme des longueurs
       des portions redonne celle du tracé — et le même calcul en ignorant les bulges serait plus
@@ -922,7 +1001,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="ajouter">
-  <h2><span class="n">17</span>Ajouter une commande : la liste de contrôle</h2>
+  <h2><span class="n">18</span>Ajouter une commande : la liste de contrôle</h2>
   <ol>
     <li>Les <strong>décisions</strong> dans un <code>*Rules.cs</code> pur ; le <strong>dialogue et
       le dessin</strong> dans <code>*Commands.cs</code>.</li>
@@ -939,7 +1018,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="suite">
-  <h2><span class="n">18</span>Ce qui vient ensuite</h2>
+  <h2><span class="n">19</span>Ce qui vient ensuite</h2>
   <ol>
     <li><strong>Refonder <code>CULOTTE</code></strong> et trancher les calques VRD : deux commandes
       produisent aujourd'hui du dessin hors charte.</li>
@@ -954,11 +1033,47 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     <li><s>Muret, clôture, bordure</s> — <strong>fait</strong> (<code>MURET</code>,
       <code>CLOTURE</code>, <code>BORDURE</code>).</li>
     <li><s>Étendre les guides et les arcs à <code>CANALISATION</code></s> — <strong>fait</strong>.</li>
-    <li><strong>Les autres pistes BIM</strong>, si elles reviennent : objets natifs AutoCAD
-      Architecture / MEP (<code>AecDbWall</code>, <code>AecDbPipe</code> — exige une de ces
-      verticales installée), export IFC du plan, ou un greffon Revit séparé. Écartées pour
-      l'instant au profit des natures manquantes.</li>
+    <li><s>Ouvertures</s> — <strong>fait</strong> (<code>PORTE</code>,
+      <code>OUVERTURE</code>).</li>
+    <li><strong>Les autres fonctionnalités de type Revit / ArchiCAD que l'app porte déjà</strong>,
+      par ordre d'intérêt décroissant pour l'extension :
+      <ul>
+        <li><strong>fil d'eau automatique</strong> (<code>arod-fil-eau.js</code>) — l'équivalent
+          de la pente et des cotes de radier de Revit MEP, mais avec la convention AROD :
+          raccord couronne contre couronne au passage d'un regard, fascicule 70. C'est du cœur
+          de métier, et la profondeur des regards en découle ;</li>
+        <li><strong>cotation</strong> (<code>arod-cotation.js</code>) —
+          <code>L = 12.50 m&nbsp;&nbsp;ΔH = −0.45 m&nbsp;&nbsp;p = 3.6 %</code> ;</li>
+        <li><strong>étages</strong> (<code>arod-etages-store.js</code>, qui se dit lui-même
+          « inspiré de Revit (Levels) ») — altitude NGF par niveau ;</li>
+        <li><strong>coupe verticale / profil en long</strong>
+          (<code>arod-coupe-verticale.js</code>).</li>
+      </ul>
+    </li>
   </ol>
+
+  <h3>L'export IFC : écarté, et pourquoi</h3>
+  <p>Demandé puis écarté après enquête. Le point de blocage n'était pas la difficulté mais la
+  <strong>vérifiabilité</strong> : IFC-SPF est un format <strong>positionnel</strong>, où
+  <code>IfcWall(guid, hist, nom, desc, type, placement, repr, tag, predefined)</code> ne tolère
+  ni attribut en trop ni ordre approché. Un fichier écrit de mémoire serait syntaxiquement
+  plausible et refusé — ou mal interprété — à l'import, c'est-à-dire le pire mode de panne : on
+  croirait que l'export fonctionne.</p>
+  <p>Or la source autoritative n'était pas atteignable depuis le conteneur : le site
+  buildingSMART répond un <strong>403 Cloudflare</strong> aux clients automatisés, et les trois
+  autres voies (installer <code>ifcopenshell</code> depuis PyPI, attacher le dépôt du schéma,
+  récupérer la page par un agent) ont été refusées par les permissions de la session.</p>
+  <div class="note">
+    <p><strong>Ce qui est déjà prêt</strong> si la question revient : chaque élément porte en
+    XData ce qu'un export IFC demande — hauteur et épaisseur des murs, murets, clôtures et
+    bordures ; diamètre, matériau et situation par portion de canalisation ; contours exacts et
+    arcs concentriques. Et l'écosystème a déjà son vocabulaire IFC <strong>en lecture</strong>
+    (<code>methodes_conversion_plans.md</code> §5 : <code>IfcFlowSegment</code>,
+    <code>IfcFlowFitting</code>, <code>IfcDistributionChamberElement</code>,
+    <code>IfcBuildingStorey</code>, <code>IfcUnitAssignment</code>), qui serait la cible
+    naturelle de l'export pour que <code>arod-plan-3d</code> relise ce que l'extension écrit.
+    Il ne manque que la syntaxe, et un moyen de la vérifier.</p>
+  </div>
   <div class="note danger">
     <p><strong>Fosses et bassins</strong> restent bloqués, et pour deux raisons : le gabarit n'a
     aucun bloc pour eux, et le vocabulaire contrôlé AROD n'a aucun code de repère

@@ -35,6 +35,101 @@ namespace ArodTests
             TronconsCourbes();
             TroisPoints();
             AccordAvecOffsetRules();
+            SousChemins();
+        }
+
+        private static void SousChemins()
+        {
+            Banc.Groupe("MurArc.SousChemin — extraire une portion entre deux metrages");
+
+            // Deux segments de 10 m. Prendre [5 ; 15] traverse le sommet du milieu, donc
+            // la portion a TROIS sommets : le point coupe, le sommet d'origine, le second
+            // point coupe.
+            double[] t = { 0, 0, 10, 0, 20, 0 };
+            Chemin c = MurArc.SousChemin(t, null, 5, 15);
+            Banc.Verifie("[5 ; 15] : trois sommets", c.NbPoints, 3);
+            Banc.Verifie("  -> debut", c.Pts[0], 5.0);
+            Banc.Verifie("  -> sommet traverse", c.Pts[2], 10.0);
+            Banc.Verifie("  -> fin", c.Pts[4], 15.0);
+            Banc.Verifie("  -> longueur", MurArc.LongueurChemin(c.Pts, c.Bulges), 10.0);
+
+            // A l'interieur d'un seul segment : deux sommets.
+            Chemin d = MurArc.SousChemin(t, null, 2, 7);
+            Banc.Verifie("[2 ; 7] : deux sommets", d.NbPoints, 2);
+            Banc.Verifie("  -> longueur", MurArc.LongueurChemin(d.Pts, d.Bulges), 5.0);
+
+            // Tout le chemin.
+            Chemin tout = MurArc.SousChemin(t, null, 0, 20);
+            Banc.Verifie("[0 ; 20] : le chemin entier", tout.NbPoints, 3);
+            Banc.Verifie("  -> longueur", MurArc.LongueurChemin(tout.Pts, tout.Bulges), 20.0);
+
+            // Bornes hors du chemin : ramenees, pas refusees.
+            Banc.Verifie("[-5 ; 25] ramene a tout",
+                MurArc.LongueurChemin(MurArc.SousChemin(t, null, -5, 25).Pts, null), 20.0);
+
+            // L'INVARIANT : la longueur d'une portion [0 ; d] vaut d, pour tout d.
+            double[] essais = { 0.3, 1, 4.7, 10, 10.0001, 13.2, 19.9 };
+            for (int i = 0; i < essais.Length; i++)
+            {
+                Chemin pc = MurArc.SousChemin(t, null, 0, essais[i]);
+                Banc.Verifie($"longueur de [0 ; {essais[i]}]",
+                    MurArc.LongueurChemin(pc.Pts, pc.Bulges), essais[i]);
+            }
+
+            // Refus : intervalle vide ou inverse.
+            Banc.Verifie("intervalle nul -> null", MurArc.SousChemin(t, null, 5, 5), null);
+            Banc.Verifie("intervalle inverse -> null", MurArc.SousChemin(t, null, 15, 5), null);
+            Banc.Verifie("chemin null -> null", MurArc.SousChemin(null, null, 0, 1), null);
+            Banc.Verifie("un seul point -> null",
+                MurArc.SousChemin(new double[] { 0, 0 }, null, 0, 1), null);
+
+            Banc.Groupe("MurArc.SousChemin — dans un ARC");
+
+            // Quart de cercle unite de (1,0) a (0,1) : longueur pi/2.
+            double[] arc = { 1, 0, 0, 1 };
+            double[] bul = { Q };
+            Chemin moitie = MurArc.SousChemin(arc, bul, 0, Math.PI / 4);
+            Banc.Verifie("premiere moitie : deux sommets", moitie.NbPoints, 2);
+            Banc.Verifie("  -> depart inchange", moitie.Pts[0], 1.0);
+            Banc.Verifie("  -> arrivee a 45 deg (x)", moitie.Pts[2], Math.Sqrt(2) / 2);
+            Banc.Verifie("  -> arrivee a 45 deg (y)", moitie.Pts[3], Math.Sqrt(2) / 2);
+            // Un demi-balayage donne tan(pi/16), pas la moitie du bulge.
+            Banc.Verifie("  -> bulge du demi-arc", moitie.Bulges[0], Math.Tan(Math.PI / 16));
+            Banc.Verifie("  -> longueur", MurArc.LongueurChemin(moitie.Pts, moitie.Bulges), Math.PI / 4);
+
+            // La portion CENTRALE d'un arc reste sur le cercle unite.
+            Chemin centre = MurArc.SousChemin(arc, bul, Math.PI / 8, 3 * Math.PI / 8);
+            Banc.Verifie("portion centrale : longueur",
+                MurArc.LongueurChemin(centre.Pts, centre.Bulges), Math.PI / 4);
+            for (int i = 0; i + 1 < centre.Pts.Length; i += 2)
+            {
+                Banc.Verifie($"sommet {i / 2} sur le cercle unite",
+                    Math.Sqrt(centre.Pts[i] * centre.Pts[i] + centre.Pts[i + 1] * centre.Pts[i + 1]), 1.0);
+            }
+
+            Banc.Groupe("MurArc.TangenteAuMetrage");
+
+            // Sur un coude (0,0)->(10,0)->(10,10) : horizontale avant le coude,
+            // verticale apres.
+            double[] coude = { 0, 0, 10, 0, 10, 10 };
+            double ang;
+            Banc.Verifie("avant le coude : trouve",
+                MurArc.TangenteAuMetrage(coude, null, 5, out ang), true);
+            Banc.Verifie("  -> horizontale", ang, 0.0);
+            MurArc.TangenteAuMetrage(coude, null, 15, out ang);
+            Banc.Verifie("apres le coude : verticale", ang, Math.PI / 2);
+
+            // Sur le quart de cercle : la tangente tourne du balayage parcouru. Au depart
+            // elle vaut 90 deg, a mi-arc 135 deg, a l'arrivee 180 deg.
+            MurArc.TangenteAuMetrage(arc, bul, 0, out ang);
+            Banc.Verifie("arc, au depart : 90 deg", ang, Math.PI / 2);
+            MurArc.TangenteAuMetrage(arc, bul, Math.PI / 4, out ang);
+            Banc.Verifie("arc, a mi-parcours : 135 deg", ang, 3 * Math.PI / 4);
+            MurArc.TangenteAuMetrage(arc, bul, Math.PI / 2, out ang);
+            Banc.Verifie("arc, a l'arrivee : 180 deg", ang, Math.PI);
+
+            Banc.Verifie("chemin null -> faux",
+                MurArc.TangenteAuMetrage(null, null, 1, out ang), false);
         }
 
         private static void AccordAvecOffsetRules()

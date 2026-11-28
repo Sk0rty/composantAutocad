@@ -170,6 +170,128 @@ namespace AutoCADExtensions.Modules.Batiment
         }
 
         /// <summary>
+        /// Portion d'un chemin comprise entre deux métrages, le long de la longueur
+        /// DÉVELOPPÉE. Les arcs sont coupés en arcs du MÊME cercle — le bulge valant
+        /// `tan(balayage / 4)`, une portion de balayage `s` vaut `tan(s / 4)`.
+        ///
+        /// C'est la primitive qui permet d'OUVRIR un mur : une porte, c'est le mur jusqu'au
+        /// premier jambage, puis le mur depuis le second.
+        ///
+        /// Les bornes sont ramenées dans `[0 ; longueur]`. Rend **null** si l'intervalle est
+        /// vide ou le chemin inexploitable.
+        /// </summary>
+        public static Chemin SousChemin(IList<double> pts, IList<double> bulges,
+                                        double d1, double d2)
+        {
+            if (pts == null) return null;
+            int np = pts.Count / 2;
+            if (np < 2) return null;
+
+            double total = LongueurChemin(pts, bulges);
+            if (!(total > 0)) return null;
+
+            if (d1 < 0) d1 = 0;
+            if (d2 > total) d2 = total;
+            if (d2 - d1 <= 1e-9) return null;
+
+            List<double> sortiePts = new List<double>();
+            List<double> sortieBulges = new List<double>();
+            double parcouru = 0;
+            bool commence = false;
+
+            for (int i = 0; i + 1 < np; i++)
+            {
+                double ax = pts[2 * i], ay = pts[2 * i + 1];
+                double bx = pts[2 * i + 2], by = pts[2 * i + 3];
+                double bu = bulges != null && i < bulges.Count ? bulges[i] : 0;
+                double L = LongueurSegment(ax, ay, bx, by, bu);
+                if (L <= 1e-12) continue;
+
+                double s0 = parcouru, s1 = parcouru + L;
+                parcouru = s1;
+
+                // Ce que ce segment garde de l'intervalle demandé.
+                double e0 = Math.Max(s0, d1), e1 = Math.Min(s1, d2);
+                if (e1 - e0 <= 1e-12) continue;
+
+                double f0 = (e0 - s0) / L, f1 = (e1 - s0) / L;
+                double p0x, p0y, p1x, p1y, sousBulge;
+
+                if (Math.Abs(bu) < EpsBulge)
+                {
+                    p0x = ax + (bx - ax) * f0; p0y = ay + (by - ay) * f0;
+                    p1x = ax + (bx - ax) * f1; p1y = ay + (by - ay) * f1;
+                    sousBulge = 0;
+                }
+                else
+                {
+                    double cx, cy, r, a0, sweep;
+                    DonneesArc(ax, ay, bx, by, bu, out cx, out cy, out r, out a0, out sweep);
+                    double g0 = a0 + sweep * f0, g1 = a0 + sweep * f1;
+                    p0x = cx + r * Math.Cos(g0); p0y = cy + r * Math.Sin(g0);
+                    p1x = cx + r * Math.Cos(g1); p1y = cy + r * Math.Sin(g1);
+                    sousBulge = Math.Tan(sweep * (f1 - f0) / 4.0);
+                }
+
+                if (!commence)
+                {
+                    sortiePts.Add(p0x); sortiePts.Add(p0y);
+                    commence = true;
+                }
+                sortieBulges.Add(sousBulge);
+                sortiePts.Add(p1x); sortiePts.Add(p1y);
+            }
+
+            if (sortiePts.Count < 4) return null;
+            return new Chemin { Pts = sortiePts.ToArray(), Bulges = sortieBulges.ToArray() };
+        }
+
+        /// <summary>
+        /// Angle de la TANGENTE au métrage donné, le long de la longueur développée. Sert à
+        /// orienter un bloc posé sur le chemin — une porte suit le mur qu'elle perce.
+        /// Rend false si le chemin est inexploitable.
+        /// </summary>
+        public static bool TangenteAuMetrage(IList<double> pts, IList<double> bulges,
+                                             double distance, out double angle)
+        {
+            angle = 0;
+            if (pts == null) return false;
+            int np = pts.Count / 2;
+            if (np < 2) return false;
+
+            double total = LongueurChemin(pts, bulges);
+            if (!(total > 0)) return false;
+
+            double d = distance;
+            if (d < 0) d = 0;
+            if (d > total) d = total;
+
+            double reste = d;
+            for (int i = 0; i + 1 < np; i++)
+            {
+                double ax = pts[2 * i], ay = pts[2 * i + 1];
+                double bx = pts[2 * i + 2], by = pts[2 * i + 3];
+                double bu = bulges != null && i < bulges.Count ? bulges[i] : 0;
+                double L = LongueurSegment(ax, ay, bx, by, bu);
+                if (L <= 1e-12) continue;
+                if (reste > L + 1e-9) { reste -= L; continue; }
+
+                double f = L > 0 ? reste / L : 0;
+                if (f > 1) f = 1;
+                // Sur un arc, la tangente tourne du balayage parcouru.
+                double depart = TangenteDebut(ax, ay, bx, by, bu);
+                double sweep = 4 * Math.Atan(bu);
+                angle = depart + sweep * f;
+                return true;
+            }
+
+            angle = TangenteFin(pts[2 * (np - 2)], pts[2 * (np - 2) + 1],
+                                pts[2 * (np - 1)], pts[2 * (np - 1) + 1],
+                                bulges != null && np - 2 < bulges.Count ? bulges[np - 2] : 0);
+            return true;
+        }
+
+        /// <summary>
         /// Rayon d'un segment en arc, ou 0 s'il est droit. Sert à refuser un virage plus
         /// serré que la demi-largeur du mur, qui se recouperait lui-même.
         /// </summary>
