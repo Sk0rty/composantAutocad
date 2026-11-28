@@ -116,7 +116,7 @@ namespace AutoCADExtensions
                 + " A700 ; aucun dimensionnement de bassin");
             ed.WriteMessage("\n  COTATION     - Coter"
                 + " [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/"
-                + "Regards/Espacement/Direction/Rupture/Couverture]"
+                + "Regards/Espacement/Direction/Rupture/Couverture/Lit]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -140,6 +140,8 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n     Couverture : terre au-dessus de la generatrice SUP."
                 + " = Fe - diametre exterieur (F70-I : 0,8 m sous chaussee, 0,6 sous"
                 + " trottoir)");
+            ed.WriteMessage("\n     Lit : profondeur de FOUILLE que le lit de pose impose"
+                + " sous la generatrice INF. (F70-I : 0,1 m sol normal, 0,15 m sol dur)");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

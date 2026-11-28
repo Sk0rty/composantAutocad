@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement des regards, des coudes, des ruptures de pente et de la couverture** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture et du lit de pose** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -279,7 +279,7 @@ AutoCADExtensions/
                                CoteProfondeurRules ★, RegardCoteRules ★,
                                EspacementRegardsRules ★,
                                ChangementDirectionRules ★, RupturePenteRules ★,
-                               CouvertureRules ★,
+                               CouvertureRules ★, LitDePoseRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1475,8 +1475,9 @@ Et huit modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automati
 tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`, celle des
 pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de la distance
 entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`, celui des
-changements de pente, et `Couverture`, celui de la hauteur de terre au-dessus du tuyau —
-les six derniers avec leur verdict sur le référentiel.
+changements de pente, `Couverture`, celui de la hauteur de terre au-dessus du tuyau, et
+`Lit`, la profondeur de fouille que le lit de pose impose — les sept derniers appuyés sur
+le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -2206,6 +2207,98 @@ elle n'a qu'un segment et que les deux partent du même point.
 | pente | plus long segment | droite | 1,20 m |
 | couverture | **premier** segment | droite | **2,40 m** |
 | espacement | plus long segment de la portée | gauche | 1,20 m |
+| fouille | dernier segment (aval) | gauche | 2,40 m |
+
+### `Lit` : le lit de pose, et la fouille qu'il impose
+
+```
+COTATION Lit
+  Lit de pose, F70-I S5.1.2.2.2 p.72 : sol normal 0.1 m, sol dur ou rocheux 0.15 m.
+  Nature du sol [Normal/Dur] <Normal>:
+  Coter [Manquantes/Toutes] <Manquantes>:
+```
+
+**Les valeurs, et leur source.** `regles_conception.md` §5, qui cite F70-I §5.1.2.2.2
+p. 72 et le fascicule 70 simplifié p. 43/59 :
+
+| Sol | Épaisseur du lit |
+|---|---|
+| normal | **≥ 0,10 m** |
+| dur ou rocheux | **≥ 0,15 m** |
+
+Mesurée **sous la génératrice inférieure**. Le même texte ajoute deux prescriptions :
+« lit dressé à la **pente du projet** ; **niches** au droit des collets/emboîtures ».
+
+Le dessin ne dit pas la nature du sol : elle est **demandée**, et le défaut est le sol
+normal — le cas le plus fréquent, et le lit le plus mince, donc la fouille la moins
+profonde, celle qui ne surestime rien.
+
+#### Ce qui se contrôle, et ce qui ne se contrôle pas
+
+**L'épaisseur posée sur le chantier n'est pas dans le dessin.** Ce n'est pas un défaut du
+plan, c'est une grandeur de mise en œuvre, et prétendre la juger serait inventer. Ne sont
+pas contrôlées non plus les **niches** au droit des collets et emboîtures, que le même
+§5.1.2.2.2 demande, ni l'assise ni le remblai latéral de la zone d'enrobage.
+
+Ce que le plan détermine, en revanche, c'est la **profondeur de fouille** que le lit
+impose :
+
+```
+fouille = profondeur du fil d'eau + epaisseur de paroi + lit de pose
+```
+
+C'est un nombre que le plan n'a nulle part et **qu'un terrassier lit** — comme la
+couverture, et pour la même raison.
+
+```
+R5 · fouille 1.45 m mini · lit 0.1 m sur sol normal
+R5 · fouille 1.50 m mini · lit 0.15 m sur sol dur ou rocheux
+R7 · fouille 1.45 m mini · lit 0.1 m sur sol normal · pas de pente a dresser
+```
+
+L'épaisseur retenue et le sol choisi sont écrits sur la cote : sans eux, le nombre ne
+serait pas reproductible, et c'est l'opérateur qui a tranché.
+
+#### `mini` : la fouille cotée est un minorant
+
+Exactement à l'inverse de la couverture :
+
+- l'**épaisseur de paroi** n'est pas au référentiel. Elle est donc omise, ce qui
+  **sous-estime** la fouille d'une épaisseur de paroi ;
+- la profondeur d'un ouvrage est celle du fil d'eau le plus BAS qui s'y raccorde, ce qui
+  **sur**-estime la fouille d'une canalisation dont le radier est plus haut.
+
+> Les deux ne tirent **pas** dans le même sens, à la différence de la couverture dont les
+> deux approximations se cumulent. Seule la borne basse est donc affirmée : la fouille ne
+> peut pas être moins profonde que le fil d'eau plus le lit. D'où le `mini`, qui n'est pas
+> une précaution de style.
+
+#### Un seul verdict, et il est sourcé
+
+Le lit se dresse « à la pente du projet ». Une canalisation qui n'enregistre **aucune
+pente** n'a donc pas de pente à dresser, et la cote le dit. La **contre-pente**, elle, est
+déjà signalée par `COTATION Pentes` — la redire ici serait du bruit, et un banc vérifie
+qu'elle ne l'est pas.
+
+#### Le point coté est l'aval
+
+La fouille est la plus profonde à l'aval, et c'est la profondeur maximale qui dimensionne
+le **blindage** et le volume terrassé. C'est l'inverse du contrôle de couverture, qui
+regarde l'amont parce que la couverture y est la plus faible : **chaque contrôle regarde
+là où il peut être mis en défaut.**
+
+Et c'est aussi ce qui donne à chaque cote sa place. Les cotes de l'**amont** vont à droite
+du sens d'écoulement, celles de l'**aval** à gauche, chacune à son retrait :
+
+| Cote | Ancre | Côté | Retrait |
+|---|---|---|---|
+| pente | plus long segment | droite | 1,20 m |
+| couverture | premier segment (amont) | droite | 2,40 m |
+| espacement | plus long segment de la portée | gauche | 1,20 m |
+| **fouille** | **dernier segment (aval)** | **gauche** | **2,40 m** |
+
+Une même canalisation peut donc porter ses **quatre** cotes automatiques sans qu'aucune en
+recouvre une autre.
 
 ### Le `Δ` est impossible
 
@@ -2391,7 +2484,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**2698 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**2781 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -2548,6 +2641,15 @@ Ce qu'il couvre :
   dit que le Ø reste libre ; la **situation** qui change la série du PVC (le 32 réservé à
   l'élévation, le 630 à l'enterré) et qui ne change rien à la fonte ; le plus proche dans les
   deux sens, au-delà des bornes, pile au milieu, et chaque DN qui est son propre plus proche ;
+- **le lit de pose** : les deux épaisseurs sourcées et leurs noms, le mot-clé inconnu qui
+  retombe sur le sol normal **par prudence** (le lit le plus mince, donc la fouille qui ne
+  surestime rien), la fouille toujours plus profonde que le fil d'eau sur quatre valeurs,
+  l'écart de 5 cm entre les deux sols, le `mini` écrit sur la cote, l'épaisseur et le sol
+  rendus **reproductibles** dans le libellé, le verdict « pas de pente à dresser » et la
+  contre-pente qui n'est **pas** redite ici, la mesure au centimètre contre le seuil en
+  nombre rond, le zéro sans signe, le plafond U+00FF, et le témoin que le lit **approfondit**
+  la fouille là où la couverture **réduit** la profondeur — même valeur de 0,15 m des deux
+  côtés, deux sens opposes.
 - **le contrôle de la couverture** : le cas qui fonde le contrôle — un **500 à 0,90 m de
   fil d'eau** dont la profondeur passe le seuil et dont la couverture ne le passe pas —,
   les cinq tranches aux **bornes exactes** (0,80 / 0,60 / 0,30 / 0,15 comprises), la

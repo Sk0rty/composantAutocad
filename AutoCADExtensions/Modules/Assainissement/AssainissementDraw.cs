@@ -72,6 +72,13 @@ namespace AutoCADExtensions.Modules.Assainissement
         internal const string XDataAppCoteCouverture = "AUTOCADEXT_COTE_COUVERTURE";
 
         /// <summary>
+        /// Nom d'application des XData qui rattachent une cote de FOUILLE au handle de sa
+        /// canalisation. Une par canalisation : la fouille cotée est celle de son aval, le
+        /// point le plus profond du tronçon.
+        /// </summary>
+        internal const string XDataAppCoteLit = "AUTOCADEXT_COTE_LIT";
+
+        /// <summary>
         /// Écrit le REPÈRE de l'ouvrage dans les XData de son symbole.
         ///
         /// Le repère est l'identité d'un ouvrage dans le réseau, mais il n'était porté que

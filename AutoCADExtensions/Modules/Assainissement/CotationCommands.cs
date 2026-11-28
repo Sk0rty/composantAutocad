@@ -17,7 +17,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     ///
     /// <code>
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
-    ///          Espacement/Direction/Rupture/Couverture]
+    ///          Espacement/Direction/Rupture/Couverture/Lit]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -42,7 +42,9 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// - `Rupture` fait de même pour les changements de PENTE, l'autre moitié de la règle
     ///   CEREMA ;
     /// - `Couverture` contrôle la hauteur de terre au-dessus de la génératrice supérieure
-    ///   — qui n'est pas la profondeur du fil d'eau, et c'est tout le point.
+    ///   — qui n'est pas la profondeur du fil d'eau, et c'est tout le point ;
+    /// - `Lit` cote la profondeur de fouille que le lit de pose impose, sous la
+    ///   génératrice inférieure.
     ///
     /// Les deux derniers posent le triplet de `arod-cotation.js` —
     /// `L = 12.50 m   dH = -0.45 m   p = 2.0 %` — qu'AutoCAD ne sait pas produire, parce
@@ -59,7 +61,7 @@ namespace AutoCADExtensions.Modules.Assainissement
 
             PromptKeywordOptions pko = new PromptKeywordOptions(
                 "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
-                + "Espacement/Direction/Rupture/Couverture] <Points>: ");
+                + "Espacement/Direction/Rupture/Couverture/Lit] <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
             pko.Keywords.Add("Branche");
@@ -71,6 +73,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("Direction");
             pko.Keywords.Add("Rupture");
             pko.Keywords.Add("Couverture");
+            pko.Keywords.Add("Lit");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -88,6 +91,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "Direction") CoterDirection(doc, db, ed);
             else if (mode == "Rupture") CoterRupture(doc, db, ed);
             else if (mode == "Couverture") CoterCouverture(doc, db, ed);
+            else if (mode == "Lit") CoterLit(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -2299,6 +2303,222 @@ namespace AutoCADExtensions.Modules.Assainissement
 
             ancre = new Point3d((a.X + b.X) / 2.0, (a.Y + b.Y) / 2.0, 0.0);
             double angle = Math.Atan2(b.Y - a.Y, b.X - a.X) - Math.PI / 2.0;
+            double tx, ty;
+            CoteProfondeurRules.PointTexte(ancre.X, ancre.Y, angle,
+                2.0 * CoteProfondeurRules.DistanceCote, out tx, out ty);
+            texteAu = new Point3d(tx, ty, 0.0);
+            return true;
+        }
+
+
+        // ─────────────────────────────────────────────────────────────────────────
+        //  Lit : le lit de pose et la profondeur de fouille qu'il implique
+        // ─────────────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Cote la profondeur de fouille que le lit de pose impose, à l'aval de chaque
+        /// canalisation enterrée.
+        ///
+        /// **Ce qui se contrôle, et ce qui ne se contrôle pas.** L'épaisseur de lit posée
+        /// sur le chantier n'est pas dans le dessin : c'est une grandeur de mise en œuvre,
+        /// et prétendre la juger serait inventer. Ce que le plan détermine, c'est la
+        /// **profondeur de fouille** que le lit impose — un nombre qu'il n'a nulle part et
+        /// qu'un terrassier lit.
+        ///
+        /// Les valeurs viennent de F70-I §5.1.2.2.2 p. 72 : **0,10 m** sur sol normal,
+        /// **0,15 m** sur sol dur ou rocheux, sous la génératrice inférieure. Le dessin ne
+        /// dit pas la nature du sol : elle est **demandée**.
+        ///
+        /// **Le point coté est l'AVAL**, où la fouille est la plus profonde — l'inverse du
+        /// contrôle de couverture, qui regarde l'amont. Chaque contrôle regarde là où il
+        /// peut être mis en défaut.
+        ///
+        /// Tout le raisonnement est dans <see cref="LitDePoseRules"/>, pur et testé.
+        /// </summary>
+        private static void CoterLit(Document doc, Database db, Editor ed)
+        {
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    NatureSol sol = DemandeNatureSol(ed);
+
+                    bool toutRefaire = DemandeReprise(ed,
+                        "\nCoter [Manquantes/Toutes] <Manquantes>: ",
+                        "Les anciennes cotes de fouille seront retirées et reposées.");
+
+                    int verrous;
+                    List<OuvrageFilEau> ouvrages = res.Ouvrages(tr, out verrous);
+                    ResultatFilEau calcul = FilEauRules.Calculer(ouvrages, res.Canaux);
+
+                    Dictionary<string, List<ObjectId>> existantes = CotesExistantes(
+                        tr, db, AssainissementDraw.XDataAppCoteLit, StringComparer.Ordinal);
+
+                    CreerCalqueCotes(tr, db);
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
+
+                    BilanLit bilan = new BilanLit();
+                    Dictionary<VerdictLit, int> comptes = new Dictionary<VerdictLit, int>();
+                    int enterrees = 0;
+                    string pose = null;
+
+                    for (int i = 0; i < res.Canaux.Count && i < res.CanauxIds.Count; i++)
+                    {
+                        CanalFilEau c = res.Canaux[i];
+                        Polyline pl = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead) as Polyline;
+                        if (pl == null || pl.NumberOfVertices < 2) continue;
+
+                        PipeType t;
+                        double diametre;
+                        string materiau;
+                        Situation sit;
+                        double pente;
+                        if (!PipeCommands.LireXData(pl, out t, out diametre, out materiau,
+                                                    out sit, out pente)) continue;
+                        bilan.Examinees++;
+
+                        bool enterree = PenteRules.EstEnterree(sit);
+                        if (enterree) enterrees++;
+
+                        // L'AVAL : c'est là que la fouille est la plus profonde.
+                        Profondeur p;
+                        double prof = calcul.Profondeurs.TryGetValue(c.AvalId, out p)
+                                      ? p.Valeur : double.NaN;
+                        double fouille = LitDePoseRules.Fouille(prof, sol);
+
+                        VerdictLit v = LitDePoseRules.Juger(fouille, enterree, pente);
+                        int n;
+                        comptes[v] = comptes.TryGetValue(v, out n) ? n + 1 : 1;
+
+                        string texte = LitDePoseRules.Texte(c.AvalId, fouille, v, sol);
+                        if (texte == null)
+                        {
+                            if (v == VerdictLit.SansObjet) bilan.SansObjet++;
+                            else bilan.Indeterminees++;
+                            continue;
+                        }
+
+                        string cle = pl.Handle.ToString();
+                        bool deja = existantes.ContainsKey(cle);
+                        if (deja && !toutRefaire) { bilan.DejaCotees++; continue; }
+                        if (deja) bilan.Retirees += Effacer(tr, existantes[cle]);
+
+                        Point3d ancre, texteAu;
+                        if (!PointsDeCoteAval(pl, out ancre, out texteAu)) continue;
+
+                        Entity porteuse;
+                        pose = DefautCommands.PoserLigneDeRepere(tr, db, btr, ancre, texteAu,
+                            texte, CalquesArod.CotesOuvrages, out porteuse);
+                        AssainissementDraw.Marquer(tr, db, porteuse,
+                            AssainissementDraw.XDataAppCoteLit, cle);
+                        bilan.Posees++;
+                        if (v == VerdictLit.SansPenteADresser) bilan.SansPente++;
+                    }
+
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + LitDePoseRules.Bilan(bilan));
+
+                    VerdictLit[] ordre =
+                    {
+                        VerdictLit.SansPenteADresser, VerdictLit.Calculee,
+                        VerdictLit.Indeterminee, VerdictLit.SansObjet
+                    };
+                    foreach (VerdictLit v in ordre)
+                    {
+                        int n;
+                        if (!comptes.TryGetValue(v, out n) || n == 0) continue;
+                        ed.WriteMessage($"\n  {n} {LitDePoseRules.NomVerdict(v)}");
+                        string txt = LitDePoseRules.Explication(v);
+                        if (txt != null) ed.WriteMessage("\n      " + txt);
+                    }
+
+                    string expl = LitDePoseRules.Explication(
+                        bilan.Posees, bilan.Examinees, enterrees);
+                    if (expl != null) ed.WriteMessage("\n  " + expl);
+
+                    ed.WriteMessage("\n  " + LitDePoseRules.Reserve);
+                    ed.WriteMessage("\n  " + LitDePoseRules.PourquoiAval);
+                    ed.WriteMessage("\n  " + LitDePoseRules.HorsControle);
+                    if (bilan.Posees > 0)
+                    {
+                        ed.WriteMessage($"\n  Sur {CalquesArod.CotesOuvrages}, par"
+                            + $" « {pose} » — au DERNIER segment, à gauche du sens"
+                            + " d'écoulement et au second retrait : l'amont porte la"
+                            + " couverture, l'aval porte la fouille.");
+                    }
+                    FilEauCommands.Avertit(ed, res);
+                    foreach (string a in calcul.Avertissements) ed.WriteMessage("\n  ⚠ " + a);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// La nature du sol, qui fixe l'épaisseur du lit de pose. **Demandée**, parce que
+        /// le dessin ne la porte pas et que le référentiel donne deux valeurs — 0,10 m sur
+        /// sol normal, 0,15 m sur sol dur ou rocheux (F70-I §5.1.2.2.2 p. 72).
+        ///
+        /// Le défaut est le **sol normal**, qui est le cas le plus fréquent et donne le lit
+        /// le plus mince : la fouille cotée est alors la moins profonde, donc celle qui ne
+        /// surestime rien. Abandonner l'invite retient ce même défaut, puisqu'il n'y a pas
+        /// de réponse « aucune » à cette question.
+        /// </summary>
+        private static NatureSol DemandeNatureSol(Editor ed)
+        {
+            ed.WriteMessage("\nLit de pose, F70-I S5.1.2.2.2 p.72 : "
+                + LitDePoseRules.NomSol(NatureSol.Normal) + " "
+                + LitDePoseRules.Epaisseur(NatureSol.Normal).ToString("0.##",
+                    System.Globalization.CultureInfo.InvariantCulture)
+                + " m, " + LitDePoseRules.NomSol(NatureSol.Dur) + " "
+                + LitDePoseRules.Epaisseur(NatureSol.Dur).ToString("0.##",
+                    System.Globalization.CultureInfo.InvariantCulture) + " m.");
+
+            PromptKeywordOptions pko = new PromptKeywordOptions(
+                "\nNature du sol [Normal/Dur] <Normal>: ");
+            pko.Keywords.Add(LitDePoseRules.MotCle(NatureSol.Normal));
+            pko.Keywords.Add(LitDePoseRules.MotCle(NatureSol.Dur));
+            pko.Keywords.Default = LitDePoseRules.MotCle(NatureSol.Normal);
+            pko.AllowNone = true;
+
+            PromptResult r = ed.GetKeywords(pko);
+            if (r.Status != PromptStatus.OK) return NatureSol.Normal;
+            return LitDePoseRules.SolDepuisMotCle(r.StringResult);
+        }
+
+        /// <summary>
+        /// Où ancrer une cote qui parle de l'AVAL d'une canalisation : au milieu de la
+        /// corde de son DERNIER segment, texte à gauche du sens d'écoulement et au second
+        /// retrait.
+        ///
+        /// Le pendant de <see cref="PointsDeCoteAmont"/>, et le choix des côtés est
+        /// délibéré : les cotes de l'amont — pente, couverture — vont à droite, celles de
+        /// l'aval à gauche. Une canalisation peut ainsi porter ses quatre cotes
+        /// automatiques sans qu'aucune en recouvre une autre.
+        /// </summary>
+        private static bool PointsDeCoteAval(Polyline pl, out Point3d ancre,
+                                              out Point3d texteAu)
+        {
+            ancre = Point3d.Origin;
+            texteAu = Point3d.Origin;
+            if (pl == null || pl.NumberOfVertices < 2) return false;
+
+            int n = pl.NumberOfVertices;
+            Point2d a = pl.GetPoint2dAt(n - 2);
+            Point2d b = pl.GetPoint2dAt(n - 1);
+            if (a.GetDistanceTo(b) < 1e-9) return false;
+
+            ancre = new Point3d((a.X + b.X) / 2.0, (a.Y + b.Y) / 2.0, 0.0);
+            double angle = Math.Atan2(b.Y - a.Y, b.X - a.X) + Math.PI / 2.0;
             double tx, ty;
             CoteProfondeurRules.PointTexte(ancre.X, ancre.Y, angle,
                 2.0 * CoteProfondeurRules.DistanceCote, out tx, out ty);

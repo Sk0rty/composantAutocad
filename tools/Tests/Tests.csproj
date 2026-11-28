@@ -50,6 +50,7 @@
     <Compile Include="TestsChangementDirection.cs" />
     <Compile Include="TestsRupturePente.cs" />
     <Compile Include="TestsCouverture.cs" />
+    <Compile Include="TestsLitDePose.cs" />
     <Compile Include="TestsOffset.cs" />
     <Compile Include="TestsDefaut.cs" />
     <Compile Include="TestsGuides.cs" />
@@ -79,6 +80,7 @@
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/ChangementDirectionRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/RupturePenteRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/CouvertureRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/LitDePoseRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/AssainissementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Canalisations/CanalisationRules.cs" />
     <Compile Include="..\..\AutoCADExtensions\Modules\Canalisations\DiametresRules.cs" />
