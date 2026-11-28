@@ -33,6 +33,7 @@ namespace ArodTests
             TestsOuverture.Tout();
             TestsEtage.Tout();
         TestsCotation.Tout();
+        TestsBranchement.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();

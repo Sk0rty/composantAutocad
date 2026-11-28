@@ -79,7 +79,10 @@ namespace AutoCADExtensions
                 + " [G]uides [U]ndo");
             ed.WriteMessage("\n     chaque changement ouvre une PORTION : sa polyligne,"
                 + " sa fleche, son etiquette");
-            ed.WriteMessage("\n  CULOTTE      - Placer une culotte de branchement");
+            ed.WriteMessage("\n  CULOTTE      - Relever un BRANCHEMENT sur une canalisation"
+                + " (alias BRANCHEMENT)");
+            ed.WriteMessage("\n     8 types de raccordement, orientation horaire 1h-12h,"
+                + " 19 qualificatifs ; une culotte DOUBLE pose deux branchements");
             ed.WriteMessage("\n  RACCORDER    - Raccorder des canalisations");
             ed.WriteMessage("\n  CANALMODIF   - Changer le Ø / materiau d'une canalisation DEJA tracee");
             ed.WriteMessage("\n  CANALCONFIG  - Configurer les canalisations");

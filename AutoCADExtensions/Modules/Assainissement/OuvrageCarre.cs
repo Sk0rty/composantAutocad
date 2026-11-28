@@ -402,6 +402,21 @@ namespace AutoCADExtensions.Modules.Assainissement
 
                     if (!CalqueRetenu(ent.Layer, calques)) continue;
 
+                    // Le contenu d'une LIGNE DE REPÈRE n'est pas une entité de l'espace
+                    // objet : c'est le MText porté par le MLeader. Sans cette branche, un
+                    // libellé posé par DEFAUT ou CULOTTE serait invisible au relevé.
+                    MLeader ml = ent as MLeader;
+                    if (ml != null)
+                    {
+                        if (ml.ContentType == ContentType.MTextContent)
+                        {
+                            MText porte = ml.MText;
+                            if (porte != null && !string.IsNullOrEmpty(porte.Contents))
+                                textes.Add(porte.Contents);
+                        }
+                        continue;
+                    }
+
                     MText mt = ent as MText;
                     if (mt != null) { textes.Add(mt.Contents); continue; }
 

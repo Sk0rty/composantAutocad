@@ -242,13 +242,25 @@ namespace AutoCADExtensions.Modules.Canalisations
         /// les choses, et le reporter à la main sur le plan est exactement le travail qu'on
         /// veut éviter. Il suit le TRACÉ, arcs développés compris, pas le vol d'oiseau.
         /// </summary>
-        private static bool DemandeMetrage(Editor ed, IList<double> axe, IList<double> bulges,
+        internal static bool DemandeMetrage(Editor ed, IList<double> axe, IList<double> bulges,
                                            double longueur, out double metrage)
+        {
+            return DemandeMetrage(ed, axe, bulges, longueur,
+                                  "Où le changement prend-il effet", out metrage);
+        }
+
+        /// <summary>
+        /// La même acquisition, avec son invite — partagée avec `CULOTTE`. Deux façons de
+        /// demander « où sur cette canalisation » finiraient par ne plus projeter
+        /// pareil.
+        /// </summary>
+        internal static bool DemandeMetrage(Editor ed, IList<double> axe, IList<double> bulges,
+                                           double longueur, string invite, out double metrage)
         {
             metrage = 0;
 
             PromptKeywordOptions mode = new PromptKeywordOptions(
-                "\nOù le changement prend-il effet [Metrage/Point] <Metrage>: ");
+                "\n" + invite + " [Metrage/Point] <Metrage>: ");
             mode.Keywords.Add("Metrage");
             mode.Keywords.Add("Point");
             mode.Keywords.Default = "Metrage";

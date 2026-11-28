@@ -6,7 +6,7 @@
 
 ## En bref
 
-L'extension expose **30 commandes** dans AutoCAD. Elle est un **sous-ensemble volontaire**
+L'extension expose **31 commandes** dans AutoCAD. Elle est un **sous-ensemble volontaire**
 de l'application `arod-ecosystem` : l'app est la référence fonctionnelle (112 modules), et
 l'extension porte au fil de l'eau ce qui a du sens à la ligne de commande AutoCAD.
 
@@ -21,7 +21,7 @@ Trois règles qui gouvernent tout le reste :
    (aucun type AutoCAD) et donc testables hors AutoCAD ; les `*Commands.cs` dialoguent et
    dessinent. Le banc de test tient exactement cette frontière.
 
-## Les 30 commandes
+## Les 31 commandes
 
 | Commande | Module | Ce qu'elle pose | Calque | État |
 |---|---|---|---|---|
@@ -36,7 +36,7 @@ Trois règles qui gouvernent tout le reste :
 | `BORDURE` | Aménagement | axe + côté de chute + type | `A800-AMENAGEMENT EXTERIEUR` | ✅ |
 | `MURCONFIG` | Bâtiment | réglages de mur | — | ✅ |
 | `CANALISATION` | Canalisations | polyligne + flèche étiquetée | `A5x0` selon effluent/situation | ✅ |
-| `CULOTTE` | Canalisations | bloc de culotte | `A600-ELEMENT ASSAINISSEMENT` | ❌ géométrie inventée |
+| `CULOTTE` (alias `BRANCHEMENT`) | Canalisations | **branchement** relevé sur une canalisation | `A700-OBSERVATIONS` | ✅ **refondue** |
 | `RACCORDER` | Canalisations | raccorde deux polylignes | — | ⚠ non vérifié |
 | `CANALMODIF` | Canalisations | change le Ø / matériau d'une canalisation **déjà tracée** | celui de l'origine | ✅ |
 | `CANALCONFIG` | Canalisations | défauts de saisie | — | ✅ |
@@ -272,7 +272,8 @@ AutoCADExtensions/
     Batiment/                  WallConfig, WallCommands, MurRules ★, MurArc ★, MurDessin,
                                OuvertureRules ★, OuvertureCommands,
                                EtageRules ★, EtageCommands
-    Canalisations/             CanalisationRules ★PUR, CanalisationConfig, PipeConfig, PipeCommands
+    Canalisations/             CanalisationRules ★PUR, CanalisationConfig, PipeConfig, PipeCommands,
+                               BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
                                FilEauRules ★, FilEauCommands, ReseauLecture,
@@ -302,13 +303,11 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)
 | Deux façons d'écrire Ø | `\U+00D8` ici, caractère `Ø` là. Le gabarit n'a **aucun** échappement : c'est le caractère. Trouvé par le banc de test |
 | Étiquette en double | les blocs dynamiques `R01Carre`/`G01grille` embarquent **leur propre** MTEXT figé ; on en ajoutait un second |
 | Réglage mort | `CANALCONFIG` annonçait « Raccordement auto : Activé » pour un réglage qui ne pilotait plus rien |
+| `CULOTTE` inventée | un bloc de deux traits de **50 et 100 unités** et un texte de 2,5 m, sans aucun rapport avec la canalisation. **Refondue** : voir plus bas |
+| Un attribut orphelin | en retirant l'ancienne `CULOTTE`, `[CommandMethod("CULOTTE")]` se serait appliqué à la méthode SUIVANTE : `RACCORDER` aurait répondu aux deux noms. Attrapé à l'inventaire |
 
 ### Encore faux
 
-- **`CULOTTE`** dessine un bloc de **50 et 100 unités**, soit 50 et 100 **mètres** dans un
-  plan où 1 unité = 1 m. Et le gabarit n'a aucun bloc de culotte : ses raccords sont
-  `Té de visite`, `Té pied de chute`, `Siphon Té`, `Départ de chute`. **À refonder sur un
-  bloc réel avant tout usage.**
 - **`VOIRIE` / `RESEAU`** écrivent sur `ROUTES`, `RUES`, `PARKINGS`, `RESEAU_GAZ`… Aucun n'est
   dans le gabarit. Le VRD devrait tomber sur `A800-AMENAGEMENT EXTERIEUR` ; les réseaux fins
   (gaz, télécom, éclairage) **n'ont pas de calque AROD** — il faut trancher avant d'écrire.
@@ -776,6 +775,108 @@ niveaux se superposent à l'écran. Dans la charte AROD, c'est le **calque** qui
 couleur : inventer une correspondance ACI pour ces huit teintes serait une invention sans
 autorité. La visibilité et les planches, elles, n'ont pas d'équivalent dans un dessin.
 
+## `CULOTTE` — refondue : une culotte n'est pas un symbole
+
+```
+CULOTTE          (alias BRANCHEMENT)
+```
+
+L'ancienne commande dessinait un bloc inventé de **deux traits de 50 et 100 unités** — 50 et
+100 **mètres** dans un plan au mètre — avec un texte de **2,5 m** de haut, posé n'importe où,
+sans aucun rapport avec une canalisation. Elle était inutilisable, et le dépôt le disait.
+
+### Le relevé qui l'a refondue
+
+En cherchant le bon bloc, j'ai trouvé qu'il n'y en a pas — et surtout **pourquoi** :
+
+| Source | Ce qu'elle dit de la culotte |
+|---|---|
+| le gabarit | **aucun bloc**. Ses raccords sont `Té de visite`, `Té pied de chute`, `Siphon Té`, `Départ de chute`, `C01Raccord` (quatre cercles concentriques et une tige), `racord sur chute` (un cercle, une tige, une cuvette) |
+| `bibliotheque_produits.json` | une famille `culotte / embranchement`, « simple ou double, à 45°/87° » — **sans `blocs_plan`, sans repère** |
+| le catalogue d'observations | `BRCHT_RAC` « Branchement avec raccordement par culotte » et `BRCHT_RAC_DBL` « … par culotte double » |
+| le wizard `WIZ_BRANCHE` | numéro, type de raccordement, orientation horaire, qualificatifs, métrage |
+
+Le détail qui tranche : **toutes les familles de pièces qui ont un symbole listent un
+`blocs_plan`.** `té de visite` en a trois, `regard de visite` aussi. `culotte / embranchement`
+n'en a aucun — comme `coude` et comme `manchon / raccord`.
+
+> **Une culotte est une pièce au bordereau et une OBSERVATION au plan, pas un symbole.** Ce
+> qui se dessine, c'est le **branchement** qu'elle raccorde.
+
+D'où la commande refondue, qui suit le wizard de l'app : on désigne la canalisation, on donne
+le métrage, et elle pose une **observation `BRCHT`** en ligne de repère.
+
+### Ce qu'elle demande
+
+| Étape | Détail |
+|---|---|
+| la canalisation | **obligatoire** — pas de mode « point libre » comme `DEFAUT` : sans axe, l'orientation horaire n'a aucun sens, et c'est elle qui porte le relevé |
+| le métrage | métrage depuis l'amont, ou point projeté — le **même** code que `CANALMODIF` |
+| le numéro | proposé d'après ce que le dessin porte déjà, comme `nextBn` |
+| le type | les **8** de `BRANCH_TYPES` |
+| l'orientation | `1h` à `12h`, facultative comme dans l'app |
+| les qualificatifs | les **19** en 5 groupes, autant qu'on veut |
+
+### Une culotte double pose DEUX branchements
+
+À lettres consécutives et au **même métrage** — `n°4a` et `n°4b` — chacun avec **son**
+orientation et **ses** qualificatifs. C'est le port exact de l'app, et c'est juste : une
+culotte double raccorde deux branchements distincts au même point.
+
+L'ordre du libellé **change** entre simple et double, et ce n'est pas une inattention de
+l'app :
+
+```
+simple :  Branchement n°1a à 3h - raccordement par culotte - pénétrant
+double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte double
+```
+
+Pour un double le type est **commun** aux deux branchements, donc il passe en queue des deux
+libellés, après les qualificatifs qui, eux, sont propres à chacun. Le banc vérifie les deux
+ordres sur le même jeu de données — c'est ce qui donne du mordant au contrôle.
+
+### Le trait d'arrivée, et ce qu'il refuse de dessiner
+
+L'horaire d'une inspection télévisée se lit **en regardant vers l'aval**, 12h à la voûte. Donc
+1h à 5h arrivent à **droite** de l'écoulement, 7h à 11h à **gauche** — et la commande pose un
+court trait de ce côté, perpendiculaire à la tangente au métrage (donc juste aussi **dans une
+courbe**).
+
+**`12h` et `6h` n'en reçoivent aucun**, et c'est dit à l'invite : une arrivée en voûte ou en
+radier est **verticale**, elle n'a aucune direction en plan. Inventer un côté pour elles
+mettrait un trait là où le relevé ne dit rien. L'heure reste au libellé.
+
+Sa longueur vaut trois hauteurs de texte d'observation (0,36 m). Le gabarit ne déclare aucune
+longueur pour ce trait — il n'a pas de symbole de branchement — donc elle est prise dans la
+même famille d'échelle que l'annotation qu'elle accompagne, comme `COUPE` dérive ses cercles
+de la sienne, plutôt que posée sans origine.
+
+### Deux écarts assumés
+
+- **le défaut est la culotte**, là où l'app propose `raccordement par piquage direct`
+  (`BRANCH_TYPES[0]`). Son outil n'est pas nommé d'après un type ; cette commande s'appelle
+  `CULOTTE`. Le vocabulaire est le même, seul le défaut diffère ;
+- **le séparateur est le tiret ASCII.** L'app emploie le demi-cadratin `–` (U+2013), au-delà
+  du plafond U+00FF du gabarit. Quatrième fois que ce plafond impose un écart, après les cotes
+  de profondeur, les changements de section et le `dH` de la cotation. Les 19 qualificatifs,
+  eux, tiennent tous dessous — accents compris, et le banc le vérifie dans les deux sens.
+
+### Un numéro invalide est refusé, pas produit
+
+Au-delà de `z`, l'app incrémenterait le code de caractère et produirait `1{`. Ici le numéro
+est **refusé** : un numéro illisible vaut moins qu'un refus.
+
+### Au passage, deux défauts attrapés
+
+- **un attribut orphelin.** En retirant l'ancienne commande, `[CommandMethod("CULOTTE")]`
+  restait seul juste au-dessus de la méthode suivante — en C# il se serait appliqué à elle,
+  et **`RACCORDER` aurait répondu aussi à `CULOTTE`**. Ça compile sans un mot ; l'inventaire
+  des commandes l'a montré ;
+- **les lignes de repère étaient invisibles au relevé.** Le texte d'un `MLeader` n'est pas une
+  entité de l'espace objet, c'est le `MText` qu'il porte. Le lecteur d'étiquettes existantes
+  ne le lisait pas, donc aucune annotation posée par `DEFAUT` ou `CULOTTE` n'aurait compté
+  dans une numérotation automatique. Corrigé dans le lecteur commun.
+
 ## `COTATION` — coter, dans les deux sens du mot
 
 ```
@@ -1012,7 +1113,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**1426 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**1525 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -1113,6 +1214,17 @@ Ce qu'il couvre :
   dénivelé égal, les libellés dans les deux sens, le dénivelé nul écrit sans signe, la pente
   qui disparaît du libellé quand elle n'existe pas, l'absence de `Δ` et de `−`, le zéro
   négatif évité sur les deux nombres, et le point décimal tenu sous une culture à virgule ;
+- **les branchements** : les 8 types dans l'ordre de `BRANCH_TYPES`, les 19 qualificatifs en
+  5 groupes avec leurs libellés et leurs tailles, les 12 orientations, le code AROD rendu
+  pour les deux culottes et **null** pour les six autres types (le catalogue n'en a pas),
+  le numéro refusé au-delà de `z`, le libellé simple dans ses cinq formes de parties
+  manquantes, **l'ordre différent du double sur le même jeu de données**, les deux libellés
+  d'une culotte double à lettres consécutives dont chacun garde SON orientation et SES
+  qualificatifs, la numérotation automatique (le plus grand gagne, la lettre ne compte pas,
+  plusieurs branchements sur une seule étiquette `\P`, un défaut qui ne compte pas), le côté
+  en plan pour les douze heures dont **12h et 6h qui n'en ont aucun**, et le plafond U+00FF
+  tenu à la fois sur les libellés, les types et les qualificatifs — ces derniers devant
+  rester accentués, ce que le banc vérifie aussi ;
 - **les repères** : auto-incrément sur un plan mêlant `R`/`G`/`C`/`T`/`SPH`, avec les vraies
   chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.
 
@@ -1133,8 +1245,8 @@ quitté la couche pure.
 
 ## Ce qui vient ensuite — ordre proposé
 
-1. **Refonder `CULOTTE`** et trancher les calques VRD : deux commandes produisent aujourd'hui
-   du dessin hors charte.
+1. ~~**Refonder `CULOTTE`**~~ — **fait**. Reste à **trancher les calques VRD** : `VOIRIE` et
+   `RESEAU` produisent encore du dessin hors charte.
 2. ~~Justification, largeur en cours de tracé, patchs de raccord~~ — **fait**.
 3. ~~**Offset**~~ — **fait**.
 4. ~~Défauts~~ — **fait**.

@@ -106,12 +106,12 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">30 commandes · 27 calques · 1426 vérifications · 2026-11-28</p>
+  <p class="meta">31 commandes · 27 calques · 1525 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
   <a href="#brief">En bref</a>
-  <a href="#commandes">Les 30 commandes</a>
+  <a href="#commandes">Les 31 commandes</a>
   <a href="#mur">Tracer un mur</a>
   <a href="#courbe">Murs courbes</a>
   <a href="#guides">Lignes de guidage</a>
@@ -120,6 +120,7 @@
   <a href="#fileau">Fil d'eau</a>
   <a href="#coupe">Profil en long</a>
   <a href="#etages">Étages</a>
+  <a href="#culotte">Culotte</a>
   <a href="#cotation">Cotation</a>
   <a href="#ouvertures">Portes &amp; ouvertures</a>
   <a href="#amenagement">Muret, clôture, bordure</a>
@@ -138,9 +139,9 @@
 <section id="brief">
   <h2><span class="n">01</span>En bref</h2>
   <div class="kpi">
-    <div><b>30</b><span>commandes AutoCAD</span></div>
-    <div><b>30</b><span>calques du gabarit</span></div>
-    <div><b>1426</b><span>vérifications au banc</span></div>
+    <div><b>31</b><span>commandes AutoCAD</span></div>
+    <div><b>31</b><span>calques du gabarit</span></div>
+    <div><b>1525</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -161,7 +162,7 @@
 </section>
 
 <section id="commandes">
-  <h2><span class="n">02</span>Les 30 commandes</h2>
+  <h2><span class="n">02</span>Les 31 commandes</h2>
   <div class="tw"><table>
     <thead><tr><th>Commande</th><th>Module</th><th>Ce qu'elle pose</th><th>Calque</th><th>État</th></tr></thead>
     <tbody>
@@ -176,7 +177,7 @@
       <tr><td><code>BORDURE</code></td><td>Aménagement</td><td>axe + côté de chute + type</td><td><code>A800-AMENAGEMENT EXTERIEUR</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>MURCONFIG</code></td><td>Bâtiment</td><td>réglages de mur</td><td>—</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>CANALISATION</code></td><td>Canalisations</td><td>polyligne + flèche étiquetée</td><td><code>A5x0</code> selon effluent / situation</td><td><span class="pill ok">OK</span></td></tr>
-      <tr><td><code>CULOTTE</code></td><td>Canalisations</td><td>bloc de culotte</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill bad">géométrie inventée</span></td></tr>
+      <tr><td><code>CULOTTE</code> (alias <code>BRANCHEMENT</code>)</td><td>Canalisations</td><td><strong>branchement</strong> relevé sur une canalisation</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">refondue</span></td></tr>
       <tr><td><code>RACCORDER</code></td><td>Canalisations</td><td>raccorde deux polylignes</td><td>—</td><td><span class="pill warn">non vérifié</span></td></tr>
       <tr><td><code>CANALMODIF</code></td><td>Canalisations</td><td>change le Ø / matériau d'une canalisation <strong>déjà tracée</strong></td><td>celui de l'origine</td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>CANALCONFIG</code></td><td>Canalisations</td><td>défauts de saisie</td><td>—</td><td><span class="pill ok">OK</span></td></tr>
@@ -824,8 +825,125 @@
   n'ont pas d'équivalent dans un dessin.</p>
 </section>
 
+<section id="culotte">
+  <h2><span class="n">11</span>CULOTTE — refondue : une culotte n'est pas un symbole</h2>
+
+<pre><code>CULOTTE          (alias BRANCHEMENT)</code></pre>
+
+  <div class="note danger">
+    <p>L'ancienne commande dessinait un bloc inventé de <strong>deux traits de 50 et 100
+    unités</strong> — 50 et 100 <strong>mètres</strong> dans un plan au mètre — avec un texte
+    de <strong>2,5 m</strong> de haut, posé n'importe où, sans aucun rapport avec une
+    canalisation. Elle était inutilisable, et le dépôt le disait.</p>
+  </div>
+
+  <h3>Le relevé qui l'a refondue</h3>
+  <p>En cherchant le bon bloc, j'ai trouvé qu'il n'y en a pas — et surtout <strong>pourquoi</strong> :</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Source</th><th>Ce qu'elle dit de la culotte</th></tr></thead>
+    <tbody>
+      <tr><td>le gabarit</td><td><strong>aucun bloc</strong>. Ses raccords sont <code>Té de visite</code>, <code>Té pied de chute</code>, <code>Siphon Té</code>, <code>Départ de chute</code>, <code>C01Raccord</code> (quatre cercles concentriques et une tige), <code>racord sur chute</code> (un cercle, une tige, une cuvette)</td></tr>
+      <tr><td><code>bibliotheque_produits.json</code></td><td>une famille <code>culotte / embranchement</code>, « simple ou double, à 45°/87° » — <strong>sans <code>blocs_plan</code>, sans repère</strong></td></tr>
+      <tr><td>le catalogue d'observations</td><td><code>BRCHT_RAC</code> « Branchement avec raccordement par culotte » et <code>BRCHT_RAC_DBL</code> « … par culotte double »</td></tr>
+      <tr><td>le wizard <code>WIZ_BRANCHE</code></td><td>numéro, type de raccordement, orientation horaire, qualificatifs, métrage</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Le détail qui tranche : <strong>toutes les familles de pièces qui ont un symbole listent
+  un <code>blocs_plan</code>.</strong> <code>té de visite</code> en a trois,
+  <code>regard de visite</code> aussi. <code>culotte / embranchement</code> n'en a aucun —
+  comme <code>coude</code> et comme <code>manchon / raccord</code>.</p>
+
+  <div class="note">
+    <p><strong>Une culotte est une pièce au bordereau et une OBSERVATION au plan, pas un
+    symbole.</strong> Ce qui se dessine, c'est le <strong>branchement</strong> qu'elle
+    raccorde.</p>
+  </div>
+
+  <h3>Ce qu'elle demande</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Étape</th><th>Détail</th></tr></thead>
+    <tbody>
+      <tr><td>la canalisation</td><td><strong>obligatoire</strong> — pas de mode « point libre » comme <code>DEFAUT</code> : sans axe, l'orientation horaire n'a aucun sens, et c'est elle qui porte le relevé</td></tr>
+      <tr><td>le métrage</td><td>métrage depuis l'amont, ou point projeté — le <strong>même</strong> code que <code>CANALMODIF</code></td></tr>
+      <tr><td>le numéro</td><td>proposé d'après ce que le dessin porte déjà, comme <code>nextBn</code></td></tr>
+      <tr><td>le type</td><td>les <strong>8</strong> de <code>BRANCH_TYPES</code></td></tr>
+      <tr><td>l'orientation</td><td><code>1h</code> à <code>12h</code>, facultative comme dans l'app</td></tr>
+      <tr><td>les qualificatifs</td><td>les <strong>19</strong> en 5 groupes, autant qu'on veut</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Une culotte double pose DEUX branchements</h3>
+  <p>À lettres consécutives et au <strong>même métrage</strong> — <code>n°4a</code> et
+  <code>n°4b</code> — chacun avec <strong>son</strong> orientation et <strong>ses</strong>
+  qualificatifs. C'est le port exact de l'app, et c'est juste : une culotte double raccorde
+  deux branchements distincts au même point.</p>
+
+  <p>L'ordre du libellé <strong>change</strong> entre simple et double, et ce n'est pas une
+  inattention de l'app :</p>
+
+<pre><code>simple :  Branchement n°1a à 3h - raccordement par culotte - pénétrant
+double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte double</code></pre>
+
+  <p>Pour un double le type est <strong>commun</strong> aux deux branchements, donc il passe en
+  queue des deux libellés, après les qualificatifs qui, eux, sont propres à chacun. Le banc
+  vérifie les deux ordres sur le même jeu de données — c'est ce qui donne du mordant au
+  contrôle.</p>
+
+  <h3>Le trait d'arrivée, et ce qu'il refuse de dessiner</h3>
+  <p>L'horaire d'une inspection télévisée se lit <strong>en regardant vers l'aval</strong>, 12h
+  à la voûte. Donc 1h à 5h arrivent à <strong>droite</strong> de l'écoulement, 7h à 11h à
+  <strong>gauche</strong> — et la commande pose un court trait de ce côté, perpendiculaire à la
+  tangente au métrage (donc juste aussi <strong>dans une courbe</strong>).</p>
+
+  <div class="warn">
+    <p><strong><code>12h</code> et <code>6h</code> n'en reçoivent aucun</strong>, et c'est dit à
+    l'invite : une arrivée en voûte ou en radier est <strong>verticale</strong>, elle n'a aucune
+    direction en plan. Inventer un côté pour elles mettrait un trait là où le relevé ne dit
+    rien. L'heure reste au libellé.</p>
+  </div>
+
+  <p>Sa longueur vaut trois hauteurs de texte d'observation (0,36 m). Le gabarit ne déclare
+  aucune longueur pour ce trait — il n'a pas de symbole de branchement — donc elle est prise
+  dans la même famille d'échelle que l'annotation qu'elle accompagne, comme <code>COUPE</code>
+  dérive ses cercles de la sienne, plutôt que posée sans origine.</p>
+
+  <h3>Deux écarts assumés</h3>
+  <ul>
+    <li><strong>le défaut est la culotte</strong>, là où l'app propose
+      <code>raccordement par piquage direct</code> (<code>BRANCH_TYPES[0]</code>). Son outil
+      n'est pas nommé d'après un type ; cette commande s'appelle <code>CULOTTE</code>. Le
+      vocabulaire est le même, seul le défaut diffère ;</li>
+    <li><strong>le séparateur est le tiret ASCII.</strong> L'app emploie le demi-cadratin
+      <code>–</code> (U+2013), au-delà du plafond U+00FF du gabarit. Quatrième fois que ce
+      plafond impose un écart, après les cotes de profondeur, les changements de section et le
+      <code>dH</code> de la cotation. Les 19 qualificatifs, eux, tiennent tous dessous —
+      accents compris, et le banc le vérifie dans les deux sens.</li>
+  </ul>
+
+  <h3>Un numéro invalide est refusé, pas produit</h3>
+  <p>Au-delà de <code>z</code>, l'app incrémenterait le code de caractère et produirait
+  <code>1{</code>. Ici le numéro est <strong>refusé</strong> : un numéro illisible vaut moins
+  qu'un refus.</p>
+
+  <h3>Au passage, deux défauts attrapés</h3>
+  <ul>
+    <li><strong>un attribut orphelin.</strong> En retirant l'ancienne commande,
+      <code>[CommandMethod("CULOTTE")]</code> restait seul juste au-dessus de la méthode
+      suivante — en C# il se serait appliqué à elle, et <strong><code>RACCORDER</code> aurait
+      répondu aussi à <code>CULOTTE</code></strong>. Ça compile sans un mot ; l'inventaire des
+      commandes l'a montré ;</li>
+    <li><strong>les lignes de repère étaient invisibles au relevé.</strong> Le texte d'un
+      <code>MLeader</code> n'est pas une entité de l'espace objet, c'est le <code>MText</code>
+      qu'il porte. Le lecteur d'étiquettes existantes ne le lisait pas, donc aucune annotation
+      posée par <code>DEFAUT</code> ou <code>CULOTTE</code> n'aurait compté dans une
+      numérotation automatique. Corrigé dans le lecteur commun.</li>
+  </ul>
+</section>
+
 <section id="cotation">
-  <h2><span class="n">11</span>COTATION — coter, dans les deux sens du mot</h2>
+  <h2><span class="n">12</span>COTATION — coter, dans les deux sens du mot</h2>
 
 <pre><code>COTATION [Points/Canalisation/Branche] &lt;Points&gt;</code></pre>
 
@@ -906,7 +1024,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="ouvertures">
-  <h2><span class="n">12</span>Portes et ouvertures</h2>
+  <h2><span class="n">13</span>Portes et ouvertures</h2>
   <p>La fonctionnalité qui sépare un outil de bâtiment d'un outil de dessin. Dans Revit comme
   dans ArchiCAD, une porte est <strong>hébergée</strong> par son mur et le perce.</p>
   <p>Sélection du mur → longueur (celle du bloc, ou saisie pour une baie) → position (métrage
@@ -973,7 +1091,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="amenagement">
-  <h2><span class="n">13</span>Aménagement extérieur : muret, clôture, bordure</h2>
+  <h2><span class="n">14</span>Aménagement extérieur : muret, clôture, bordure</h2>
   <p>Les trois natures que l'outil Mur de l'app porte en plus des murs
   (<code>KIND_DEFAULTS</code> de <code>data/arod-wall-config.js</code>).
   <strong>Toutes les valeurs viennent de là</strong> — aucune n'est de mon cru.</p>
@@ -1036,7 +1154,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="offset">
-  <h2><span class="n">14</span>OFFSETAROD — dessiner un parallèle</h2>
+  <h2><span class="n">15</span>OFFSETAROD — dessiner un parallèle</h2>
   <p>Sélectionner un élément, donner une distance (<strong>10 cm par défaut</strong>), cliquer du
   côté voulu.</p>
 
@@ -1080,7 +1198,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="defaut">
-  <h2><span class="n">15</span>DEFAUT — annoter un défaut</h2>
+  <h2><span class="n">16</span>DEFAUT — annoter un défaut</h2>
 
   <h3>Une ligne de repère, pas un texte posé</h3>
   <p>Relevé dans le gabarit : <code>A700-OBSERVATIONS</code> porte <strong>34 MULTILEADER</strong>
@@ -1124,7 +1242,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="calques">
-  <h2><span class="n">16</span>Les 27 calques</h2>
+  <h2><span class="n">17</span>Les 27 calques</h2>
   <p>Relevés dans la table <code>LAYER</code> du gabarit. <strong>Aucun autre nom n'est
   admis</strong>, à UNE exception près, dite plus bas : <code>CalquesArod.Existe</code> le
   vérifie, et le banc rejoue toutes les combinaisons que le code peut produire.</p>
@@ -1177,7 +1295,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="archi">
-  <h2><span class="n">17</span>Architecture</h2>
+  <h2><span class="n">18</span>Architecture</h2>
 <pre><code>AutoCADExtensions/
   ExtensionApplication.cs      point d'entrée (IExtensionApplication) + commande AIDE
   GlobalUsings.cs              alias Application -&gt; ApplicationServices.Core
@@ -1190,7 +1308,8 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
     Batiment/                  WallConfig, WallCommands, MurRules ★, MurArc ★, MurDessin,
                                OuvertureRules ★, OuvertureCommands,
                                EtageRules ★, EtageCommands
-    Canalisations/             CanalisationRules ★, CanalisationConfig, PipeConfig, PipeCommands
+    Canalisations/             CanalisationRules ★, CanalisationConfig, PipeConfig, PipeCommands,
+                               BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
                                FilEauRules ★, FilEauCommands, ReseauLecture,
@@ -1206,7 +1325,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="etat">
-  <h2><span class="n">18</span>Ce qui a été corrigé, et ce qui reste faux</h2>
+  <h2><span class="n">19</span>Ce qui a été corrigé, et ce qui reste faux</h2>
   <h3>Corrigé</h3>
   <div class="tw"><table>
     <thead><tr><th>Défaut</th><th>Ce qui se passait</th></tr></thead>
@@ -1219,14 +1338,12 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       <tr><td>Deux façons d'écrire Ø</td><td><code>\U+00D8</code> ici, caractère <code>Ø</code> là. Le gabarit n'a <strong>aucun</strong> échappement : c'est le caractère. Trouvé par le banc de test</td></tr>
       <tr><td>Étiquette en double</td><td>les blocs dynamiques <code>R01Carre</code> / <code>G01grille</code> embarquent <strong>leur propre</strong> MTEXT figé ; on en ajoutait un second</td></tr>
       <tr><td>Réglage mort</td><td><code>CANALCONFIG</code> annonçait « Raccordement auto : Activé » pour un réglage qui ne pilotait plus rien</td></tr>
+      <tr><td><code>CULOTTE</code> inventée</td><td>un bloc de deux traits de <strong>50 et 100 unités</strong> et un texte de 2,5 m, sans aucun rapport avec la canalisation. <strong>Refondue</strong></td></tr>
+      <tr><td>Un attribut orphelin</td><td>en retirant l'ancienne <code>CULOTTE</code>, <code>[CommandMethod("CULOTTE")]</code> se serait appliqué à la méthode SUIVANTE : <code>RACCORDER</code> aurait répondu aux deux noms. Attrapé à l'inventaire</td></tr>
     </tbody>
   </table></div>
   <h3>Encore faux</h3>
   <ul>
-    <li><strong><code>CULOTTE</code></strong> dessine un bloc de <strong>50 et 100 unités</strong>, soit
-      50 et 100 <strong>mètres</strong> dans un plan où 1 unité = 1 m. Et le gabarit n'a aucun bloc de
-      culotte : ses raccords sont <code>Té de visite</code>, <code>Té pied de chute</code>,
-      <code>Siphon Té</code>, <code>Départ de chute</code>. À refonder sur un bloc réel avant tout usage.</li>
     <li><strong><code>VOIRIE</code> / <code>RESEAU</code></strong> écrivent sur <code>ROUTES</code>,
       <code>RUES</code>, <code>PARKINGS</code>, <code>RESEAU_GAZ</code>… Aucun n'est dans le gabarit.
       Le VRD devrait tomber sur <code>A800-AMENAGEMENT EXTERIEUR</code> ; les réseaux fins (gaz,
@@ -1239,7 +1356,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="manque">
-  <h2><span class="n">19</span>Ce que l'app fait et que l'extension ne fait pas</h2>
+  <h2><span class="n">20</span>Ce que l'app fait et que l'extension ne fait pas</h2>
   <p>Chaque ligne existe <strong>déjà</strong> dans <code>arod-ecosystem</code> : le port est du
   travail de transcription, pas de conception.</p>
   <div class="tw"><table>
@@ -1263,7 +1380,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="agents">
-  <h2><span class="n">20</span>Agents et skills de l'écosystème</h2>
+  <h2><span class="n">21</span>Agents et skills de l'écosystème</h2>
   <p><code>arod-ecosystem</code> compte <strong>50 agents</strong> (<code>agents/*.md</code>) et
   <strong>23 skills</strong> (<code>skills/*/</code>). Ceux qui touchent au dessin :</p>
   <div class="tw"><table>
@@ -1294,9 +1411,9 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="tests">
-  <h2><span class="n">21</span>Le banc de test</h2>
+  <h2><span class="n">22</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>1426 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>1525 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -1408,6 +1525,19 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       disparaît du libellé quand elle n'existe pas, l'absence de <code>Δ</code> et de
       <code>−</code>, le zéro négatif évité sur les deux nombres, et le point décimal tenu sous
       une culture à virgule ;</li>
+    <li><strong>les branchements</strong> : les 8 types dans l'ordre de
+      <code>BRANCH_TYPES</code>, les 19 qualificatifs en 5 groupes avec leurs libellés et leurs
+      tailles, les 12 orientations, le code AROD rendu pour les deux culottes et
+      <strong>null</strong> pour les six autres types (le catalogue n'en a pas), le numéro
+      refusé au-delà de <code>z</code>, le libellé simple dans ses cinq formes de parties
+      manquantes, <strong>l'ordre différent du double sur le même jeu de données</strong>, les
+      deux libellés d'une culotte double à lettres consécutives dont chacun garde SON
+      orientation et SES qualificatifs, la numérotation automatique (le plus grand gagne, la
+      lettre ne compte pas, plusieurs branchements sur une seule étiquette <code>\P</code>, un
+      défaut qui ne compte pas), le côté en plan pour les douze heures dont <strong>12h et 6h
+      qui n'en ont aucun</strong>, et le plafond U+00FF tenu à la fois sur les libellés, les
+      types et les qualificatifs — ces derniers devant rester accentués, ce que le banc
+      vérifie aussi ;</li>
     <li><strong>les repères</strong> : auto-incrément sur un plan mêlant <code>R</code>/<code>G</code>/<code>C</code>/<code>T</code>/<code>SPH</code>,
       avec les vraies chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.</li>
   </ul>
@@ -1420,7 +1550,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="ajouter">
-  <h2><span class="n">22</span>Ajouter une commande : la liste de contrôle</h2>
+  <h2><span class="n">23</span>Ajouter une commande : la liste de contrôle</h2>
   <ol>
     <li>Les <strong>décisions</strong> dans un <code>*Rules.cs</code> pur ; le <strong>dialogue et
       le dessin</strong> dans <code>*Commands.cs</code>.</li>
@@ -1437,10 +1567,11 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="suite">
-  <h2><span class="n">23</span>Ce qui vient ensuite</h2>
+  <h2><span class="n">24</span>Ce qui vient ensuite</h2>
   <ol>
-    <li><strong>Refonder <code>CULOTTE</code></strong> et trancher les calques VRD : deux commandes
-      produisent aujourd'hui du dessin hors charte.</li>
+    <li><s>Refonder <code>CULOTTE</code></s> — <strong>fait</strong>. Reste à <strong>trancher
+      les calques VRD</strong> : <code>VOIRIE</code> et <code>RESEAU</code> produisent encore du
+      dessin hors charte.</li>
     <li><s>Justification, largeur en cours de tracé, patchs de raccord</s> — <strong>fait</strong>.</li>
     <li><s>Offset</s> — <strong>fait</strong>.</li>
     <li><s>Défauts</s> — <strong>fait</strong>.</li>
