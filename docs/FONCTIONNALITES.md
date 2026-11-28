@@ -6,7 +6,7 @@
 
 ## En bref
 
-L'extension expose **28 commandes** dans AutoCAD. Elle est un **sous-ensemble volontaire**
+L'extension expose **29 commandes** dans AutoCAD. Elle est un **sous-ensemble volontaire**
 de l'application `arod-ecosystem` : l'app est la référence fonctionnelle (112 modules), et
 l'extension porte au fil de l'eau ce qui a du sens à la ligne de commande AutoCAD.
 
@@ -21,7 +21,7 @@ Trois règles qui gouvernent tout le reste :
    (aucun type AutoCAD) et donc testables hors AutoCAD ; les `*Commands.cs` dialoguent et
    dessinent. Le banc de test tient exactement cette frontière.
 
-## Les 28 commandes
+## Les 29 commandes
 
 | Commande | Module | Ce qu'elle pose | Calque | État |
 |---|---|---|---|---|
@@ -51,6 +51,7 @@ Trois règles qui gouvernent tout le reste :
 | `SIPHON` | Assainissement | siphon de sol / siphon té | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
 | `FILEAU` | Assainissement | cale les profondeurs de tout le réseau | attribut `FILEAUREGARD` | ✅ |
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
+| `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -630,6 +631,7 @@ joignables, donc c'est un sens de tracé à revoir ou les deux bouts à inverser
 | Élément | Ce qui est dessiné |
 |---|---|
 | le sol | une ligne horizontale, avec son libellé à droite |
+| chaque **niveau déclaré** (`ETAGE`) | une ligne tiretée à son altitude, libellée `R+1 (+3.00 m)` |
 | chaque ouvrage | son fût vertical du sol au fil d'eau, un cercle au sol, son repère au-dessus, sa cote en dessous |
 | chaque tronçon | la ligne de fil d'eau, avec `PVCØ125 · 2 %` au milieu |
 | la graduation | sous le profil, au pas adapté |
@@ -657,11 +659,98 @@ arcs, un cercle, des hachures et un bloc. C'est la couche du **dessin d'accompag
 posé à côté du plan, donc la seule qui corresponde à un profil encadré. Un test vérifie qu'il
 fait bien partie des 27.
 
+### Les niveaux, quand il y en a
+
+Sans étage déclaré, le profil garde **une seule ligne de sol au niveau zéro** — c'est ce
+qu'il faut à un plan de plain-pied, et c'est ce que la commande faisait avant. Dès que le
+dessin porte des niveaux cotés (`ETAGE`), elle demande **auquel se rapporte la branche**, et
+leur altitude devient celle de la ligne de sol :
+
+```
+  R+1  ---------------------------------  R+1 (+3.00 m)
+
+  sol  ────●──────────────────●──────────  RDC · sol (+142.50 m)
+           │                 │
+           ●─────────────────●            (fil d'eau)
+```
+
+Trois décisions s'y cachent :
+
+- **la hauteur suit la même exagération que la profondeur.** Un niveau à +3 m monte de
+  3 × l'exagération. Sinon les deux moitiés du dessin ne se compareraient pas ;
+- **le niveau de référence n'a pas de ligne à lui** : c'est la ligne de sol, qui prend son
+  nom — `RDC · sol (+142.50 m)`. Deux traits superposés avec deux libellés qui se chevauchent
+  seraient pires que pas de niveau du tout ;
+- **les libellés de niveau sont relatifs** (`+3.00 m`), pas en NGF. La ligne de sol porte déjà
+  l'altitude absolue, et une altitude **déduite d'un nom** écrite « 3.00 NGF » laisserait
+  croire à un relevé.
+
+Le trait tireté est le type de ligne **`CACHE`** — le seul motif tireté que le gabarit AROD
+porte réellement dans sa table (`CACHE`, `INTERROMPU`, `LIMITE1`, `CACHEX2`, `RAYITAS`,
+`ACAD_ISO12W100`, `CONTINU`), relevé dedans. Il n'est appliqué **que s'il est présent dans le
+dessin** : affecter un type de ligne absent lève une exception, et une ligne continue reste
+préférable à un profil qui échoue. Son motif mesurant 9,525 unités — 9,5 m ici — l'échelle
+est réglée pour une quarantaine de tirets sur la longueur tracée, sans quoi un profil de 12 m
+n'en montrerait qu'un.
+
+> ⚠ Au passage : `VOIRIE` affecte le type de ligne `DASHED`, qui **n'est pas** dans la table du
+> gabarit. C'est un défaut préexistant de plus à la liste de cette commande déjà signalée.
+
 ### Une seule lecture du réseau
 
 `FILEAU` et `COUPE` reconstituent le réseau par le **même** code (`ReseauLecture`) — un profil
 qui contredirait les profondeurs du plan serait pire que pas de profil. Un ouvrage sans
 profondeur est dessiné **au niveau du sol**, et la commande dit combien et quoi faire.
+
+## `ETAGE` — les niveaux et leur altitude NGF
+
+L'équivalent des **Levels** de Revit — `arod-etages-store.js` se dit lui-même « inspiré de
+Revit (Levels) et Bluebeam Sets/Sheets ».
+
+```
+ETAGE [Lister/Ajouter/Modifier/Supprimer/Deduire] <Lister>
+```
+
+| Option | Ce qu'elle fait |
+|---|---|
+| `Lister` | les niveaux du **plus bas au plus haut**, et combien ne sont pas cotés |
+| `Ajouter` | un niveau, avec une altitude **proposée** d'après son nom |
+| `Modifier` | son altitude |
+| `Supprimer` | le niveau |
+| `Deduire` | complète les altitudes **manquantes** d'après les noms, pour une hauteur d'étage donnée |
+
+### C'est une donnée du dessin, pas de la session
+
+Une altitude NGF appartient au projet : elle doit survivre à la fermeture d'AutoCAD et voyager
+avec le fichier. Les niveaux vont donc dans le **dictionnaire d'objets nommés**
+(`AUTOCADEXT_ETAGES`, un `Xrecord` par niveau), le mécanisme prévu pour les données à
+l'échelle du dessin — une variable statique aurait disparu au premier redémarrage.
+
+### Les noms reconnus, et ce qu'ils valent
+
+`RDC` → 0, `R+n` → n, `R-n` → −n, auxquels j'ai ajouté `SS` / `SSOL` / `sous-sol` → −1 et
+`SS-2` → −2. **Ajout assumé** sur l'app, qui ne lit que les trois premiers : la charte AROD
+nomme elle-même un calque `A220-MURS SSOL`, le sous-sol est donc un niveau de son vocabulaire,
+et un réseau d'assainissement y passe.
+
+Un nom reconnu × la hauteur d'étage (3 m par défaut, comme `computeEtageZ`) donne une altitude
+**proposée**. Un nom non reconnu — `Combles`, `Mezzanine` — n'en donne **aucune** : la
+fonction rend `NaN` plutôt qu'un zéro, parce que **mieux vaut une altitude absente qu'une
+altitude inventée, quand un fil d'eau s'y rapporte.** Un niveau non coté existe, se liste, se
+signale — et ne se dessine pas.
+
+De la même eau : à l'invite d'altitude, **Entrée seule laisse l'altitude inconnue** plutôt que
+de mettre zéro. Zéro est une altitude, pas une absence. Et `Deduire` ne touche **jamais** une
+altitude déjà renseignée : une altitude saisie est un relevé, une altitude déduite est une
+estimation.
+
+### Ce qui n'est pas porté, et pourquoi
+
+L'app attache à chaque niveau une **couleur** (huit hexadécimaux web cyclés), un drapeau de
+**visibilité** et des **planches de fond**. Ce sont des besoins d'un canevas où tous les
+niveaux se superposent à l'écran. Dans la charte AROD, c'est le **calque** qui donne la
+couleur : inventer une correspondance ACI pour ces huit teintes serait une invention sans
+autorité. La visibilité et les planches, elles, n'ont pas d'équivalent dans un dessin.
 
 ## Ouvertures : `PORTE` et `OUVERTURE`
 
@@ -826,7 +915,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**1274 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**1370 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -911,6 +1000,13 @@ Ce qu'il couvre :
   mots-clés tapables dans AutoCAD (ni espace, ni accent, tous distincts), l'étiquette
   multiligne, la sévérité hors bornes ignorée, et le **métrage le long du tracé** avec son
   plafonnement signalé ;
+- **les étages** : les niveaux lus dans les noms (`RDC`, `R+1`, `R-2`, le sous-sol, et les
+  noms non reconnus qui ne rendent **aucune** altitude), le tri par altitude croissante avec
+  les non-cotés en dernier et sa **stabilité**, les noms refusés (vides, trop longs, avec un
+  caractère interdit dans un nom AutoCAD), le niveau de référence d'un profil (le RDC coté
+  gagne même s'il n'est ni le plus bas ni le premier, sinon le plus bas coté, et `Rez` qui
+  n'est **pas** `RDC`), les libellés relatifs de profil dans les deux sens avec leur tiret
+  ASCII, et le niveau le plus proche d'une altitude ;
 - **les repères** : auto-incrément sur un plan mêlant `R`/`G`/`C`/`T`/`SPH`, avec les vraies
   chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.
 
@@ -949,8 +1045,7 @@ quitté la couche pure.
     - ~~**fil d'eau automatique**~~ — **fait** (`FILEAU`) ;
     - ~~**pente par tronçon**~~ — **fait** (touche `P` de `CANALISATION`, et `CANALMODIF`) ;
     - **cotation** (`arod-cotation.js`) — `L = 12.50 m   ΔH = −0.45 m   p = 3.6 %` ;
-    - **étages** (`arod-etages-store.js`, qui se dit lui-même « inspiré de Revit (Levels) ») —
-      altitude NGF par niveau ;
+    - ~~**étages**~~ — **fait** (`ETAGE`, et les niveaux apparaissent sur `COUPE`) ;
     - ~~**coupe verticale / profil en long**~~ — **fait** (`COUPE`).
 
 ### L'export IFC : écarté, et pourquoi

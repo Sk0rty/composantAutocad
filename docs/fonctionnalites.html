@@ -106,12 +106,12 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">28 commandes · 27 calques · 1274 vérifications · 2026-11-28</p>
+  <p class="meta">29 commandes · 27 calques · 1370 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
   <a href="#brief">En bref</a>
-  <a href="#commandes">Les 28 commandes</a>
+  <a href="#commandes">Les 29 commandes</a>
   <a href="#mur">Tracer un mur</a>
   <a href="#courbe">Murs courbes</a>
   <a href="#guides">Lignes de guidage</a>
@@ -119,6 +119,7 @@
   <a href="#canalmodif">CANALMODIF</a>
   <a href="#fileau">Fil d'eau</a>
   <a href="#coupe">Profil en long</a>
+  <a href="#etages">Étages</a>
   <a href="#ouvertures">Portes &amp; ouvertures</a>
   <a href="#amenagement">Muret, clôture, bordure</a>
   <a href="#offset">Offset parallèle</a>
@@ -136,9 +137,9 @@
 <section id="brief">
   <h2><span class="n">01</span>En bref</h2>
   <div class="kpi">
-    <div><b>28</b><span>commandes AutoCAD</span></div>
-    <div><b>28</b><span>calques du gabarit</span></div>
-    <div><b>1274</b><span>vérifications au banc</span></div>
+    <div><b>29</b><span>commandes AutoCAD</span></div>
+    <div><b>29</b><span>calques du gabarit</span></div>
+    <div><b>1370</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -159,7 +160,7 @@
 </section>
 
 <section id="commandes">
-  <h2><span class="n">02</span>Les 28 commandes</h2>
+  <h2><span class="n">02</span>Les 29 commandes</h2>
   <div class="tw"><table>
     <thead><tr><th>Commande</th><th>Module</th><th>Ce qu'elle pose</th><th>Calque</th><th>État</th></tr></thead>
     <tbody>
@@ -189,6 +190,7 @@
       <tr><td><code>SIPHON</code></td><td>Assainissement</td><td>siphon de sol / siphon té</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>FILEAU</code></td><td>Assainissement</td><td>cale les profondeurs de tout le réseau</td><td>attribut <code>FILEAUREGARD</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
+      <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -688,6 +690,7 @@
     <thead><tr><th>Élément</th><th>Ce qui est dessiné</th></tr></thead>
     <tbody>
       <tr><td>le sol</td><td>une ligne horizontale, avec son libellé à droite</td></tr>
+      <tr><td>chaque <strong>niveau déclaré</strong> (<code>ETAGE</code>)</td><td>une ligne tiretée à son altitude, libellée <code>R+1 (+3.00 m)</code></td></tr>
       <tr><td>chaque ouvrage</td><td>son fût vertical du sol au fil d'eau, un cercle au sol, son repère au-dessus, sa cote en dessous</td></tr>
       <tr><td>chaque tronçon</td><td>la ligne de fil d'eau, avec <code>PVCØ125 · 2 %</code> au milieu</td></tr>
       <tr><td>la graduation</td><td>sous le profil, au pas adapté</td></tr>
@@ -715,6 +718,46 @@
   <strong>dessin d'accompagnement</strong> posé à côté du plan, donc la seule qui corresponde à
   un profil encadré. Un test vérifie qu'il fait bien partie des 27.</p>
 
+  <h3>Les niveaux, quand il y en a</h3>
+  <p>Sans étage déclaré, le profil garde <strong>une seule ligne de sol au niveau zéro</strong>
+  — c'est ce qu'il faut à un plan de plain-pied, et c'est ce que la commande faisait avant. Dès
+  que le dessin porte des niveaux cotés (<code>ETAGE</code>), elle demande <strong>auquel se
+  rapporte la branche</strong>, et leur altitude devient celle de la ligne de sol :</p>
+
+<pre><code>  R+1  ---------------------------------  R+1 (+3.00 m)
+
+  sol  ────●─────────────────●──────────  RDC · sol (+142.50 m)
+           │                 │
+           ●─────────────────●            (fil d'eau)</code></pre>
+
+  <p>Trois décisions s'y cachent :</p>
+  <ul>
+    <li><strong>la hauteur suit la même exagération que la profondeur.</strong> Un niveau à
+      +3 m monte de 3 × l'exagération. Sinon les deux moitiés du dessin ne se compareraient
+      pas ;</li>
+    <li><strong>le niveau de référence n'a pas de ligne à lui</strong> : c'est la ligne de sol,
+      qui prend son nom — <code>RDC · sol (+142.50 m)</code>. Deux traits superposés avec deux
+      libellés qui se chevauchent seraient pires que pas de niveau du tout ;</li>
+    <li><strong>les libellés de niveau sont relatifs</strong> (<code>+3.00 m</code>), pas en
+      NGF. La ligne de sol porte déjà l'altitude absolue, et une altitude <strong>déduite d'un
+      nom</strong> écrite « 3.00 NGF » laisserait croire à un relevé.</li>
+  </ul>
+
+  <p>Le trait tireté est le type de ligne <strong><code>CACHE</code></strong> — le seul motif
+  tireté que le gabarit AROD porte réellement dans sa table (<code>CACHE</code>,
+  <code>INTERROMPU</code>, <code>LIMITE1</code>, <code>CACHEX2</code>, <code>RAYITAS</code>,
+  <code>ACAD_ISO12W100</code>, <code>CONTINU</code>), relevé dedans. Il n'est appliqué
+  <strong>que s'il est présent dans le dessin</strong> : affecter un type de ligne absent lève
+  une exception, et une ligne continue reste préférable à un profil qui échoue. Son motif
+  mesurant 9,525 unités — 9,5 m ici — l'échelle est réglée pour une quarantaine de tirets sur
+  la longueur tracée, sans quoi un profil de 12 m n'en montrerait qu'un.</p>
+
+  <div class="warn">
+    <p>Au passage : <code>VOIRIE</code> affecte le type de ligne <code>DASHED</code>, qui
+    <strong>n'est pas</strong> dans la table du gabarit. C'est un défaut préexistant de plus à
+    la liste de cette commande déjà signalée.</p>
+  </div>
+
   <div class="note">
     <p><strong>Une seule lecture du réseau.</strong> <code>FILEAU</code> et <code>COUPE</code>
     reconstituent le réseau par le <strong>même</strong> code (<code>ReseauLecture</code>) — un
@@ -724,8 +767,63 @@
   </div>
 </section>
 
+<section id="etages">
+  <h2><span class="n">10</span>ETAGE — les niveaux et leur altitude NGF</h2>
+  <p>L'équivalent des <strong>Levels</strong> de Revit — <code>arod-etages-store.js</code> se
+  dit lui-même « inspiré de Revit (Levels) et Bluebeam Sets/Sheets ».</p>
+
+<pre><code>ETAGE [Lister/Ajouter/Modifier/Supprimer/Deduire] &lt;Lister&gt;</code></pre>
+
+  <div class="tw"><table>
+    <thead><tr><th>Option</th><th>Ce qu'elle fait</th></tr></thead>
+    <tbody>
+      <tr><td><code>Lister</code></td><td>les niveaux du <strong>plus bas au plus haut</strong>, et combien ne sont pas cotés</td></tr>
+      <tr><td><code>Ajouter</code></td><td>un niveau, avec une altitude <strong>proposée</strong> d'après son nom</td></tr>
+      <tr><td><code>Modifier</code></td><td>son altitude</td></tr>
+      <tr><td><code>Supprimer</code></td><td>le niveau</td></tr>
+      <tr><td><code>Deduire</code></td><td>complète les altitudes <strong>manquantes</strong> d'après les noms, pour une hauteur d'étage donnée</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>C'est une donnée du dessin, pas de la session</h3>
+  <p>Une altitude NGF appartient au projet : elle doit survivre à la fermeture d'AutoCAD et
+  voyager avec le fichier. Les niveaux vont donc dans le <strong>dictionnaire d'objets
+  nommés</strong> (<code>AUTOCADEXT_ETAGES</code>, un <code>Xrecord</code> par niveau), le
+  mécanisme prévu pour les données à l'échelle du dessin — une variable statique aurait disparu
+  au premier redémarrage.</p>
+
+  <h3>Les noms reconnus, et ce qu'ils valent</h3>
+  <p><code>RDC</code> → 0, <code>R+n</code> → n, <code>R-n</code> → −n, auxquels j'ai ajouté
+  <code>SS</code> / <code>SSOL</code> / <code>sous-sol</code> → −1 et <code>SS-2</code> → −2.
+  <strong>Ajout assumé</strong> sur l'app, qui ne lit que les trois premiers : la charte AROD
+  nomme elle-même un calque <code>A220-MURS SSOL</code>, le sous-sol est donc un niveau de son
+  vocabulaire, et un réseau d'assainissement y passe.</p>
+
+  <div class="note">
+    <p>Un nom reconnu × la hauteur d'étage (3 m par défaut, comme <code>computeEtageZ</code>)
+    donne une altitude <strong>proposée</strong>. Un nom non reconnu — <code>Combles</code>,
+    <code>Mezzanine</code> — n'en donne <strong>aucune</strong> : la fonction rend
+    <code>NaN</code> plutôt qu'un zéro, parce que <strong>mieux vaut une altitude absente
+    qu'une altitude inventée, quand un fil d'eau s'y rapporte.</strong> Un niveau non coté
+    existe, se liste, se signale — et ne se dessine pas.</p>
+  </div>
+
+  <p>De la même eau : à l'invite d'altitude, <strong>Entrée seule laisse l'altitude
+  inconnue</strong> plutôt que de mettre zéro. Zéro est une altitude, pas une absence. Et
+  <code>Deduire</code> ne touche <strong>jamais</strong> une altitude déjà renseignée : une
+  altitude saisie est un relevé, une altitude déduite est une estimation.</p>
+
+  <h3>Ce qui n'est pas porté, et pourquoi</h3>
+  <p>L'app attache à chaque niveau une <strong>couleur</strong> (huit hexadécimaux web cyclés),
+  un drapeau de <strong>visibilité</strong> et des <strong>planches de fond</strong>. Ce sont
+  des besoins d'un canevas où tous les niveaux se superposent à l'écran. Dans la charte AROD,
+  c'est le <strong>calque</strong> qui donne la couleur : inventer une correspondance ACI pour
+  ces huit teintes serait une invention sans autorité. La visibilité et les planches, elles,
+  n'ont pas d'équivalent dans un dessin.</p>
+</section>
+
 <section id="ouvertures">
-  <h2><span class="n">10</span>Portes et ouvertures</h2>
+  <h2><span class="n">11</span>Portes et ouvertures</h2>
   <p>La fonctionnalité qui sépare un outil de bâtiment d'un outil de dessin. Dans Revit comme
   dans ArchiCAD, une porte est <strong>hébergée</strong> par son mur et le perce.</p>
   <p>Sélection du mur → longueur (celle du bloc, ou saisie pour une baie) → position (métrage
@@ -792,7 +890,7 @@
 </section>
 
 <section id="amenagement">
-  <h2><span class="n">11</span>Aménagement extérieur : muret, clôture, bordure</h2>
+  <h2><span class="n">12</span>Aménagement extérieur : muret, clôture, bordure</h2>
   <p>Les trois natures que l'outil Mur de l'app porte en plus des murs
   (<code>KIND_DEFAULTS</code> de <code>data/arod-wall-config.js</code>).
   <strong>Toutes les valeurs viennent de là</strong> — aucune n'est de mon cru.</p>
@@ -855,7 +953,7 @@
 </section>
 
 <section id="offset">
-  <h2><span class="n">12</span>OFFSETAROD — dessiner un parallèle</h2>
+  <h2><span class="n">13</span>OFFSETAROD — dessiner un parallèle</h2>
   <p>Sélectionner un élément, donner une distance (<strong>10 cm par défaut</strong>), cliquer du
   côté voulu.</p>
 
@@ -899,7 +997,7 @@
 </section>
 
 <section id="defaut">
-  <h2><span class="n">13</span>DEFAUT — annoter un défaut</h2>
+  <h2><span class="n">14</span>DEFAUT — annoter un défaut</h2>
 
   <h3>Une ligne de repère, pas un texte posé</h3>
   <p>Relevé dans le gabarit : <code>A700-OBSERVATIONS</code> porte <strong>34 MULTILEADER</strong>
@@ -943,7 +1041,7 @@
 </section>
 
 <section id="calques">
-  <h2><span class="n">14</span>Les 27 calques</h2>
+  <h2><span class="n">15</span>Les 27 calques</h2>
   <p>Relevés dans la table <code>LAYER</code> du gabarit. <strong>Aucun autre nom n'est admis</strong> :
   <code>CalquesArod.Existe</code> le vérifie, et le banc rejoue toutes les combinaisons que le
   code peut produire.</p>
@@ -971,7 +1069,7 @@
 </section>
 
 <section id="archi">
-  <h2><span class="n">15</span>Architecture</h2>
+  <h2><span class="n">16</span>Architecture</h2>
 <pre><code>AutoCADExtensions/
   ExtensionApplication.cs      point d'entrée (IExtensionApplication) + commande AIDE
   GlobalUsings.cs              alias Application -&gt; ApplicationServices.Core
@@ -995,7 +1093,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="etat">
-  <h2><span class="n">16</span>Ce qui a été corrigé, et ce qui reste faux</h2>
+  <h2><span class="n">17</span>Ce qui a été corrigé, et ce qui reste faux</h2>
   <h3>Corrigé</h3>
   <div class="tw"><table>
     <thead><tr><th>Défaut</th><th>Ce qui se passait</th></tr></thead>
@@ -1028,7 +1126,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="manque">
-  <h2><span class="n">17</span>Ce que l'app fait et que l'extension ne fait pas</h2>
+  <h2><span class="n">18</span>Ce que l'app fait et que l'extension ne fait pas</h2>
   <p>Chaque ligne existe <strong>déjà</strong> dans <code>arod-ecosystem</code> : le port est du
   travail de transcription, pas de conception.</p>
   <div class="tw"><table>
@@ -1048,7 +1146,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="agents">
-  <h2><span class="n">18</span>Agents et skills de l'écosystème</h2>
+  <h2><span class="n">19</span>Agents et skills de l'écosystème</h2>
   <p><code>arod-ecosystem</code> compte <strong>50 agents</strong> (<code>agents/*.md</code>) et
   <strong>23 skills</strong> (<code>skills/*/</code>). Ceux qui touchent au dessin :</p>
   <div class="tw"><table>
@@ -1079,9 +1177,9 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="tests">
-  <h2><span class="n">19</span>Le banc de test</h2>
+  <h2><span class="n">20</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>1274 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>1370 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -1173,6 +1271,15 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       accents, les mots-clés tapables dans AutoCAD (ni espace, ni accent, tous distincts),
       l'étiquette multiligne, la sévérité hors bornes ignorée, et le <strong>métrage le long du
       tracé</strong> avec son plafonnement signalé ;</li>
+    <li><strong>les étages</strong> : les niveaux lus dans les noms (<code>RDC</code>,
+      <code>R+1</code>, <code>R-2</code>, le sous-sol, et les noms non reconnus qui ne rendent
+      <strong>aucune</strong> altitude), le tri par altitude croissante avec les non-cotés en
+      dernier et sa <strong>stabilité</strong>, les noms refusés (vides, trop longs, avec un
+      caractère interdit dans un nom AutoCAD), le niveau de référence d'un profil (le RDC coté
+      gagne même s'il n'est ni le plus bas ni le premier, sinon le plus bas coté, et
+      <code>Rez</code> qui n'est <strong>pas</strong> <code>RDC</code>), les libellés relatifs
+      de profil dans les deux sens avec leur tiret ASCII, et le niveau le plus proche d'une
+      altitude ;</li>
     <li><strong>les repères</strong> : auto-incrément sur un plan mêlant <code>R</code>/<code>G</code>/<code>C</code>/<code>T</code>/<code>SPH</code>,
       avec les vraies chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.</li>
   </ul>
@@ -1185,7 +1292,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="ajouter">
-  <h2><span class="n">20</span>Ajouter une commande : la liste de contrôle</h2>
+  <h2><span class="n">21</span>Ajouter une commande : la liste de contrôle</h2>
   <ol>
     <li>Les <strong>décisions</strong> dans un <code>*Rules.cs</code> pur ; le <strong>dialogue et
       le dessin</strong> dans <code>*Commands.cs</code>.</li>
@@ -1202,7 +1309,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="suite">
-  <h2><span class="n">21</span>Ce qui vient ensuite</h2>
+  <h2><span class="n">22</span>Ce qui vient ensuite</h2>
   <ol>
     <li><strong>Refonder <code>CULOTTE</code></strong> et trancher les calques VRD : deux commandes
       produisent aujourd'hui du dessin hors charte.</li>
@@ -1227,8 +1334,8 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
           <code>CANALISATION</code>, et <code>CANALMODIF</code>) ;</li>
         <li><strong>cotation</strong> (<code>arod-cotation.js</code>) —
           <code>L = 12.50 m&nbsp;&nbsp;ΔH = −0.45 m&nbsp;&nbsp;p = 3.6 %</code> ;</li>
-        <li><strong>étages</strong> (<code>arod-etages-store.js</code>, qui se dit lui-même
-          « inspiré de Revit (Levels) ») — altitude NGF par niveau ;</li>
+        <li><s>étages</s> — <strong>fait</strong> (<code>ETAGE</code>, et les niveaux
+          apparaissent sur <code>COUPE</code>) ;</li>
         <li><s>coupe verticale / profil en long</s> — <strong>fait</strong>
           (<code>COUPE</code>).</li>
       </ul>

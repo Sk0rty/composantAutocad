@@ -69,6 +69,8 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n  MURET        - Muret d'amenagement exterieur (A800)");
             ed.WriteMessage("\n  CLOTURE      - Cloture : axe + poteaux tous les 2,5 m (A800)");
             ed.WriteMessage("\n  BORDURE      - Bordure de voirie, 14 types au catalogue (A800)");
+            ed.WriteMessage("\n  ETAGE        - Niveaux du batiment et altitudes NGF"
+                + " (Lister/Ajouter/Modifier/Supprimer/Deduire)");
             ed.WriteMessage("\n  MURCONFIG    - Configurer les propriétés des murs");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n🚰 MODULE CANALISATIONS:");
@@ -95,7 +97,8 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n  TE           - Poser un te de visite / pied de chute + repere");
             ed.WriteMessage("\n  SIPHON       - Poser un siphon de sol / siphon te + repere");
             ed.WriteMessage("\n  FILEAU       - Caler automatiquement les profondeurs du reseau");
-            ed.WriteMessage("\n  COUPE        - Profil en long d'une branche (A002-LEGENDE)");
+            ed.WriteMessage("\n  COUPE        - Profil en long d'une branche (A002-LEGENDE),"
+                + " avec les niveaux declares par ETAGE");
             ed.WriteMessage("\n     couronne contre couronne (fascicule 70) ; le sens vient du trace");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");

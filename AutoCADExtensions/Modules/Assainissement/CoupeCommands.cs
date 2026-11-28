@@ -4,6 +4,7 @@ using Autodesk.AutoCAD.EditorInput;
 using Autodesk.AutoCAD.Geometry;
 using Autodesk.AutoCAD.Runtime;
 using AutoCADExtensions.Modules;
+using AutoCADExtensions.Modules.Batiment;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -123,6 +124,15 @@ namespace AutoCADExtensions.Modules.Assainissement
                         + $" {coupe.Longueur:0.##} m · profondeur maximale"
                         + $" {coupe.ProfondeurMax:0.##} m");
 
+                    // Les étages du dessin : le profil s'y rapporte quand il y en a.
+                    List<Etage> etages = EtageStore.Lire(tr, db);
+                    double altitudeRef = double.NaN;
+                    if (etages.Count > 0)
+                    {
+                        Etage choisi = DemandeEtageReference(ed, etages);
+                        if (choisi != null) altitudeRef = choisi.AltitudeNGF;
+                    }
+
                     PromptPointOptions ppo = new PromptPointOptions(
                         "\nPoint d'insertion du profil (coin bas gauche)");
                     PromptPointResult ppr = ed.GetPoint(ppo);
@@ -135,12 +145,20 @@ namespace AutoCADExtensions.Modules.Assainissement
                     string calque = CalquesArod.Legende;
                     CreerCalque(tr, db, calque);
 
-                    int entites = Dessiner(tr, espace, coupe, ppr.Value, exageration, calque);
+                    int entites = Dessiner(tr, espace, coupe, ppr.Value, exageration, calque,
+                                           etages, altitudeRef);
 
                     tr.Commit();
 
                     ed.WriteMessage($"\n✓ Profil en long · {entites} entité(s) sur « {calque} »"
                         + $" · exagération verticale ×{exageration:0.##}");
+                    if (!double.IsNaN(altitudeRef))
+                    {
+                        int cotes = 0;
+                        foreach (Etage e in etages) if (!double.IsNaN(e.AltitudeNGF)) cotes++;
+                        ed.WriteMessage($"\n  Sol à l'altitude {altitudeRef:0.00} · {cotes}"
+                            + $" niveau(x) coté(s) sur {etages.Count}");
+                    }
                     ed.WriteMessage("\n  ── fil d'eau ──");
                     for (int i = 0; i < coupe.Points.Count; i++)
                     {
@@ -183,15 +201,49 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// par l'exagération. L'origine est le point d'insertion, au niveau du SOL.
         /// </summary>
         private static int Dessiner(Transaction tr, BlockTableRecord espace, Coupe coupe,
-                                    Point3d origine, double exageration, string calque)
+                                    Point3d origine, double exageration, string calque,
+                                    IList<Etage> etages, double altitudeRef)
         {
             int n = 0;
             double X(double chainage) { return origine.X + chainage; }
             double Y(double profondeur) { return origine.Y - profondeur * exageration; }
 
+            // ── les niveaux déclarés (ETAGE), en référence
+            //
+            // Un niveau à +3 m au-dessus de la référence monte de 3 × exagération : la
+            // même échelle verticale que les profondeurs, sinon les deux ne se
+            // compareraient pas. Celui qui EST la référence n'a pas sa ligne à lui : c'est
+            // la ligne de sol, qui porte son nom.
+            string nomRef = null;
+            if (etages != null && !double.IsNaN(altitudeRef))
+            {
+                foreach (Etage e in etages)
+                {
+                    string lib = EtageRules.LibelleCoupe(e, altitudeRef);
+                    if (lib == null) continue;
+                    double d = e.AltitudeNGF - altitudeRef;
+                    if (Math.Abs(d) < 1e-9)
+                    {
+                        nomRef = string.IsNullOrWhiteSpace(e.Nom) ? null : e.Nom.Trim();
+                        continue;
+                    }
+                    double y = origine.Y + d * exageration;
+                    n += LigneNiveau(tr, espace, calque, X(0), y, X(coupe.Longueur), y,
+                                     coupe.Longueur);
+                    n += Texte(tr, espace, calque, lib,
+                               X(coupe.Longueur) + 3 * HauteurTexte, y,
+                               TextHorizontalMode.TextLeft, TextVerticalMode.TextVerticalMid);
+                }
+            }
+
             // ── la ligne de sol, et son libellé à droite
+            //
+            // Son altitude est celle de l'étage de référence quand il y en a un ; zéro
+            // sinon, ce qui est le profil d'un plan sans étage déclaré.
+            double altSol = double.IsNaN(altitudeRef) ? 0.0 : altitudeRef;
             n += Ligne(tr, espace, calque, X(0), Y(0), X(coupe.Longueur), Y(0));
-            n += Texte(tr, espace, calque, CoupeRules.LibelleSol(0),
+            n += Texte(tr, espace, calque,
+                       (nomRef == null ? "" : nomRef + " · ") + CoupeRules.LibelleSol(altSol),
                        X(coupe.Longueur) + 3 * HauteurTexte, Y(0),
                        TextHorizontalMode.TextLeft, TextVerticalMode.TextVerticalMid);
 
@@ -268,6 +320,47 @@ namespace AutoCADExtensions.Modules.Assainissement
             }
 
             return n;
+        }
+
+        /// <summary>
+        /// Ligne de niveau : tiretée, pour ne pas être lue comme le sol ou le fil d'eau
+        /// (l'app les trace en `stroke-dasharray`).
+        ///
+        /// Le type de ligne est `CACHE`, le seul motif tireté que le gabarit AROD porte
+        /// réellement dans sa table — et on ne l'applique QUE s'il est présent dans le
+        /// dessin : affecter un type de ligne absent lèverait une exception, et une ligne
+        /// continue reste préférable à un profil qui échoue.
+        ///
+        /// Son motif mesure 9,525 unités de dessin, soit 9,5 m ici : sans échelle, un
+        /// profil de 12 m ne montrerait qu'un tiret. On la règle pour une quarantaine de
+        /// tirets sur la longueur tracée.
+        /// </summary>
+        private static int LigneNiveau(Transaction tr, BlockTableRecord espace, string calque,
+                                       double x1, double y1, double x2, double y2,
+                                       double longueur)
+        {
+            Line l = new Line(new Point3d(x1, y1, 0), new Point3d(x2, y2, 0));
+            l.SetDatabaseDefaults();
+            l.Layer = calque;
+
+            const string motif = "CACHE";
+            const double longueurMotif = 9.525;
+            LinetypeTable ltt = tr.GetObject(l.Database != null
+                ? l.Database.LinetypeTableId
+                : espace.Database.LinetypeTableId, OpenMode.ForRead) as LinetypeTable;
+            if (ltt != null && ltt.Has(motif))
+            {
+                l.Linetype = motif;
+                double voulu = longueur > 1e-9 ? longueur / 40.0 : longueurMotif;
+                double echelle = voulu / longueurMotif;
+                if (echelle < 0.01) echelle = 0.01;
+                if (echelle > 1.0) echelle = 1.0;
+                l.LinetypeScale = echelle;
+            }
+
+            espace.AppendEntity(l);
+            tr.AddNewlyCreatedDBObject(l, true);
+            return 1;
         }
 
         private static int Ligne(Transaction tr, BlockTableRecord espace, string calque,
@@ -348,6 +441,52 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// creusée à 1,50 m, un profil à l'échelle 1:1 est illisible. L'app rend 10 px/m à
         /// l'horizontale contre 20 à la verticale, soit ×2.
         /// </summary>
+        /// <summary>
+        /// À quel niveau se rapporte ce profil : son altitude devient celle de la ligne de
+        /// sol. Entrée retient la proposition de <see cref="EtageRules.Reference"/> ; un
+        /// tiret trace le profil sans niveaux, comme avant qu'ils existent.
+        ///
+        /// Saisie libre et non par mots-clés : un nom d'étage peut porter des espaces, ce
+        /// qu'un mot-clé AutoCAD n'accepte pas.
+        /// </summary>
+        private static Etage DemandeEtageReference(Editor ed, IList<Etage> etages)
+        {
+            Etage defaut = EtageRules.Reference(etages);
+            if (defaut == null)
+            {
+                ed.WriteMessage($"\n{etages.Count} étage(s) déclaré(s), aucun coté : le profil"
+                    + " se trace sans niveaux. ETAGE Deduire peut les coter.");
+                return null;
+            }
+
+            ed.WriteMessage("\nNiveaux déclarés :");
+            foreach (Etage e in etages) ed.WriteMessage("\n  " + EtageRules.Libelle(e));
+
+            PromptStringOptions pso = new PromptStringOptions(
+                $"\nÉtage du sol de cette branche <{defaut.Nom}>, - = sans niveaux: ")
+            { AllowSpaces = true };
+            PromptResult pr = ed.GetString(pso);
+            if (pr.Status != PromptStatus.OK) return defaut;
+
+            string t = (pr.StringResult ?? string.Empty).Trim();
+            if (t.Length == 0) return defaut;
+            if (t == "-") return null;
+            foreach (Etage e in etages)
+            {
+                if (string.Equals(e.Nom, t, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (double.IsNaN(e.AltitudeNGF))
+                    {
+                        ed.WriteMessage($"\n« {e.Nom} » n'est pas coté — {defaut.Nom} retenu.");
+                        return defaut;
+                    }
+                    return e;
+                }
+            }
+            ed.WriteMessage($"\n« {t} » inconnu — {defaut.Nom} retenu.");
+            return defaut;
+        }
+
         private static double DemandeExageration(Editor ed)
         {
             PromptDoubleOptions opts = new PromptDoubleOptions(
