@@ -46,5 +46,12 @@ namespace AutoCADExtensions.Modules.Canalisations
 
         /// <summary>Dernier diamètre saisi, en millimètres.</summary>
         public static double DiametreMm { get; set; } = 100;
+
+        /// <summary>
+        /// Pente par défaut des canalisations (% descendants), mémorisée pour la session.
+        /// 2 % comme l'app (`PENTE_DEFAUT_POURCENT` de `arod-fil-eau.js`).
+        /// </summary>
+        public static double PentePourcent { get; set; } =
+            Modules.Assainissement.FilEauRules.PenteDefautPourcent;
     }
 }

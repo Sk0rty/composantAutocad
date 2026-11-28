@@ -22,6 +22,104 @@ namespace ArodTests
             CodesEtTextes();
             Metrage();
             CanalisationCourbe();
+            Pentes();
+        }
+
+        private static void Pentes()
+        {
+            Banc.Groupe("CanalisationRules.MemePente — le piege du NaN");
+
+            // Une comparaison naive se tromperait : Math.Abs(NaN - 2) > 1e-9 vaut FAUX,
+            // parce que toute comparaison avec NaN est fausse. Une pente qui passe de
+            // « non renseignee » a 2 % n'ouvrirait donc aucune frontiere.
+            Banc.Verifie("deux absentes : la meme",
+                CanalisationRules.MemePente(double.NaN, double.NaN), true);
+            Banc.Verifie("absente vs 2 % : DIFFERENTE",
+                CanalisationRules.MemePente(double.NaN, 2), false);
+            Banc.Verifie("2 % vs absente : DIFFERENTE",
+                CanalisationRules.MemePente(2, double.NaN), false);
+            Banc.Verifie("2 % vs 2 % : la meme", CanalisationRules.MemePente(2, 2), true);
+            Banc.Verifie("2 % vs 3 % : differente", CanalisationRules.MemePente(2, 3), false);
+            Banc.Verifie("ecart negligeable : la meme",
+                CanalisationRules.MemePente(2, 2 + 1e-12), true);
+
+            Banc.Groupe("CanalisationRules.DecouperTroncons — la pente par PORTION");
+
+            double[] trace = Trace();   // trois segments de 10 m
+
+            // Pente uniforme : une seule portion, qui la porte.
+            List<CanalisationRules.TronconCana> un = CanalisationRules.DecouperTroncons(
+                trace, null, null, 125, "PVC", 2.0);
+            Banc.Verifie("pente uniforme -> une portion", un.Count, 1);
+            Banc.Verifie("  -> et elle la porte", un[0].Pente, 2.0);
+
+            // Sans pente : la portion le dit, plutot que de pretendre a une valeur.
+            List<CanalisationRules.TronconCana> sans = CanalisationRules.DecouperTroncons(
+                trace, null, null, 125, "PVC");
+            Banc.Verifie("surcharge sans pente : NaN", double.IsNaN(sans[0].Pente), true);
+
+            // Changement de pente SEUL : il ouvre une portion. C'est ce qui lui donne un
+            // sens — une polyligne est une canalisation pour FILEAU, et une canalisation a
+            // UNE pente.
+            List<CanalisationRules.ChangementCana> ch = new List<CanalisationRules.ChangementCana>
+            {
+                new CanalisationRules.ChangementCana { SegIndex = 2, Pente = 0.5 }
+            };
+            List<CanalisationRules.TronconCana> deux = CanalisationRules.DecouperTroncons(
+                trace, null, ch, 125, "PVC", 2.0);
+            Banc.Verifie("changement de pente -> deux portions", deux.Count, 2);
+            Banc.Verifie("1re portion : 2 %", deux[0].Pente, 2.0);
+            Banc.Verifie("2e portion : 0,5 %", deux[1].Pente, 0.5);
+            // Le diametre et le materiau, eux, sont conserves.
+            Banc.Verifie("2e portion : diametre conserve", deux[1].DiametreMm, 125.0);
+            Banc.Verifie("2e portion : materiau conserve", deux[1].Materiau, "PVC");
+            // Et les deux portions portent donc la MEME etiquette : voulu, puisque le plan
+            // n'affiche pas la pente.
+            Banc.Verifie("meme etiquette sur les deux portions",
+                CanalisationRules.Etiquette(deux[0].Materiau, deux[0].DiametreMm),
+                CanalisationRules.Etiquette(deux[1].Materiau, deux[1].DiametreMm));
+
+            // Donner la pente quand il n'y en avait pas ouvre aussi une portion : c'est
+            // exactement le cas que le piege du NaN aurait laisse passer.
+            List<CanalisationRules.TronconCana> apparue = CanalisationRules.DecouperTroncons(
+                trace, null, ch, 125, "PVC");
+            Banc.Verifie("pente apparue -> deux portions", apparue.Count, 2);
+            Banc.Verifie("  -> la 1re n'en a pas", double.IsNaN(apparue[0].Pente), true);
+            Banc.Verifie("  -> la 2e en a une", apparue[1].Pente, 0.5);
+
+            // Redonner la MEME pente ne coupe pas.
+            List<CanalisationRules.ChangementCana> idem = new List<CanalisationRules.ChangementCana>
+            {
+                new CanalisationRules.ChangementCana { SegIndex = 2, Pente = 2.0 }
+            };
+            Banc.Verifie("meme pente -> une seule portion",
+                CanalisationRules.DecouperTroncons(trace, null, idem, 125, "PVC", 2.0).Count, 1);
+
+            // Pente nulle : une valeur comme une autre, et differente de « absente ».
+            List<CanalisationRules.ChangementCana> nulle = new List<CanalisationRules.ChangementCana>
+            {
+                new CanalisationRules.ChangementCana { SegIndex = 1, Pente = 0 }
+            };
+            List<CanalisationRules.TronconCana> zero = CanalisationRules.DecouperTroncons(
+                trace, null, nulle, 125, "PVC", 2.0);
+            Banc.Verifie("pente nulle -> deux portions", zero.Count, 2);
+            Banc.Verifie("  -> et elle vaut zero", zero[1].Pente, 0.0);
+
+            // Pente ET diametre au meme point : UNE frontiere, pas deux.
+            List<CanalisationRules.ChangementCana> cumul = new List<CanalisationRules.ChangementCana>
+            {
+                new CanalisationRules.ChangementCana { SegIndex = 1, DiametreMm = 160, Pente = 1.0 }
+            };
+            List<CanalisationRules.TronconCana> tc = CanalisationRules.DecouperTroncons(
+                trace, null, cumul, 125, "PVC", 2.0);
+            Banc.Verifie("diametre + pente -> deux portions", tc.Count, 2);
+            Banc.Verifie("  -> diametre", tc[1].DiametreMm, 160.0);
+            Banc.Verifie("  -> pente", tc[1].Pente, 1.0);
+
+            // Le changement de pente n'est PAS annote : l'app ne produit d'observation que
+            // pour la section (AUG/RED) et le materiau (CHG).
+            Banc.Verifie("un changement de pente seul ne s'annote pas",
+                CanalisationRules.Changements(125, "PVC", 125, "PVC").Count, 0);
         }
 
         private static void CanalisationCourbe()

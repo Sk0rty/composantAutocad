@@ -418,9 +418,21 @@ commande reste utilisable, et `MURCONFIG` règle le défaut.
 |---|---|
 | `D` | **Diamètre** : nouveau Ø à partir du **prochain** segment |
 | `M` | **Matériau** : nouveau code matériau, à partir du prochain segment |
+| `P` | **Pente** : nouvelle pente (% descendants) à partir du **prochain** segment |
 | `A` | **Arc** : canalisation courbe, arc tangent au segment précédent |
 | `G` | **Guides** : aperçu dynamique et accrochages |
 | `U` | **Undo** : retire le dernier point |
+
+La **pente** est une propriété de la portion : elle part dans ses XData, et c'est elle que
+`FILEAU` relit tronçon par tronçon. La changer ouvre une portion, comme un changement de
+diamètre — c'est ce qui lui donne un sens, puisqu'une polyligne est **une** canalisation pour
+`FILEAU` et qu'une canalisation a **une** pente.
+
+> **Conséquence assumée.** Deux portions qui ne diffèrent que par leur pente portent la
+> **même étiquette**, puisque le plan n'affiche pas la pente. C'est voulu : la donnée diffère
+> même si le dessin n'en montre rien. La commande le dit à l'écran au moment du changement.
+> Un changement de diamètre ou de matériau qui redonnerait la valeur courante est refusé, lui,
+> parce qu'il donnerait deux étiquettes identiques **sans rien changer du tout**.
 
 Les touches `A` et `G` sont **exactement** les mêmes que pour les murs, et pour une raison
 simple : une canalisation suit les mêmes alignements qu'eux, et un collecteur en courbe est un
@@ -556,6 +568,7 @@ remonter le réseau.
 | le sens d'écoulement | **le tracé** : premier point = amont, dernier = aval |
 | la longueur d'un tronçon | sa longueur **développée** — un collecteur en courbe est plus long que sa corde |
 | le diamètre | les XData de la canalisation |
+| la **pente** | les XData de la canalisation, tronçon par tronçon |
 | où écrire | l'attribut **`FILEAUREGARD`** du bloc `txtRegard` |
 
 Le sens d'écoulement est déjà la convention de la **flèche de sens**, qui s'oriente sur le
@@ -578,9 +591,9 @@ gabarit écrit `-`, et c'est ce que la commande relit comme « pas de contrainte
 
 ### Ce que la commande dit, et qu'elle ne masque pas
 
-- **la pente n'est pas enregistrée par tronçon** : elle est demandée une fois pour tout le
-  réseau, et la commande le précise à l'écran. L'enregistrer par canalisation est la suite
-  naturelle ;
+- **la pente demandée n'est qu'un repli** : chaque canalisation qui porte la sienne la garde,
+  et la commande dit combien de tronçons sont tombés sur le défaut — avec quoi faire pour y
+  remédier (les retracer, ou les reprendre avec `CANALMODIF`) ;
 - les canalisations **non raccordées** (plus de 60 cm du centre d'un ouvrage — une
   demi-cote de regard 120x120) sont listées avec leur étiquette et le bout en défaut ;
 - les ouvrages **sans étiquette** : leur fil d'eau est calculé mais n'a nulle part à
@@ -755,7 +768,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**1168 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**1193 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -791,6 +804,12 @@ Ce qu'il couvre :
 - **l'offset** : côté du clic (segment le plus proche, projection bornée), décalage en onglet,
   colinéaires, sommet double recopié, et **l'accord des deux offsets** du dépôt sur
   40 combinaisons ;
+- **la pente par tronçon** : le piège du NaN (`Math.Abs(NaN − 2) > 1e-9` vaut **faux**, donc
+  une comparaison naïve manquerait la frontière entre « pas de pente » et 2 %), le changement
+  de pente seul qui ouvre une portion, la pente apparue, la pente nulle distincte d'une pente
+  absente, le cumul diamètre + pente en une seule frontière, et le fait qu'un changement de
+  pente ne s'annote **pas** — l'app ne produit d'observation que pour la section et le
+  matériau ;
 - **le fil d'eau** : la formule du fascicule 70 (pente seule, diamètre seul, les deux), le
   raccord couronne contre couronne **dans les deux sens** (agrandir enfonce, réduire remonte),
   une branche de trois regards, le choix du **pire** amont et sa propagation au-delà,
@@ -863,8 +882,7 @@ quitté la couche pure.
 12. **Les autres fonctionnalités de type Revit / ArchiCAD que l'app porte déjà**, par ordre
     d'intérêt décroissant pour l'extension :
     - ~~**fil d'eau automatique**~~ — **fait** (`FILEAU`) ;
-    - **enregistrer la pente PAR tronçon** dans les XData de canalisation : `FILEAU` la
-      demande aujourd'hui une fois pour tout le réseau, ce qui est juste mais grossier ;
+    - ~~**pente par tronçon**~~ — **fait** (touche `P` de `CANALISATION`, et `CANALMODIF`) ;
     - **cotation** (`arod-cotation.js`) — `L = 12.50 m   ΔH = −0.45 m   p = 3.6 %` ;
     - **étages** (`arod-etages-store.js`, qui se dit lui-même « inspiré de Revit (Levels) ») —
       altitude NGF par niveau ;

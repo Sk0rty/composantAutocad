@@ -183,6 +183,8 @@ namespace AutoCADExtensions.Modules.Canalisations
             public double DiametreMm;
             /// <summary>Nouveau code matériau ; null ou vide = inchangé.</summary>
             public string Materiau;
+            /// <summary>Nouvelle pente (% descendants) ; NaN = inchangée.</summary>
+            public double Pente = double.NaN;
         }
 
         /// <summary>Une portion homogène : un diamètre, un matériau, une étiquette.</summary>
@@ -194,6 +196,11 @@ namespace AutoCADExtensions.Modules.Canalisations
             public double[] Bulges;
             public double DiametreMm;
             public string Materiau;
+            /// <summary>
+            /// Pente de la portion (% descendants), ou NaN si elle n'est pas renseignée —
+            /// `FILEAU` applique alors son défaut, en le disant.
+            /// </summary>
+            public double Pente = double.NaN;
             /// <summary>Premier segment du tracé couvert.</summary>
             public int SegDebut;
             /// <summary>Premier segment NON couvert (borne exclue).</summary>
@@ -218,6 +225,45 @@ namespace AutoCADExtensions.Modules.Canalisations
                                                         double diametreInitial,
                                                         string materiauInitial)
         {
+            return DecouperTroncons(tracePlat, bulges, changements, diametreInitial,
+                                    materiauInitial, double.NaN);
+        }
+
+        /// <summary>
+        /// Deux pentes sont la MÊME quand elles sont toutes deux renseignées et égales, ou
+        /// toutes deux absentes.
+        ///
+        /// Une comparaison naïve se tromperait : `Math.Abs(NaN − 2) > 1e-9` vaut **faux**,
+        /// parce que toute comparaison avec NaN est fausse. Une pente qui passe de
+        /// « non renseignée » à 2 % n'ouvrirait donc aucune frontière, et la portion
+        /// porterait silencieusement la mauvaise valeur.
+        /// </summary>
+        public static bool MemePente(double a, double b)
+        {
+            bool na = double.IsNaN(a), nb = double.IsNaN(b);
+            if (na && nb) return true;
+            if (na || nb) return false;
+            return Math.Abs(a - b) <= 1e-9;
+        }
+
+        /// <summary>
+        /// Même découpage, en portant aussi la PENTE. Un changement de pente ouvre une
+        /// portion comme un changement de diamètre : c'est ce qui lui donne un sens — une
+        /// polyligne est une canalisation pour `FILEAU`, et une canalisation a UNE pente.
+        ///
+        /// Conséquence assumée : deux portions qui ne diffèrent que par leur pente portent
+        /// la MÊME étiquette, puisque le plan n'affiche pas la pente. C'est voulu — la
+        /// donnée diffère même si le dessin n'en montre rien — alors qu'un changement de
+        /// diamètre ou de matériau qui redonnerait la valeur courante est refusé, lui,
+        /// parce qu'il donnerait deux étiquettes identiques sans rien changer du tout.
+        /// </summary>
+        public static List<TronconCana> DecouperTroncons(IList<double> tracePlat,
+                                                        IList<double> bulges,
+                                                        IList<ChangementCana> changements,
+                                                        double diametreInitial,
+                                                        string materiauInitial,
+                                                        double penteInitiale)
+        {
             if (tracePlat == null) return null;
             int np = tracePlat.Count / 2;
             int nseg = np - 1;
@@ -225,8 +271,10 @@ namespace AutoCADExtensions.Modules.Canalisations
 
             double[] diams = new double[nseg];
             string[] mats = new string[nseg];
+            double[] pentes = new double[nseg];
             double d = diametreInitial;
             string m = materiauInitial == null ? "" : materiauInitial.Trim();
+            double pe = penteInitiale;
 
             for (int seg = 0; seg < nseg; seg++)
             {
@@ -238,10 +286,12 @@ namespace AutoCADExtensions.Modules.Canalisations
                         if (c == null || c.SegIndex != seg) continue;
                         if (c.DiametreMm > 0) d = c.DiametreMm;
                         if (!string.IsNullOrWhiteSpace(c.Materiau)) m = c.Materiau.Trim();
+                        if (!double.IsNaN(c.Pente)) pe = c.Pente;
                     }
                 }
                 diams[seg] = d;
                 mats[seg] = m;
+                pentes[seg] = pe;
             }
 
             List<TronconCana> troncons = new List<TronconCana>();
@@ -250,7 +300,8 @@ namespace AutoCADExtensions.Modules.Canalisations
             {
                 bool frontiere = seg == nseg
                               || Math.Abs(diams[seg] - diams[seg - 1]) > 1e-9
-                              || !string.Equals(mats[seg], mats[seg - 1], StringComparison.Ordinal);
+                              || !string.Equals(mats[seg], mats[seg - 1], StringComparison.Ordinal)
+                              || !MemePente(pentes[seg], pentes[seg - 1]);
                 if (!frontiere) continue;
 
                 int nptsT = seg - debut + 1;
@@ -280,6 +331,7 @@ namespace AutoCADExtensions.Modules.Canalisations
                     Bulges = sousBulges,
                     DiametreMm = diams[debut],
                     Materiau = mats[debut],
+                    Pente = pentes[debut],
                     SegDebut = debut,
                     SegFin = seg
                 });

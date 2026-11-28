@@ -68,14 +68,20 @@ namespace AutoCADExtensions.Modules.Canalisations
             string materiau;
             if (!PromptMateriau(ed, out materiau)) return;
 
+            // La PENTE de la portion : elle part dans les XData, et c'est elle que FILEAU
+            // relit ensuite tronçon par tronçon.
+            double penteInitiale;
+            if (!PromptPente(ed, CanalisationConfig.PentePourcent, out penteInitiale)) return;
+            CanalisationConfig.PentePourcent = penteInitiale;
+
             string layerName = CanalisationRules.Calque(PipeConfig.EffluentDe(pipeType), situation);
 
             ed.WriteMessage($"\n=== Création de {PipeConfig.GetDisplayName(pipeType)} ===");
             ed.WriteMessage($"\nÉtiquette de départ : {CanalisationRules.Etiquette(materiau, diameter)}"
-                + $" · calque : {layerName}");
+                + $" · pente {penteInitiale:0.##} % · calque : {layerName}");
 
-            ed.WriteMessage("\n  en cours de tracé : [D]iamètre [M]atériau [A]rc [G]uides [U]ndo"
-                + " · Entrée pour terminer");
+            ed.WriteMessage("\n  en cours de tracé : [D]iamètre [M]atériau [P]ente [A]rc [G]uides"
+                + " [U]ndo · Entrée pour terminer");
 
             // Mêmes arcs et mêmes aides de tracé que les murs : une canalisation suit les
             // mêmes alignements qu'eux, et un collecteur en courbe est un cas courant.
@@ -92,10 +98,11 @@ namespace AutoCADExtensions.Modules.Canalisations
                 new List<CanalisationRules.ChangementCana>();
             double diamCourant = diameter;
             string matCourant = materiau;
+            double penteCourante = penteInitiale;
 
             while (true)
             {
-                List<string> mots = new List<string> { "Diametre", "Materiau", "Arc", "Guides" };
+                List<string> mots = new List<string> { "Diametre", "Materiau", "Pente", "Arc", "Guides" };
                 if (points.Count >= 1) mots.Add("Undo");
 
                 string invite = points.Count == 0 ? "Point de départ"
@@ -145,8 +152,13 @@ namespace AutoCADExtensions.Modules.Canalisations
 
                     double nouveauDiam = diamCourant;
                     string nouveauMat = matCourant;
+                    double nouvellePente = penteCourante;
 
-                    if (k == "Diametre")
+                    if (k == "Pente")
+                    {
+                        if (!PromptPente(ed, penteCourante, out nouvellePente)) continue;
+                    }
+                    else if (k == "Diametre")
                     {
                         PromptDoubleOptions pd = new PromptDoubleOptions("\nNouveau diamètre [mm]: ")
                         {
@@ -172,7 +184,8 @@ namespace AutoCADExtensions.Modules.Canalisations
 
                     bool bougeDiam = Math.Abs(nouveauDiam - diamCourant) > 1e-9;
                     bool bougeMat = !string.Equals(nouveauMat, matCourant, StringComparison.Ordinal);
-                    if (!bougeDiam && !bougeMat)
+                    bool bougePente = !CanalisationRules.MemePente(nouvellePente, penteCourante);
+                    if (!bougeDiam && !bougeMat && !bougePente)
                     {
                         ed.WriteMessage("\n  Valeur inchangée, rien à découper.");
                         continue;
@@ -184,10 +197,14 @@ namespace AutoCADExtensions.Modules.Canalisations
                         // réglage de départ.
                         diameter = nouveauDiam;
                         materiau = nouveauMat;
+                        penteInitiale = nouvellePente;
                         diamCourant = nouveauDiam;
                         matCourant = nouveauMat;
+                        penteCourante = nouvellePente;
+                        CanalisationConfig.PentePourcent = penteInitiale;
                         ed.WriteMessage($"\n  Étiquette de départ : "
-                            + CanalisationRules.Etiquette(materiau, diameter));
+                            + CanalisationRules.Etiquette(materiau, diameter)
+                            + $" · pente {penteInitiale:0.##} %");
                         continue;
                     }
 
@@ -195,12 +212,17 @@ namespace AutoCADExtensions.Modules.Canalisations
                     {
                         SegIndex = points.Count - 1,
                         DiametreMm = bougeDiam ? nouveauDiam : 0,
-                        Materiau = bougeMat ? nouveauMat : null
+                        Materiau = bougeMat ? nouveauMat : null,
+                        Pente = bougePente ? nouvellePente : double.NaN
                     });
                     diamCourant = nouveauDiam;
                     matCourant = nouveauMat;
+                    penteCourante = nouvellePente;
                     ed.WriteMessage($"\n  {CanalisationRules.Etiquette(matCourant, diamCourant)}"
-                        + " à partir du prochain segment.");
+                        + $" · pente {penteCourante:0.##} % à partir du prochain segment."
+                        + (bougePente && !bougeDiam && !bougeMat
+                            ? " (l'étiquette ne change pas : le plan n'affiche pas la pente)"
+                            : ""));
                     continue;
                 }
 
@@ -244,7 +266,7 @@ namespace AutoCADExtensions.Modules.Canalisations
                 plat[2 * i + 1] = points[i].Y;
             }
             List<CanalisationRules.TronconCana> troncons = CanalisationRules.DecouperTroncons(
-                plat, bulges, changements, diameter, materiau);
+                plat, bulges, changements, diameter, materiau, penteInitiale);
             if (troncons == null || troncons.Count == 0)
             {
                 ed.WriteMessage("\nTracé inexploitable.");
@@ -319,7 +341,8 @@ namespace AutoCADExtensions.Modules.Canalisations
                         // XData dans la MEME transaction : l'ancienne version en ouvrait une
                         // seconde, imbriquee, et posait les XData sur une entite pas encore
                         // dans la base.
-                        AddPipeXData(tr, db, pline, pipeType, t.DiametreMm, t.Materiau, situation);
+                        AddPipeXData(tr, db, pline, pipeType, t.DiametreMm, t.Materiau,
+                                     situation, t.Pente);
 
                         // La flèche de sens d'ecoulement, qui PORTE l'etiquette. Une par
                         // portion : c'est elle qui montre le changement.
@@ -352,6 +375,8 @@ namespace AutoCADExtensions.Modules.Canalisations
                     {
                         ed.WriteMessage($"\n  {k + 1}. "
                             + CanalisationRules.Etiquette(troncons[k].Materiau, troncons[k].DiametreMm)
+                            + (double.IsNaN(troncons[k].Pente) ? ""
+                               : $" · pente {troncons[k].Pente:0.##} %")
                             + " · " + poses[k]);
                     }
                     if (nbAnnot > 0)
@@ -674,6 +699,25 @@ namespace AutoCADExtensions.Modules.Canalisations
             return new Point3d(ptFrontiere.X - dy * ecart, ptFrontiere.Y + dx * ecart, 0);
         }
 
+        /// <summary>
+        /// Pente de la portion, en % DESCENDANTS. Zéro est accepté — une canalisation posée
+        /// à plat existe, et `FILEAU` en tirera un fil d'eau qui ne creuse pas.
+        /// </summary>
+        internal static bool PromptPente(Editor ed, double actuelle, out double pente)
+        {
+            pente = actuelle;
+            PromptDoubleOptions opts = new PromptDoubleOptions("\nPente [% descendants]: ")
+            {
+                DefaultValue = actuelle,
+                UseDefaultValue = true,
+                AllowNegative = false
+            };
+            PromptDoubleResult res = ed.GetDouble(opts);
+            if (res.Status != PromptStatus.OK) return false;
+            pente = res.Value;
+            return true;
+        }
+
         internal static bool PromptMateriau(Editor ed, out string materiau)
         {
             materiau = CanalisationConfig.Materiau;
@@ -822,16 +866,30 @@ namespace AutoCADExtensions.Modules.Canalisations
         internal static bool LireXData(Entity ent, out PipeType type, out double diametre,
                                        out string materiau, out Situation situation)
         {
+            double pente;
+            return LireXData(ent, out type, out diametre, out materiau, out situation, out pente);
+        }
+
+        /// <summary>
+        /// Même relecture, en rendant aussi la PENTE (% descendants), ou NaN si la
+        /// canalisation n'en porte pas — une version antérieure ne l'enregistrait pas.
+        /// </summary>
+        internal static bool LireXData(Entity ent, out PipeType type, out double diametre,
+                                       out string materiau, out Situation situation,
+                                       out double pente)
+        {
             type = PipeType.EauxUsees;
             diametre = 0;
             materiau = "";
             situation = Situation.Enterree;
+            pente = double.NaN;
             if (ent == null) return false;
 
             using (ResultBuffer rb = ent.GetXDataForApplication(XDataApp))
             {
                 if (rb == null) return false;
                 int chaines = 0;
+                int reels = 0;
                 foreach (TypedValue tv in rb)
                 {
                     if (tv.TypeCode == (short)DxfCode.ExtendedDataAsciiString)
@@ -850,9 +908,15 @@ namespace AutoCADExtensions.Modules.Canalisations
                         }
                         chaines++;
                     }
-                    else if (tv.TypeCode == (short)DxfCode.ExtendedDataReal && diametre <= 0)
+                    else if (tv.TypeCode == (short)DxfCode.ExtendedDataReal)
                     {
-                        diametre = Convert.ToDouble(tv.Value);
+                        // Comptés par RANG, et non « le premier réel non nul » : la pente
+                        // est le second, et un diamètre aberrant de 0 ne doit pas la
+                        // décaler d'une place.
+                        double v = Convert.ToDouble(tv.Value);
+                        if (reels == 0) diametre = v;
+                        else if (reels == 1) pente = v;
+                        reels++;
                     }
                 }
             }
@@ -940,6 +1004,21 @@ namespace AutoCADExtensions.Modules.Canalisations
                                          PipeType pipeType, double diameter,
                                          string materiau, Situation situation)
         {
+            AddPipeXData(tr, db, pline, pipeType, diameter, materiau, situation, double.NaN);
+        }
+
+        /// <summary>
+        /// Mêmes XData, plus la PENTE de la portion (% descendants).
+        ///
+        /// Elle part en **second réel**, après le diamètre, et n'est écrite que si elle est
+        /// connue. Une canalisation enregistrée par une version antérieure n'a donc qu'un
+        /// seul réel, et sa pente se relit comme « non renseignée » — ce qui est la vérité,
+        /// et laisse `FILEAU` appliquer son défaut en le DISANT. Rien à migrer.
+        /// </summary>
+        internal static void AddPipeXData(Transaction tr, Database db, Polyline pline,
+                                         PipeType pipeType, double diameter,
+                                         string materiau, Situation situation, double pente)
+        {
             RegAppTable rat = (RegAppTable)tr.GetObject(db.RegAppTableId, OpenMode.ForRead);
             if (!rat.Has(XDataApp))
             {
@@ -949,12 +1028,20 @@ namespace AutoCADExtensions.Modules.Canalisations
                 tr.AddNewlyCreatedDBObject(ratr, true);
             }
 
-            using (ResultBuffer rb = new ResultBuffer(
+            List<TypedValue> vals = new List<TypedValue>
+            {
                 new TypedValue((int)DxfCode.ExtendedDataRegAppName, XDataApp),
                 new TypedValue((int)DxfCode.ExtendedDataAsciiString, pipeType.ToString()),
                 new TypedValue((int)DxfCode.ExtendedDataReal, diameter),
                 new TypedValue((int)DxfCode.ExtendedDataAsciiString, materiau ?? ""),
-                new TypedValue((int)DxfCode.ExtendedDataAsciiString, situation.ToString())))
+                new TypedValue((int)DxfCode.ExtendedDataAsciiString, situation.ToString())
+            };
+            if (!double.IsNaN(pente) && !double.IsInfinity(pente))
+            {
+                vals.Add(new TypedValue((int)DxfCode.ExtendedDataReal, pente));
+            }
+
+            using (ResultBuffer rb = new ResultBuffer(vals.ToArray()))
             {
                 pline.XData = rb;
             }

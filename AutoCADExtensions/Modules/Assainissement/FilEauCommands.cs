@@ -102,6 +102,7 @@ namespace AutoCADExtensions.Modules.Assainissement
 
                     // ── 2. les canalisations : leurs bouts, leur longueur, leur diamètre
                     List<CanalFilEau> canaux = new List<CanalFilEau>();
+                    int canauxSansPente = 0;
                     int canauxNonRaccordes = 0;
                     List<string> detailsNonRaccordes = new List<string>();
 
@@ -114,8 +115,10 @@ namespace AutoCADExtensions.Modules.Assainissement
                         double diametre;
                         string materiau;
                         Situation situation;
+                        double pentePortion;
                         if (!PipeCommands.LireXData(pl, out pipeType, out diametre,
-                                                    out materiau, out situation)) continue;
+                                                    out materiau, out situation,
+                                                    out pentePortion)) continue;
 
                         List<double> pts = new List<double>();
                         List<double> bulges = new List<double>();
@@ -156,10 +159,14 @@ namespace AutoCADExtensions.Modules.Assainissement
                             // La longueur DÉVELOPPÉE : un collecteur en courbe est plus long
                             // que sa corde, et la pente creuse sur sa vraie longueur.
                             Longueur = MurArc.LongueurChemin(pts, bulges),
-                            Pente = double.NaN,              // pas stockée : le défaut s'applique
+                            // La pente de CETTE portion, lue dans ses XData. NaN quand la
+                            // canalisation n'en porte pas : le défaut s'applique alors, et
+                            // le compte rendu dit combien de tronçons sont dans ce cas.
+                            Pente = pentePortion,
                             DiamAmont = diametre,
                             DiamAval = diametre
                         });
+                        if (double.IsNaN(pentePortion)) canauxSansPente++;
                     }
 
                     if (canaux.Count == 0)
@@ -223,6 +230,17 @@ namespace AutoCADExtensions.Modules.Assainissement
                     //       n'apprend rien sur un réseau qu'on découvre.
                     ed.WriteMessage($"\n✓ {reperes.Count} ouvrage(s) · {canaux.Count}"
                         + $" canalisation(s) · {ecrits} fil(s) d'eau écrit(s)");
+                    if (canauxSansPente > 0)
+                    {
+                        ed.WriteMessage($"\n  {canauxSansPente} canalisation(s) sans pente"
+                            + $" enregistrée : le défaut de {pente:0.##} % leur est appliqué"
+                            + " (les retracer avec CANALISATION, ou les reprendre avec"
+                            + " CANALMODIF, enregistrera leur pente)");
+                    }
+                    else
+                    {
+                        ed.WriteMessage("\n  chaque canalisation porte sa propre pente");
+                    }
                     if (verrous > 0)
                     {
                         ed.WriteMessage($"\n  {verrous} profondeur(s) déjà écrite(s) :"
@@ -279,7 +297,8 @@ namespace AutoCADExtensions.Modules.Assainissement
         private static double DemandePente(Editor ed)
         {
             PromptDoubleOptions opts = new PromptDoubleOptions(
-                "\nPente des canalisations [% descendants]: ")
+                "\nPente de REPLI, pour les canalisations qui n'en portent pas"
+                + " [% descendants]: ")
             {
                 DefaultValue = FilEauRules.PenteDefautPourcent,
                 UseDefaultValue = true,
@@ -287,8 +306,8 @@ namespace AutoCADExtensions.Modules.Assainissement
             };
             PromptDoubleResult res = ed.GetDouble(opts);
             if (res.Status != PromptStatus.OK) return double.NaN;
-            ed.WriteMessage("\n  (cette pente vaut pour TOUTES les canalisations : elle n'est"
-                + " pas encore enregistrée tronçon par tronçon)");
+            ed.WriteMessage("\n  (ce n'est qu'un REPLI : chaque canalisation qui porte sa propre"
+                + " pente garde la sienne)");
             return res.Value;
         }
 

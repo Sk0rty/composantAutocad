@@ -51,8 +51,9 @@ namespace AutoCADExtensions.Modules.Canalisations
                     double diametre;
                     string materiau;
                     Situation situation;
+                    double pente;
                     if (!PipeCommands.LireXData(pl, out pipeType, out diametre,
-                                                out materiau, out situation))
+                                                out materiau, out situation, out pente))
                     {
                         ed.WriteMessage("\nCette polyligne ne porte pas de données de canalisation."
                             + "\n(Une canalisation tracée avant cette version n'en a pas —"
@@ -81,6 +82,8 @@ namespace AutoCADExtensions.Modules.Canalisations
                     double longueur = CanalisationRules.LongueurDeveloppee(axe, bulges);
                     ed.WriteMessage($"\nCanalisation {CanalisationRules.Etiquette(materiau, diametre)}"
                         + $" · {PipeConfig.GetDisplayName(pipeType)}"
+                        + (double.IsNaN(pente) ? " · pente non renseignée"
+                                               : $" · pente {pente:0.##} %")
                         + $" · longueur développée {longueur:0.##} m");
 
                     // Où le changement prend effet.
@@ -100,9 +103,15 @@ namespace AutoCADExtensions.Modules.Canalisations
                     // Le nouveau diamètre et/ou matériau.
                     double nouveauDiam = diametre;
                     string nouveauMat = materiau;
-                    if (!DemandeChangement(ed, ref nouveauDiam, ref nouveauMat)) { tr.Abort(); return; }
+                    double nouvellePente = pente;
+                    if (!DemandeChangement(ed, ref nouveauDiam, ref nouveauMat, ref nouvellePente))
+                    {
+                        tr.Abort();
+                        return;
+                    }
                     if (Math.Abs(nouveauDiam - diametre) < 1e-9
-                        && string.Equals(nouveauMat, materiau, StringComparison.Ordinal))
+                        && string.Equals(nouveauMat, materiau, StringComparison.Ordinal)
+                        && CanalisationRules.MemePente(nouvellePente, pente))
                     {
                         ed.WriteMessage("\nRien ne change : la canalisation est laissée telle quelle.");
                         tr.Abort();
@@ -117,11 +126,12 @@ namespace AutoCADExtensions.Modules.Canalisations
                             {
                                 SegIndex = ins.IndexNouveau,
                                 DiametreMm = nouveauDiam,
-                                Materiau = nouveauMat
+                                Materiau = nouveauMat,
+                                Pente = nouvellePente
                             }
                         };
                     List<CanalisationRules.TronconCana> troncons = CanalisationRules.DecouperTroncons(
-                        ins.Pts, ins.Bulges, changements, diametre, materiau);
+                        ins.Pts, ins.Bulges, changements, diametre, materiau, pente);
                     if (troncons == null || troncons.Count < 2)
                     {
                         ed.WriteMessage("\nDécoupage impossible sur ce tracé.");
@@ -171,7 +181,7 @@ namespace AutoCADExtensions.Modules.Canalisations
                         tr.AddNewlyCreatedDBObject(neuve, true);
 
                         PipeCommands.AddPipeXData(tr, db, neuve, pipeType, t.DiametreMm,
-                                                 t.Materiau, situation);
+                                                 t.Materiau, situation, t.Pente);
 
                         List<Point3d> ptsT = new List<Point3d>();
                         for (int i = 0; i < npt; i++)
@@ -196,6 +206,8 @@ namespace AutoCADExtensions.Modules.Canalisations
                     {
                         ed.WriteMessage($"\n  {k + 1}. "
                             + CanalisationRules.Etiquette(troncons[k].Materiau, troncons[k].DiametreMm)
+                            + (double.IsNaN(troncons[k].Pente) ? ""
+                               : $" · pente {troncons[k].Pente:0.##} %")
                             + " · " + poses[k]);
                     }
                     if (effacees == 0)
@@ -322,7 +334,8 @@ namespace AutoCADExtensions.Modules.Canalisations
         }
 
         /// <summary>Le nouveau diamètre et/ou matériau, l'un ou l'autre pouvant rester.</summary>
-        private static bool DemandeChangement(Editor ed, ref double diametre, ref string materiau)
+        private static bool DemandeChangement(Editor ed, ref double diametre, ref string materiau,
+                                              ref double pente)
         {
             PromptDoubleOptions pdo = new PromptDoubleOptions("\nNouveau diamètre [mm]: ")
             {
@@ -342,6 +355,11 @@ namespace AutoCADExtensions.Modules.Canalisations
             CanalisationConfig.Materiau = avant;
             if (!ok) return false;
             materiau = m;
+
+            double p;
+            if (!PipeCommands.PromptPente(ed, double.IsNaN(pente)
+                    ? CanalisationConfig.PentePourcent : pente, out p)) return false;
+            pente = p;
             return true;
         }
 

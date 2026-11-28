@@ -106,7 +106,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">27 commandes · 27 calques · 1168 vérifications · 2026-11-28</p>
+  <p class="meta">27 commandes · 27 calques · 1193 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -137,7 +137,7 @@
   <div class="kpi">
     <div><b>27</b><span>commandes AutoCAD</span></div>
     <div><b>27</b><span>calques du gabarit</span></div>
-    <div><b>1168</b><span>vérifications au banc</span></div>
+    <div><b>1193</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -434,11 +434,25 @@
     <tbody>
       <tr><td><code>D</code></td><td><strong>Diamètre</strong> : nouveau Ø à partir du <strong>prochain</strong> segment</td></tr>
       <tr><td><code>M</code></td><td><strong>Matériau</strong> : nouveau code matériau, à partir du prochain segment</td></tr>
+      <tr><td><code>P</code></td><td><strong>Pente</strong> : nouvelle pente (% descendants) à partir du <strong>prochain</strong> segment</td></tr>
       <tr><td><code>A</code></td><td><strong>Arc</strong> : canalisation courbe, arc tangent au segment précédent</td></tr>
       <tr><td><code>G</code></td><td><strong>Guides</strong> : aperçu dynamique et accrochages</td></tr>
       <tr><td><code>U</code></td><td><strong>Undo</strong> : retire le dernier point</td></tr>
     </tbody>
   </table></div>
+  <p>La <strong>pente</strong> est une propriété de la portion : elle part dans ses XData, et
+  c'est elle que <code>FILEAU</code> relit tronçon par tronçon. La changer ouvre une portion,
+  comme un changement de diamètre — c'est ce qui lui donne un sens, puisqu'une polyligne est
+  <strong>une</strong> canalisation pour <code>FILEAU</code> et qu'une canalisation a
+  <strong>une</strong> pente.</p>
+  <div class="note">
+    <p><strong>Conséquence assumée.</strong> Deux portions qui ne diffèrent que par leur pente
+    portent la <strong>même étiquette</strong>, puisque le plan n'affiche pas la pente. C'est
+    voulu : la donnée diffère même si le dessin n'en montre rien, et la commande le dit à
+    l'écran au moment du changement. Un changement de diamètre ou de matériau qui redonnerait
+    la valeur courante est refusé, lui, parce qu'il donnerait deux étiquettes identiques
+    <strong>sans rien changer du tout</strong>.</p>
+  </div>
   <p>Les touches <code>A</code> et <code>G</code> sont <strong>exactement</strong> les mêmes que
   pour les murs, et pour une raison simple : une canalisation suit les mêmes alignements qu'eux,
   et un collecteur en courbe est un cas courant. Le bulge voyage ensuite jusqu'au bout —
@@ -601,6 +615,7 @@
       <tr><td>le sens d'écoulement</td><td><strong>le tracé</strong> : premier point = amont, dernier = aval</td></tr>
       <tr><td>la longueur d'un tronçon</td><td>sa longueur <strong>développée</strong> — un collecteur en courbe est plus long que sa corde</td></tr>
       <tr><td>le diamètre</td><td>les XData de la canalisation</td></tr>
+      <tr><td>la <strong>pente</strong></td><td>les XData de la canalisation, tronçon par tronçon</td></tr>
       <tr><td>où écrire</td><td>l'attribut <strong><code>FILEAUREGARD</code></strong> du bloc <code>txtRegard</code></td></tr>
     </tbody>
   </table></div>
@@ -628,9 +643,10 @@
 
   <h3>Ce que la commande dit, et qu'elle ne masque pas</h3>
   <ul>
-    <li><strong>la pente n'est pas enregistrée par tronçon</strong> : elle est demandée une
-      fois pour tout le réseau, et la commande le précise à l'écran. L'enregistrer par
-      canalisation est la suite naturelle ;</li>
+    <li><strong>la pente demandée n'est qu'un repli</strong> : chaque canalisation qui porte
+      la sienne la garde, et la commande dit combien de tronçons sont tombés sur le défaut —
+      avec quoi faire pour y remédier (les retracer, ou les reprendre avec
+      <code>CANALMODIF</code>) ;</li>
     <li>les canalisations <strong>non raccordées</strong> (plus de 60 cm du centre d'un
       ouvrage — une demi-cote de regard 120x120) sont listées avec leur étiquette et le bout
       en défaut ;</li>
@@ -1002,7 +1018,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">18</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>1168 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>1193 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -1040,6 +1056,12 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     <li><strong>l'offset</strong> : côté du clic (segment le plus proche, projection bornée),
       décalage en onglet, colinéaires, sommet double recopié, et <strong>l'accord des deux
       offsets</strong> du dépôt sur 40 combinaisons ;</li>
+    <li><strong>la pente par tronçon</strong> : le piège du NaN
+      (<code>Math.Abs(NaN − 2) &gt; 1e-9</code> vaut <strong>faux</strong>, donc une
+      comparaison naïve manquerait la frontière entre « pas de pente » et 2 %), le changement
+      de pente seul qui ouvre une portion, la pente apparue, la pente nulle distincte d'une
+      pente absente, le cumul diamètre + pente en une seule frontière, et le fait qu'un
+      changement de pente ne s'annote <strong>pas</strong> ;</li>
     <li><strong>le fil d'eau</strong> : la formule du fascicule 70 (pente seule, diamètre
       seul, les deux), le raccord couronne contre couronne <strong>dans les deux sens</strong>
       (agrandir enfonce, réduire remonte), une branche de trois regards, le choix du
@@ -1130,9 +1152,8 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       par ordre d'intérêt décroissant pour l'extension :
       <ul>
         <li><s>fil d'eau automatique</s> — <strong>fait</strong> (<code>FILEAU</code>) ;</li>
-        <li><strong>enregistrer la pente PAR tronçon</strong> dans les XData de canalisation :
-          <code>FILEAU</code> la demande aujourd'hui une fois pour tout le réseau, ce qui est
-          juste mais grossier ;</li>
+        <li><s>pente par tronçon</s> — <strong>fait</strong> (touche <code>P</code> de
+          <code>CANALISATION</code>, et <code>CANALMODIF</code>) ;</li>
         <li><strong>cotation</strong> (<code>arod-cotation.js</code>) —
           <code>L = 12.50 m&nbsp;&nbsp;ΔH = −0.45 m&nbsp;&nbsp;p = 3.6 %</code> ;</li>
         <li><strong>étages</strong> (<code>arod-etages-store.js</code>, qui se dit lui-même

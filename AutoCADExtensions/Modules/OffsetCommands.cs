@@ -76,11 +76,12 @@ namespace AutoCADExtensions.Modules
                     double diametre = 0;
                     string materiau = "";
                     Situation situation = Situation.Enterree;
+                    double pente = double.NaN;
                     bool estCana = false;
                     if (!estMur)
                     {
                         estCana = PipeCommands.LireXData(ent, out pipeType, out diametre,
-                                                         out materiau, out situation);
+                                                         out materiau, out situation, out pente);
                     }
 
                     List<double> axe;
@@ -190,7 +191,7 @@ namespace AutoCADExtensions.Modules
                     else if (estCana)
                     {
                         message = PoserCanalisation(tr, db, btr, axeDecale, bulgesDecales,
-                                                    pipeType, diametre, materiau, situation);
+                                                    pipeType, diametre, materiau, situation, pente);
                     }
                     else
                     {
@@ -247,8 +248,8 @@ namespace AutoCADExtensions.Modules
         /// </summary>
         private static string PoserCanalisation(Transaction tr, Database db, BlockTableRecord btr,
                                                 double[] axeDecale, double[] bulges,
-                                                PipeType pipeType,
-                                                double diametre, string materiau, Situation situation)
+                                                PipeType pipeType, double diametre,
+                                                string materiau, Situation situation, double pente)
         {
             string calque = CanalisationRules.Calque(pipeType, situation);
             AssainissementDrawLayer(tr, db, calque);
@@ -268,6 +269,12 @@ namespace AutoCADExtensions.Modules
             pl.ConstantWidth = CanalisationRules.LargeurTrait;
             btr.AppendEntity(pl);
             tr.AddNewlyCreatedDBObject(pl, true);
+
+            // Les XData, qui MANQUAIENT : le parallèle d'une canalisation perdait son
+            // diamètre, son matériau et sa situation, donc ni CANALMODIF ni FILEAU ne
+            // pouvaient le reprendre. La pente suit aussi — un parallèle longe la même
+            // tranchée, il a la même pente jusqu'à preuve du contraire.
+            PipeCommands.AddPipeXData(tr, db, pl, pipeType, diametre, materiau, situation, pente);
 
             List<Point3d> pts = new List<Point3d>();
             for (int i = 0; i < np; i++) pts.Add(new Point3d(axeDecale[2 * i], axeDecale[2 * i + 1], 0));
