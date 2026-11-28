@@ -116,7 +116,8 @@ namespace AutoCADExtensions
                 + " A700 ; aucun dimensionnement de bassin");
             ed.WriteMessage("\n  COTATION     - Coter"
                 + " [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/"
-                + "Regards/Espacement/Direction/Rupture/Couverture/Lit/Grillage]"
+                + "Regards/Espacement/Direction/Rupture/Couverture/Lit/Grillage/"
+                + "Tranchee]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -144,6 +145,8 @@ namespace AutoCADExtensions
                 + " sous la generatrice INF. (F70-I : 0,1 m sol normal, 0,15 m sol dur)");
             ed.WriteMessage("\n     Grillage : RELEVE la profondeur de pose (couv. - 0,3 m)"
                 + " et la longueur ; ne dessine rien, Couverture le fait deja");
+            ed.WriteMessage("\n     Tranchee : largeur par le Tableau 11 (F70-I p.127) et"
+                + " BLINDAGE obligatoire (decret du 8/1/1965 art. 66)");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

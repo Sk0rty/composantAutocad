@@ -79,6 +79,13 @@ namespace AutoCADExtensions.Modules.Assainissement
         internal const string XDataAppCoteLit = "AUTOCADEXT_COTE_LIT";
 
         /// <summary>
+        /// Nom d'application des XData qui rattachent une annotation de TRANCHÉE au handle
+        /// de sa canalisation. Seuls le blindage obligatoire et le hors-tableau sont
+        /// dessinés : une largeur ordinaire est une quantité de métré.
+        /// </summary>
+        internal const string XDataAppCoteTranchee = "AUTOCADEXT_COTE_TRANCHEE";
+
+        /// <summary>
         /// Écrit le REPÈRE de l'ouvrage dans les XData de son symbole.
         ///
         /// Le repère est l'identité d'un ouvrage dans le réseau, mais il n'était porté que

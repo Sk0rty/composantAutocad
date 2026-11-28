@@ -52,6 +52,7 @@
     <Compile Include="TestsCouverture.cs" />
     <Compile Include="TestsLitDePose.cs" />
     <Compile Include="TestsGrillage.cs" />
+    <Compile Include="TestsTranchee.cs" />
     <Compile Include="TestsOffset.cs" />
     <Compile Include="TestsDefaut.cs" />
     <Compile Include="TestsGuides.cs" />
@@ -83,6 +84,7 @@
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/CouvertureRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/LitDePoseRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/GrillageRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/TrancheeRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/AssainissementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Canalisations/CanalisationRules.cs" />
     <Compile Include="..\..\AutoCADExtensions\Modules\Canalisations\DiametresRules.cs" />

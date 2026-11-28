@@ -17,7 +17,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     ///
     /// <code>
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
-    ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage]
+    ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -47,7 +47,9 @@ namespace AutoCADExtensions.Modules.Assainissement
     ///   génératrice inférieure ;
     /// - `Grillage` RELÈVE le grillage avertisseur — profondeur de pose et longueur — sans
     ///   rien dessiner, parce que la seule non-conformité à dessiner l'est déjà par
-    ///   `Couverture`.
+    ///   `Couverture` ;
+    /// - `Tranchee` donne la largeur de tranchée par le Tableau 11 du fascicule 70-I, et
+    ///   signale les blindages obligatoires.
     ///
     /// Les deux derniers posent le triplet de `arod-cotation.js` —
     /// `L = 12.50 m   dH = -0.45 m   p = 2.0 %` — qu'AutoCAD ne sait pas produire, parce
@@ -64,7 +66,8 @@ namespace AutoCADExtensions.Modules.Assainissement
 
             PromptKeywordOptions pko = new PromptKeywordOptions(
                 "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
-                + "Espacement/Direction/Rupture/Couverture/Lit/Grillage] <Points>: ");
+                + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee]"
+                + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
             pko.Keywords.Add("Branche");
@@ -78,6 +81,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("Couverture");
             pko.Keywords.Add("Lit");
             pko.Keywords.Add("Grillage");
+            pko.Keywords.Add("Tranchee");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -97,6 +101,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "Couverture") CoterCouverture(doc, db, ed);
             else if (mode == "Lit") CoterLit(doc, db, ed);
             else if (mode == "Grillage") CoterGrillage(doc, db, ed);
+            else if (mode == "Tranchee") CoterTranchee(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -2672,6 +2677,244 @@ namespace AutoCADExtensions.Modules.Assainissement
                     ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
                 }
             }
+        }
+
+
+        // ─────────────────────────────────────────────────────────────────────────
+        //  Tranchee : la largeur de tranchée, Tableau 11 du fascicule 70-I
+        // ─────────────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Contrôle la largeur de tranchée de chaque canalisation enterrée, par le
+        /// **Tableau 11 du fascicule 70-I p. 127**, et signale les blindages obligatoires.
+        ///
+        /// La largeur dépend du diamètre EXTÉRIEUR et de la **profondeur de tranchée** —
+        /// celle du lit de pose, donc la nature du sol est **demandée**, comme pour
+        /// `COTATION Lit`.
+        ///
+        /// **Deux choses seulement sont dessinées** : le **blindage obligatoire** (décret
+        /// du 8/1/1965 art. 66), qui change la méthode de chantier et le prix, et le
+        /// **hors tableau**, qui dit qu'aucune largeur n'est fondée. Une largeur ordinaire
+        /// est une quantité de métré : elle va en console, comme la longueur de grillage.
+        ///
+        /// La largeur de fouille des **ouvrages** est relevée au passage — dimension
+        /// extérieure plus 0,50 m de part et d'autre, F70 simplifié p. 38 : c'est la même
+        /// question, et un métré a besoin des deux.
+        /// </summary>
+        private static void CoterTranchee(Document doc, Database db, Editor ed)
+        {
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    NatureSol sol = DemandeNatureSol(ed);
+
+                    bool toutRefaire = DemandeReprise(ed,
+                        "\nSignaler [Manquantes/Toutes] <Manquantes>: ",
+                        "Les anciennes annotations de tranchée seront retirées et"
+                        + " reposées.");
+
+                    int verrous;
+                    List<OuvrageFilEau> ouvrages = res.Ouvrages(tr, out verrous);
+                    ResultatFilEau calcul = FilEauRules.Calculer(ouvrages, res.Canaux);
+
+                    Dictionary<string, List<ObjectId>> existantes = CotesExistantes(
+                        tr, db, AssainissementDraw.XDataAppCoteTranchee,
+                        StringComparer.Ordinal);
+
+                    CreerCalqueCotes(tr, db);
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
+
+                    BilanTranchee bilan = new BilanTranchee();
+                    Dictionary<VerdictTranchee, int> comptes =
+                        new Dictionary<VerdictTranchee, int>();
+                    List<string> lignes = new List<string>();
+                    int enterrees = 0;
+                    string pose = null;
+
+                    for (int i = 0; i < res.Canaux.Count && i < res.CanauxIds.Count; i++)
+                    {
+                        CanalFilEau c = res.Canaux[i];
+                        Polyline pl = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead) as Polyline;
+                        if (pl == null || pl.NumberOfVertices < 2) continue;
+
+                        PipeType t;
+                        double diametre;
+                        string materiau;
+                        Situation sit;
+                        double pente;
+                        if (!PipeCommands.LireXData(pl, out t, out diametre, out materiau,
+                                                    out sit, out pente)) continue;
+                        bilan.Examinees++;
+
+                        bool enterree = PenteRules.EstEnterree(sit);
+                        if (enterree) enterrees++;
+
+                        SerieDiametres serie = DiametresRules.Serie(materiau, enterree);
+                        bool majorant = CouvertureRules.EstMajorant(serie);
+
+                        // L'AVAL : la tranchee y est la plus profonde, donc c'est la que
+                        // la tranche de profondeur du Tableau 11 est la plus haute et que
+                        // le decret a le plus de chances de s'appliquer.
+                        Profondeur p;
+                        double prof = calcul.Profondeurs.TryGetValue(c.AvalId, out p)
+                                      ? p.Valeur : double.NaN;
+                        double profondeur = LitDePoseRules.Fouille(prof, sol);
+
+                        double largeur;
+                        VerdictTranchee v = TrancheeRules.Juger(diametre, profondeur,
+                                                                 enterree, out largeur);
+                        int n;
+                        comptes[v] = comptes.TryGetValue(v, out n) ? n + 1 : 1;
+
+                        string ligne = TrancheeRules.Ligne(c.AvalId, largeur, profondeur, v,
+                                                            majorant);
+                        if (ligne == null)
+                        {
+                            if (v == VerdictTranchee.SansObjet) bilan.SansObjet++;
+                            else bilan.Indeterminees++;
+                            continue;
+                        }
+                        lignes.Add(ligne);
+                        if (v == VerdictTranchee.HorsTableau) bilan.HorsTableau++;
+                        else bilan.Relevees++;
+                        if (v == VerdictTranchee.BlindageObligatoire) bilan.Blindages++;
+
+                        string texte = TrancheeRules.Texte(c.AvalId, largeur, profondeur, v,
+                                                            majorant);
+                        if (texte == null) continue;
+
+                        string cle = pl.Handle.ToString();
+                        bool deja = existantes.ContainsKey(cle);
+                        if (deja && !toutRefaire) { bilan.DejaSignalees++; continue; }
+                        if (deja) bilan.Retirees += Effacer(tr, existantes[cle]);
+
+                        Point3d ancre, texteAu;
+                        if (!PointsDeCoteAval(pl, out ancre, out texteAu)) continue;
+                        // Au TROISIEME retrait : l'aval porte deja l'espacement au premier
+                        // et la fouille au second.
+                        texteAu = TroisiemeRetrait(ancre, texteAu);
+
+                        Entity porteuse;
+                        pose = DefautCommands.PoserLigneDeRepere(tr, db, btr, ancre, texteAu,
+                            texte, CalquesArod.CotesOuvrages, out porteuse);
+                        AssainissementDraw.Marquer(tr, db, porteuse,
+                            AssainissementDraw.XDataAppCoteTranchee, cle);
+                        bilan.Posees++;
+                    }
+
+                    // Les fouilles d'OUVRAGE : meme question, autre source.
+                    List<string> fouilles = FouillesOuvrages(tr, res);
+
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + TrancheeRules.Bilan(bilan));
+
+                    VerdictTranchee[] ordre =
+                    {
+                        VerdictTranchee.BlindageObligatoire, VerdictTranchee.HorsTableau,
+                        VerdictTranchee.NonBlinde, VerdictTranchee.Indeterminee,
+                        VerdictTranchee.SansObjet
+                    };
+                    foreach (VerdictTranchee v in ordre)
+                    {
+                        int n;
+                        if (!comptes.TryGetValue(v, out n) || n == 0) continue;
+                        ed.WriteMessage($"\n  {n} {TrancheeRules.NomVerdict(v)}");
+                        string txt = TrancheeRules.Explication(v);
+                        if (txt != null) ed.WriteMessage("\n      " + txt);
+                    }
+
+                    if (lignes.Count > 0)
+                    {
+                        ed.WriteMessage("\n  ── largeurs de tranchée (Tableau 11) ──");
+                        foreach (string l in lignes) ed.WriteMessage("\n      " + l);
+                    }
+                    if (fouilles.Count > 0)
+                    {
+                        ed.WriteMessage("\n  ── fouilles d'ouvrage (F70 simpl. p.38) ──");
+                        foreach (string l in fouilles) ed.WriteMessage("\n      " + l);
+                    }
+
+                    string expl = TrancheeRules.Explication(
+                        bilan.Relevees, bilan.Examinees, enterrees);
+                    if (expl != null) ed.WriteMessage("\n  " + expl);
+
+                    ed.WriteMessage("\n  " + TrancheeRules.PourquoiPasLeRepere);
+                    ed.WriteMessage("\n  " + TrancheeRules.HorsControle);
+                    if (bilan.Posees > 0)
+                    {
+                        ed.WriteMessage($"\n  Sur {CalquesArod.CotesOuvrages}, par"
+                            + $" « {pose} » — à l'aval, à gauche, au troisième retrait."
+                            + " Seuls le blindage obligatoire et le hors-tableau sont"
+                            + " dessinés : une largeur ordinaire est une quantité de"
+                            + " métré, et elle est en console.");
+                    }
+                    FilEauCommands.Avertit(ed, res);
+                    foreach (string a in calcul.Avertissements) ed.WriteMessage("\n  ⚠ " + a);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Les largeurs de fouille des OUVRAGES repérés : leur dimension plus 0,50 m de
+        /// part et d'autre (F70 simplifié p. 38).
+        ///
+        /// La dimension est celle que lit `COTATION Regards` — étiquette d'abord, symbole à
+        /// défaut — et c'est une dimension INTÉRIEURE : la largeur de fouille en découle
+        /// donc sans l'épaisseur des parois de l'ouvrage, que le référentiel ne donne pas.
+        /// Un minorant, comme la fouille du lit de pose, et c'est dit.
+        /// </summary>
+        private static List<string> FouillesOuvrages(Transaction tr, Reseau res)
+        {
+            List<string> sortie = new List<string>();
+            HashSet<string> vus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (string repere in res.Reperes)
+            {
+                if (string.IsNullOrWhiteSpace(repere)) continue;
+                if (!vus.Add(repere.Trim())) continue;
+
+                bool duSymbole;
+                double a, b;
+                if (!DimensionOuvrage(tr, res, repere, out a, out b, out duSymbole)) continue;
+
+                double cote = RegardCoteRules.CoteGouvernanteCm(a, b);
+                double largeur = TrancheeRules.FouilleOuvrageM(cote);
+                if (double.IsNaN(largeur)) continue;
+
+                sortie.Add(repere + " · fouille "
+                    + largeur.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                    + " m mini" + (duSymbole ? " (symbole)" : ""));
+            }
+            return sortie;
+        }
+
+        /// <summary>
+        /// Le point de texte repoussé au TROISIÈME retrait, depuis un point déjà calculé au
+        /// second.
+        ///
+        /// La pile radiale est désormais à trois niveaux du côté de l'aval : espacement au
+        /// premier retrait, fouille au second, tranchée au troisième. Repousser plutôt que
+        /// recalculer garde la direction exacte du point donné, arc compris.
+        /// </summary>
+        private static Point3d TroisiemeRetrait(Point3d ancre, Point3d texteAuSecond)
+        {
+            double dx = texteAuSecond.X - ancre.X;
+            double dy = texteAuSecond.Y - ancre.Y;
+            // Le point du second retrait est a 2 x DistanceCote : le porter a 3 x revient
+            // a le multiplier par 1,5.
+            return new Point3d(ancre.X + dx * 1.5, ancre.Y + dy * 1.5, 0.0);
         }
 
         // ─────────────────────────────────────────────────────────────────────────

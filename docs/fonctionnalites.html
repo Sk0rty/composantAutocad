@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 2853 vérifications · 2026-11-28</p>
+  <p class="meta">31 commandes · 27 calques · 2985 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>2853</b><span>vérifications au banc</span></div>
+    <div><b>2985</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -199,7 +199,7 @@
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
-      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose et du grillage</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage et de la largeur de tranchée</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -1612,8 +1612,8 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
   visite, <code>Direction</code>, celui des coudes sans regard, <code>Rupture</code>, celui des
   changements de pente, <code>Couverture</code>, celui de la hauteur de terre au-dessus du
   tuyau, <code>Lit</code>, la profondeur de fouille que le lit de pose impose, et
-  <code>Grillage</code>, le relevé du grillage avertisseur — les huit derniers appuyés sur le
-  référentiel.</p>
+  <code>Grillage</code>, le relevé du grillage avertisseur, et <code>Tranchee</code>, la
+  largeur de tranchée et le blindage — les neuf derniers appuyés sur le référentiel.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -2619,6 +2619,121 @@ R7 · fouille 1.45 m mini · lit 0.1 m sur sol normal · pas de pente a dresser<
     se corrige au référentiel une fois nommé.</p>
   </div>
 
+  <h3><code>Tranchee</code> : la largeur de tranchée, et le blindage</h3>
+
+<pre><code>COTATION Tranchee
+  Nature du sol [Normal/Dur] &lt;Normal&gt;:
+  Signaler [Manquantes/Toutes] &lt;Manquantes&gt;:</code></pre>
+
+  <p><strong>Le Tableau 11 du fascicule 70-I, p. 127</strong>, reproduit depuis
+  <code>regles_conception.md</code> §4 : largeur minimale <strong>entre blindages</strong>, en
+  fonction du diamètre <strong>extérieur</strong> du fût et de la <strong>profondeur de
+  tranchée</strong>. Les valeurs sont des <strong>surlargeurs en millimètres</strong> à ajouter
+  au Dext.</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Dext (mm)</th><th>&lt; 1,30 m</th><th>1,3 à &lt; 2,5 m</th><th>2,5 à &lt; 4 m</th><th>≥ 4 m</th><th>Fond non blindé</th></tr></thead>
+    <tbody>
+      <tr><td>≤ 225</td><td>+500</td><td>+700</td><td>+1000</td><td>+1000</td><td>+500</td></tr>
+      <tr><td>&gt; 225 à 350</td><td>+600</td><td>+700</td><td>+1000</td><td>+1200</td><td>+600</td></tr>
+      <tr><td>&gt; 350 à 600</td><td>+800</td><td>+800</td><td>+1100</td><td>+1300</td><td>+800</td></tr>
+      <tr><td>&gt; 600 à 1200</td><td><strong>—</strong></td><td>+900</td><td>+1100</td><td>+1300</td><td>+900</td></tr>
+      <tr><td>&gt; 1200</td><td><strong>—</strong></td><td>+1000</td><td>+1100</td><td>+1400</td><td>+1000</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Ces largeurs vont <strong>au-delà</strong> des minima de NF EN 1610 : elles permettent
+  l'accès du personnel et le compactage (F70-I §6.7.4 p. 126). La profondeur de tranchée est
+  celle du lit de pose, donc la nature du sol est <strong>demandée</strong>, comme pour
+  <code>COTATION Lit</code>.</p>
+
+  <div class="note">
+    <p><strong>Les quinze valeurs et les dix bornes sont au banc</strong>, une par une : les
+    bornes hautes de Dext (225, 350, 600, 1200 inclus) et les bornes basses de profondeur
+    (1,30 / 2,50 / 4,00 incluses), plus les deux cases vides.</p>
+  </div>
+
+  <h4>Le décret, et comment il choisit la colonne</h4>
+
+  <p>F70 simplifié p. 35 et le <strong>décret du 8 janvier 1965 art. 66</strong> : blindage
+  obligatoire si la tranchée à parois verticales dépasse <strong>1,30 m</strong> de profondeur
+  <strong>et</strong> que sa largeur est inférieure aux <strong>deux tiers</strong> de cette
+  profondeur. <strong>Les deux conditions</strong>, pas l'une ou l'autre — une tranchée de 3 m
+  de profondeur et 2,20 m de large n'est pas visée, parce que 2,20 dépasse les deux tiers de
+  3.</p>
+
+  <p>C'est ce test qui choisit la colonne, et <strong>sans circularité</strong> : on l'évalue
+  sur la largeur <strong>non blindée</strong>, la plus faible, donc celle qui déclenche la
+  règle. S'il déclenche, la colonne de la tranche de profondeur s'applique ; sinon, celle du
+  fond non blindé.</p>
+
+<pre><code>R5 · BLINDAGE OBLIGATOIRE · tranchee 2.00 m x 0.90 m · decret du 8/1/1965 art. 66
+
+  ── largeurs de tranchée (Tableau 11) ──
+      R2 · largeur 0.70 m pour 1.00 m de profondeur
+      R5 · largeur 0.90 m pour 2.00 m de profondeur · blindage obligatoire
+  ── fouilles d'ouvrage (F70 simpl. p.38) ──
+      R1 · fouille 1.80 m mini</code></pre>
+
+  <p><strong>Deux choses seulement sont dessinées</strong> : le <strong>blindage
+  obligatoire</strong>, qui change la méthode de chantier et le prix, et le <strong>hors
+  tableau</strong>. Une largeur ordinaire est une quantité de métré : elle va en console, comme
+  la longueur de grillage.</p>
+
+  <h4>Ce que le banc a révélé : le tableau est complet</h4>
+
+  <p>Les deux cases vides sont <strong>exactement là où le décret n'exige pas de
+  blindage</strong> : elles tiennent dans la colonne des profondeurs inférieures à 1,30 m, et
+  le décret ne mord qu'au-delà. Une tranchée peu profonde prend donc la colonne « fond non
+  blindé », qui a bien une valeur pour ces diamètres — et la case vide n'est <strong>jamais
+  consultée</strong>.</p>
+
+  <div class="warn">
+    <p>Autrement dit : <strong>le Tableau 11 est complet pour tous les cas qui peuvent se
+    présenter</strong>, et le verdict <code>hors tableau</code> est <strong>inatteignable par
+    construction</strong>. Un balayage du banc le prouve sur quinze diamètres et soixante
+    profondeurs. Le verdict reste comme garde-fou : si la source changeait, il parlerait. Une
+    branche morte qu'on sait morte et qu'on <strong>dit</strong> morte vaut mieux qu'une branche
+    absente dont on découvrirait le besoin.</p>
+    <p>C'est mon attente qui était fausse, pas le code : j'avais écrit un test qui exigeait le
+    <code>hors tableau</code> sur un 800 à 1,00 m, et c'est en cherchant pourquoi il échouait
+    que la structure est apparue.</p>
+  </div>
+
+  <h4>Les fouilles d'ouvrage, au passage</h4>
+
+  <p>F70 simplifié p. 38 : largeur de fouille d'un regard ou d'une boîte = sa dimension
+  extérieure <strong>+ 0,50 m de part et d'autre</strong>. C'est la même question, un métré a
+  besoin des deux, et la dimension est déjà lue par <code>COTATION Regards</code>. Elle est
+  <strong>intérieure</strong>, donc la fouille calculée ignore l'épaisseur des parois de
+  l'ouvrage : un minorant, comme la fouille du lit de pose, et le relevé porte
+  <code>mini</code>.</p>
+
+  <h4>Deux choses qui ne sont pas faites</h4>
+
+  <div class="tw"><table>
+    <thead><tr><th>Ce qui manque</th><th>Pourquoi</th></tr></thead>
+    <tbody>
+      <tr><td>le <strong>repère de pré-métré</strong> du référentiel</td><td>le même §4 le donne — « largeur ≈ Dext + 0,30 à 0,60 m » — en le faisant suivre de « <strong>à recaler impérativement sur le Tableau 11</strong> ». Le référentiel se méfie de son propre ordre de grandeur : il n'a pas sa place dans un calcul</td></tr>
+      <tr><td>la <strong>pose multiple</strong></td><td>F70-I p. 128 en donne la règle (espace de travail 0,40 m jusqu'à Dext 600, 0,50 m au-delà ; largeur au fond = L1/2 + Dext1 + D + Dext2 + L2/2), mais reconnaître que deux canalisations partagent une tranchée demande de décider <strong>à partir de quelle distance</strong> — et cela, aucune source ne le dit</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Les largeurs relevées sont donc celles d'une tranchée à <strong>un</strong> tuyau. La règle
+  de pose multiple est quand même codée et testée (<code>EspaceTravailM</code>) : le jour où le
+  seuil de reconnaissance sera au référentiel, il n'y aura que l'appel à brancher.</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Cote</th><th>Ancre</th><th>Côté</th><th>Retrait</th></tr></thead>
+    <tbody>
+      <tr><td>pente</td><td>plus long segment</td><td>droite</td><td>1,20 m</td></tr>
+      <tr><td>couverture</td><td>premier segment (amont)</td><td>droite</td><td>2,40 m</td></tr>
+      <tr><td>espacement</td><td>plus long segment de la portée</td><td>gauche</td><td>1,20 m</td></tr>
+      <tr><td>fouille</td><td>dernier segment (aval)</td><td>gauche</td><td>2,40 m</td></tr>
+      <tr><td><strong>blindage</strong></td><td><strong>dernier segment (aval)</strong></td><td><strong>gauche</strong></td><td><strong>3,60 m</strong></td></tr>
+    </tbody>
+  </table></div>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -2934,7 +3049,7 @@ R7 · fouille 1.45 m mini · lit 0.1 m sur sol normal · pas de pente a dresser<
                                EspacementRegardsRules ★,
                                ChangementDirectionRules ★, RupturePenteRules ★,
                                CouvertureRules ★, LitDePoseRules ★,
-                               GrillageRules ★,
+                               GrillageRules ★, TrancheeRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -3046,7 +3161,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>2853 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>2985 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -3241,6 +3356,17 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       <strong>situation</strong> qui change la série du PVC (le 32 réservé à l'élévation, le 630
       à l'enterré) et qui ne change rien à la fonte ; le plus proche dans les deux sens, au-delà
       des bornes, pile au milieu, et chaque DN qui est son propre plus proche ;</li>
+    <li><strong>la largeur de tranchée</strong> : les <strong>quinze valeurs du Tableau
+      11</strong> une par une et ses <strong>dix bornes</strong> — hautes pour le Dext, basses
+      pour la profondeur —, les deux cases vides rendues en <code>NaN</code> et <strong>jamais
+      en zéro</strong>, la colonne du fond non blindé qui ne dépend pas de la profondeur, les
+      <strong>deux</strong> conditions du décret avec le cas « profond mais large » qui n'est pas
+      visé et la borne des deux tiers au près, le choix de colonne sans circularité, et surtout
+      le <strong>balayage de quinze diamètres par soixante profondeurs qui prouve que le tableau
+      est complet</strong> et que le verdict <code>hors tableau</code> est inatteignable — c'est
+      mon attente qui était fausse, pas le code ; plus la fouille d'ouvrage à +0,50 m de part et
+      d'autre, l'espace de travail de la pose multiple, et les deux mises en garde du
+      référentiel reprises telles quelles ;</li>
     <li><strong>le grillage avertisseur</strong> : la hauteur lue sur <strong>la constante du
       contrôle de couverture</strong> et non redéclarée, l'écart exact vérifié sur quatre
       couvertures, le <strong>témoin d'accord</strong> entre les deux passages sur les mêmes

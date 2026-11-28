@@ -48,6 +48,7 @@ namespace ArodTests
             TestsCouverture.Tout();
             TestsLitDePose.Tout();
             TestsGrillage.Tout();
+            TestsTranchee.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();

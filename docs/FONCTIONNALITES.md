@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose et du grillage** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage et de la largeur de tranchée** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -280,7 +280,7 @@ AutoCADExtensions/
                                EspacementRegardsRules ★,
                                ChangementDirectionRules ★, RupturePenteRules ★,
                                CouvertureRules ★, LitDePoseRules ★,
-                               GrillageRules ★,
+                               GrillageRules ★, TrancheeRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1477,8 +1477,9 @@ tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`, 
 pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de la distance
 entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`, celui des
 changements de pente, `Couverture`, celui de la hauteur de terre au-dessus du tuyau, et
-`Lit`, la profondeur de fouille que le lit de pose impose, et `Grillage`, le relevé du
-grillage avertisseur — les huit derniers appuyés sur le référentiel.
+`Lit`, la profondeur de fouille que le lit de pose impose, `Grillage`, le relevé du
+grillage avertisseur, et `Tranchee`, la largeur de tranchée et le blindage — les neuf
+derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -2361,6 +2362,106 @@ pose est tirée : si la couverture surestime, la profondeur de pose surestime d'
 > donnée, le prix seulement signalé — et c'est le genre de manque qui se corrige au
 > référentiel une fois nommé.
 
+### `Tranchee` : la largeur de tranchée, et le blindage
+
+```
+COTATION Tranchee
+  Nature du sol [Normal/Dur] <Normal>:
+  Signaler [Manquantes/Toutes] <Manquantes>:
+```
+
+**Le Tableau 11 du fascicule 70-I, p. 127**, reproduit depuis `regles_conception.md` §4 :
+largeur minimale **entre blindages**, en fonction du diamètre **extérieur** du fût et de la
+**profondeur de tranchée**. Les valeurs sont des **surlargeurs en millimètres** à ajouter
+au Dext.
+
+| Dext (mm) | &lt; 1,30 m | 1,3 à &lt; 2,5 m | 2,5 à &lt; 4 m | ≥ 4 m | Fond non blindé |
+|---|---|---|---|---|---|
+| ≤ 225 | +500 | +700 | +1000 | +1000 | +500 |
+| &gt; 225 à 350 | +600 | +700 | +1000 | +1200 | +600 |
+| &gt; 350 à 600 | +800 | +800 | +1100 | +1300 | +800 |
+| &gt; 600 à 1200 | **—** | +900 | +1100 | +1300 | +900 |
+| &gt; 1200 | **—** | +1000 | +1100 | +1400 | +1000 |
+
+Ces largeurs vont **au-delà** des minima de NF EN 1610 : elles permettent l'accès du
+personnel et le compactage (F70-I §6.7.4 p. 126). La profondeur de tranchée est celle du
+lit de pose, donc la nature du sol est **demandée**, comme pour `COTATION Lit`.
+
+> **Les quinze valeurs et les dix bornes sont au banc**, une par une : les bornes hautes
+> de Dext (225, 350, 600, 1200 inclus) et les bornes basses de profondeur (1,30 / 2,50 /
+> 4,00 incluses), plus les deux cases vides.
+
+#### Le décret, et comment il choisit la colonne
+
+F70 simplifié p. 35 et le **décret du 8 janvier 1965 art. 66** : blindage obligatoire si la
+tranchée à parois verticales dépasse **1,30 m** de profondeur **et** que sa largeur est
+inférieure aux **deux tiers** de cette profondeur. **Les deux conditions**, pas l'une ou
+l'autre — une tranchée de 3 m de profondeur et 2,20 m de large n'est pas visée, parce que
+2,20 dépasse les deux tiers de 3.
+
+C'est ce test qui choisit la colonne, et **sans circularité** : on l'évalue sur la largeur
+**non blindée**, la plus faible, donc celle qui déclenche la règle. S'il déclenche, la
+colonne de la tranche de profondeur s'applique ; sinon, celle du fond non blindé.
+
+```
+R5 · BLINDAGE OBLIGATOIRE · tranchee 2.00 m x 0.90 m · decret du 8/1/1965 art. 66
+
+  ── largeurs de tranchée (Tableau 11) ──
+      R2 · largeur 0.70 m pour 1.00 m de profondeur
+      R5 · largeur 0.90 m pour 2.00 m de profondeur · blindage obligatoire
+  ── fouilles d'ouvrage (F70 simpl. p.38) ──
+      R1 · fouille 1.80 m mini
+```
+
+**Deux choses seulement sont dessinées** : le **blindage obligatoire**, qui change la
+méthode de chantier et le prix, et le **hors tableau**. Une largeur ordinaire est une
+quantité de métré : elle va en console, comme la longueur de grillage.
+
+#### Ce que le banc a révélé : le tableau est complet
+
+Les deux cases vides sont **exactement là où le décret n'exige pas de blindage** : elles
+tiennent dans la colonne des profondeurs inférieures à 1,30 m, et le décret ne mord
+qu'au-delà. Une tranchée peu profonde prend donc la colonne « fond non blindé », qui a bien
+une valeur pour ces diamètres — et la case vide n'est **jamais consultée**.
+
+> Autrement dit : **le Tableau 11 est complet pour tous les cas qui peuvent se
+> présenter**, et le verdict `hors tableau` est **inatteignable par construction**. Un
+> balayage du banc le prouve sur quinze diamètres et soixante profondeurs. Le verdict reste
+> comme garde-fou : si la source changeait, il parlerait. Une branche morte qu'on sait
+> morte et qu'on **dit** morte vaut mieux qu'une branche absente dont on découvrirait le
+> besoin.
+>
+> C'est mon attente qui était fausse, pas le code : j'avais écrit un test qui exigeait le
+> `hors tableau` sur un 800 à 1,00 m, et c'est en cherchant pourquoi il échouait que la
+> structure est apparue.
+
+#### Les fouilles d'ouvrage, au passage
+
+F70 simplifié p. 38 : largeur de fouille d'un regard ou d'une boîte = sa dimension
+extérieure **+ 0,50 m de part et d'autre**. C'est la même question, un métré a besoin des
+deux, et la dimension est déjà lue par `COTATION Regards`. Elle est **intérieure**, donc
+la fouille calculée ignore l'épaisseur des parois de l'ouvrage : un minorant, comme la
+fouille du lit de pose, et le relevé porte `mini`.
+
+#### Deux choses qui ne sont pas faites
+
+| Ce qui manque | Pourquoi |
+|---|---|
+| le **repère de pré-métré** du référentiel | le même §4 le donne — « largeur ≈ Dext + 0,30 à 0,60 m » — en le faisant suivre de « **à recaler impérativement sur le Tableau 11** ». Le référentiel se méfie de son propre ordre de grandeur : il n'a pas sa place dans un calcul |
+| la **pose multiple** | F70-I p. 128 en donne la règle (espace de travail 0,40 m jusqu'à Dext 600, 0,50 m au-delà ; largeur au fond = L1/2 + Dext1 + D + Dext2 + L2/2), mais reconnaître que deux canalisations partagent une tranchée demande de décider **à partir de quelle distance** — et cela, aucune source ne le dit |
+
+Les largeurs relevées sont donc celles d'une tranchée à **un** tuyau. La règle de pose
+multiple est quand même codée et testée (`EspaceTravailM`) : le jour où le seuil de
+reconnaissance sera au référentiel, il n'y aura que l'appel à brancher.
+
+| Cote | Ancre | Côté | Retrait |
+|---|---|---|---|
+| pente | plus long segment | droite | 1,20 m |
+| couverture | premier segment (amont) | droite | 2,40 m |
+| espacement | plus long segment de la portée | gauche | 1,20 m |
+| fouille | dernier segment (aval) | gauche | 2,40 m |
+| **blindage** | **dernier segment (aval)** | **gauche** | **3,60 m** |
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -2545,7 +2646,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**2853 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**2985 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -2702,6 +2803,16 @@ Ce qu'il couvre :
   dit que le Ø reste libre ; la **situation** qui change la série du PVC (le 32 réservé à
   l'élévation, le 630 à l'enterré) et qui ne change rien à la fonte ; le plus proche dans les
   deux sens, au-delà des bornes, pile au milieu, et chaque DN qui est son propre plus proche ;
+- **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
+  **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
+  rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de
+  la profondeur, les **deux** conditions du décret avec le cas « profond mais large » qui
+  n'est pas visé et la borne des deux tiers au près, le choix de colonne sans circularité,
+  et surtout le **balayage de quinze diamètres par soixante profondeurs qui prouve que le
+  tableau est complet** et que le verdict `hors tableau` est inatteignable — c'est mon
+  attente qui était fausse, pas le code ; plus la fouille d'ouvrage à +0,50 m de part et
+  d'autre, l'espace de travail de la pose multiple, et les deux mises en garde du
+  référentiel reprises telles quelles ;
 - **le grillage avertisseur** : la hauteur lue sur **la constante du contrôle de
   couverture** et non redéclarée, l'écart exact vérifié sur quatre couvertures, le
   **témoin d'accord** entre les deux passages sur les mêmes valeurs — de part et d'autre du
