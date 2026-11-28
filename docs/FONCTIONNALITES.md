@@ -270,6 +270,7 @@ AutoCADExtensions/
     DefautRules.cs ★           catalogue et étiquettes de défaut · DefautCommands.cs
     GuidesRules.cs ★           aides de tracé                    · GuidesDessin.cs (jig)
     Batiment/                  WallConfig, WallCommands, MurRules ★, MurArc ★, MurDessin,
+                               HachureMurRules ★,
                                OuvertureRules ★, OuvertureCommands,
                                EtageRules ★, EtageCommands
     Canalisations/             CanalisationRules ★PUR, CanalisationConfig, PipeConfig, PipeCommands,
@@ -313,13 +314,15 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)
 
 ### Encore faux
 
-Il n'en reste **qu'un**, et ce n'est pas un dessin faux mais une capacité inutilisée :
+**Rien.** La liste est vide.
 
-- **Les hachures de mur** : les trois calques `AH*` existent et sont exposés
-  (`WallConfig.GetHatchLayerName`), mais **aucune commande ne les utilise encore**.
+Les 30 commandes ont toutes été relues, aucune ne produit de dessin hors charte ni de
+géométrie inventée, et le dernier poste — les trois calques de hachures exposés mais
+inutilisés — est traité (voir *Les hachures de mur*).
 
-> Avec `RACCORDER`, **les 30 commandes ont toutes été relues**, et aucune ne produit plus de
-> dessin hors charte ni de géométrie inventée.
+Ce qui reste ouvert n'est pas un défaut mais un **manque de source** : trois diamètres
+`a_verifier` (acier EN 1123-2, PP EN 1451-1, cuivre), et les fosses et bassins, pour lesquels
+le gabarit n'a ni bloc ni code repère.
 
 ## Murs courbes — comment ça marche
 
@@ -780,6 +783,75 @@ L'app attache à chaque niveau une **couleur** (huit hexadécimaux web cyclés),
 niveaux se superposent à l'écran. Dans la charte AROD, c'est le **calque** qui donne la
 couleur : inventer une correspondance ACI pour ces huit teintes serait une invention sans
 autorité. La visibilité et les planches, elles, n'ont pas d'équivalent dans un dessin.
+
+## Les hachures de mur — deux autorités qui divergent
+
+Le dernier poste de la liste « encore faux ». Ce n'était pas un dessin faux mais une
+**capacité inutilisée** : les trois calques existaient, `WallConfig.GetHatchLayerName` les
+exposait déjà, et aucune commande ne les employait.
+
+### Le relevé, et le désaccord
+
+| Source | Ce qu'elle dit du remplissage d'un mur |
+|---|---|
+| **le gabarit** | sur chacun des trois calques `AH1` / `AH2` / `AH3`, **exactement une hachure `SOLID`** (code 70 = 1 : pas de motif, pas d'échelle) |
+| **l'app** | 45°, pas **0,12 m** (`hatchLinesForLoops`) — mais émis en **LINE clippées**, et son propre en-tête dit pourquoi : « **R12 sans HATCH** » |
+
+Le désaccord est réel, et les deux sources le sont aussi. **Le gabarit gagne** : sa preuve
+porte précisément sur ces trois calques, alors que le 45° de l'app est un **substitut** de
+hachure — elle n'en émet pas une parce que le DXF R12 n'a pas d'entité `HATCH`.
+
+Donc **solide par défaut**. Mais les hachures restent offertes, pour une raison de métier : un
+remplissage solide **masque ce qui passe dessous**, et sur un plan d'assainissement on a
+souvent besoin de voir une canalisation traverser un mur.
+
+```
+MURCONFIG    Remplissage des murs [Solide/Hachures/Aucun] <Solide>
+```
+
+### Et le pas des hachures vient du gabarit, pas de l'app
+
+`ANSI31` est le motif à 45°, et le gabarit l'emploie **déjà** — sur `A700-OBSERVATIONS`,
+`A600-ELEMENT ASSAINISSEMENT` et `A002-CADASTRE`. Le relevé de la **définition du motif**
+portée par ces hachures dans le DXF donne un espacement de base de **3,175 unités** : c'est la
+table de motifs **ISO** (3,175 mm = 1/8 de pouce), et non l'impériale à 0,125 qu'on suppose
+d'ordinaire.
+
+Les deux échelles que le gabarit emploie, et ce qu'elles donnent dans un plan au mètre :
+
+| Échelle | Espacement | Où | 
+|---|---|---|
+| 0,05 | **0,159 m** | `A600-ELEMENT ASSAINISSEMENT` |
+| 0,1 | 0,318 m | `A002-CADASTRE` |
+
+C'est **0,05** qui est retenue. Le 0,12 de l'app est un nombre choisi pour un autre support ;
+deux observations indépendantes du gabarit concordent sur 3,175, et le banc vérifie les deux.
+
+> **Le piège non évident** : la rotation de la hachure est **zéro**. La définition d'`ANSI31`
+> est **déjà** à 45° — c'est ce que montre le relevé (son angle de motif vaut 45 pour une
+> hachure dont la rotation vaut 0). Y remettre 45° donnerait des hachures à **90°**.
+
+### Où ça se pose, et dans quel ordre
+
+Sur le calque de **hachures** du type de mur, jamais sur celui du mur : c'est toute la raison
+d'être des trois calques `AH*`, qui se gèlent indépendamment. `MURSOUSOL` → `AH2`,
+`CLOISON` → `AH3`, `MURRDC` → `AH1` — la correspondance existait déjà.
+
+Trois détails qui comptent :
+
+- **la hachure est posée AVANT le contour.** AutoCAD dessine dans l'ordre d'ajout : un
+  remplissage solide posé après masquerait le trait du mur ;
+- **les bulges du contour sont transmis** à `AppendLoop`, donc le remplissage suit les **arcs**.
+  Sur un mur courbe, un remplissage hachuré à la corde se verrait ;
+- **les patchs de raccord sont remplis aussi.** Ils font partie du mur ; sans eux un
+  élargissement dans un angle laisserait un trou blanc dans l'épaisseur.
+
+Et comme le remplissage vit dans `MurDessin`, les **trois** commandes qui dessinent un mur en
+héritent d'un coup : `MURRDC` / `MURSOUSOL` / `CLOISON`, `OUVERTURE` (qui retrace le mur en
+deux tronçons) et `OFFSETAROD`.
+
+Un refus d'AutoCAD — un contour qui se recoupe — ne fait pas échouer la commande : le mur est
+dessiné, et le fait que son épaisseur n'ait pas été remplie est **dit**.
 
 ## `RACCORDER` — refondue : six défauts, dont trois destructeurs
 
@@ -1327,7 +1399,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**1637 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**1683 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -1458,6 +1530,13 @@ Ce qu'il couvre :
   précédent qui a tranché ; le marquage admis sur une route et une rue, refusé sur un chemin
   et un parking ; les mots-clés tapables dans AutoCAD (ni espace, ni accent) et relisibles
   dans les deux sens, y compris le refus d'un mot-clé inconnu ;
+- **les hachures de mur** : les deux motifs (`SOLID` du gabarit, `ANSI31` à 45°), la rotation
+  **nulle** parce qu'`ANSI31` est déjà à 45°, l'espacement de base **3,175** vérifié contre
+  les **deux** échelles observées dans le gabarit (0,05 → 0,159 m sur `A600` et 0,1 → 0,318 m
+  sur `A002-CADASTRE`), le fait que l'espacement retenu soit plus large que le 0,12 de l'app
+  — et que ce soit assumé — les trois calques présents dans les 27, distincts, différents de
+  ceux des murs, avec l'**espace** d'`AH2` et les tirets d'`AH1` et `AH3`, les mots-clés
+  tapables et relisibles, et le libellé qui donne l'espacement réel au point décimal ;
 - **les repères** : auto-incrément sur un plan mêlant `R`/`G`/`C`/`T`/`SPH`, avec les vraies
   chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.
 

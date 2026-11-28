@@ -46,6 +46,15 @@ namespace AutoCADExtensions.Modules.Batiment
         public static bool Inverse { get; set; } = false;
 
         /// <summary>
+        /// Remplissage de l'intérieur des murs, posé sur les calques `AH*`.
+        ///
+        /// **Solide par défaut** : c'est ce que le gabarit porte sur chacun des trois
+        /// calques de hachures. Voir <see cref="HachureMurRules"/> pour les deux autorités
+        /// et pourquoi celle-ci gagne.
+        /// </summary>
+        public static RemplissageMur Remplissage { get; set; } = RemplissageMur.Solide;
+
+        /// <summary>
         /// Aides de tracé actives (touche « Guides »). Le réglage est PARTAGÉ avec les
         /// autres commandes qui tracent — canalisations, clôtures, bordures — et vit donc
         /// dans <see cref="Modules.SaisiePoint"/> ; cette propriété n'est plus qu'un accès

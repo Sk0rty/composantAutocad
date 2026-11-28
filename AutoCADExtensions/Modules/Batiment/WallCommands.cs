@@ -91,10 +91,33 @@ namespace AutoCADExtensions.Modules.Batiment
             PromptResult aidRes = ed.GetKeywords(aidOpt);
             if (aidRes.Status == PromptStatus.OK) WallConfig.Guides = aidRes.StringResult == "Oui";
 
+            // Le remplissage de l'épaisseur, posé sur les calques `AH*`. Solide par
+            // défaut, parce que c'est ce que le gabarit porte sur ces trois calques ; les
+            // hachures laissent VOIR ce qui passe sous le mur, ce qui compte sur un plan
+            // d'assainissement.
+            PromptKeywordOptions remOpt = new PromptKeywordOptions(
+                "\nRemplissage des murs [Solide/Hachures/Aucun] <"
+                + HachureMurRules.MotCle(WallConfig.Remplissage) + ">: ");
+            remOpt.Keywords.Add("Solide");
+            remOpt.Keywords.Add("Hachures");
+            remOpt.Keywords.Add("Aucun");
+            remOpt.Keywords.Default = HachureMurRules.MotCle(WallConfig.Remplissage);
+            remOpt.AllowNone = true;
+            PromptResult remRes = ed.GetKeywords(remOpt);
+            if (remRes.Status == PromptStatus.OK)
+            {
+                RemplissageMur r;
+                if (HachureMurRules.DepuisMotCle(remRes.StringResult, out r))
+                    WallConfig.Remplissage = r;
+            }
+
             ed.WriteMessage("\n✓ Configuration enregistrée:");
             ed.WriteMessage($"\n  Largeur: {WallConfig.DefaultWidth * 100} cm");
             ed.WriteMessage($"\n  Hauteur: {WallConfig.DefaultHeight} m");
-            ed.WriteMessage($"\n  Aides de tracé: {(WallConfig.Guides ? "actives" : "coupées")}\n");
+            ed.WriteMessage($"\n  Aides de tracé: {(WallConfig.Guides ? "actives" : "coupées")}");
+            ed.WriteMessage($"\n  Remplissage: {HachureMurRules.Libelle(WallConfig.Remplissage)}");
+            ed.WriteMessage($"\n    sur {CalquesArod.HachMursRdc} / {CalquesArod.HachMursSs}"
+                + $" / {CalquesArod.HachMursCloisons} selon le type de mur\n");
         }
 
         /// <summary>
@@ -372,8 +395,10 @@ namespace AutoCADExtensions.Modules.Batiment
                     }
 
                     int nbContours, nbReplis;
+                    int nbRemplissages;
                     MurDessin.Dessiner(tr, db, btr, troncons, patchs, layerName,
-                                       wallType, hauteur, out nbContours, out nbReplis);
+                                       wallType, hauteur, out nbContours, out nbReplis,
+                                       out nbRemplissages);
 
                     tr.Commit();
 
@@ -391,6 +416,21 @@ namespace AutoCADExtensions.Modules.Batiment
                         + $" · justification : {MurRules.Libelle(justification)}"
                         + (inverse ? " (inversée)" : "")
                         + (largeurVariable ? $" · {troncons.Count} tronçons" : $" · {largeurs[0] * 100:0.#} cm"));
+
+                    string calqueHachure = WallConfig.GetHatchLayerName(wallType);
+                    if (nbRemplissages > 0)
+                    {
+                        ed.WriteMessage($"\n  {nbRemplissages} remplissage(s)"
+                            + $" {HachureMurRules.Libelle(WallConfig.Remplissage)} sur"
+                            + $" « {calqueHachure} » — gèle ce calque pour voir ce qui passe"
+                            + " sous le mur.");
+                    }
+                    else if (HachureMurRules.Remplit(WallConfig.Remplissage))
+                    {
+                        ed.WriteMessage("\n  ⚠ Aucun remplissage posé : le dessin a refusé la"
+                            + " hachure (contour qui se recoupe). Le mur est dessiné, son"
+                            + " épaisseur n'est pas remplie.");
+                    }
                 }
                 catch (System.Exception ex)
                 {

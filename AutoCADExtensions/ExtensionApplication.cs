@@ -71,7 +71,10 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n  BORDURE      - Bordure de voirie, 14 types au catalogue (A800)");
             ed.WriteMessage("\n  ETAGE        - Niveaux du batiment et altitudes NGF"
                 + " (Lister/Ajouter/Modifier/Supprimer/Deduire)");
-            ed.WriteMessage("\n  MURCONFIG    - Configurer les propriétés des murs");
+            ed.WriteMessage("\n  MURCONFIG    - Largeur, hauteur, guides, et REMPLISSAGE"
+                + " des murs [Solide/Hachures/Aucun]");
+            ed.WriteMessage("\n     le remplissage va sur AH1/AH2/AH3 selon le type :"
+                + " gele ce calque pour voir ce qui passe sous le mur");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n🚰 MODULE CANALISATIONS:");
             ed.WriteMessage("\n  CANALISATION - Créer une canalisation");

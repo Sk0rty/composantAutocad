@@ -35,6 +35,7 @@ namespace ArodTests
         TestsCotation.Tout();
         TestsBranchement.Tout();
         TestsRaccord.Tout();
+        TestsHachureMur.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();

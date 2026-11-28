@@ -106,7 +106,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">30 commandes · 27 calques · 1637 vérifications · 2026-11-28</p>
+  <p class="meta">30 commandes · 27 calques · 1683 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -120,6 +120,7 @@
   <a href="#fileau">Fil d'eau</a>
   <a href="#coupe">Profil en long</a>
   <a href="#etages">Étages</a>
+  <a href="#hachures">Hachures de mur</a>
   <a href="#raccorder">Raccorder</a>
   <a href="#vrd">Calques VRD</a>
   <a href="#culotte">Culotte</a>
@@ -143,7 +144,7 @@
   <div class="kpi">
     <div><b>30</b><span>commandes AutoCAD</span></div>
     <div><b>30</b><span>calques du gabarit</span></div>
-    <div><b>1637</b><span>vérifications au banc</span></div>
+    <div><b>1683</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -827,8 +828,90 @@
   n'ont pas d'équivalent dans un dessin.</p>
 </section>
 
+<section id="hachures">
+  <h2><span class="n">11</span>Les hachures de mur — deux autorités qui divergent</h2>
+  <p>Le dernier poste de la liste « encore faux ». Ce n'était pas un dessin faux mais une
+  <strong>capacité inutilisée</strong> : les trois calques existaient,
+  <code>WallConfig.GetHatchLayerName</code> les exposait déjà, et aucune commande ne les
+  employait.</p>
+
+  <h3>Le relevé, et le désaccord</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Source</th><th>Ce qu'elle dit du remplissage d'un mur</th></tr></thead>
+    <tbody>
+      <tr><td><strong>le gabarit</strong></td><td>sur chacun des trois calques <code>AH1</code> / <code>AH2</code> / <code>AH3</code>, <strong>exactement une hachure <code>SOLID</code></strong> (code 70 = 1 : pas de motif, pas d'échelle)</td></tr>
+      <tr><td><strong>l'app</strong></td><td>45°, pas <strong>0,12 m</strong> (<code>hatchLinesForLoops</code>) — mais émis en <strong>LINE clippées</strong>, et son propre en-tête dit pourquoi : « <strong>R12 sans HATCH</strong> »</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="note">
+    <p>Le désaccord est réel, et les deux sources le sont aussi. <strong>Le gabarit
+    gagne</strong> : sa preuve porte précisément sur ces trois calques, alors que le 45° de
+    l'app est un <strong>substitut</strong> de hachure — elle n'en émet pas une parce que le DXF
+    R12 n'a pas d'entité <code>HATCH</code>.</p>
+  </div>
+
+  <p>Donc <strong>solide par défaut</strong>. Mais les hachures restent offertes, pour une raison
+  de métier : un remplissage solide <strong>masque ce qui passe dessous</strong>, et sur un plan
+  d'assainissement on a souvent besoin de voir une canalisation traverser un mur.</p>
+
+<pre><code>MURCONFIG    Remplissage des murs [Solide/Hachures/Aucun] &lt;Solide&gt;</code></pre>
+
+  <h3>Et le pas des hachures vient du gabarit, pas de l'app</h3>
+  <p><code>ANSI31</code> est le motif à 45°, et le gabarit l'emploie <strong>déjà</strong> — sur
+  <code>A700-OBSERVATIONS</code>, <code>A600-ELEMENT ASSAINISSEMENT</code> et
+  <code>A002-CADASTRE</code>. Le relevé de la <strong>définition du motif</strong> portée par ces
+  hachures dans le DXF donne un espacement de base de <strong>3,175 unités</strong> : c'est la
+  table de motifs <strong>ISO</strong> (3,175 mm = 1/8 de pouce), et non l'impériale à 0,125
+  qu'on suppose d'ordinaire.</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Échelle</th><th>Espacement</th><th>Où</th></tr></thead>
+    <tbody>
+      <tr><td>0,05</td><td><strong>0,159 m</strong></td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td></tr>
+      <tr><td>0,1</td><td>0,318 m</td><td><code>A002-CADASTRE</code></td></tr>
+    </tbody>
+  </table></div>
+
+  <p>C'est <strong>0,05</strong> qui est retenue. Le 0,12 de l'app est un nombre choisi pour un
+  autre support ; deux observations indépendantes du gabarit concordent sur 3,175, et le banc
+  vérifie les deux.</p>
+
+  <div class="warn">
+    <p><strong>Le piège non évident</strong> : la rotation de la hachure est
+    <strong>zéro</strong>. La définition d'<code>ANSI31</code> est <strong>déjà</strong> à 45° —
+    c'est ce que montre le relevé (son angle de motif vaut 45 pour une hachure dont la rotation
+    vaut 0). Y remettre 45° donnerait des hachures à <strong>90°</strong>.</p>
+  </div>
+
+  <h3>Où ça se pose, et dans quel ordre</h3>
+  <p>Sur le calque de <strong>hachures</strong> du type de mur, jamais sur celui du mur : c'est
+  toute la raison d'être des trois calques <code>AH*</code>, qui se gèlent indépendamment.
+  <code>MURSOUSOL</code> → <code>AH2</code>, <code>CLOISON</code> → <code>AH3</code>,
+  <code>MURRDC</code> → <code>AH1</code> — la correspondance existait déjà.</p>
+
+  <p>Trois détails qui comptent :</p>
+  <ul>
+    <li><strong>la hachure est posée AVANT le contour.</strong> AutoCAD dessine dans l'ordre
+      d'ajout : un remplissage solide posé après masquerait le trait du mur ;</li>
+    <li><strong>les bulges du contour sont transmis</strong> à <code>AppendLoop</code>, donc le
+      remplissage suit les <strong>arcs</strong>. Sur un mur courbe, un remplissage hachuré à la
+      corde se verrait ;</li>
+    <li><strong>les patchs de raccord sont remplis aussi.</strong> Ils font partie du mur ; sans
+      eux un élargissement dans un angle laisserait un trou blanc dans l'épaisseur.</li>
+  </ul>
+
+  <p>Et comme le remplissage vit dans <code>MurDessin</code>, les <strong>trois</strong>
+  commandes qui dessinent un mur en héritent d'un coup : <code>MURRDC</code> /
+  <code>MURSOUSOL</code> / <code>CLOISON</code>, <code>OUVERTURE</code> (qui retrace le mur en
+  deux tronçons) et <code>OFFSETAROD</code>.</p>
+
+  <p>Un refus d'AutoCAD — un contour qui se recoupe — ne fait pas échouer la commande : le mur
+  est dessiné, et le fait que son épaisseur n'ait pas été remplie est <strong>dit</strong>.</p>
+</section>
+
 <section id="raccorder">
-  <h2><span class="n">11</span>RACCORDER — refondue : six défauts, dont trois destructeurs</h2>
+  <h2><span class="n">12</span>RACCORDER — refondue : six défauts, dont trois destructeurs</h2>
   <p>La dernière commande du dépôt qui n'avait <strong>jamais été relue</strong> depuis
   l'origine. L'audit en a tiré ceci :</p>
 
@@ -905,7 +988,7 @@
 </section>
 
 <section id="vrd">
-  <h2><span class="n">12</span>Les calques VRD — et la commande supprimée</h2>
+  <h2><span class="n">13</span>Les calques VRD — et la commande supprimée</h2>
   <p>C'était le dernier endroit où l'extension écrivait hors charte : <strong>dix calques
   inventés</strong> et une commande sans autorité.</p>
 
@@ -1063,7 +1146,7 @@ ACAD_ISO12W100              tiret deux points, motif 21     u</code></pre>
 </section>
 
 <section id="culotte">
-  <h2><span class="n">13</span>CULOTTE — refondue : une culotte n'est pas un symbole</h2>
+  <h2><span class="n">14</span>CULOTTE — refondue : une culotte n'est pas un symbole</h2>
 
 <pre><code>CULOTTE          (alias BRANCHEMENT)</code></pre>
 
@@ -1180,7 +1263,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
 </section>
 
 <section id="cotation">
-  <h2><span class="n">14</span>COTATION — coter, dans les deux sens du mot</h2>
+  <h2><span class="n">15</span>COTATION — coter, dans les deux sens du mot</h2>
 
 <pre><code>COTATION [Points/Canalisation/Branche] &lt;Points&gt;</code></pre>
 
@@ -1261,7 +1344,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="ouvertures">
-  <h2><span class="n">15</span>Portes et ouvertures</h2>
+  <h2><span class="n">16</span>Portes et ouvertures</h2>
   <p>La fonctionnalité qui sépare un outil de bâtiment d'un outil de dessin. Dans Revit comme
   dans ArchiCAD, une porte est <strong>hébergée</strong> par son mur et le perce.</p>
   <p>Sélection du mur → longueur (celle du bloc, ou saisie pour une baie) → position (métrage
@@ -1328,7 +1411,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="amenagement">
-  <h2><span class="n">16</span>Aménagement extérieur : muret, clôture, bordure</h2>
+  <h2><span class="n">17</span>Aménagement extérieur : muret, clôture, bordure</h2>
   <p>Les trois natures que l'outil Mur de l'app porte en plus des murs
   (<code>KIND_DEFAULTS</code> de <code>data/arod-wall-config.js</code>).
   <strong>Toutes les valeurs viennent de là</strong> — aucune n'est de mon cru.</p>
@@ -1391,7 +1474,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="offset">
-  <h2><span class="n">17</span>OFFSETAROD — dessiner un parallèle</h2>
+  <h2><span class="n">18</span>OFFSETAROD — dessiner un parallèle</h2>
   <p>Sélectionner un élément, donner une distance (<strong>10 cm par défaut</strong>), cliquer du
   côté voulu.</p>
 
@@ -1435,7 +1518,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="defaut">
-  <h2><span class="n">18</span>DEFAUT — annoter un défaut</h2>
+  <h2><span class="n">19</span>DEFAUT — annoter un défaut</h2>
 
   <h3>Une ligne de repère, pas un texte posé</h3>
   <p>Relevé dans le gabarit : <code>A700-OBSERVATIONS</code> porte <strong>34 MULTILEADER</strong>
@@ -1479,7 +1562,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="calques">
-  <h2><span class="n">19</span>Les 27 calques</h2>
+  <h2><span class="n">20</span>Les 27 calques</h2>
   <p>Relevés dans la table <code>LAYER</code> du gabarit. <strong>Aucun autre nom n'est
   admis</strong>, à UNE exception près, dite plus bas : <code>CalquesArod.Existe</code> le
   vérifie, et le banc rejoue toutes les combinaisons que le code peut produire.</p>
@@ -1532,7 +1615,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
 </section>
 
 <section id="archi">
-  <h2><span class="n">20</span>Architecture</h2>
+  <h2><span class="n">21</span>Architecture</h2>
 <pre><code>AutoCADExtensions/
   ExtensionApplication.cs      point d'entrée (IExtensionApplication) + commande AIDE
   GlobalUsings.cs              alias Application -&gt; ApplicationServices.Core
@@ -1544,6 +1627,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
     DefautRules.cs ★           catalogue et étiquettes de défaut · DefautCommands.cs
     GuidesRules.cs ★           aides de tracé                    · GuidesDessin.cs (jig)
     Batiment/                  WallConfig, WallCommands, MurRules ★, MurArc ★, MurDessin,
+                               HachureMurRules ★,
                                OuvertureRules ★, OuvertureCommands,
                                EtageRules ★, EtageCommands
     Canalisations/             CanalisationRules ★, CanalisationConfig, PipeConfig, PipeCommands,
@@ -1564,7 +1648,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="etat">
-  <h2><span class="n">21</span>Ce qui a été corrigé, et ce qui reste faux</h2>
+  <h2><span class="n">22</span>Ce qui a été corrigé, et ce qui reste faux</h2>
   <h3>Corrigé</h3>
   <div class="tw"><table>
     <thead><tr><th>Défaut</th><th>Ce qui se passait</th></tr></thead>
@@ -1586,21 +1670,18 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     </tbody>
   </table></div>
   <h3>Encore faux</h3>
-  <p>Il n'en reste <strong>qu'un</strong>, et ce n'est pas un dessin faux mais une capacité
-  inutilisée :</p>
-  <ul>
-    <li><strong>Les hachures de mur</strong> : les trois calques <code>AH*</code> existent et sont
-      exposés (<code>WallConfig.GetHatchLayerName</code>), mais aucune commande ne les utilise
-      encore.</li>
-  </ul>
   <div class="note">
-    <p>Avec <code>RACCORDER</code>, <strong>les 30 commandes ont toutes été relues</strong>, et
-    aucune ne produit plus de dessin hors charte ni de géométrie inventée.</p>
+    <p><strong>Rien.</strong> La liste est vide. Les 30 commandes ont toutes été relues, aucune
+    ne produit de dessin hors charte ni de géométrie inventée, et le dernier poste — les trois
+    calques de hachures exposés mais inutilisés — est traité.</p>
+    <p>Ce qui reste ouvert n'est pas un défaut mais un <strong>manque de source</strong> : trois
+    diamètres <code>a_verifier</code> (acier EN 1123-2, PP EN 1451-1, cuivre), et les fosses et
+    bassins, pour lesquels le gabarit n'a ni bloc ni code repère.</p>
   </div>
 </section>
 
 <section id="manque">
-  <h2><span class="n">22</span>Ce que l'app fait et que l'extension ne fait pas</h2>
+  <h2><span class="n">23</span>Ce que l'app fait et que l'extension ne fait pas</h2>
   <p>Chaque ligne existe <strong>déjà</strong> dans <code>arod-ecosystem</code> : le port est du
   travail de transcription, pas de conception.</p>
   <div class="tw"><table>
@@ -1624,7 +1705,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="agents">
-  <h2><span class="n">23</span>Agents et skills de l'écosystème</h2>
+  <h2><span class="n">24</span>Agents et skills de l'écosystème</h2>
   <p><code>arod-ecosystem</code> compte <strong>50 agents</strong> (<code>agents/*.md</code>) et
   <strong>23 skills</strong> (<code>skills/*/</code>). Ceux qui touchent au dessin :</p>
   <div class="tw"><table>
@@ -1655,9 +1736,9 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="tests">
-  <h2><span class="n">24</span>Le banc de test</h2>
+  <h2><span class="n">25</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>1637 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>1683 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -1804,6 +1885,16 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       tranché ; le marquage admis sur une route et une rue, refusé sur un chemin et un parking ;
       les mots-clés tapables dans AutoCAD (ni espace, ni accent) et relisibles dans les deux
       sens, y compris le refus d'un mot-clé inconnu ;</li>
+    <li><strong>les hachures de mur</strong> : les deux motifs (<code>SOLID</code> du gabarit,
+      <code>ANSI31</code> à 45°), la rotation <strong>nulle</strong> parce qu'<code>ANSI31</code>
+      est déjà à 45°, l'espacement de base <strong>3,175</strong> vérifié contre les
+      <strong>deux</strong> échelles observées dans le gabarit (0,05 → 0,159 m sur
+      <code>A600</code> et 0,1 → 0,318 m sur <code>A002-CADASTRE</code>), le fait que
+      l'espacement retenu soit plus large que le 0,12 de l'app — et que ce soit assumé — les
+      trois calques présents dans les 27, distincts, différents de ceux des murs, avec
+      l'<strong>espace</strong> d'<code>AH2</code> et les tirets d'<code>AH1</code> et
+      <code>AH3</code>, les mots-clés tapables et relisibles, et le libellé qui donne
+      l'espacement réel au point décimal ;</li>
     <li><strong>les repères</strong> : auto-incrément sur un plan mêlant <code>R</code>/<code>G</code>/<code>C</code>/<code>T</code>/<code>SPH</code>,
       avec les vraies chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.</li>
   </ul>
@@ -1816,7 +1907,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="ajouter">
-  <h2><span class="n">25</span>Ajouter une commande : la liste de contrôle</h2>
+  <h2><span class="n">26</span>Ajouter une commande : la liste de contrôle</h2>
   <ol>
     <li>Les <strong>décisions</strong> dans un <code>*Rules.cs</code> pur ; le <strong>dialogue et
       le dessin</strong> dans <code>*Commands.cs</code>.</li>
@@ -1833,7 +1924,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="suite">
-  <h2><span class="n">26</span>Ce qui vient ensuite</h2>
+  <h2><span class="n">27</span>Ce qui vient ensuite</h2>
   <ol>
     <li><s>Refonder <code>CULOTTE</code> et trancher les calques VRD</s> — <strong>fait, les
       deux.</strong> <strong>Plus aucune commande de l'extension ne produit de dessin hors

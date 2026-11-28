@@ -21,12 +21,37 @@ namespace AutoCADExtensions.Modules.Batiment
                                       string layerName, WallType wallType, double hauteur,
                                       out int nbContours, out int nbReplis)
         {
+            int remplissages;
+            Dessiner(tr, db, btr, troncons, patchs, layerName, wallType, hauteur,
+                     out nbContours, out nbReplis, out remplissages);
+        }
+
+        /// <summary>
+        /// La même pose, en rendant aussi le nombre de REMPLISSAGES posés sur le calque
+        /// `AH*` — pour que la commande puisse le dire, et dire quand il n'y en a pas.
+        /// </summary>
+        internal static void Dessiner(Transaction tr, Database db, BlockTableRecord btr,
+                                      IList<MurRules.Troncon> troncons, IList<double[]> patchs,
+                                      string layerName, WallType wallType, double hauteur,
+                                      out int nbContours, out int nbReplis, out int nbRemplissages)
+        {
             // UN contour par tronçon, et non un rectangle par segment : un
             // rectangle ne se raccorde a rien, et laissait une encoche en V du
             // cote saillant de chaque angle. Le contour suit les deux faces en
             // onglet, donc les angles se ferment d'eux-memes.
             nbContours = 0;
             nbReplis = 0;
+            nbRemplissages = 0;
+
+            // Le remplissage va sur le calque de HACHURES du type de mur, jamais sur celui
+            // du mur : c'est toute la raison d'être des trois calques `AH*`, qui se gelent
+            // indépendamment quand on veut voir ce qui passe dessous.
+            RemplissageMur remplissage = WallConfig.Remplissage;
+            string calqueHachure = WallConfig.GetHatchLayerName(wallType);
+            if (HachureMurRules.Remplit(remplissage))
+            {
+                Assainissement.AssainissementDraw.EnsureLayer(tr, db, calqueHachure);
+            }
             for (int k = 0; k < troncons.Count; k++)
             {
                 MurRules.Troncon t = troncons[k];
@@ -36,6 +61,10 @@ namespace AutoCADExtensions.Modules.Batiment
 
                 if (anneau != null)
                 {
+                    // La hachure AVANT le contour : AutoCAD dessine dans l'ordre d'ajout,
+                    // donc un remplissage solide posé après masquerait le trait du mur.
+                    if (Remplir(tr, btr, anneau, calqueHachure, remplissage)) nbRemplissages++;
+
                     Polyline pl = PolyligneFermee(anneau);
                     pl.Layer = layerName;
                     WallCommands.AddWallXData(tr, db, pl, wallType, t.Largeur, hauteur, t.AxePlat, t.Bulges);
@@ -79,12 +108,68 @@ namespace AutoCADExtensions.Modules.Batiment
 
             foreach (double[] patch in patchs)
             {
+                // Le patch fait partie du mur : il se remplit comme lui, sinon
+                // l'élargissement laisserait un trou blanc dans l'épaisseur.
+                Chemin anneauPatch = new Chemin
+                {
+                    Pts = patch,
+                    Bulges = new double[patch.Length / 2]
+                };
+                if (Remplir(tr, btr, anneauPatch, calqueHachure, remplissage)) nbRemplissages++;
+
                 Polyline pl = PolyligneFermee(patch);
                 pl.Layer = layerName;
                 btr.AppendEntity(pl);
                 tr.AddNewlyCreatedDBObject(pl, true);
             }
 
+        }
+
+        /// <summary>
+        /// Pose le remplissage d'un contour sur le calque de hachures.
+        ///
+        /// Les bulges du contour sont transmis à `AppendLoop`, donc le remplissage suit
+        /// les ARCS — sur un mur courbe, un contour hachuré à la corde se verrait.
+        ///
+        /// Rend faux quand il n'y a rien à poser, ou quand AutoCAD refuse (un contour qui
+        /// se recoupe) : un mur sans remplissage vaut mieux qu'une commande qui échoue.
+        /// </summary>
+        private static bool Remplir(Transaction tr, BlockTableRecord btr, Chemin anneau,
+                                    string calque, RemplissageMur remplissage)
+        {
+            string motif = HachureMurRules.Motif(remplissage);
+            if (motif == null || anneau == null || anneau.NbPoints < 3) return false;
+
+            try
+            {
+                Hatch h = new Hatch();
+                h.SetDatabaseDefaults();
+                h.Layer = calque;
+                h.SetHatchPattern(HatchPatternType.PreDefined, motif);
+                h.PatternScale = HachureMurRules.Echelle(remplissage);
+                h.PatternAngle = HachureMurRules.Angle45;
+                h.HatchStyle = HatchStyle.Normal;
+                h.Associative = false;
+                btr.AppendEntity(h);
+                tr.AddNewlyCreatedDBObject(h, true);
+
+                Point2dCollection pts = new Point2dCollection();
+                DoubleCollection bulges = new DoubleCollection();
+                int n = anneau.NbPoints;
+                for (int i = 0; i < n; i++)
+                {
+                    pts.Add(new Point2d(anneau.Pts[2 * i], anneau.Pts[2 * i + 1]));
+                    bulges.Add(anneau.Bulges != null && i < anneau.Bulges.Length
+                               ? anneau.Bulges[i] : 0.0);
+                }
+                h.AppendLoop(HatchLoopTypes.Outermost, pts, bulges);
+                h.EvaluateHatch(true);
+                return true;
+            }
+            catch (Autodesk.AutoCAD.Runtime.Exception)
+            {
+                return false;
+            }
         }
 
         /// <summary>

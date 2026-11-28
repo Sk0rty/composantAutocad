@@ -33,11 +33,13 @@
     <Compile Include="TestsCanaChangements.cs" />
     <Compile Include="TestsMur.cs" />
     <Compile Include="TestsMurArc.cs" />
+    <Compile Include="..\..\AutoCADExtensions\Modules\Batiment\HachureMurRules.cs" />
     <Compile Include="TestsOuverture.cs" />
     <Compile Include="TestsEtage.cs" />
     <Compile Include="TestsCotation.cs" />
     <Compile Include="TestsBranchement.cs" />
     <Compile Include="TestsRaccord.cs" />
+    <Compile Include="TestsHachureMur.cs" />
     <Compile Include="TestsOffset.cs" />
     <Compile Include="TestsDefaut.cs" />
     <Compile Include="TestsGuides.cs" />
