@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture et du lit de pose** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose et du grillage** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -280,6 +280,7 @@ AutoCADExtensions/
                                EspacementRegardsRules ★,
                                ChangementDirectionRules ★, RupturePenteRules ★,
                                CouvertureRules ★, LitDePoseRules ★,
+                               GrillageRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1476,8 +1477,8 @@ tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`, 
 pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de la distance
 entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`, celui des
 changements de pente, `Couverture`, celui de la hauteur de terre au-dessus du tuyau, et
-`Lit`, la profondeur de fouille que le lit de pose impose — les sept derniers appuyés sur
-le référentiel.
+`Lit`, la profondeur de fouille que le lit de pose impose, et `Grillage`, le relevé du
+grillage avertisseur — les huit derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -2300,6 +2301,66 @@ du sens d'écoulement, celles de l'**aval** à gauche, chacune à son retrait :
 Une même canalisation peut donc porter ses **quatre** cotes automatiques sans qu'aucune en
 recouvre une autre.
 
+### `Grillage` : le grillage avertisseur, et ce qu'on ne peut pas en dire
+
+```
+COTATION Grillage
+```
+
+**La prescription, et sa source.** `regles_conception.md` §5, qui cite F70-I §6.8.3.3
+p. 133 : grillage avertisseur « posé **à 0,30 m au-dessus de la génératrice supérieure**,
+conforme **NF P 98-332** ».
+
+La hauteur de 0,30 m n'est pas redéclarée : c'est `CouvertureRules.GrillageM`, déjà posée
+pour le contrôle de couverture. **Une seule définition**, donc les deux passages ne peuvent
+pas se contredire — et un banc le vérifie en comparant leurs verdicts sur les mêmes
+valeurs.
+
+#### Ce passage ne dessine rien, et c'est voulu
+
+C'est le constat qui a décidé de sa forme :
+
+- la seule non-conformité qu'il pourrait dessiner — « le grillage n'a pas sa place » — est
+  **déjà dessinée** par `COTATION Couverture`, dont le verdict `sous 0,30 m (pas de
+  grillage)` dit exactement cela, **en lisant la même constante** ;
+- la profondeur de pose, elle, est la couverture **moins une constante**. Une étiquette de
+  plus, à côté de la cote de couverture, pour un nombre obtenu en soustrayant 0,30 m,
+  serait une étiquette qui n'apprend rien.
+
+C'est donc un **relevé**, et non une cotation : il écrit en console la profondeur de pose
+ouvrage par ouvrage — comme `FILEAU` le fait de ses profondeurs — la longueur à poser, et
+ce qu'il ne peut pas dire. D'où l'absence d'invite `[Manquantes/Toutes]` : il n'y a rien à
+reposer.
+
+> Un contrôle qui **rapporte** est un contrôle ; un contrôle qui **redessine** ce qui est
+> déjà dessiné est du bruit.
+
+```
+  ── profondeurs de pose ──
+      R1 · grillage a 0.50 m
+      R2 · grillage a 0.50 m (majorant)
+      R3 · pas de place : couv. 0.20 m sous 0.3 m (F70-I)
+  142.50 m de grillage a poser, en longueur DEVELOPPEE : un collecteur courbe
+  en demande plus que sa corde.
+```
+
+La longueur est la longueur **développée** cumulée des canalisations enterrées, celle que
+`ReseauLecture` relève déjà. Et le `(majorant)` suit la couverture dont la profondeur de
+pose est tirée : si la couverture surestime, la profondeur de pose surestime d'autant.
+
+#### Trois choses que ce passage ne dit pas, faute de source
+
+| Ce qui manque | Pourquoi |
+|---|---|
+| la **conformité** à NF P 98-332 | ce n'est pas une propriété du dessin : c'est une pièce achetée. Le plan ne peut que rappeler la norme |
+| la **couleur** | NF P 98-332 code les réseaux par couleur, mais le référentiel AROD **n'en reproduit pas la table**. L'inventer serait sans autorité |
+| le **coût** | `prix_base.json` du skill `arod-devis-travaux` porte bien « Grillage avertisseur » à **2 €** — mais avec `unite: null` |
+
+> **Le prix existe et reste inutilisable.** Le mètre linéaire ? Le mètre carré ? Le
+> rouleau ? Sans unité, multiplier serait **fabriquer un chiffre**. La longueur est donc
+> donnée, le prix seulement signalé — et c'est le genre de manque qui se corrige au
+> référentiel une fois nommé.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -2484,7 +2545,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**2781 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**2853 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -2641,6 +2702,14 @@ Ce qu'il couvre :
   dit que le Ø reste libre ; la **situation** qui change la série du PVC (le 32 réservé à
   l'élévation, le 630 à l'enterré) et qui ne change rien à la fonte ; le plus proche dans les
   deux sens, au-delà des bornes, pile au milieu, et chaque DN qui est son propre plus proche ;
+- **le grillage avertisseur** : la hauteur lue sur **la constante du contrôle de
+  couverture** et non redéclarée, l'écart exact vérifié sur quatre couvertures, le
+  **témoin d'accord** entre les deux passages sur les mêmes valeurs — de part et d'autre du
+  seuil —, le grillage qui affleure à 0,30 m pile et n'a donc **pas** sa place, la longueur
+  développée annoncée comme telle, le `(majorant)` hérité de la couverture, la mesure au
+  centimètre contre le seuil en nombre rond, le zéro sans signe, le plafond U+00FF, les
+  **trois** manques nommés un par un — conformité, couleur, coût — avec les trois unités
+  possibles du prix énumérées, et les **deux** raisons de ne rien dessiner ;
 - **le lit de pose** : les deux épaisseurs sourcées et leurs noms, le mot-clé inconnu qui
   retombe sur le sol normal **par prudence** (le lit le plus mince, donc la fouille qui ne
   surestime rien), la fouille toujours plus profonde que le fil d'eau sur quatre valeurs,

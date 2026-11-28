@@ -47,6 +47,7 @@ namespace ArodTests
             TestsRupturePente.Tout();
             TestsCouverture.Tout();
             TestsLitDePose.Tout();
+            TestsGrillage.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();

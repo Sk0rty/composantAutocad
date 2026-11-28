@@ -17,7 +17,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     ///
     /// <code>
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
-    ///          Espacement/Direction/Rupture/Couverture/Lit]
+    ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -44,7 +44,10 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// - `Couverture` contrôle la hauteur de terre au-dessus de la génératrice supérieure
     ///   — qui n'est pas la profondeur du fil d'eau, et c'est tout le point ;
     /// - `Lit` cote la profondeur de fouille que le lit de pose impose, sous la
-    ///   génératrice inférieure.
+    ///   génératrice inférieure ;
+    /// - `Grillage` RELÈVE le grillage avertisseur — profondeur de pose et longueur — sans
+    ///   rien dessiner, parce que la seule non-conformité à dessiner l'est déjà par
+    ///   `Couverture`.
     ///
     /// Les deux derniers posent le triplet de `arod-cotation.js` —
     /// `L = 12.50 m   dH = -0.45 m   p = 2.0 %` — qu'AutoCAD ne sait pas produire, parce
@@ -61,7 +64,7 @@ namespace AutoCADExtensions.Modules.Assainissement
 
             PromptKeywordOptions pko = new PromptKeywordOptions(
                 "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
-                + "Espacement/Direction/Rupture/Couverture/Lit] <Points>: ");
+                + "Espacement/Direction/Rupture/Couverture/Lit/Grillage] <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
             pko.Keywords.Add("Branche");
@@ -74,6 +77,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("Rupture");
             pko.Keywords.Add("Couverture");
             pko.Keywords.Add("Lit");
+            pko.Keywords.Add("Grillage");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -92,6 +96,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "Rupture") CoterRupture(doc, db, ed);
             else if (mode == "Couverture") CoterCouverture(doc, db, ed);
             else if (mode == "Lit") CoterLit(doc, db, ed);
+            else if (mode == "Grillage") CoterGrillage(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -2524,6 +2529,149 @@ namespace AutoCADExtensions.Modules.Assainissement
                 2.0 * CoteProfondeurRules.DistanceCote, out tx, out ty);
             texteAu = new Point3d(tx, ty, 0.0);
             return true;
+        }
+
+
+        // ─────────────────────────────────────────────────────────────────────────
+        //  Grillage : le relevé du grillage avertisseur
+        // ─────────────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Relève le grillage avertisseur : à quelle profondeur il se pose, et combien il
+        /// en faut.
+        ///
+        /// F70-I §6.8.3.3 p. 133 : grillage « posé à 0,30 m au-dessus de la génératrice
+        /// supérieure, conforme NF P 98-332 ». La profondeur de pose vaut donc la
+        /// couverture moins 0,30 m, et la longueur à poser est la longueur **développée**
+        /// des canalisations enterrées.
+        ///
+        /// **Ce passage ne DESSINE rien, et c'est voulu.** La seule non-conformité qu'il
+        /// pourrait poser — le grillage n'a pas sa place — est **déjà posée** par
+        /// `COTATION Couverture`, dont le verdict `sous 0,30 m (pas de grillage)` dit
+        /// exactement cela en lisant la même constante. Et la profondeur de pose est la
+        /// couverture moins une constante : une étiquette de plus pour un nombre obtenu en
+        /// soustrayant 0,30 m n'apprendrait rien. C'est donc un relevé en console — comme
+        /// `FILEAU` le fait de ses profondeurs — et non une cotation.
+        ///
+        /// D'où l'absence d'invite `[Manquantes/Toutes]` : il n'y a rien à reposer.
+        /// </summary>
+        private static void CoterGrillage(Document doc, Database db, Editor ed)
+        {
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    int verrous;
+                    List<OuvrageFilEau> ouvrages = res.Ouvrages(tr, out verrous);
+                    ResultatFilEau calcul = FilEauRules.Calculer(ouvrages, res.Canaux);
+
+                    BilanGrillage bilan = new BilanGrillage();
+                    Dictionary<VerdictGrillage, int> comptes =
+                        new Dictionary<VerdictGrillage, int>();
+                    List<string> lignes = new List<string>();
+                    int enterrees = 0;
+
+                    for (int i = 0; i < res.Canaux.Count && i < res.CanauxIds.Count; i++)
+                    {
+                        CanalFilEau c = res.Canaux[i];
+                        Polyline pl = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead) as Polyline;
+                        if (pl == null || pl.NumberOfVertices < 2) continue;
+
+                        PipeType t;
+                        double diametre;
+                        string materiau;
+                        Situation sit;
+                        double pente;
+                        if (!PipeCommands.LireXData(pl, out t, out diametre, out materiau,
+                                                    out sit, out pente)) continue;
+                        bilan.Examinees++;
+
+                        bool enterree = PenteRules.EstEnterree(sit);
+                        if (enterree) enterrees++;
+
+                        SerieDiametres serie = DiametresRules.Serie(materiau, enterree);
+                        bool majorant = CouvertureRules.EstMajorant(serie);
+
+                        // La couverture de l'AMONT, le point le plus defavorable : c'est
+                        // la que le grillage risque de ne plus avoir sa place.
+                        Profondeur p;
+                        double prof = calcul.Profondeurs.TryGetValue(c.AmontId, out p)
+                                      ? p.Valeur : double.NaN;
+                        double couverture = CouvertureRules.Couverture(prof, diametre);
+
+                        VerdictGrillage v = GrillageRules.Juger(couverture, enterree);
+                        int n;
+                        comptes[v] = comptes.TryGetValue(v, out n) ? n + 1 : 1;
+
+                        string ligne = GrillageRules.Ligne(c.AmontId, couverture, v, majorant);
+                        if (ligne == null)
+                        {
+                            if (v == VerdictGrillage.SansObjet) bilan.SansObjet++;
+                            else bilan.Indeterminees++;
+                            continue;
+                        }
+                        lignes.Add(ligne);
+
+                        if (v == VerdictGrillage.PasDePlace) bilan.SansPlace++;
+                        else
+                        {
+                            bilan.Relevees++;
+                            // La longueur DEVELOPPEE : un collecteur courbe demande plus de
+                            // grillage que sa corde.
+                            if (!double.IsNaN(c.Longueur) && !double.IsInfinity(c.Longueur)
+                                && c.Longueur > 0)
+                                bilan.LongueurM += c.Longueur;
+                        }
+                    }
+
+                    // Rien n'est ecrit dans le dessin : la transaction n'a rien a valider,
+                    // mais on la referme proprement.
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + GrillageRules.Bilan(bilan));
+
+                    VerdictGrillage[] ordre =
+                    {
+                        VerdictGrillage.PasDePlace, VerdictGrillage.Pose,
+                        VerdictGrillage.Indeterminee, VerdictGrillage.SansObjet
+                    };
+                    foreach (VerdictGrillage v in ordre)
+                    {
+                        int n;
+                        if (!comptes.TryGetValue(v, out n) || n == 0) continue;
+                        ed.WriteMessage($"\n  {n} {GrillageRules.NomVerdict(v)}");
+                        string txt = GrillageRules.Explication(v);
+                        if (txt != null) ed.WriteMessage("\n      " + txt);
+                    }
+
+                    if (lignes.Count > 0)
+                    {
+                        ed.WriteMessage("\n  ── profondeurs de pose ──");
+                        foreach (string l in lignes) ed.WriteMessage("\n      " + l);
+                    }
+
+                    string metre = GrillageRules.Metre(bilan.LongueurM);
+                    if (metre != null) ed.WriteMessage("\n  " + metre);
+
+                    string expl = GrillageRules.Explication(
+                        bilan.Relevees, bilan.Examinees, enterrees);
+                    if (expl != null) ed.WriteMessage("\n  " + expl);
+
+                    ed.WriteMessage("\n  " + GrillageRules.PourquoiAucunDessin);
+                    ed.WriteMessage("\n  " + GrillageRules.HorsControle);
+                    ed.WriteMessage("\n  " + CouvertureRules.Reserve);
+                    FilEauCommands.Avertit(ed, res);
+                    foreach (string a in calcul.Avertissements) ed.WriteMessage("\n  ⚠ " + a);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
         }
 
         // ─────────────────────────────────────────────────────────────────────────
