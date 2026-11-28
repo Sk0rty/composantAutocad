@@ -358,13 +358,66 @@ namespace AutoCADExtensions.Modules.Assainissement
         }
 
         /// <summary>
-        /// Le centre d'une plaque en coordonnées du dessin, depuis son abscisse locale.
+        /// Le centre d'une plaque en coordonnées du dessin, depuis son abscisse le long du
+        /// grand côté et son décalage TRANSVERSAL.
+        ///
+        /// Les deux décalages relevés s'appliquent différemment, et c'est voulu : le
+        /// **longitudinal** s'ajoute à l'abscisse, donc il glisse toute la rangée le long
+        /// du grand côté sans changer l'entraxe ; le **transversal** pousse les plaques
+        /// perpendiculairement, du côté positif de la direction.
         /// </summary>
         public static void CentrePlaque(double cx, double cy, double angle, double abscisse,
-                                        out double px, out double py)
+                                        out double px, out double py,
+                                        double decalageTransversal = 0)
         {
-            px = cx + Math.Cos(angle) * abscisse;
-            py = cy + Math.Sin(angle) * abscisse;
+            double ux = Math.Cos(angle), uy = Math.Sin(angle);
+            px = cx + ux * abscisse - uy * decalageTransversal;
+            py = cy + uy * abscisse + ux * decalageTransversal;
+        }
+
+        /// <summary>
+        /// De combien la rangée de plaques déborde de l'emprise de l'ouvrage, en mètres,
+        /// dans les trois directions où ça peut arriver. Zéro ou négatif = pas de
+        /// débordement.
+        ///
+        /// **Ce n'est pas une erreur.** Une dalle déborde souvent de la fosse qu'elle
+        /// couvre, et c'est précisément pour ça que les deux emprises sont deux mesures
+        /// distinctes. Mais un débordement de 40 cm sur une fosse de 2 m est plus
+        /// probablement une faute de saisie, donc la commande l'annonce et laisse juger.
+        ///
+        /// Les trois sorties : vers le **début** du grand côté, vers sa **fin**, et
+        /// **latéralement** (la plus grande des deux moitiés, le décalage étant signé).
+        /// Rend faux hors bornes.
+        /// </summary>
+        public static bool Debordements(int nombre, double longueurOuvrage,
+                                        double largeurOuvrage, double longueurPlaque,
+                                        double largeurPlaque, double decalageLongitudinal,
+                                        double decalageTransversal,
+                                        out double debordDebut, out double debordFin,
+                                        out double debordLateral)
+        {
+            debordDebut = 0; debordFin = 0; debordLateral = 0;
+
+            double[] x = AbscissesPlaques(nombre, longueurOuvrage);
+            if (x == null) return false;
+            if (!Positif(longueurPlaque) || !Positif(largeurPlaque)) return false;
+            if (!Positif(largeurOuvrage)) return false;
+            if (double.IsNaN(decalageLongitudinal) || double.IsInfinity(decalageLongitudinal))
+                return false;
+            if (double.IsNaN(decalageTransversal) || double.IsInfinity(decalageTransversal))
+                return false;
+
+            double demiL = longueurOuvrage / 2.0;
+            double demiLa = largeurOuvrage / 2.0;
+
+            // La rangée, bords des plaques compris, décalée.
+            double bordDebut = x[0] + decalageLongitudinal - longueurPlaque / 2.0;
+            double bordFin = x[x.Length - 1] + decalageLongitudinal + longueurPlaque / 2.0;
+
+            debordDebut = -demiL - bordDebut;        // > 0 si ça sort avant le début
+            debordFin = bordFin - demiL;             // > 0 si ça sort après la fin
+            debordLateral = Math.Abs(decalageTransversal) + largeurPlaque / 2.0 - demiLa;
+            return true;
         }
 
         /// <summary>

@@ -920,8 +920,33 @@ développe.
 
 Un **cercle** se positionne par son centre : un cercle n'a pas de coin.
 
-Une plaque **unique** est dessinée centrée sur l'ouvrage, et la commande le **dit** : son
-décalage n'est pas demandé, faute de l'avoir relevé. À déplacer si le relevé dit autre chose.
+### Le décalage des plaques
+
+Une dalle n'est pas toujours centrée sur la fosse qu'elle couvre. Deux décalages signés se
+saisissent donc, **zéro par défaut** — sans mesure, centré est la seule position qu'on puisse
+justifier :
+
+| Décalage | Effet |
+|---|---|
+| **dans l'axe** du grand côté | glisse **toute la rangée**, sans changer l'entraxe |
+| **en travers** | pousse les plaques perpendiculairement, du côté positif de la direction |
+
+Le signe suit la direction donnée au positionnement : les deux décalages se lisent dans le
+repère de l'ouvrage, pas dans celui du dessin. Le banc le vérifie à cinq orientations : la
+distance de la plaque à l'axe vaut **exactement** le décalage transversal, et son abscisse le
+long de l'axe reste celle demandée — les deux décalages sont bien indépendants.
+
+**Le débordement est annoncé, pas refusé.** Une dalle déborde souvent de la fosse qu'elle
+couvre, et c'est précisément pour ça que les deux emprises sont deux mesures distinctes. La
+commande dit donc de combien ça dépasse, et où — avant le début du grand côté, après sa fin,
+ou latéralement — en ajoutant « une dalle déborde souvent, mais vérifie la saisie ». Un
+débordement de 40 cm sur une fosse de 2 m est plus probablement un chiffre tapé de travers.
+
+Et un invariant qui mord, au banc : **glisser la rangée ne change pas le débordement total.**
+Le jeu se reporte d'un bout à l'autre, il ne se crée pas — vérifié à cinq décalages, du
+négatif au très positif.
+
+Sans décalage relevé, les plaques sont centrées sur l'ouvrage et la commande le **dit**.
 
 **Et pas de repère.** Le vocabulaire contrôlé n'a pas de code pour une fosse, là où il en a
 pour les regards (`R`), les grilles (`G`), les caniveaux (`C`), les tés (`T`) et les siphons
@@ -1555,7 +1580,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**1808 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**1850 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

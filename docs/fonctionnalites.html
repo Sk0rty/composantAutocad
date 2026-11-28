@@ -106,7 +106,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 1808 vérifications · 2026-11-28</p>
+  <p class="meta">31 commandes · 27 calques · 1850 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -145,7 +145,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>1808</b><span>vérifications au banc</span></div>
+    <div><b>1850</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -976,9 +976,40 @@ int. 2.50 x 1.20 m · plaques 0.80 x 0.80 m · ARTICLE 31 (T1)</code></pre>
 
   <p>Un <strong>cercle</strong> se positionne par son centre : un cercle n'a pas de coin.</p>
 
-  <p>Une plaque <strong>unique</strong> est dessinée centrée sur l'ouvrage, et la commande le
-  <strong>dit</strong> : son décalage n'est pas demandé, faute de l'avoir relevé. À déplacer si
-  le relevé dit autre chose.</p>
+  <h3>Le décalage des plaques</h3>
+  <p>Une dalle n'est pas toujours centrée sur la fosse qu'elle couvre. Deux décalages signés se
+  saisissent donc, <strong>zéro par défaut</strong> — sans mesure, centré est la seule position
+  qu'on puisse justifier :</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Décalage</th><th>Effet</th></tr></thead>
+    <tbody>
+      <tr><td><strong>dans l'axe</strong> du grand côté</td><td>glisse <strong>toute la rangée</strong>, sans changer l'entraxe</td></tr>
+      <tr><td><strong>en travers</strong></td><td>pousse les plaques perpendiculairement, du côté positif de la direction</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Le signe suit la direction donnée au positionnement : les deux décalages se lisent dans le
+  repère de l'ouvrage, pas dans celui du dessin. Le banc le vérifie à cinq orientations : la
+  distance de la plaque à l'axe vaut <strong>exactement</strong> le décalage transversal, et son
+  abscisse le long de l'axe reste celle demandée — les deux décalages sont bien
+  indépendants.</p>
+
+  <div class="note">
+    <p><strong>Le débordement est annoncé, pas refusé.</strong> Une dalle déborde souvent de la
+    fosse qu'elle couvre, et c'est précisément pour ça que les deux emprises sont deux mesures
+    distinctes. La commande dit donc de combien ça dépasse, et où — avant le début du grand côté,
+    après sa fin, ou latéralement — en ajoutant « une dalle déborde souvent, mais vérifie la
+    saisie ». Un débordement de 40 cm sur une fosse de 2 m est plus probablement un chiffre tapé
+    de travers.</p>
+  </div>
+
+  <p>Et un invariant qui mord, au banc : <strong>glisser la rangée ne change pas le débordement
+  total.</strong> Le jeu se reporte d'un bout à l'autre, il ne se crée pas — vérifié à cinq
+  décalages, du négatif au très positif.</p>
+
+  <p>Sans décalage relevé, les plaques sont centrées sur l'ouvrage et la commande le
+  <strong>dit</strong>.</p>
 
   <p><strong>Et pas de repère.</strong> Le vocabulaire contrôlé n'a pas de code pour une fosse,
   là où il en a pour les regards (<code>R</code>), les grilles (<code>G</code>), les caniveaux
@@ -1914,7 +1945,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">26</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>1808 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>1850 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -2087,7 +2118,14 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       (et non nul) pour une seule plaque, jour <strong>négatif</strong> quand elles se
       chevauchent, jour nul quand elles sont pile jointives, plafond à 50 accepté et 51 refusé,
       plaques qui restent sur l'axe de l'ouvrage à cinq directions, et le nombre écrit à
-      l'étiquette seulement s'il y en a plusieurs ;</li>
+      l'étiquette seulement s'il y en a plusieurs ; le <strong>décalage</strong> des plaques —
+      transversal perpendiculaire à cinq orientations avec l'abscisse conservée, décalage nul qui
+      retombe exactement sur la version sans décalage, débordements dans les trois directions
+      avec le jeu symétrique d'une plaque centrée, une dalle plus large que la fosse qui déborde
+      bien latéralement, un travers dont le <strong>signe</strong> ne change pas le débord, le
+      débord d'une rangée mesuré à ses bords et non à ceux d'une seule plaque, l'invariant du
+      <strong>débordement total conservé</strong> sous tout glissement, et les six refus de
+      bornes ;</li>
     <li><strong>les repères</strong> : auto-incrément sur un plan mêlant <code>R</code>/<code>G</code>/<code>C</code>/<code>T</code>/<code>SPH</code>,
       avec les vraies chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.</li>
   </ul>

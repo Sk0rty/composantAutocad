@@ -58,9 +58,10 @@ namespace AutoCADExtensions.Modules.Assainissement
 
             // ── les plaques, facultatives, et toujours rectangulaires : une dalle de
             // couverture se mesure en longueur et largeur, même sur une fosse ronde.
-            double plaqueA = 0, plaqueB = 0;
+            double plaqueA = 0, plaqueB = 0, decalLong = 0, decalTrans = 0;
             int nbPlaques = 1;
-            if (!DemandePlaques(ed, out plaqueA, out plaqueB, out nbPlaques)) return;
+            if (!DemandePlaques(ed, out plaqueA, out plaqueB, out nbPlaques,
+                                out decalLong, out decalTrans)) return;
             bool avecPlaques = FosseRules.AvecPlaques(plaqueA, plaqueB);
 
             string etiquette = FosseRules.Etiquette(nature, constat, forme, a, b,
@@ -154,7 +155,10 @@ namespace AutoCADExtensions.Modules.Assainissement
                         foreach (double x in abs)
                         {
                             double px, py;
-                            FosseRules.CentrePlaque(cx, cy, rotation, x, out px, out py);
+                            // Le décalage longitudinal glisse la rangée sans changer
+                            // l'entraxe ; le transversal la pousse perpendiculairement.
+                            FosseRules.CentrePlaque(cx, cy, rotation, x + decalLong,
+                                                    out px, out py, decalTrans);
                             Polyline pp = Rectangle(
                                 FosseRules.Coins(px, py, plaqueA, plaqueB, rotation));
                             pp.Layer = CalquesArod.ElementAssainissement;
@@ -200,13 +204,29 @@ namespace AutoCADExtensions.Modules.Assainissement
                             + " donc indistinguable des plaques. Mieux vaut un trait plein"
                             + " qu'une commande qui échoue.");
                     }
-                    if (avecPlaques && posees == 1)
+                    if (avecPlaques)
                     {
-                        ed.WriteMessage("\n  Plaque CENTRÉE sur l'ouvrage : son décalage n'a"
-                            + " pas été demandé, faute de l'avoir relevé. Déplace-la si le"
-                            + " relevé dit autre chose.");
+                        bool decalee = Math.Abs(decalLong) > 1e-9 || Math.Abs(decalTrans) > 1e-9;
+                        ed.WriteMessage(decalee
+                            ? $"\n  Décalage relevé :"
+                              + $" {decalLong.ToString("+0.###;-0.###;0", CultureInfo.InvariantCulture)} m"
+                              + " dans l'axe,"
+                              + $" {decalTrans.ToString("+0.###;-0.###;0", CultureInfo.InvariantCulture)} m"
+                              + " en travers."
+                            : "\n  Plaque(s) centrée(s) sur l'ouvrage : aucun décalage relevé.");
+
+                        double dd, df, dl;
+                        if (FosseRules.Debordements(posees, a,
+                                forme == FormeFosse.Rond ? a : b,
+                                plaqueA, plaqueB, decalLong, decalTrans,
+                                out dd, out df, out dl))
+                        {
+                            Deborde(ed, "avant le début du grand côté", dd);
+                            Deborde(ed, "après la fin du grand côté", df);
+                            Deborde(ed, "latéralement", dl);
+                        }
                     }
-                    else if (avecPlaques)
+                    if (avecPlaques && posees > 1)
                     {
                         double entraxe = FosseRules.EntraxePlaques(posees, a);
                         double jour = FosseRules.JourEntrePlaques(posees, a, plaqueA);
@@ -409,9 +429,10 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// dalle se relève quand même. Entrée les saute.
         /// </summary>
         private static bool DemandePlaques(Editor ed, out double a, out double b,
-                                           out int nombre)
+                                           out int nombre, out double decalLong,
+                                           out double decalTrans)
         {
-            a = 0; b = 0; nombre = 1;
+            a = 0; b = 0; nombre = 1; decalLong = 0; decalTrans = 0;
             if (!Mesure(ed, "Longueur des plaques [m], Entrée = aucune", false, out a))
                 return false;
             if (a <= 0) return true;
@@ -429,7 +450,50 @@ namespace AutoCADExtensions.Modules.Assainissement
             PromptIntegerResult r = ed.GetInteger(pio);
             if (r.Status != PromptStatus.OK) return false;
             nombre = r.Value;
+
+            // Le décalage relevé de la rangée par rapport à l'ouvrage. Zéro par défaut :
+            // sans mesure, centré est la seule position qu'on puisse justifier.
+            if (!Decalage(ed, "Décalage dans l'axe du grand côté [m], Entrée = 0",
+                          out decalLong)) return false;
+            if (!Decalage(ed, "Décalage en travers [m], Entrée = 0", out decalTrans))
+                return false;
             return true;
+        }
+
+        /// <summary>
+        /// Un décalage signé, zéro par défaut. Le signe suit la direction donnée au
+        /// positionnement : positif = vers la direction, et vers son côté gauche en
+        /// travers.
+        /// </summary>
+        private static bool Decalage(Editor ed, string invite, out double v)
+        {
+            v = 0;
+            PromptDoubleOptions pdo = new PromptDoubleOptions("\n" + invite)
+            {
+                DefaultValue = 0.0,
+                UseDefaultValue = true,
+                AllowNegative = true,
+                AllowZero = true,
+                AllowNone = true
+            };
+            PromptDoubleResult r = ed.GetDouble(pdo);
+            if (r.Status == PromptStatus.None) return true;
+            if (r.Status != PromptStatus.OK) return false;
+            v = r.Value;
+            return true;
+        }
+
+        /// <summary>
+        /// Dit un débordement quand il y en a. Ce n'est PAS une erreur — une dalle déborde
+        /// souvent de la fosse qu'elle couvre — mais c'est le genre de chose qu'on veut
+        /// voir écrite quand on a tapé un chiffre de travers.
+        /// </summary>
+        private static void Deborde(Editor ed, string ou, double combien)
+        {
+            if (combien <= 1e-9) return;
+            ed.WriteMessage($"\n  Les plaques débordent de"
+                + $" {combien.ToString("0.###", CultureInfo.InvariantCulture)} m {ou}."
+                + " Une dalle déborde souvent — mais vérifie la saisie.");
         }
 
         private static bool Mesure(Editor ed, string invite, bool obligatoire, out double v)

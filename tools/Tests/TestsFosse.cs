@@ -19,6 +19,7 @@ namespace ArodTests
             Geometrie();
             Plaques();
             Rangee();
+            Decalages();
             Refus();
         }
 
@@ -415,6 +416,118 @@ namespace ArodTests
             Banc.Verifie("nombre nul tolere a l'etiquette",
                 FosseRules.Etiquette(NatureFosse.Fosse, null, FormeFosse.Rectangle,
                     3.0, 1.2, 0.8, 0.8, 0).Contains("plaques 0.80"), true);
+        }
+
+        private static void Decalages()
+        {
+            Banc.Groupe("FosseRules — le decalage TRANSVERSAL des plaques");
+
+            // Direction +X : le decalage transversal pousse en +Y.
+            double px, py;
+            FosseRules.CentrePlaque(10, 5, 0, 0, out px, out py, 0.4);
+            Banc.Verifie("direction 0 : x inchange", px, 10.0);
+            Banc.Verifie("direction 0 : y pousse", py, 5.4);
+
+            // Negatif : de l'autre cote.
+            FosseRules.CentrePlaque(10, 5, 0, 0, out px, out py, -0.4);
+            Banc.Verifie("negatif : y pousse a l'oppose", py, 4.6);
+
+            // Direction 90 degres : le transversal pousse en -X.
+            FosseRules.CentrePlaque(10, 5, Math.PI / 2, 0, out px, out py, 0.4);
+            Banc.Verifie("direction 90 : x pousse", px, 9.6);
+            Banc.Verifie("direction 90 : y inchange", py, 5.0);
+
+            // Les deux decalages sont PERPENDICULAIRES : a toute direction, la distance de
+            // la plaque a l'axe de l'ouvrage vaut exactement le decalage transversal,
+            // quelle que soit son abscisse.
+            foreach (double ang in new[] { 0.0, 0.37, Math.PI / 4, 2.1, -1.3 })
+            {
+                FosseRules.CentrePlaque(3, 7, ang, 1.8, out px, out py, 0.55);
+                // Distance du point a la droite (centre, direction).
+                double ux = Math.Cos(ang), uy = Math.Sin(ang);
+                double dx = px - 3, dy = py - 7;
+                double dist = Math.Abs(-uy * dx + ux * dy);
+                Banc.Verifie($"transversal perpendiculaire a {ang:0.##} rad", dist, 0.55);
+                // Et l'abscisse le long de l'axe reste celle demandee.
+                Banc.Verifie($"abscisse conservee a {ang:0.##} rad", ux * dx + uy * dy, 1.8);
+            }
+
+            // Decalage nul : on retombe exactement sur la version sans decalage.
+            double ax, ay, bx, by;
+            FosseRules.CentrePlaque(2, 9, 0.8, 1.1, out ax, out ay);
+            FosseRules.CentrePlaque(2, 9, 0.8, 1.1, out bx, out by, 0);
+            Banc.Verifie("decalage nul : meme point en x", ax, bx);
+            Banc.Verifie("decalage nul : meme point en y", ay, by);
+
+            Banc.Groupe("FosseRules.Debordements");
+
+            double dd, df, dl;
+
+            // Une plaque de 0,80 centree sur une fosse de 2,50 x 1,20 : elle ne deborde
+            // de rien, dans aucune direction.
+            Banc.Verifie("centree : calcul possible",
+                FosseRules.Debordements(1, 2.5, 1.2, 0.8, 0.8, 0, 0,
+                    out dd, out df, out dl), true);
+            Banc.Verifie("centree : pas de debord au debut", dd <= 0, true);
+            Banc.Verifie("centree : pas de debord a la fin", df <= 0, true);
+            Banc.Verifie("centree : pas de debord lateral", dl <= 0, true);
+            // Le jeu restant est symetrique : (2,50 - 0,80) / 2 de chaque cote.
+            Banc.Verifie("jeu au debut", dd, -(2.5 - 0.8) / 2);
+            Banc.Verifie("jeu a la fin", df, -(2.5 - 0.8) / 2);
+
+            // Un decalage dans l'axe pousse la plaque vers la fin : le jeu se reporte.
+            FosseRules.Debordements(1, 2.5, 1.2, 0.8, 0.8, 0.6, 0, out dd, out df, out dl);
+            Banc.Verifie("decalee : encore dedans a la fin", df <= 0, true);
+            FosseRules.Debordements(1, 2.5, 1.2, 0.8, 0.8, 1.2, 0, out dd, out df, out dl);
+            Banc.Verifie("trop decalee : deborde a la fin", df > 0, true);
+            Banc.Verifie("de combien", df, 1.2 + 0.4 - 1.25);
+
+            // L'INVARIANT : glisser la rangee ne change pas le debordement TOTAL. Le jeu
+            // se reporte d'un bout a l'autre, il ne se cree pas.
+            foreach (double d in new[] { -1.0, -0.3, 0.0, 0.45, 2.0 })
+            {
+                FosseRules.Debordements(1, 2.5, 1.2, 0.8, 0.8, d, 0,
+                    out dd, out df, out dl);
+                Banc.Verifie($"total conserve a {d:0.##} m", dd + df, 0.8 - 2.5);
+            }
+
+            // Une dalle plus LARGE que la fosse deborde lateralement — et ce n'est pas une
+            // erreur, c'est le cas normal d'une dalle de couverture.
+            FosseRules.Debordements(1, 2.5, 1.0, 0.8, 1.4, 0, 0, out dd, out df, out dl);
+            Banc.Verifie("dalle plus large : deborde lateralement", dl, 0.2);
+
+            // Un decalage en travers deborde du cote ou il pousse, dans les deux sens.
+            FosseRules.Debordements(1, 2.5, 1.2, 0.8, 0.8, 0, 0.5, out dd, out df, out dl);
+            Banc.Verifie("decalage en travers : deborde", dl, 0.5 + 0.4 - 0.6);
+            double dl2;
+            FosseRules.Debordements(1, 2.5, 1.2, 0.8, 0.8, 0, -0.5, out dd, out df, out dl2);
+            Banc.Verifie("le signe du travers ne change pas le debord", dl2, dl);
+
+            // Trois plaques : le debord se mesure aux bords de la RANGEE, pas d'une seule.
+            FosseRules.Debordements(3, 3.0, 1.2, 0.8, 0.8, 0, 0, out dd, out df, out dl);
+            Banc.Verifie("rangee de 3 : jeu au debut", dd, -(3.0 / 3 - 0.8) / 2);
+            Banc.Verifie("rangee de 3 : symetrique", dd, df);
+
+            Banc.Groupe("FosseRules.Debordements — refus de bornes");
+
+            Banc.Verifie("zero plaque refuse",
+                FosseRules.Debordements(0, 2.5, 1.2, 0.8, 0.8, 0, 0,
+                    out dd, out df, out dl), false);
+            Banc.Verifie("longueur d'ouvrage nulle refusee",
+                FosseRules.Debordements(1, 0, 1.2, 0.8, 0.8, 0, 0,
+                    out dd, out df, out dl), false);
+            Banc.Verifie("largeur d'ouvrage nulle refusee",
+                FosseRules.Debordements(1, 2.5, 0, 0.8, 0.8, 0, 0,
+                    out dd, out df, out dl), false);
+            Banc.Verifie("plaque nulle refusee",
+                FosseRules.Debordements(1, 2.5, 1.2, 0, 0.8, 0, 0,
+                    out dd, out df, out dl), false);
+            Banc.Verifie("decalage NaN refuse",
+                FosseRules.Debordements(1, 2.5, 1.2, 0.8, 0.8, double.NaN, 0,
+                    out dd, out df, out dl), false);
+            Banc.Verifie("decalage infini refuse",
+                FosseRules.Debordements(1, 2.5, 1.2, 0.8, 0.8, 0,
+                    double.PositiveInfinity, out dd, out df, out dl), false);
         }
     }
 }
