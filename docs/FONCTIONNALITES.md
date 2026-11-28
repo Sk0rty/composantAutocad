@@ -2,7 +2,7 @@
 
 > **À quoi sert ce document** : savoir d'un coup d'œil ce que l'extension fait, ce qu'elle
 > fait mal, ce qu'elle ne fait pas encore, et où aller chercher pour le modifier.
-> Dernière mise à jour : **2026-11-28** (justification + largeur variable des murs) (commit de référence : voir `git log`).
+> Dernière mise à jour : **2026-11-28** (patchs de raccord des murs) (commit de référence : voir `git log`).
 
 ## En bref
 
@@ -86,16 +86,36 @@ conservée par l'app (`alignmentDelta`, commentaire « C# Side ≠ 0 ») et repo
 - un angle au sommet **inférieur à 15°** est refusé : le raccord se replierait sur lui-même et
   le contour deviendrait faux. Même seuil que l'app (`CORNER_MIN_DEG`).
 
-### Le raccord en onglet
+### Comment le mur est dessiné
 
-L'axe réel du mur est le tracé cliqué **décalé**, segment par segment. Décaler chaque segment
-indépendamment laisserait un trou — ou un chevauchement — dans chaque angle, parce que les
-deux axes décalés ne se rencontrent plus au sommet d'origine. `MurRules.DecalerTrace`
-intersecte donc les deux droites décalées.
+**Un contour unique par tronçon de largeur constante**, et non un rectangle par segment.
+C'est le point qui change tout : un rectangle par segment ne se raccorde à rien — à chaque
+angle, les deux rectangles laissent une **encoche en V** du côté saillant et se chevauchent de
+l'autre. Le contour, lui, suit les deux faces décalées **en onglet** (`MurRules.ContourTroncon`,
+port de `buildContour`), donc les angles se ferment d'eux-mêmes.
 
-Quand elles sont parallèles — changement de largeur sur un alignement **droit** — il n'y a rien
-à intersecter et l'axe fait un **ressaut**. C'est le comportement juste : l'app comble l'encoche
-au rendu (`buildBoundaryPatches`), elle ne déplace pas l'axe. L'extension ne comble pas encore.
+Un changement de largeur ouvre une **frontière** : le tracé se découpe en tronçons
+(`DecouperTroncons`, port de `buildVariableRuns`), chacun avec son propre axe décalé.
+
+### Les patchs de raccord
+
+À la frontière entre deux tronçons, les deux bouchons ne se font pas face : l'union des contours
+laisse un vide. `MurRules.PatchsDeRaccord` (port de `buildBoundaryPatches`) y pose un polygone
+convexe couvrant les quatre coins des bouchons, plus le **point d'onglet** du côté saillant.
+
+Deux comportements à ne pas « corriger », parce qu'ils sont justes :
+
+- **tronçons en ligne droite ⇒ aucun patch.** Les quatre coins sont alors alignés, l'aire est
+  nulle, et il n'y a effectivement rien à combler : le mur fait un **ressaut** dans son contour,
+  ce qui est la bonne géométrie ;
+- **onglet trop long ⇒ pas de point d'onglet.** Au-delà de `4·(hwA + hwB)`, l'onglet part à
+  l'infini dans les angles très fermés ; on garde les quatre coins, ce qui donne un **chanfrein**.
+
+### Le repli
+
+Si un décalage de face échoue (segment de longueur nulle), le tronçon retombe sur un rectangle
+par segment — comme `segmentRectangles` dans l'app. Moins beau, mais un mur dessiné vaut mieux
+qu'un mur manquant, et le message le signale.
 
 ## Les 27 calques
 
@@ -222,7 +242,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**229 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**263 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -237,7 +257,10 @@ Ce qu'il couvre :
   convention entre `CANALISATION` et `COLONNE` ;
 - **les tailles de bloc** : Ø → bloc de colonne, cote → bloc de regard, plafonnement signalé ;
 - **les murs** : justification, cumul des changements de largeur, côté cliqué prioritaire,
-  raccord en onglet (angle droit, tracé droit, ressaut, refus), seuil d'angle ;
+  raccord en onglet, **contour d'un tronçon** (aire = longueur × largeur à l'onglet près),
+  **découpage en tronçons**, **patchs de raccord** (patch à un angle, aucun patch sur un tracé
+  droit, chanfrein quand l'onglet part trop loin), enveloppe convexe et ses dégénérescences,
+  seuil d'angle ;
 - **les repères** : auto-incrément sur un plan mêlant `R`/`G`/`C`/`T`/`SPH`, avec les vraies
   chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.
 
@@ -260,9 +283,7 @@ quitté la couche pure.
 
 1. **Refonder `CULOTTE`** et trancher les calques VRD : deux commandes produisent aujourd'hui
    du dessin hors charte.
-2. ~~Justification + largeur en cours de tracé~~ — **fait**. Restent les **patchs de raccord**
-   qui comblent l'encoche en V à chaque changement de largeur dans un angle
-   (`buildBoundaryPatches` dans l'app).
+2. ~~Justification, largeur en cours de tracé, patchs de raccord~~ — **fait**.
 3. **Offset** (`arod-offset-geometry.js`) : utile aux murs comme aux canalisations.
 4. **Défauts** sur `A700-OBSERVATIONS`.
 5. **Murs courbes** et **lignes de guidage** : les plus lourds, à faire avec un vrai `Jig`.

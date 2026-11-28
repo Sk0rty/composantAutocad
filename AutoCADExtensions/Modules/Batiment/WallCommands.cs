@@ -238,21 +238,25 @@ namespace AutoCADExtensions.Modules.Batiment
                 return;
             }
 
-            // L'axe RÉEL du mur : le tracé cliqué décalé selon la justification et les
-            // changements de largeur, avec raccord en onglet aux sommets.
+            // Découpage en tronçons de largeur constante, chacun avec son axe décalé
+            // selon la justification et le cumul des changements de largeur.
             double[] plat = new double[points.Count * 2];
             for (int i = 0; i < points.Count; i++)
             {
                 plat[2 * i] = points[i].X;
                 plat[2 * i + 1] = points[i].Y;
             }
-            double[] decalages = MurRules.DecalagesParSegment(largeurs, changements, justification, inverse);
-            double[] axe = MurRules.DecalerTrace(plat, decalages);
-            if (axe == null)
+            List<MurRules.Troncon> troncons = MurRules.DecouperTroncons(
+                plat, largeurs, changements, justification, inverse);
+            if (troncons == null || troncons.Count == 0)
             {
                 ed.WriteMessage("\nTracé inexploitable (segment de longueur nulle).");
                 return;
             }
+
+            // Les patchs qui comblent l'encoche en V à chaque changement de largeur dans
+            // un angle. Aucun sur un alignement droit : il n'y a rien à combler.
+            List<double[]> patchs = MurRules.PatchsDeRaccord(troncons);
 
             using (Transaction tr = db.TransactionManager.StartTransaction())
             {
@@ -274,20 +278,50 @@ namespace AutoCADExtensions.Modules.Batiment
                         tr.AddNewlyCreatedDBObject(ltr, true);
                     }
 
-                    int wallCount = 0;
-                    for (int i = 0; i < largeurs.Count; i++)
+                    // UN contour par tronçon, et non un rectangle par segment : un
+                    // rectangle ne se raccorde a rien, et laissait une encoche en V du
+                    // cote saillant de chaque angle. Le contour suit les deux faces en
+                    // onglet, donc les angles se ferment d'eux-memes.
+                    int nbContours = 0, nbReplis = 0;
+                    for (int k = 0; k < troncons.Count; k++)
                     {
-                        Point3d p1 = new Point3d(axe[2 * i], axe[2 * i + 1], 0);
-                        Point3d p2 = new Point3d(axe[2 * i + 2], axe[2 * i + 3], 0);
-                        if (p1.DistanceTo(p2) < MurRules.TolerancePoint) continue;
+                        MurRules.Troncon t = troncons[k];
+                        double[] anneau = MurRules.ContourTroncon(t.AxePlat, t.Largeur);
 
-                        Polyline pline = CreateWallPolyline(p1, p2, largeurs[i]);
-                        pline.Layer = layerName;
-                        AddWallXData(pline, wallType, largeurs[i], hauteur);
+                        if (anneau != null)
+                        {
+                            Polyline pl = PolyligneFermee(anneau);
+                            pl.Layer = layerName;
+                            AddWallXData(pl, wallType, t.Largeur, hauteur);
+                            btr.AppendEntity(pl);
+                            tr.AddNewlyCreatedDBObject(pl, true);
+                            nbContours++;
+                            continue;
+                        }
 
-                        btr.AppendEntity(pline);
-                        tr.AddNewlyCreatedDBObject(pline, true);
-                        wallCount++;
+                        // Repli, comme `segmentRectangles` dans l'app : un rectangle par
+                        // segment. Moins beau, mais un mur dessine vaut mieux que rien.
+                        int np = t.AxePlat.Length / 2;
+                        for (int i = 0; i < np - 1; i++)
+                        {
+                            Point3d p1 = new Point3d(t.AxePlat[2 * i], t.AxePlat[2 * i + 1], 0);
+                            Point3d p2 = new Point3d(t.AxePlat[2 * i + 2], t.AxePlat[2 * i + 3], 0);
+                            if (p1.DistanceTo(p2) < MurRules.TolerancePoint) continue;
+                            Polyline rect = CreateWallPolyline(p1, p2, t.Largeur);
+                            rect.Layer = layerName;
+                            AddWallXData(rect, wallType, t.Largeur, hauteur);
+                            btr.AppendEntity(rect);
+                            tr.AddNewlyCreatedDBObject(rect, true);
+                            nbReplis++;
+                        }
+                    }
+
+                    foreach (double[] patch in patchs)
+                    {
+                        Polyline pl = PolyligneFermee(patch);
+                        pl.Layer = layerName;
+                        btr.AppendEntity(pl);
+                        tr.AddNewlyCreatedDBObject(pl, true);
                     }
 
                     tr.Commit();
@@ -300,10 +334,12 @@ namespace AutoCADExtensions.Modules.Batiment
                         if (Math.Abs(w - largeurs[0]) > 1e-9) { largeurVariable = true; break; }
                     }
 
-                    ed.WriteMessage($"\n✓ {wallCount} segment(s) de mur sur « {layerName} »"
+                    ed.WriteMessage($"\n✓ {nbContours} contour(s) de mur sur « {layerName} »"
+                        + (nbReplis > 0 ? $" (+ {nbReplis} rectangle(s) de repli)" : "")
+                        + (patchs.Count > 0 ? $" + {patchs.Count} patch(s) de raccord" : "")
                         + $" · justification : {MurRules.Libelle(justification)}"
                         + (inverse ? " (inversée)" : "")
-                        + (largeurVariable ? $" · {largeurs.Count} largeurs" : $" · {largeurs[0] * 100:0.#} cm"));
+                        + (largeurVariable ? $" · {troncons.Count} tronçons" : $" · {largeurs[0] * 100:0.#} cm"));
                 }
                 catch (System.Exception ex)
                 {
@@ -404,6 +440,24 @@ namespace AutoCADExtensions.Modules.Batiment
             if (mode == ModeAlignement.Ext) return "face extérieure affleurante";
             if (mode == ModeAlignement.Int) return "face intérieure affleurante";
             return "axes alignés";
+        }
+
+        /// <summary>
+        /// Polyligne FERMÉE à partir d'un anneau en coordonnées plates (x, y, x, y…).
+        /// Le dernier point ne répète pas le premier : c'est `Closed` qui ferme, ce qui
+        /// évite un sommet en double et les hachures qui s'y perdent.
+        /// </summary>
+        private static Polyline PolyligneFermee(double[] anneauPlat)
+        {
+            Polyline pl = new Polyline();
+            pl.SetDatabaseDefaults();
+            int n = anneauPlat.Length / 2;
+            for (int i = 0; i < n; i++)
+            {
+                pl.AddVertexAt(i, new Point2d(anneauPlat[2 * i], anneauPlat[2 * i + 1]), 0, 0, 0);
+            }
+            pl.Closed = true;
+            return pl;
         }
 
         private Polyline CreateWallPolyline(Point3d p1, Point3d p2, double width)

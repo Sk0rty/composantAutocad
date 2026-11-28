@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using AutoCADExtensions.Modules.Batiment;
 
@@ -17,6 +18,8 @@ namespace ArodTests
             Deltas();
             Decalages();
             Onglet();
+            Contours();
+            Patchs();
             Angles();
         }
 
@@ -171,6 +174,144 @@ namespace ArodTests
             Banc.Verifie("pas assez de decalages",
                 MurRules.DecalerTrace(new double[] { 0, 0, 5, 0, 10, 0 }, new double[] { 1 }), null);
             Banc.Verifie("null", MurRules.DecalerTrace(null, new double[] { 1 }), null);
+        }
+
+
+        private static void Contours()
+        {
+            Banc.Groupe("MurRules.ContourTroncon — un contour unique, angles fermes");
+
+            // Mur droit de 10 m, large de 0.20 : un rectangle, parcouru face +w/2 puis
+            // face -w/2 a l'envers. 4 points, pas 5 : le dernier ne repete pas le premier.
+            Banc.Verifie("mur droit",
+                MurRules.ContourTroncon(new double[] { 0, 0, 10, 0 }, 0.20),
+                new double[] { 0, 0.1, 10, 0.1, 10, -0.1, 0, -0.1 });
+
+            // Angle droit, largeur 0.20. Les DEUX faces sont decalees en onglet : la face
+            // interieure se replie en (9.9, 9.9...) et l'exterieure en (10.1, ...).
+            // C'est ce que ne savait pas faire le rectangle par segment, qui laissait une
+            // encoche en V du cote saillant.
+            double[] coude = MurRules.ContourTroncon(new double[] { 0, 0, 10, 0, 10, 10 }, 0.20);
+            Banc.Verifie("angle droit : 6 points", coude == null ? -1 : coude.Length / 2, 6);
+            Banc.Verifie("sommet face interieure", new double[] { coude[2], coude[3] }, new double[] { 9.9, 0.1 });
+            Banc.Verifie("sommet face exterieure", new double[] { coude[8], coude[9] }, new double[] { 10.1, -0.1 });
+            // L'aire doit valoir la longueur developpee x la largeur, a l'onglet pres :
+            // 20 m d'axe x 0.20 = 4.00 m2 ; l'onglet retire un carre de 0.1x0.1 d'un cote
+            // et l'ajoute de l'autre, donc l'aire exacte reste 4.00.
+            Banc.Verifie("aire = longueur x largeur", Math.Abs(MurRules.AirePolygone(coude)), 4.0);
+
+            Banc.Groupe("MurRules.ContourTroncon — refus");
+            Banc.Verifie("largeur nulle", MurRules.ContourTroncon(new double[] { 0, 0, 10, 0 }, 0), null);
+            Banc.Verifie("largeur negative", MurRules.ContourTroncon(new double[] { 0, 0, 10, 0 }, -0.2), null);
+            Banc.Verifie("un seul point", MurRules.ContourTroncon(new double[] { 0, 0 }, 0.2), null);
+            Banc.Verifie("null", MurRules.ContourTroncon(null, 0.2), null);
+
+            Banc.Groupe("MurRules.DecouperTroncons");
+            double[] trace = { 0, 0, 10, 0, 10, 10 };
+
+            // Largeur uniforme : UN seul troncon, donc aucune frontiere, donc aucun patch.
+            List<MurRules.Troncon> t1 = MurRules.DecouperTroncons(
+                trace, new double[] { 0.20, 0.20 }, null, Justification.Axe, false);
+            Banc.Verifie("largeur uniforme -> 1 troncon", t1 == null ? -1 : t1.Count, 1);
+            Banc.Verifie("il couvre les 2 segments", t1[0].SegFin - t1[0].SegDebut, 2);
+            Banc.Verifie("sa largeur", t1[0].Largeur, 0.20);
+
+            // Largeur changee au 2e segment : DEUX troncons, donc une frontiere.
+            List<ChangementLargeur> ch = new List<ChangementLargeur>
+                { new ChangementLargeur { SegIndex = 1, Alignement = ModeAlignement.Axe } };
+            List<MurRules.Troncon> t2 = MurRules.DecouperTroncons(
+                trace, new double[] { 0.20, 0.10 }, ch, Justification.Axe, false);
+            Banc.Verifie("largeur variable -> 2 troncons", t2 == null ? -1 : t2.Count, 2);
+            Banc.Verifie("1er troncon : 0.20", t2[0].Largeur, 0.20);
+            Banc.Verifie("2e troncon : 0.10", t2[1].Largeur, 0.10);
+            Banc.Verifie("le 1er s'arrete au sommet", new double[] { t2[0].AxePlat[2], t2[0].AxePlat[3] },
+                new double[] { 10, 0 });
+            Banc.Verifie("le 2e repart du sommet", new double[] { t2[1].AxePlat[0], t2[1].AxePlat[1] },
+                new double[] { 10, 0 });
+
+            Banc.Verifie("trace trop court", MurRules.DecouperTroncons(
+                new double[] { 0, 0 }, new double[] { 0.2 }, null, Justification.Axe, false), null);
+        }
+
+        private static void Patchs()
+        {
+            Banc.Groupe("MurRules.PatchsDeRaccord — l'encoche en V, comblee");
+
+            // LE cas qui justifie tout : changement de largeur DANS un angle. Les deux
+            // bouchons ne se font pas face, et l'union des deux contours laisse un V.
+            double[] trace = { 0, 0, 10, 0, 10, 10 };
+            List<ChangementLargeur> ch = new List<ChangementLargeur>
+                { new ChangementLargeur { SegIndex = 1, Alignement = ModeAlignement.Axe } };
+            List<MurRules.Troncon> t = MurRules.DecouperTroncons(
+                trace, new double[] { 0.20, 0.10 }, ch, Justification.Axe, false);
+            List<double[]> p = MurRules.PatchsDeRaccord(t);
+
+            Banc.Verifie("une frontiere -> un patch", p.Count, 1);
+            Banc.Verifie("le patch a une aire non nulle", Math.Abs(MurRules.AirePolygone(p[0])) > 1e-9, true);
+            // 4 coins de bouchons + le point d'onglet du cote saillant.
+            Banc.Verifie("5 sommets (4 coins + onglet)", p[0].Length / 2, 5);
+
+            Banc.Groupe("MurRules.PatchsDeRaccord — les deux non-patchs voulus");
+
+            // Changement de largeur sur un alignement DROIT : les 4 coins sont alignes,
+            // l'aire est nulle, il n'y a rien a combler. Le mur fait un ressaut dans son
+            // contour, et c'est la bonne geometrie.
+            List<MurRules.Troncon> droit = MurRules.DecouperTroncons(
+                new double[] { 0, 0, 5, 0, 10, 0 }, new double[] { 0.20, 0.10 }, ch, Justification.Axe, false);
+            Banc.Verifie("trace droit -> aucun patch", MurRules.PatchsDeRaccord(droit).Count, 0);
+
+            // Un seul troncon : aucune frontiere.
+            List<MurRules.Troncon> un = MurRules.DecouperTroncons(
+                trace, new double[] { 0.20, 0.20 }, null, Justification.Axe, false);
+            Banc.Verifie("1 troncon -> aucun patch", MurRules.PatchsDeRaccord(un).Count, 0);
+            Banc.Verifie("null tolere", MurRules.PatchsDeRaccord(null).Count, 0);
+
+            Banc.Groupe("MurRules.PatchsDeRaccord — le chanfrein quand l'onglet part trop loin");
+            // Le garde porte de l'app : si l'onglet du cote saillant depasse
+            // 4 x (hwA + hwB), on le laisse tomber et on garde les 4 coins -- ce qui
+            // donne un chanfrein au lieu d'une pointe qui part a l'infini.
+            //
+            // Cas calcule : deux troncons de 1 m de large qui se rejoignent a 10 degres.
+            // hwA = hwB = 0.5, donc la borne vaut 4. L'onglet, lui, tombe a environ
+            // 5.74 du sommet : au-dela, donc ecarte.
+            double a10 = 170.0 * Math.PI / 180.0;   // direction sortante : 170 degres
+            double[] traceAigu = { 0, 0, 10, 0, 10 + 10 * Math.Cos(a10), 10 * Math.Sin(a10) };
+            List<ChangementLargeur> chLarge = new List<ChangementLargeur>
+                { new ChangementLargeur { SegIndex = 1, Alignement = ModeAlignement.Cote, Cote = 1 } };
+            List<MurRules.Troncon> aigu = MurRules.DecouperTroncons(
+                traceAigu, new double[] { 1.0, 0.999 }, chLarge, Justification.Axe, false);
+            List<double[]> pAigu = MurRules.PatchsDeRaccord(aigu);
+            Banc.Verifie("un patch quand meme", pAigu.Count, 1);
+            Banc.Verifie("4 coins, pas d'onglet (chanfrein)", pAigu[0].Length / 2, 4);
+
+            // Le meme angle avec des murs FINS garde son onglet : la borne est
+            // proportionnelle aux largeurs, donc le garde ne depend que de la geometrie
+            // relative. 10 cm -> borne 0.4, onglet a ~0.57 : ecarte aussi.
+            // A 90 degres en revanche, l'onglet est court et conserve.
+            List<MurRules.Troncon> droitAngle = MurRules.DecouperTroncons(
+                new double[] { 0, 0, 10, 0, 10, 10 }, new double[] { 0.20, 0.10 },
+                new List<ChangementLargeur> { new ChangementLargeur { SegIndex = 1, Alignement = ModeAlignement.Axe } },
+                Justification.Axe, false);
+            Banc.Verifie("90 degres : onglet conserve",
+                MurRules.PatchsDeRaccord(droitAngle)[0].Length / 2, 5);
+
+            Banc.Groupe("MurRules.EnveloppeConvexe");
+            // Carre donne en desordre : trie autour du centre, il redevient un carre.
+            Banc.Verifie("carre en desordre, aire 1",
+                Math.Abs(MurRules.AirePolygone(MurRules.EnveloppeConvexe(
+                    new double[] { 0, 0, 1, 1, 1, 0, 0, 1 }))), 1.0);
+            // Points ALIGNES : aire nulle, donc pas de patch. C'est ce test qui garantit
+            // qu'on ne pose pas de polygone degenere dans le dessin.
+            Banc.Verifie("points alignes -> null",
+                MurRules.EnveloppeConvexe(new double[] { 0, 0, 1, 0, 2, 0 }), null);
+            Banc.Verifie("doublons retires -> moins de 3 points -> null",
+                MurRules.EnveloppeConvexe(new double[] { 0, 0, 0, 0, 1, 1 }), null);
+            Banc.Verifie("deux points -> null", MurRules.EnveloppeConvexe(new double[] { 0, 0, 1, 1 }), null);
+
+            Banc.Groupe("MurRules.AirePolygone");
+            Banc.Verifie("carre unite", Math.Abs(MurRules.AirePolygone(new double[] { 0, 0, 1, 0, 1, 1, 0, 1 })), 1.0);
+            Banc.Verifie("triangle", Math.Abs(MurRules.AirePolygone(new double[] { 0, 0, 2, 0, 0, 2 })), 2.0);
+            Banc.Verifie("moins de 3 points", MurRules.AirePolygone(new double[] { 0, 0, 1, 1 }), 0.0);
         }
 
         private static void Angles()

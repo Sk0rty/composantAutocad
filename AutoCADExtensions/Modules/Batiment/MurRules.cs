@@ -256,6 +256,288 @@ namespace AutoCADExtensions.Modules.Batiment
             return true;
         }
 
+
+        // ═════════════════════════════════════════════════════════════════════════
+        // Contours et patchs de raccord
+        //
+        // Port de `buildVariableRuns`, `buildContour` et `buildBoundaryPatches`
+        // (`arod-wall-contour.js`), documentes comme le port de
+        // WallGeometry.BuildVariableRuns / BuildContours / BuildBoundaryPatches.
+        //
+        // Pourquoi ca remplace les rectangles par segment : un rectangle par segment
+        // ne se raccorde a rien. A chaque angle, les deux rectangles laissent une
+        // encoche en V du cote saillant et se chevauchent de l'autre. Un contour
+        // UNIQUE par troncon de largeur constante, lui, suit les deux faces en
+        // onglet : les angles se ferment d'eux-memes.
+        // ═════════════════════════════════════════════════════════════════════════
+
+        /// <summary>Tolérance de confusion de deux points de contour.</summary>
+        private const double EpsPoint = 1e-9;
+
+        /// <summary>
+        /// Un tronçon de largeur CONSTANTE, avec son axe déjà décalé.
+        /// </summary>
+        public sealed class Troncon
+        {
+            /// <summary>Axe du tronçon, en coordonnées plates (x, y, x, y…).</summary>
+            public double[] AxePlat;
+            /// <summary>Largeur du tronçon (m).</summary>
+            public double Largeur;
+            /// <summary>Premier segment du tracé couvert.</summary>
+            public int SegDebut;
+            /// <summary>Premier segment NON couvert (borne exclue).</summary>
+            public int SegFin;
+            /// <summary>Décalage appliqué à l'axe.</summary>
+            public double Decalage;
+        }
+
+        /// <summary>
+        /// Découpe le tracé cliqué en tronçons de largeur constante, chacun portant son
+        /// axe décalé. Une largeur uniforme donne un seul tronçon ; chaque changement de
+        /// largeur ouvre une frontière.
+        ///
+        /// Port de `buildVariableRuns`. Rend null si le tracé est inexploitable.
+        /// </summary>
+        public static List<Troncon> DecouperTroncons(IList<double> tracePlat,
+                                                    IList<double> largeurs,
+                                                    IList<ChangementLargeur> changements,
+                                                    Justification justification,
+                                                    bool inverse)
+        {
+            if (tracePlat == null || largeurs == null) return null;
+            int np = tracePlat.Count / 2;
+            int nseg = np - 1;
+            if (np < 2 || largeurs.Count < nseg || nseg < 1) return null;
+
+            double[] decalages = DecalagesParSegment(largeurs, changements, justification, inverse);
+
+            List<Troncon> troncons = new List<Troncon>();
+            int debut = 0;
+            for (int seg = 1; seg <= nseg; seg++)
+            {
+                bool frontiere = seg == nseg || Math.Abs(largeurs[seg] - largeurs[seg - 1]) > 1e-9;
+                if (!frontiere) continue;
+
+                // Sous-tracé [debut ; seg] et son décalage, constant sur le tronçon.
+                int nptsT = seg - debut + 1;
+                double[] sous = new double[nptsT * 2];
+                for (int i = 0; i < nptsT; i++)
+                {
+                    sous[2 * i] = tracePlat[2 * (debut + i)];
+                    sous[2 * i + 1] = tracePlat[2 * (debut + i) + 1];
+                }
+                double[] dec = new double[nptsT - 1];
+                for (int i = 0; i < dec.Length; i++) dec[i] = decalages[debut];
+
+                double[] axe = DecalerTrace(sous, dec);
+                if (axe == null) return null;
+
+                troncons.Add(new Troncon
+                {
+                    AxePlat = axe,
+                    Largeur = largeurs[debut],
+                    SegDebut = debut,
+                    SegFin = seg,
+                    Decalage = decalages[debut]
+                });
+                debut = seg;
+            }
+            return troncons;
+        }
+
+        /// <summary>
+        /// Contour fermé d'un tronçon de largeur constante : la face `+w/2` suivie de la
+        /// face `−w/2` parcourue à l'envers, avec des bouchons droits aux deux bouts.
+        ///
+        /// Port de `buildContour`. Les deux faces sont décalées EN ONGLET
+        /// (<see cref="DecalerTrace"/>), ce qui ferme les angles — c'est tout l'intérêt
+        /// par rapport à un rectangle par segment.
+        ///
+        /// Rend null si un décalage échoue (segment de longueur nulle) : l'appelant
+        /// retombe alors sur les rectangles par segment, comme l'app.
+        /// </summary>
+        public static double[] ContourTroncon(IList<double> axePlat, double largeur)
+        {
+            if (axePlat == null || !(largeur > 0)) return null;
+            int np = axePlat.Count / 2;
+            int nseg = np - 1;
+            if (np < 2) return null;
+
+            double hw = largeur / 2.0;
+            double[] dPlus = new double[nseg];
+            double[] dMoins = new double[nseg];
+            for (int i = 0; i < nseg; i++) { dPlus[i] = hw; dMoins[i] = -hw; }
+
+            double[] plus = DecalerTrace(axePlat, dPlus);
+            double[] moins = DecalerTrace(axePlat, dMoins);
+            if (plus == null || moins == null) return null;
+
+            List<double> anneau = new List<double>();
+            for (int i = 0; i < np; i++) Ajoute(anneau, plus[2 * i], plus[2 * i + 1]);
+            for (int i = np - 1; i >= 0; i--) Ajoute(anneau, moins[2 * i], moins[2 * i + 1]);
+
+            // Anneau fermé : on ne répète pas le premier point à la fin.
+            if (anneau.Count >= 4)
+            {
+                double dx = anneau[0] - anneau[anneau.Count - 2];
+                double dy = anneau[1] - anneau[anneau.Count - 1];
+                if (dx * dx + dy * dy <= EpsPoint * EpsPoint)
+                {
+                    anneau.RemoveAt(anneau.Count - 1);
+                    anneau.RemoveAt(anneau.Count - 1);
+                }
+            }
+            if (anneau.Count < 6) return null;   // moins de 3 points : pas un contour
+            return anneau.ToArray();
+        }
+
+        /// <summary>
+        /// Patchs de raccord aux frontières de largeur : un polygone convexe couvrant les
+        /// quatre coins des deux bouchons qui se font face, plus le point d'onglet du côté
+        /// saillant quand les tronçons forment un angle.
+        ///
+        /// Port de `buildBoundaryPatches`. Deux comportements à ne pas « corriger » :
+        ///
+        ///   • **tronçons en ligne droite ⇒ aucun patch.** Les quatre coins sont alors
+        ///     alignés, le polygone est d'aire nulle, et il n'y a effectivement rien à
+        ///     combler : le mur fait juste un ressaut dans son contour, ce qui est la
+        ///     bonne géométrie ;
+        ///   • **onglet trop long ⇒ pas de point d'onglet.** Au-delà de
+        ///     `4·(hwA + hwB)`, l'onglet part à l'infini dans les angles très fermés ;
+        ///     on garde alors les quatre coins, ce qui donne un chanfrein.
+        /// </summary>
+        public static List<double[]> PatchsDeRaccord(IList<Troncon> troncons)
+        {
+            List<double[]> patchs = new List<double[]>();
+            if (troncons == null || troncons.Count < 2) return patchs;
+
+            for (int k = 0; k + 1 < troncons.Count; k++)
+            {
+                Troncon A = troncons[k], B = troncons[k + 1];
+                if (A == null || B == null || A.AxePlat == null || B.AxePlat == null) continue;
+
+                int na = A.AxePlat.Length / 2;
+                int nb = B.AxePlat.Length / 2;
+                if (na < 2 || nb < 2) continue;
+
+                double finAx = A.AxePlat[2 * (na - 1)], finAy = A.AxePlat[2 * (na - 1) + 1];
+                double avAx = A.AxePlat[2 * (na - 2)], avAy = A.AxePlat[2 * (na - 2) + 1];
+                double debBx = B.AxePlat[0], debBy = B.AxePlat[1];
+                double apBx = B.AxePlat[2], apBy = B.AxePlat[3];
+
+                double dAx, dAy, dBx, dBy;
+                if (!Unitaire(finAx - avAx, finAy - avAy, out dAx, out dAy)) continue;
+                if (!Unitaire(apBx - debBx, apBy - debBy, out dBx, out dBy)) continue;
+
+                // Normales « +d » = (−dy, dx), comme partout ailleurs.
+                double gAx = -dAy, gAy = dAx;
+                double gBx = -dBy, gBy = dBx;
+                double hwA = A.Largeur / 2.0, hwB = B.Largeur / 2.0;
+
+                List<double> coins = new List<double>();
+                Ajoute(coins, finAx + gAx * hwA, finAy + gAy * hwA);
+                Ajoute(coins, finAx - gAx * hwA, finAy - gAy * hwA);
+                Ajoute(coins, debBx + gBx * hwB, debBy + gBy * hwB);
+                Ajoute(coins, debBx - gBx * hwB, debBy - gBy * hwB);
+
+                double tourne = dAx * dBy - dAy * dBx;
+                if (Math.Abs(tourne) > 1e-9)
+                {
+                    double exterieur = tourne > 0 ? -1.0 : 1.0;
+                    double pAx = finAx + gAx * exterieur * hwA, pAy = finAy + gAy * exterieur * hwA;
+                    double pBx = debBx + gBx * exterieur * hwB, pBy = debBy + gBy * exterieur * hwB;
+                    double t = ((pBx - pAx) * dBy - (pBy - pAy) * dBx) / tourne;
+                    double ongletX = pAx + dAx * t, ongletY = pAy + dAy * t;
+
+                    double portee = Math.Max(Distance(finAx, finAy, ongletX, ongletY),
+                                             Distance(debBx, debBy, ongletX, ongletY));
+                    if (portee <= 4.0 * (hwA + hwB)) Ajoute(coins, ongletX, ongletY);
+                }
+
+                double[] patch = EnveloppeConvexe(coins);
+                if (patch != null) patchs.Add(patch);
+            }
+            return patchs;
+        }
+
+        /// <summary>
+        /// Polygone convexe passant par les points donnés, trié autour de leur centre.
+        /// Rend null s'il reste moins de trois points distincts, ou si l'aire est
+        /// négligeable — c'est-à-dire si les points sont alignés et qu'il n'y a donc
+        /// rien à combler.
+        ///
+        /// Port de `_convexPatch`.
+        /// </summary>
+        public static double[] EnveloppeConvexe(IList<double> ptsPlat)
+        {
+            if (ptsPlat == null) return null;
+            int n = ptsPlat.Count / 2;
+            if (n < 3) return null;
+
+            double cx = 0, cy = 0;
+            for (int i = 0; i < n; i++) { cx += ptsPlat[2 * i]; cy += ptsPlat[2 * i + 1]; }
+            cx /= n; cy /= n;
+
+            List<int> ordre = new List<int>();
+            for (int i = 0; i < n; i++) ordre.Add(i);
+            ordre.Sort((i, j) =>
+            {
+                double ai = Math.Atan2(ptsPlat[2 * i + 1] - cy, ptsPlat[2 * i] - cx);
+                double aj = Math.Atan2(ptsPlat[2 * j + 1] - cy, ptsPlat[2 * j] - cx);
+                return ai.CompareTo(aj);
+            });
+
+            double[] res = new double[n * 2];
+            for (int k = 0; k < n; k++)
+            {
+                res[2 * k] = ptsPlat[2 * ordre[k]];
+                res[2 * k + 1] = ptsPlat[2 * ordre[k] + 1];
+            }
+            if (Math.Abs(AirePolygone(res)) < 1e-9) return null;
+            return res;
+        }
+
+        /// <summary>Aire signée d'un polygone fermé implicite (formule du lacet).</summary>
+        public static double AirePolygone(IList<double> ptsPlat)
+        {
+            if (ptsPlat == null) return 0;
+            int n = ptsPlat.Count / 2;
+            if (n < 3) return 0;
+            double a = 0;
+            for (int i = 0; i < n; i++)
+            {
+                int j = (i + 1) % n;
+                a += ptsPlat[2 * i] * ptsPlat[2 * j + 1] - ptsPlat[2 * j] * ptsPlat[2 * i + 1];
+            }
+            return a / 2.0;
+        }
+
+        /// <summary>Ajoute un point s'il n'est pas confondu avec un déjà présent.</summary>
+        private static void Ajoute(List<double> plat, double x, double y)
+        {
+            for (int i = 0; i < plat.Count; i += 2)
+            {
+                double dx = plat[i] - x, dy = plat[i + 1] - y;
+                if (dx * dx + dy * dy <= EpsPoint * EpsPoint) return;
+            }
+            plat.Add(x);
+            plat.Add(y);
+        }
+
+        private static bool Unitaire(double dx, double dy, out double ux, out double uy)
+        {
+            double n = Math.Sqrt(dx * dx + dy * dy);
+            if (n < 1e-12) { ux = 0; uy = 0; return false; }
+            ux = dx / n; uy = dy / n;
+            return true;
+        }
+
+        private static double Distance(double ax, double ay, double bx, double by)
+        {
+            double dx = bx - ax, dy = by - ay;
+            return Math.Sqrt(dx * dx + dy * dy);
+        }
+
         /// <summary>
         /// L'angle au sommet <paramref name="bx"/>,<paramref name="by"/> est-il trop
         /// aigu ? En dessous de <see cref="AngleSommetMinDeg"/>, le raccord se replie sur
