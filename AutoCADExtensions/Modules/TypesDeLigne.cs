@@ -28,17 +28,23 @@ namespace AutoCADExtensions.Modules
     /// </summary>
     internal static class TypesDeLigne
     {
+        // Les NOMS et les longueurs de motif vivent dans TypesDeLigneNoms, un fichier PUR :
+        // des regles pures en ont besoin (RecolementRules controle l'accord entre la
+        // situation enregistree et le type de ligne porte), et ce fichier-ci manipule des
+        // types Autodesk, donc il n'entre pas au banc. Une seule definition, lue des deux
+        // cotes.
+
         /// <summary>Tirets. Motif de 9,525 unités.</summary>
-        internal const string Cache = "CACHE";
-        internal const double LongueurCache = 9.525;
+        internal const string Cache = TypesDeLigneNoms.Cache;
+        internal const double LongueurCache = TypesDeLigneNoms.LongueurCache;
 
         /// <summary>Tirets longs. Motif de 19,05 unités.</summary>
-        internal const string Interrompu = "INTERROMPU";
-        internal const double LongueurInterrompu = 19.05;
+        internal const string Interrompu = TypesDeLigneNoms.Interrompu;
+        internal const double LongueurInterrompu = TypesDeLigneNoms.LongueurInterrompu;
 
         /// <summary>Tiret deux points — le motif d'AXE du gabarit. Motif de 21 unités.</summary>
-        internal const string Axe = "ACAD_ISO12W100";
-        internal const double LongueurAxe = 21.0;
+        internal const string Axe = TypesDeLigneNoms.Axe;
+        internal const double LongueurAxe = TypesDeLigneNoms.LongueurAxe;
 
         /// <summary>
         /// Applique un motif à une entité, et règle son échelle pour que le motif se

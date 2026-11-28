@@ -118,7 +118,7 @@ namespace AutoCADExtensions
                 + " [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/"
                 + "Regards/Espacement/Direction/Rupture/Couverture/Lit/Grillage/"
                 + "Tranchee/ENrobage/REMblai/COMpactage/DEblai/REFection/"
-                + "CHantier]"
+                + "CHantier/REColement]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -161,6 +161,8 @@ namespace AutoCADExtensions
                 + " fois qu'elle passe au devis, volume de beton et prix de finition");
             ed.WriteMessage("\n     CHantier : habilitations exigees (AIPR/CATEC/SS4),"
                 + " jours et stationnement ; la SIGNALISATION n'est dans aucune source");
+            ed.WriteMessage("\n     REColement : inventaire des donnees manquantes au plan"
+                + " et la COMMANDE qui comble chacune ; le dossier n'est pas specifie");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

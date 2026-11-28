@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface et de l'installation de chantier** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier et du récolement** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -266,6 +266,7 @@ AutoCADExtensions/
   Modules/
     CalquesArod.cs             ★ PUR — les 27 calques, source de vérité
     TypesDeLigne.cs            garde-fou des types de ligne du gabarit
+    TypesDeLigneNoms.cs ★      les noms des motifs, extraits pour le banc
     OffsetRules.cs ★           décalage d'un tracé existant      · OffsetCommands.cs
     AmenagementRules.cs ★      muret / clôture / bordure         · AmenagementCommands.cs
     DefautRules.cs ★           catalogue et étiquettes de défaut · DefautCommands.cs
@@ -283,6 +284,7 @@ AutoCADExtensions/
                                GrillageRules ★, TrancheeRules ★,
                                EnrobageRules ★, RemblaiRules ★, CompactageRules ★,
                                DeblaiRules ★, RefectionRules ★, ChantierRules ★,
+                               RecolementRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1474,7 +1476,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **dix-sept** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **dix-huit** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1484,7 +1486,8 @@ grillage avertisseur, `Tranchee`, la largeur de tranchée et le blindage, `ENrob
 zone d'enrobage et son volume, `REMblai`, le remblai proprement dit au-dessus d'elle, et
 `COMpactage`, le nombre de couches et la méthode à préciser, et `DEblai`, l'évacuation des
 déblais, `REFection`, la réfection de surface, et `CHantier`, les habilitations et
-l'installation de chantier — les **quinze** derniers appuyés sur le référentiel.
+l'installation de chantier, et `REColement`, l'inventaire des données manquantes — les
+**seize** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -3095,6 +3098,115 @@ Ce passage dit **quelles** habilitations ce plan exige et **pourquoi** ; il ne d
 comment baliser. Et il ne dessine rien, septième de suite — ce qu'il serait utile de
 dessiner, le balisage, est précisément ce que les sources ne donnent pas.
 
+### `REColement` : le dossier n'est pas spécifié, mais le plan l'est
+
+```
+COTATION REColement
+  ⚠ LE CONTENU D'UN DOSSIER DE RECOLEMENT N'EST PAS SPECIFIE DANS LES SOURCES.
+```
+
+#### Le constat, et le pivot du raisonnement
+
+Le référentiel ne mentionne le récolement **qu'une seule fois**, comme la septième ligne du
+Poste 0 du bordereau : « Fourniture de dossier de récolement **sur support informatique** »,
+au forfait, quantité 1. Pas de liste de pièces, pas de format, pas d'échelle, pas de
+nomenclature. La NF EN 1610, qui régit la mise en œuvre et les essais, est **nommée** dans
+le cadre normatif et nulle part développée — c'est une norme payante, elle n'est pas
+reproduite ici.
+
+> **Mais ce qu'un plan AROD doit porter, lui, est spécifié.** Et comme le récolement *est*
+> le plan, c'est là que le contrôle est possible : `logique_metier_plan_arod.md` §2.2 à §2.4
+> énumère les données du tracé, avec le marquage de confiance d'AROD lui-même.
+
+#### Les huit points, dont sept contrôlés
+
+| Donnée | Confiance AROD | Contrôlée |
+|---|---|---|
+| **raccordement** à deux ouvrages | condition de tout le reste | ✅ |
+| **nature d'effluent** EU / EP / unitaire | ✅ vérifié (légende) | ✅ |
+| **position** enterré / élévation / supposé | ✅ vérifié (légende) | ✅ |
+| le **type de ligne** qui en découle | ✅ vérifié (§2.2 et §7) | ✅ |
+| **matériau** | ✅ vérifié (gabarit) | ✅ |
+| **diamètre** | ✅ vérifié (gabarit) | ✅ |
+| **étiquette** `F Ø100` sur le tronçon | ✅ vérifié (gabarit) | ✅ |
+| **fil d'eau** sur les regards (`FE` / `PROF`) | ✅ vérifié (§2.1, §2.3) | ✅ |
+| **flèche** de sens d'écoulement vers l'aval | ✅ vérifié / 🟡 déduit | ❌ |
+
+Le huitième point n'est pas contrôlé, et il faut dire pourquoi plutôt que de le passer sous
+silence : les noms de blocs flèche du gabarit — `Flèche canalisation`, `Flèche Dynamique`,
+`TxT_Flèche_Fonte` — sont documentés dans la logique métier mais **absents de l'extrait de
+gabarit** que l'extension peut vérifier. Chercher un bloc dont je n'ai pas pu confirmer le
+nom reviendrait à **inventer un nom de bloc**. Le *sens*, lui, n'est pas en cause : il vient
+de l'ordre du tracé, et `COTATION Canalisation` l'écrit déjà.
+
+#### Le type de ligne : le seul contrôle vraiment nouveau
+
+Les six autres manques sont déjà signalés, chacun par son passage. Celui-ci confronte **deux
+sources qui peuvent se contredire** : la **situation** enregistrée en XData et le **type de
+ligne** effectivement porté par la polyligne.
+
+> Un tronçon déclaré enterré mais tracé en **trait plein** est un plan qui se contredit
+> lui-même — et aucun autre passage ne le voit.
+
+Trois précautions, chacune vérifiée au banc :
+
+- un type **hérité du calque** (`ByLayer`, `ByBlock`, ou un nom vide) est **accordé** : c'est
+  alors le calque qui porte le motif, et le gabarit le prévoit ainsi ;
+- un tracé **supposé** n'attend **rien** : la légende le range à part (« tracé approximatif
+  ou supposé ») et le référentiel ne lui fixe pas de motif. Ne rien attendre vaut mieux
+  qu'attendre à tort ;
+- la ligne continue du gabarit porte **deux noms** — « Continuous » et « CONTINU », selon la
+  langue du dessin d'origine. **N'en accepter qu'un signalerait à tort tous les tracés de
+  l'autre.**
+
+#### Un fichier extrait pour que la règle reste pure
+
+`RecolementRules` doit lire le nom du motif `CACHE`, qui vivait dans `TypesDeLigne` — un
+fichier plein de types Autodesk, donc hors banc. Recopier la chaîne aurait créé **une
+seconde définition**, et deux définitions d'une même valeur finissent toujours par diverger.
+
+Les noms et les longueurs de motif sont donc sortis dans **`TypesDeLigneNoms.cs`**, un
+fichier **pur** que le banc peut lier, et `TypesDeLigne` les lit comme tout le monde. Une
+seule définition, les deux côtés servis.
+
+#### Ce que le passage produit
+
+```
+  ⚠ LE CONTENU D'UN DOSSIER DE RECOLEMENT N'EST PAS SPECIFIE DANS LES SOURCES. [...]
+  ✓ 3 points incomplets sur les sept controles.
+  ── raccordement a deux ouvrages · 1 sur 8 (R7 (aval non raccorde))
+      Un troncon qui ne joint pas deux ouvrages sort du calcul de reseau [...]
+      > RACCORDER, ou corriger le trace [...]
+  ── type de ligne accorde a la position · 2 sur 7 (R2, R5)
+      La position pilote le TYPE DE LIGNE : enterre = pointille CACHE [...]
+      > CANALMODIF -- reappliquer la situation repose le type de ligne du gabarit [...]
+  ── etiquette de diametre sur le troncon · 4 sur 7 (R1, R2, R3, R6)
+      La donnee enregistree et l'etiquette DESSINEE sont deux choses differentes [...]
+      > COTATION Diametres -- etiquette tout le plan d'un coup [Manquantes/Toutes].
+  Chaque point incomplet est suivi de la commande qui le comble. [...]
+```
+
+Chaque point incomplet est suivi de **la commande qui le comble** — c'est la seule raison
+d'être de ce passage, et c'est pourquoi il arrive en dernier. Les totaux diffèrent selon le
+point : le raccordement se compte sur **toutes** les canalisations, le fil d'eau sur les
+**ouvrages**, le reste sur les seules canalisations raccordées. Et ce passage est le seul
+qui **n'écarte pas** les polylignes sans XData : pour tous les autres, une canalisation sans
+donnée est hors sujet ; ici, elle est précisément le constat.
+
+#### Deux limites, dites
+
+Un plan **complet** au sens de ce contrôle ne vaut **pas quitus du dossier** : son contenu
+n'est pas spécifié, et la flèche n'est pas vérifiée. Et un plan vide n'est pas « complet » —
+il n'y avait rien à contrôler, ce qui n'est pas la même chose.
+
+> Surtout : ce contrôle vérifie que les données sont **présentes**, pas qu'elles sont
+> **justes**. **Un diamètre faux passe ce contrôle**, et seul le relevé sur site le
+> corrigera.
+
+Restent hors de portée le format de remise, l'échelle, le cartouche, la nomenclature des
+fichiers, les essais de réception, l'inspection télévisée et les photos. Et ce passage ne
+dessine rien, huitième de suite — un inventaire de manques n'est pas une cote.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -3279,7 +3391,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**3913 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**4068 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -3506,7 +3618,18 @@ Ce qu'il couvre :
   à un réseau tout en élévation là où `AIPR` tombe, un code matériau qui *contient* `FC` sans
   l'être, un matériau inconnu qui n'est **pas** une présomption d'amiante, les deux bornes de
   la fourchette **incluses**, le forfait non renseigné qui ne se commente pas, le pluriel
-  accordé dans chaque explication, et le plafond U+00FF.
+  accordé dans chaque explication, et le plafond U+00FF ;
+- **le récolement** : le témoin du **type de ligne** — accordé pour `ByLayer`, `ByBlock` et
+  un nom vide, refusé pour un enterré en trait plein *et* pour une élévation en `CACHE`,
+  refusé aussi pour `CACHEX2` qui n'est pas le motif, et **les deux noms** de la ligne
+  continue acceptés —, le tracé **supposé** qui n'attend rien quel que soit son motif, le
+  motif attendu **emprunté** à `TypesDeLigneNoms` et non recopié, les huit pièces qui ont
+  toutes un nom, une raison et un remède nommant une **vraie commande**, l'ordre de lecture
+  qui met le raccordement en tête et la donnée avant son dessin, sans oubli ni doublon,
+  les repères **tronqués à huit** avec le reste compté et accordé en nombre, un plan vide
+  qui n'est **pas** « complet », un manque enregistré à **zéro** qui ne rend pas incomplet,
+  un même repère compté deux fois mais listé une, un repère vide qui compte sans encombrer
+  la liste, le « complet » qui **ne vaut pas quitus**, et le plafond U+00FF.
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de

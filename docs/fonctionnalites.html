@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 3913 vérifications · 2026-11-28</p>
+  <p class="meta">31 commandes · 27 calques · 4068 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>3913</b><span>vérifications au banc</span></div>
+    <div><b>4068</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -199,7 +199,7 @@
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
-      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface et de l'installation de chantier</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier et du récolement</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>dix-sept</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>dix-huit</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -1617,8 +1617,9 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
   zone d'enrobage et son volume, <code>REMblai</code>, le remblai proprement dit au-dessus
   d'elle, <code>COMpactage</code>, le nombre de couches et la méthode à préciser, et
   <code>DEblai</code>, l'évacuation des déblais, <code>REFection</code>, la réfection de
-  surface, et <code>CHantier</code>, les habilitations et l'installation de chantier — les
-  <strong>quinze</strong> derniers appuyés sur le référentiel.</p>
+  surface, <code>CHantier</code>, les habilitations et l'installation de chantier, et
+  <code>REColement</code>, l'inventaire des données manquantes — les <strong>seize</strong>
+  derniers appuyés sur le référentiel.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -3445,6 +3446,130 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   suite — ce qu'il serait utile de dessiner, le balisage, est précisément ce que les sources ne
   donnent pas.</p>
 
+  <h3><code>REColement</code> : le dossier n'est pas spécifié, mais le plan l'est</h3>
+
+<pre><code>COTATION REColement
+  ⚠ LE CONTENU D'UN DOSSIER DE RECOLEMENT N'EST PAS SPECIFIE DANS LES SOURCES.</code></pre>
+
+  <h4>Le constat, et le pivot du raisonnement</h4>
+
+  <p>Le référentiel ne mentionne le récolement <strong>qu'une seule fois</strong>, comme la
+  septième ligne du Poste 0 du bordereau : « Fourniture de dossier de récolement <strong>sur
+  support informatique</strong> », au forfait, quantité 1. Pas de liste de pièces, pas de
+  format, pas d'échelle, pas de nomenclature. La NF EN 1610, qui régit la mise en œuvre et les
+  essais, est <strong>nommée</strong> dans le cadre normatif et nulle part développée — c'est
+  une norme payante, elle n'est pas reproduite ici.</p>
+
+  <div class="note">
+    <p><strong>Mais ce qu'un plan AROD doit porter, lui, est spécifié.</strong> Et comme le
+    récolement <em>est</em> le plan, c'est là que le contrôle est possible :
+    <code>logique_metier_plan_arod.md</code> §2.2 à §2.4 énumère les données du tracé, avec le
+    marquage de confiance d'AROD lui-même.</p>
+  </div>
+
+  <h4>Les huit points, dont sept contrôlés</h4>
+
+  <div class="tw"><table>
+    <thead><tr><th>Donnée</th><th>Confiance AROD</th><th>Contrôlée</th></tr></thead>
+    <tbody>
+      <tr><td><strong>raccordement</strong> à deux ouvrages</td><td>condition de tout le reste</td><td>✅</td></tr>
+      <tr><td><strong>nature d'effluent</strong> EU / EP / unitaire</td><td>✅ vérifié (légende)</td><td>✅</td></tr>
+      <tr><td><strong>position</strong> enterré / élévation / supposé</td><td>✅ vérifié (légende)</td><td>✅</td></tr>
+      <tr><td>le <strong>type de ligne</strong> qui en découle</td><td>✅ vérifié (§2.2 et §7)</td><td>✅</td></tr>
+      <tr><td><strong>matériau</strong></td><td>✅ vérifié (gabarit)</td><td>✅</td></tr>
+      <tr><td><strong>diamètre</strong></td><td>✅ vérifié (gabarit)</td><td>✅</td></tr>
+      <tr><td><strong>étiquette</strong> <code>F Ø100</code> sur le tronçon</td><td>✅ vérifié (gabarit)</td><td>✅</td></tr>
+      <tr><td><strong>fil d'eau</strong> sur les regards (<code>FE</code> / <code>PROF</code>)</td><td>✅ vérifié (§2.1, §2.3)</td><td>✅</td></tr>
+      <tr><td><strong>flèche</strong> de sens d'écoulement vers l'aval</td><td>✅ vérifié / 🟡 déduit</td><td>❌</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Le huitième point n'est pas contrôlé, et il faut dire pourquoi plutôt que de le passer
+  sous silence : les noms de blocs flèche du gabarit — <code>Flèche canalisation</code>,
+  <code>Flèche Dynamique</code>, <code>TxT_Flèche_Fonte</code> — sont documentés dans la
+  logique métier mais <strong>absents de l'extrait de gabarit</strong> que l'extension peut
+  vérifier. Chercher un bloc dont je n'ai pas pu confirmer le nom reviendrait à
+  <strong>inventer un nom de bloc</strong>. Le <em>sens</em>, lui, n'est pas en cause : il
+  vient de l'ordre du tracé, et <code>COTATION Canalisation</code> l'écrit déjà.</p>
+
+  <h4>Le type de ligne : le seul contrôle vraiment nouveau</h4>
+
+  <p>Les six autres manques sont déjà signalés, chacun par son passage. Celui-ci confronte
+  <strong>deux sources qui peuvent se contredire</strong> : la <strong>situation</strong>
+  enregistrée en XData et le <strong>type de ligne</strong> effectivement porté par la
+  polyligne.</p>
+
+  <div class="warn">
+    <p>Un tronçon déclaré enterré mais tracé en <strong>trait plein</strong> est un plan qui se
+    contredit lui-même — et aucun autre passage ne le voit.</p>
+  </div>
+
+  <p>Trois précautions, chacune vérifiée au banc :</p>
+
+  <ul>
+    <li>un type <strong>hérité du calque</strong> (<code>ByLayer</code>, <code>ByBlock</code>,
+    ou un nom vide) est <strong>accordé</strong> : c'est alors le calque qui porte le motif, et
+    le gabarit le prévoit ainsi ;</li>
+    <li>un tracé <strong>supposé</strong> n'attend <strong>rien</strong> : la légende le range
+    à part (« tracé approximatif ou supposé ») et le référentiel ne lui fixe pas de motif. Ne
+    rien attendre vaut mieux qu'attendre à tort ;</li>
+    <li>la ligne continue du gabarit porte <strong>deux noms</strong> — « Continuous » et
+    « CONTINU », selon la langue du dessin d'origine. <strong>N'en accepter qu'un signalerait à
+    tort tous les tracés de l'autre.</strong></li>
+  </ul>
+
+  <h4>Un fichier extrait pour que la règle reste pure</h4>
+
+  <p><code>RecolementRules</code> doit lire le nom du motif <code>CACHE</code>, qui vivait dans
+  <code>TypesDeLigne</code> — un fichier plein de types Autodesk, donc hors banc. Recopier la
+  chaîne aurait créé <strong>une seconde définition</strong>, et deux définitions d'une même
+  valeur finissent toujours par diverger.</p>
+
+  <p>Les noms et les longueurs de motif sont donc sortis dans
+  <strong><code>TypesDeLigneNoms.cs</code></strong>, un fichier <strong>pur</strong> que le banc
+  peut lier, et <code>TypesDeLigne</code> les lit comme tout le monde. Une seule définition,
+  les deux côtés servis.</p>
+
+  <h4>Ce que le passage produit</h4>
+
+<pre><code>  ⚠ LE CONTENU D'UN DOSSIER DE RECOLEMENT N'EST PAS SPECIFIE DANS LES SOURCES. [...]
+  ✓ 3 points incomplets sur les sept controles.
+  ── raccordement a deux ouvrages · 1 sur 8 (R7 (aval non raccorde))
+      Un troncon qui ne joint pas deux ouvrages sort du calcul de reseau [...]
+      &gt; RACCORDER, ou corriger le trace [...]
+  ── type de ligne accorde a la position · 2 sur 7 (R2, R5)
+      La position pilote le TYPE DE LIGNE : enterre = pointille CACHE [...]
+      &gt; CANALMODIF -- reappliquer la situation repose le type de ligne du gabarit [...]
+  ── etiquette de diametre sur le troncon · 4 sur 7 (R1, R2, R3, R6)
+      La donnee enregistree et l'etiquette DESSINEE sont deux choses differentes [...]
+      &gt; COTATION Diametres -- etiquette tout le plan d'un coup [Manquantes/Toutes].
+  Chaque point incomplet est suivi de la commande qui le comble. [...]</code></pre>
+
+  <p>Chaque point incomplet est suivi de <strong>la commande qui le comble</strong> — c'est la
+  seule raison d'être de ce passage, et c'est pourquoi il arrive en dernier. Les totaux
+  diffèrent selon le point : le raccordement se compte sur <strong>toutes</strong> les
+  canalisations, le fil d'eau sur les <strong>ouvrages</strong>, le reste sur les seules
+  canalisations raccordées. Et ce passage est le seul qui <strong>n'écarte pas</strong> les
+  polylignes sans XData : pour tous les autres, une canalisation sans donnée est hors sujet ;
+  ici, elle est précisément le constat.</p>
+
+  <h4>Deux limites, dites</h4>
+
+  <p>Un plan <strong>complet</strong> au sens de ce contrôle ne vaut <strong>pas quitus du
+  dossier</strong> : son contenu n'est pas spécifié, et la flèche n'est pas vérifiée. Et un
+  plan vide n'est pas « complet » — il n'y avait rien à contrôler, ce qui n'est pas la même
+  chose.</p>
+
+  <div class="warn">
+    <p>Surtout : ce contrôle vérifie que les données sont <strong>présentes</strong>, pas
+    qu'elles sont <strong>justes</strong>. <strong>Un diamètre faux passe ce contrôle</strong>,
+    et seul le relevé sur site le corrigera.</p>
+  </div>
+
+  <p>Restent hors de portée le format de remise, l'échelle, le cartouche, la nomenclature des
+  fichiers, les essais de réception, l'inspection télévisée et les photos. Et ce passage ne
+  dessine rien, huitième de suite — un inventaire de manques n'est pas une cote.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -3746,6 +3871,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   Modules/
     CalquesArod.cs             ★ PUR — les 27 calques, source de vérité
     TypesDeLigne.cs            garde-fou des types de ligne du gabarit
+    TypesDeLigneNoms.cs ★      les noms des motifs, extraits pour le banc
     OffsetRules.cs ★           décalage d'un tracé existant      · OffsetCommands.cs
     AmenagementRules.cs ★      muret / clôture / bordure         · AmenagementCommands.cs
     DefautRules.cs ★           catalogue et étiquettes de défaut · DefautCommands.cs
@@ -3763,6 +3889,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                GrillageRules ★, TrancheeRules ★,
                                EnrobageRules ★, RemblaiRules ★, CompactageRules ★,
                                DeblaiRules ★, RefectionRules ★, ChantierRules ★,
+                               RecolementRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -3874,7 +4001,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>3913 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>4068 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -4149,7 +4276,20 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     code matériau qui <em>contient</em> <code>FC</code> sans l'être, un matériau inconnu qui
     n'est <strong>pas</strong> une présomption d'amiante, les deux bornes de la fourchette
     <strong>incluses</strong>, le forfait non renseigné qui ne se commente pas, le pluriel
-    accordé dans chaque explication, et le plafond U+00FF.</li>
+    accordé dans chaque explication, et le plafond U+00FF ;</li>
+    <li><strong>le récolement</strong> : le témoin du <strong>type de ligne</strong> — accordé
+    pour <code>ByLayer</code>, <code>ByBlock</code> et un nom vide, refusé pour un enterré en
+    trait plein <em>et</em> pour une élévation en <code>CACHE</code>, refusé aussi pour
+    <code>CACHEX2</code> qui n'est pas le motif, et <strong>les deux noms</strong> de la ligne
+    continue acceptés —, le tracé <strong>supposé</strong> qui n'attend rien quel que soit son
+    motif, le motif attendu <strong>emprunté</strong> à <code>TypesDeLigneNoms</code> et non
+    recopié, les huit pièces qui ont toutes un nom, une raison et un remède nommant une
+    <strong>vraie commande</strong>, l'ordre de lecture qui met le raccordement en tête et la
+    donnée avant son dessin, sans oubli ni doublon, les repères <strong>tronqués à huit</strong>
+    avec le reste compté et accordé en nombre, un plan vide qui n'est <strong>pas</strong>
+    « complet », un manque enregistré à <strong>zéro</strong> qui ne rend pas incomplet, un même
+    repère compté deux fois mais listé une, un repère vide qui compte sans encombrer la liste,
+    le « complet » qui <strong>ne vaut pas quitus</strong>, et le plafond U+00FF.</li>
     <li><strong>la largeur de tranchée</strong> : les <strong>quinze valeurs du Tableau
       11</strong> une par une et ses <strong>dix bornes</strong> — hautes pour le Dext, basses
       pour la profondeur —, les deux cases vides rendues en <code>NaN</code> et <strong>jamais

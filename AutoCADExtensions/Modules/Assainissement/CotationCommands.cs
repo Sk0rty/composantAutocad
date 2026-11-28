@@ -18,7 +18,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// <code>
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
     ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/
-    ///          REMblai/COMpactage/DEblai/REFection/CHantier]
+    ///          REMblai/COMpactage/DEblai/REFection/CHantier/REColement]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -68,8 +68,8 @@ namespace AutoCADExtensions.Modules.Assainissement
             PromptKeywordOptions pko = new PromptKeywordOptions(
                 "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
-                + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier]"
-                + " <Points>: ");
+                + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
+                + "REColement] <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
             pko.Keywords.Add("Branche");
@@ -90,6 +90,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("DEblai");
             pko.Keywords.Add("REFection");
             pko.Keywords.Add("CHantier");
+            pko.Keywords.Add("REColement");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -116,6 +117,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "DEblai") CoterDeblai(doc, db, ed);
             else if (mode == "REFection") CoterRefection(doc, db, ed);
             else if (mode == "CHantier") CoterChantier(doc, db, ed);
+            else if (mode == "REColement") CoterRecolement(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -3912,6 +3914,148 @@ namespace AutoCADExtensions.Modules.Assainissement
             PromptDoubleResult r = ed.GetDouble(opts);
             if (r.Status != PromptStatus.OK || r.Value <= 0) return double.NaN;
             return r.Value;
+        }
+
+
+        /// <summary>
+        /// Contrôle que le plan porte les données qu'un récolement demande, et nomme la
+        /// commande qui comble chaque manque. Ne dessine rien — voir
+        /// <see cref="RecolementRules.PourquoiAucunDessin"/>.
+        ///
+        /// **Le contenu d'un dossier de récolement n'est pas spécifié dans les sources** :
+        /// ce qui est contrôlé, ce sont les données du tracé que
+        /// `logique_metier_plan_arod.md` §2.2 à §2.4 exige d'un plan AROD. Le constat est
+        /// affiché avant les résultats.
+        ///
+        /// Ce passage est le seul qui **n'écarte pas** les polylignes sans XData : pour
+        /// tous les autres, une canalisation sans donnée est hors sujet ; ici, elle est
+        /// précisément le constat.
+        /// </summary>
+        private static void CoterRecolement(Document doc, Database db, Editor ed)
+        {
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    // Le constat d'abord : ce que les sources ne specifient pas.
+                    ed.WriteMessage("\n⚠ " + RecolementRules.ContenuNonSpecifie);
+
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    int verrous;
+                    List<OuvrageFilEau> ouvrages = res.Ouvrages(tr, out verrous);
+                    ResultatFilEau calcul = FilEauRules.Calculer(ouvrages, res.Canaux);
+                    HashSet<string> etiquetes = PipeCommands.HandlesEtiquetes(tr, db);
+
+                    BilanRecolement bilan = new BilanRecolement();
+                    bilan.Canaux = res.Canaux.Count + res.CanauxNonRaccordes;
+                    bilan.Ouvrages = res.Reperes.Count;
+
+                    // Le raccordement : les non raccordees ne sont pas dans res.Canaux,
+                    // c'est ReseauLecture qui les compte. Elles ne peuvent donc pas etre
+                    // controlees sur les autres points -- et c'est logique : un trace qui
+                    // ne joint rien n'a pas encore de place dans le reseau.
+                    for (int i = 0; i < res.CanauxNonRaccordes; i++)
+                    {
+                        string detail = i < res.DetailsNonRaccordes.Count
+                            ? res.DetailsNonRaccordes[i] : string.Empty;
+                        bilan.Manque(PieceRecolement.Raccordement, detail);
+                    }
+
+                    for (int i = 0; i < res.Canaux.Count && i < res.CanauxIds.Count; i++)
+                    {
+                        CanalFilEau c = res.Canaux[i];
+                        Polyline pl = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead) as Polyline;
+                        if (pl == null || pl.NumberOfVertices < 2) continue;
+
+                        PipeType t;
+                        double diametre;
+                        string materiau;
+                        Situation sit;
+                        double pente;
+                        if (!PipeCommands.LireXData(pl, out t, out diametre, out materiau,
+                                                    out sit, out pente))
+                        {
+                            // Aucune donnee enregistree : les quatre pieces manquent d'un
+                            // coup. Les enums n'ont pas de valeur « inconnue », donc c'est
+                            // le SEUL cas ou la nature et la position peuvent manquer.
+                            bilan.Manque(PieceRecolement.NatureEffluent, c.AmontId);
+                            bilan.Manque(PieceRecolement.Position, c.AmontId);
+                            bilan.Manque(PieceRecolement.Materiau, c.AmontId);
+                            bilan.Manque(PieceRecolement.Diametre, c.AmontId);
+                            continue;
+                        }
+
+                        if (string.IsNullOrWhiteSpace(materiau))
+                            bilan.Manque(PieceRecolement.Materiau, c.AmontId);
+                        if (double.IsNaN(diametre) || diametre <= 0)
+                            bilan.Manque(PieceRecolement.Diametre, c.AmontId);
+
+                        // Le seul controle vraiment nouveau : la situation enregistree et
+                        // le type de ligne porte peuvent se contredire.
+                        if (!RecolementRules.TypeDeLigneAccorde(sit, pl.Linetype))
+                            bilan.Manque(PieceRecolement.TypeDeLigne, c.AmontId);
+
+                        // La donnee enregistree et l'etiquette DESSINEE sont deux choses
+                        // differentes : un plan se lit a l'oeil.
+                        if (!etiquetes.Contains(pl.Handle.ToString()))
+                            bilan.Manque(PieceRecolement.Etiquette, c.AmontId);
+                    }
+
+                    foreach (string repere in res.Reperes)
+                    {
+                        Profondeur p;
+                        if (!calcul.Profondeurs.TryGetValue(repere, out p)
+                            || double.IsNaN(p.Valeur))
+                        {
+                            bilan.Manque(PieceRecolement.FilEau, repere);
+                        }
+                    }
+
+                    // Rien n'est ecrit dans le dessin.
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + RecolementRules.Bilan(bilan));
+
+                    foreach (PieceRecolement piece in RecolementRules.Ordre())
+                    {
+                        int manques;
+                        if (!bilan.Manques.TryGetValue(piece, out manques) || manques <= 0)
+                            continue;
+
+                        // Le total depend de la piece : le raccordement se compte sur
+                        // TOUTES les canalisations, le fil d'eau sur les ouvrages, le
+                        // reste sur les seules canalisations raccordees.
+                        int total = piece == PieceRecolement.Raccordement ? bilan.Canaux
+                                  : piece == PieceRecolement.FilEau ? bilan.Ouvrages
+                                  : res.Canaux.Count;
+
+                        List<string> reperes;
+                        bilan.Reperes.TryGetValue(piece, out reperes);
+
+                        ed.WriteMessage("\n  ── "
+                            + RecolementRules.Ligne(piece, manques, total, reperes));
+                        ed.WriteMessage("\n      " + RecolementRules.Pourquoi(piece));
+                        string remede = RecolementRules.Remede(piece);
+                        if (remede != null) ed.WriteMessage("\n      > " + remede);
+                    }
+
+                    string conclusion = RecolementRules.Conclusion(bilan);
+                    if (conclusion != null) ed.WriteMessage("\n  " + conclusion);
+
+                    ed.WriteMessage("\n  " + RecolementRules.FlecheNonControlee);
+                    ed.WriteMessage("\n  " + RecolementRules.HorsControle);
+                    ed.WriteMessage("\n  " + RecolementRules.PourquoiAucunDessin);
+                    FilEauCommands.Avertit(ed, res);
+                    foreach (string a in calcul.Avertissements) ed.WriteMessage("\n  ⚠ " + a);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
         }
 
         // ─────────────────────────────────────────────────────────────────────────
