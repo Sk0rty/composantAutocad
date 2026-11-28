@@ -39,6 +39,12 @@ namespace AutoCADExtensions.Modules.Batiment
         /// <summary>Faces échangées (touche « Inverser »).</summary>
         public static bool Inverse { get; set; } = false;
 
+        /// <summary>
+        /// Aides de tracé actives (touche « Guides »). Actives par défaut : elles aident
+        /// plus qu'elles ne gênent, et la touche `G` les coupe en un geste.
+        /// </summary>
+        public static bool Guides { get; set; } = true;
+
         private static readonly double BasementWallHeight = 2.50;    // 2.5 m
         private static readonly double GroundFloorWallHeight = 2.50; // 2.5 m
         private static readonly double PartitionWallHeight = 2.50;   // 2.5 m

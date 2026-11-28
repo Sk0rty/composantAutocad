@@ -59,9 +59,11 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n  MURRDC       - Créer un mur de RDC");
             ed.WriteMessage("\n  CLOISON      - Créer une cloison");
             ed.WriteMessage("\n     en cours de trace : [L]argeur [J]ustification [I]nverser"
-                + " [A]rc [F]ermer [U]ndo");
+                + " [A]rc [G]uides [F]ermer [U]ndo");
             ed.WriteMessage("\n     [A]rc : chaque point trace un arc tangent au segment precedent"
                 + " (le 1er demande un point intermediaire)");
+            ed.WriteMessage("\n     [G]uides : apercu dynamique, directions et alignements"
+                + " des murs existants (actif par defaut)");
             ed.WriteMessage("\n  MURCONFIG    - Configurer les propriétés des murs");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n🚰 MODULE CANALISATIONS:");

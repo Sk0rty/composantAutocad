@@ -48,7 +48,7 @@ Trois règles qui gouvernent tout le reste :
 
 ## Tracer un mur : les options en cours de saisie
 
-`MURSOUSOL`, `MURRDC` et `CLOISON` gardent cinq options accessibles **sans quitter la
+`MURSOUSOL`, `MURRDC` et `CLOISON` gardent sept options accessibles **sans quitter la
 commande**, comme l'outil Mur de l'app :
 
 | Touche | Effet |
@@ -56,6 +56,8 @@ commande**, comme l'outil Mur de l'app :
 | `L` | **Largeur** : change la largeur pour les segments **suivants**, puis demande quelle face reste affleurante |
 | `J` | **Justification** : cycle axe → face extérieure → face intérieure |
 | `I` | **Inverser** : échange les deux faces |
+| `A` | **Arc** : bascule en mode courbe — voir « Murs courbes » plus bas |
+| `G` | **Guides** : aperçu dynamique et accrochages — voir « Lignes de guidage » plus bas |
 | `F` | **Fermer** : referme le contour sur le premier point (à partir de 3 points) |
 | `U` | **Undo** : retire le dernier point |
 
@@ -232,7 +234,10 @@ AutoCADExtensions/
   GlobalUsings.cs              alias Application -> ApplicationServices.Core
   Modules/
     CalquesArod.cs             ★ PUR — les 27 calques, source de vérité
-    Batiment/                  WallConfig, WallCommands
+    OffsetRules.cs ★           décalage d'un tracé existant      · OffsetCommands.cs
+    DefautRules.cs ★           catalogue et étiquettes de défaut · DefautCommands.cs
+    GuidesRules.cs ★           aides de tracé                    · GuidesDessin.cs (jig)
+    Batiment/                  WallConfig, WallCommands, MurRules ★, MurArc ★, MurDessin
     Canalisations/             CanalisationRules ★PUR, CanalisationConfig, PipeConfig, PipeCommands
     VRD/                       VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
@@ -314,6 +319,74 @@ AutoCAD, et elle a un effet utile — un mur enregistré par une version antéri
 donc des bulges nuls, c'est-à-dire la bonne valeur pour un mur droit. **Rien à migrer.**
 C'est ce qui permet à `OFFSETAROD` de décaler un mur courbe *en restant courbe*.
 
+## Lignes de guidage — comment ça marche
+
+La touche **`G`** (active par défaut) allume l'aperçu dynamique : pendant que la souris
+bouge, l'extension affiche en **vert** les lignes de guidage et ajuste le point avant même
+le clic. C'est le repérage polaire et objet d'AutoCAD, mais nourri par **la géométrie déjà
+dessinée** plutôt que par des angles fixes.
+
+**Trois étapes, et l'ordre compte :**
+
+1. **direction** — la direction candidate la plus proche à ≤ **2°**. Le point est reprojeté
+   à la **même distance** de l'ancre : on corrige l'angle, jamais la longueur, parce que
+   c'est d'abord une longueur qu'on vise à l'écran. Demande un point de départ, et se tait
+   en mode arc, où la tangente décide déjà de la direction ;
+2. **alignement** — un point clé qui partage le X ou le Y, ou le **prolongement** d'une face
+   au-delà de son extrémité ;
+3. **combinaison** — si une direction est accrochée, le point devient l'**intersection** du
+   rayon et de la meilleure ligne d'alignement. C'est le geste le plus utile de tous : suivre
+   l'horizontale *et* s'arrêter pile sous un angle de mur existant.
+
+**Les candidates.** Quatre directions sont toujours proposées — 0, 45, 90, 135° — même dans
+un dessin vide. S'y ajoutent les directions des faces droites trouvées, dédoublonnées à
+**0,5°** : sans ce filtre, un plan un peu fourni propose des dizaines de directions à 0,1°
+l'une de l'autre et l'accrochage devient un tirage au sort.
+
+**Les points clés** d'une face sont son **début** et son **milieu** — jamais sa fin, qui est
+le début de la suivante. Sur un contour fermé, tous les sommets sont donc couverts sans
+doublon.
+
+| Réglage | Valeur | Pourquoi |
+|---|---|---|
+| tolérance angulaire | 2° | assez pour rattraper la main, trop peu pour voler un angle voulu |
+| tolérance positionnelle | **1 % de la hauteur de vue** | suit le zoom : une aide doit rester à distance constante *à l'écran* |
+| dédoublonnage | 0,5° | voir ci-dessus |
+| plafond de récolte | 20 000 faces | au-delà, chaque mouvement coûterait plus que le confort apporté — et c'est **dit** |
+| intersection direction × alignement | ≤ 3 × tolérance | une face quasi parallèle au rayon la coupe à des kilomètres ; sans ce garde-fou le point partirait à l'autre bout du plan |
+
+**Ce qui n'est pas récolté, et pourquoi :**
+
+- **les calques gelés ou éteints.** S'accrocher à une géométrie qu'on ne voit pas est
+  déroutant : le point saute et rien à l'écran ne l'explique ;
+- **les segments en arc.** L'app devait filtrer les cordes de tessellation de ses emprises
+  par une règle de parallélisme ; ici la polyligne dessinée porte de **vrais** arcs, donc il
+  suffit de les sauter. Une face courbe n'a de toute façon ni direction ni prolongement
+  uniques.
+
+**Un ajout par rapport à l'app :** les faces du **tracé en cours** entrent aussi dans les
+aides. L'app ne récolte que l'existant ; or refermer un rectangle en retombant sur
+l'alignement de son premier point est le geste le plus courant du tracé de murs. La
+convention « début + milieu » y aide d'elle-même — le dernier point posé n'est le début
+d'aucune face terminée, donc il ne retient pas le curseur collé à lui, tandis que le premier
+en est un et qu'on peut refermer dessus.
+
+| Fichier | Rôle |
+|---|---|
+| `Modules/GuidesRules.cs` | **pur** — `NormDir`, `DedupeDirections`, `AccrocheDirection`, `Appliquer`, `Augmenter`, `Recolte` |
+| `Modules/GuidesDessin.cs` | récolte dans la base, et le `DrawJig` qui affiche |
+
+**Deux chemins de saisie, et c'est voulu.** Avec les aides, la saisie passe par un
+`DrawJig` — seul moyen de *montrer* quelque chose avant le clic, là où `GetPoint` ne rend la
+main qu'une fois le clic fait. Sans elles, on garde l'invite d'origine, éprouvée. La touche
+`G` bascule entre les deux : si le jig se comportait mal sur une version d'AutoCAD, la
+commande reste utilisable, et `MURCONFIG` règle le défaut.
+
+> **Non vérifié en vrai.** Tout le reste de cette extension a été contrôlé sur le gabarit ou
+> au banc. Le jig est le premier morceau qui ne peut pas l'être ici : il n'existe qu'en
+> interaction. Les **décisions** sont pures et testées, mais l'affichage et l'enchaînement
+> des invites restent à confirmer sur ton poste.
+
 ## Ce que l'app fait et que l'extension ne fait pas
 
 C'est ta liste. Chaque ligne existe **déjà** dans `arod-ecosystem` : le port est du travail
@@ -324,7 +397,7 @@ de transcription, pas de conception.
 | ~~Changer la **largeur** en cours de tracé~~ | — | ✅ **fait** — touche `L` |
 | ~~**Justification** axe / intérieur / extérieur~~ | — | ✅ **fait** — touche `J`, et `I` pour inverser |
 | ~~**Murs courbes**~~ | — | ✅ **fait** — touche `A`, arcs tangents, offset concentrique |
-| **Lignes de guidage** (parallèle, autre axe, autre point, intersections projetées) | `modules/arod-wall-aids.js` → `harvestAids`, `applyAids`, `snapDirection`, `alignmentCandidates` | un `Jig` avec accrochages personnalisés |
+| ~~**Lignes de guidage**~~ | — | ✅ **fait** — touche `G`, aperçu dynamique |
 | **Changer Ø ou matériau en cours de route** | `modules/arod-cana-multiedit.js` → `applyMultiEdit` | découper le tronçon + XData |
 | **Défauts** (étiquette au clic ou à une distance donnée, plusieurs d'un coup) | `modules/arod-defaut-severite.js`, `arod-obs-*` (catalogue, filtres, icônes) | commande `DEFAUT`, calque `A700-OBSERVATIONS` |
 | ~~**Offset** à 10 cm d'un mur ou d'une canalisation~~ | — | ✅ **fait** — commande `OFFSETAROD` |
@@ -367,7 +440,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**707 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**832 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -385,13 +458,21 @@ Ce qu'il couvre :
   raccord en onglet, **contour d'un tronçon** (aire = longueur × largeur à l'onglet près),
   **découpage en tronçons**, **patchs de raccord** (patch à un angle, aucun patch sur un tracé
   droit, chanfrein quand l'onglet part trop loin), enveloppe convexe et ses dégénérescences,
-  seuil d'angle ;- **les murs courbes** : un quart de cercle unité dont le centre, le rayon et les tangentes sont
+  seuil d'angle ;
+- **les murs courbes** : un quart de cercle unité dont le centre, le rayon et les tangentes sont
   connus d'avance sert de référence — bulge `tan(π/8)`, offset concentrique qui conserve ce bulge,
   rayons 0,9 et 1,1 pour un mur de 20 cm, bouchon de 0,20 m, arc par trois points, jonction
   tangente sans raccord, chanfrein sur un repli à 180°, et les offsets qui **n'existent pas**
   (rayon atteint, segment inversé) ; les 24 combinaisons forme × côté × distance où
-  `MurArc.Offset` doit concorder avec `MurRules.DecalerTrace`.
-
+  `MurArc.Offset` doit concorder avec `MurRules.DecalerTrace` ;
+- **les lignes de guidage** : directions modulo 180°, dédoublonnage à 0,5° (y compris
+  179,8° absorbée par l'horizontale), accrochage angulaire avec retournement vers l'arrière
+  et distance conservée, alignements X et Y indépendants puis combinés en coin, prolongement
+  seulement **au-delà** du bout d'une face, priorité du X sur le prolongement, intersection
+  direction × alignement, le garde-fou des 3 × tolérance vérifié **des deux côtés** (écarté
+  avec la tolérance réelle, accepté avec une tolérance énorme — ce qui prouve que la face
+  était bien trouvée), plafond de récolte, et le geste complet de refermeture d'un rectangle
+  sur son premier point ;
 - **l'offset** : côté du clic (segment le plus proche, projection bornée), décalage en onglet,
   colinéaires, sommet double recopié, et **l'accord des deux offsets** du dépôt sur
   40 combinaisons ;
@@ -425,10 +506,11 @@ quitté la couche pure.
 3. ~~**Offset**~~ — **fait**.
 4. ~~Défauts~~ — **fait**.
 5. ~~**Murs courbes**~~ — **fait**.
-6. **Lignes de guidage** (`arod-wall-aids.js`) : le dernier de ta liste, et le plus lourd —
-   il demande un vrai `Jig` AutoCAD (aperçu dynamique pendant le déplacement de la souris),
-   là où tout le reste tient en invites successives.
-7. **Changer Ø ou matériau en cours de route** (`arod-cana-multiedit.js`).
+6. ~~**Lignes de guidage**~~ — **fait**.
+7. **Changer Ø ou matériau en cours de route** (`arod-cana-multiedit.js`) : le dernier point
+   de ta liste encore ouvert.
+8. **Étendre les guides et les arcs à `CANALISATION`** : les deux mécanismes sont là, purs et
+   testés ; il ne reste qu'à brancher la boucle de saisie des canalisations dessus.
 
 **Fosses et bassins** restent bloqués, et pour deux raisons : le gabarit n'a aucun bloc pour
 eux, et le vocabulaire contrôlé AROD n'a aucun code de repère (`R / T / SPH / G / C` seulement).
