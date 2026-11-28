@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage et de la largeur de tranchée** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée et de l'enrobage** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -281,6 +281,7 @@ AutoCADExtensions/
                                ChangementDirectionRules ★, RupturePenteRules ★,
                                CouvertureRules ★, LitDePoseRules ★,
                                GrillageRules ★, TrancheeRules ★,
+                               EnrobageRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1478,8 +1479,8 @@ pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`, celui des
 changements de pente, `Couverture`, celui de la hauteur de terre au-dessus du tuyau, et
 `Lit`, la profondeur de fouille que le lit de pose impose, `Grillage`, le relevé du
-grillage avertisseur, et `Tranchee`, la largeur de tranchée et le blindage — les neuf
-derniers appuyés sur le référentiel.
+grillage avertisseur, `Tranchee`, la largeur de tranchée et le blindage, et `ENrobage`, la
+zone d'enrobage et son volume — les dix derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -2462,6 +2463,79 @@ reconnaissance sera au référentiel, il n'y aura que l'appel à brancher.
 | fouille | dernier segment (aval) | gauche | 2,40 m |
 | **blindage** | **dernier segment (aval)** | **gauche** | **3,60 m** |
 
+### `ENrobage` : la zone d'enrobage, et ce qu'on ignore sans que le total en souffre
+
+```
+COTATION ENrobage
+  Nature du sol [Normal/Dur] <Normal>:
+```
+
+**Ce que la zone contient.** `regles_conception.md` §5, qui cite F70-I §5.1.2.2.2 et le
+fascicule 70 simplifié p. 56 : « lit de pose → **assise** → **remblai latéral** → remblai
+initial = **zone d'enrobage** ; puis remblai proprement dit ».
+
+Quatre sous-zones, dont le référentiel ne **chiffre que deux** :
+
+| Sous-zone | Épaisseur au référentiel |
+|---|---|
+| lit de pose | **0,10 m** / **0,15 m** sur sol dur (F70-I §5.1.2.2.2 p. 72) |
+| assise | **non chiffrée** |
+| remblai latéral | **non chiffré** |
+| remblai initial | **≥ 0,10 m au-dessus du collet** ET **≥ 0,15 m au-dessus de la génératrice supérieure** (F70-I p. 72) |
+
+#### Et c'est pourtant calculable
+
+L'assise et le remblai latéral sont les matériaux qui entourent le tuyau **entre** le lit
+et le remblai initial : leur épaisseur verticale n'est pas libre, elle **vaut le
+diamètre**. La hauteur totale est donc connue même si sa décomposition ne l'est pas.
+
+```
+hauteur d'enrobage = lit de pose + diametre exterieur + remblai initial
+```
+
+> C'est le genre de cas où il faut distinguer **ce qu'on ignore de ce qu'on peut
+> déduire** : la *répartition* interne est hors sources, le *total* ne l'est pas. Dire
+> « non chiffré, donc incalculable » aurait été aussi faux que d'inventer les deux
+> épaisseurs manquantes.
+
+#### Le volume, et le tuyau qu'on retire
+
+Avec la largeur du Tableau 11 (`COTATION Tranchee`) : la section de la tranchée sur la
+hauteur d'enrobage, **moins celle du tuyau**, multipliée par la longueur **développée**.
+
+Le tuyau occupe cette place : l'oublier surestimerait le matériau d'un 500 sur 100 m de
+près de **20 m³**.
+
+```
+  ── zones d'enrobage ──
+      R1 · enrobage 0.45 m de haut, 14.18 m3
+      R2 · enrobage 0.45 m de haut, 14.18 m3 (majorant)
+      R3 · enrobage 0.75 m de haut, 38.40 m3 · remblai initial insuffisant
+  142.50 m3 de materiau d'enrobage, section de tranchee MOINS celle du tuyau,
+  sur la longueur DEVELOPPEE.
+```
+
+#### Deux choses hors de portée
+
+| Ce qui manque | Pourquoi |
+|---|---|
+| le **≥ 0,10 m au-dessus du collet** | le diamètre du collet est une donnée de **produit**, absente du référentiel. Seule la condition sur la génératrice supérieure est vérifiable, et c'est celle que `COTATION Couverture` contrôle déjà. La constante est **déclarée sans être employée** : c'est le seul moyen de ne pas laisser croire qu'on l'a vérifiée |
+| le **prix** | **aucun matériau d'enrobage n'est spécifié** dans les sources dépouillées |
+
+> **Le parallèle avec le grillage est instructif.** Là, `prix_base.json` donnait un prix
+> **sans unité**. Ici il donne le sable à **110 €/m³ avec** son unité — mais rien ne dit
+> que l'enrobage est du sable. Deux manques différents, la même conséquence : multiplier
+> serait **fabriquer un chiffre**. Le volume est donné, le prix non.
+
+#### Et ce passage ne dessine rien
+
+Même raison que `COTATION Grillage` : la seule non-conformité qu'il pourrait poser — le
+remblai initial de 0,15 m ne tient pas — est **déjà posée** par `COTATION Couverture`,
+dont le verdict `sous 0,15 m (pas de remblai initial)` dit exactement cela en lisant la
+même constante. Un banc vérifie l'accord des deux passages de part et d'autre du seuil.
+
+Hauteur et volume sont des quantités de métré : elles vont en console.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -2646,7 +2720,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**2985 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**3069 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -2803,6 +2877,16 @@ Ce qu'il couvre :
   dit que le Ø reste libre ; la **situation** qui change la série du PVC (le 32 réservé à
   l'élévation, le 630 à l'enterré) et qui ne change rien à la fonte ; le plus proche dans les
   deux sens, au-delà des bornes, pile au milieu, et chaque DN qui est son propre plus proche ;
+- **la zone d'enrobage** : la hauteur comme somme des **trois** grandeurs connues — avec
+  le témoin que le lit vient de `LitDePoseRules` et le remblai initial de
+  `CouvertureRules`, sans redéclaration —, la section de tuyau **effectivement retirée**
+  et vérifiée à `πr²` près sur deux diamètres, la section négative ramenée à zéro plutôt
+  que propagée, le volume vérifié à la main sur un ordre de grandeur, la hauteur rendue
+  **même sans volume** (les deux ne viennent pas des mêmes données), le seuil du remblai
+  initial à la borne exacte avec l'**accord prouvé** avec `COTATION Couverture` de part et
+  d'autre, le pluriel irrégulier de « remblais initiaux insuffisants », le zéro sans signe,
+  le plafond U+00FF, la distinction **ignoré / déduit** vérifiée dans le texte lui-même, et
+  le parallèle avec le grillage sur les deux manques de prix ;
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de

@@ -117,7 +117,7 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n  COTATION     - Coter"
                 + " [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/"
                 + "Regards/Espacement/Direction/Rupture/Couverture/Lit/Grillage/"
-                + "Tranchee]"
+                + "Tranchee/ENrobage]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -147,6 +147,8 @@ namespace AutoCADExtensions
                 + " et la longueur ; ne dessine rien, Couverture le fait deja");
             ed.WriteMessage("\n     Tranchee : largeur par le Tableau 11 (F70-I p.127) et"
                 + " BLINDAGE obligatoire (decret du 8/1/1965 art. 66)");
+            ed.WriteMessage("\n     ENrobage : hauteur (lit + Dext + remblai initial) et"
+                + " VOLUME de materiau, section moins celle du tuyau ; ne dessine rien");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

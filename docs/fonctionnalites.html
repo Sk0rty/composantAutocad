@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 2985 vérifications · 2026-11-28</p>
+  <p class="meta">31 commandes · 27 calques · 3069 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>2985</b><span>vérifications au banc</span></div>
+    <div><b>3069</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -199,7 +199,7 @@
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
-      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage et de la largeur de tranchée</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée et de l'enrobage</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -1613,7 +1613,8 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
   changements de pente, <code>Couverture</code>, celui de la hauteur de terre au-dessus du
   tuyau, <code>Lit</code>, la profondeur de fouille que le lit de pose impose, et
   <code>Grillage</code>, le relevé du grillage avertisseur, et <code>Tranchee</code>, la
-  largeur de tranchée et le blindage — les neuf derniers appuyés sur le référentiel.</p>
+  largeur de tranchée et le blindage, et <code>ENrobage</code>, la zone d'enrobage et son
+  volume — les dix derniers appuyés sur le référentiel.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -2734,6 +2735,88 @@ R7 · fouille 1.45 m mini · lit 0.1 m sur sol normal · pas de pente a dresser<
     </tbody>
   </table></div>
 
+  <h3><code>ENrobage</code> : la zone d'enrobage, et ce qu'on ignore sans que le total en souffre</h3>
+
+<pre><code>COTATION ENrobage
+  Nature du sol [Normal/Dur] &lt;Normal&gt;:</code></pre>
+
+  <p><strong>Ce que la zone contient.</strong> <code>regles_conception.md</code> §5, qui cite
+  F70-I §5.1.2.2.2 et le fascicule 70 simplifié p. 56 : « lit de pose → <strong>assise</strong>
+  → <strong>remblai latéral</strong> → remblai initial = <strong>zone d'enrobage</strong> ; puis
+  remblai proprement dit ».</p>
+
+  <p>Quatre sous-zones, dont le référentiel ne <strong>chiffre que deux</strong> :</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Sous-zone</th><th>Épaisseur au référentiel</th></tr></thead>
+    <tbody>
+      <tr><td>lit de pose</td><td><strong>0,10 m</strong> / <strong>0,15 m</strong> sur sol dur (F70-I §5.1.2.2.2 p. 72)</td></tr>
+      <tr><td>assise</td><td><strong>non chiffrée</strong></td></tr>
+      <tr><td>remblai latéral</td><td><strong>non chiffré</strong></td></tr>
+      <tr><td>remblai initial</td><td><strong>≥ 0,10 m au-dessus du collet</strong> ET <strong>≥ 0,15 m au-dessus de la génératrice supérieure</strong> (F70-I p. 72)</td></tr>
+    </tbody>
+  </table></div>
+
+  <h4>Et c'est pourtant calculable</h4>
+
+  <p>L'assise et le remblai latéral sont les matériaux qui entourent le tuyau
+  <strong>entre</strong> le lit et le remblai initial : leur épaisseur verticale n'est pas
+  libre, elle <strong>vaut le diamètre</strong>. La hauteur totale est donc connue même si sa
+  décomposition ne l'est pas.</p>
+
+<pre><code>hauteur d'enrobage = lit de pose + diametre exterieur + remblai initial</code></pre>
+
+  <div class="note">
+    <p>C'est le genre de cas où il faut distinguer <strong>ce qu'on ignore de ce qu'on peut
+    déduire</strong> : la <em>répartition</em> interne est hors sources, le <em>total</em> ne
+    l'est pas. Dire « non chiffré, donc incalculable » aurait été aussi faux que d'inventer
+    les deux épaisseurs manquantes.</p>
+  </div>
+
+  <h4>Le volume, et le tuyau qu'on retire</h4>
+
+  <p>Avec la largeur du Tableau 11 (<code>COTATION Tranchee</code>) : la section de la tranchée
+  sur la hauteur d'enrobage, <strong>moins celle du tuyau</strong>, multipliée par la longueur
+  <strong>développée</strong>.</p>
+
+  <p>Le tuyau occupe cette place : l'oublier surestimerait le matériau d'un 500 sur 100 m de
+  près de <strong>20 m³</strong>.</p>
+
+<pre><code>  ── zones d'enrobage ──
+      R1 · enrobage 0.45 m de haut, 14.18 m3
+      R2 · enrobage 0.45 m de haut, 14.18 m3 (majorant)
+      R3 · enrobage 0.75 m de haut, 38.40 m3 · remblai initial insuffisant
+  142.50 m3 de materiau d'enrobage, section de tranchee MOINS celle du tuyau,
+  sur la longueur DEVELOPPEE.</code></pre>
+
+  <h4>Deux choses hors de portée</h4>
+
+  <div class="tw"><table>
+    <thead><tr><th>Ce qui manque</th><th>Pourquoi</th></tr></thead>
+    <tbody>
+      <tr><td>le <strong>≥ 0,10 m au-dessus du collet</strong></td><td>le diamètre du collet est une donnée de <strong>produit</strong>, absente du référentiel. Seule la condition sur la génératrice supérieure est vérifiable, et c'est celle que <code>COTATION Couverture</code> contrôle déjà. La constante est <strong>déclarée sans être employée</strong> : c'est le seul moyen de ne pas laisser croire qu'on l'a vérifiée</td></tr>
+      <tr><td>le <strong>prix</strong></td><td><strong>aucun matériau d'enrobage n'est spécifié</strong> dans les sources dépouillées</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="warn">
+    <p><strong>Le parallèle avec le grillage est instructif.</strong> Là,
+    <code>prix_base.json</code> donnait un prix <strong>sans unité</strong>. Ici il donne le
+    sable à <strong>110 €/m³ avec</strong> son unité — mais rien ne dit que l'enrobage est du
+    sable. Deux manques différents, la même conséquence : multiplier serait <strong>fabriquer
+    un chiffre</strong>. Le volume est donné, le prix non.</p>
+  </div>
+
+  <h4>Et ce passage ne dessine rien</h4>
+
+  <p>Même raison que <code>COTATION Grillage</code> : la seule non-conformité qu'il pourrait
+  poser — le remblai initial de 0,15 m ne tient pas — est <strong>déjà posée</strong> par
+  <code>COTATION Couverture</code>, dont le verdict <code>sous 0,15 m (pas de remblai
+  initial)</code> dit exactement cela en lisant la même constante. Un banc vérifie l'accord
+  des deux passages de part et d'autre du seuil.</p>
+
+  <p>Hauteur et volume sont des quantités de métré : elles vont en console.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -3050,6 +3133,7 @@ R7 · fouille 1.45 m mini · lit 0.1 m sur sol normal · pas de pente a dresser<
                                ChangementDirectionRules ★, RupturePenteRules ★,
                                CouvertureRules ★, LitDePoseRules ★,
                                GrillageRules ★, TrancheeRules ★,
+                               EnrobageRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -3161,7 +3245,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>2985 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>3069 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -3356,6 +3440,17 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       <strong>situation</strong> qui change la série du PVC (le 32 réservé à l'élévation, le 630
       à l'enterré) et qui ne change rien à la fonte ; le plus proche dans les deux sens, au-delà
       des bornes, pile au milieu, et chaque DN qui est son propre plus proche ;</li>
+    <li><strong>la zone d'enrobage</strong> : la hauteur comme somme des <strong>trois</strong>
+      grandeurs connues — avec le témoin que le lit vient de <code>LitDePoseRules</code> et le
+      remblai initial de <code>CouvertureRules</code>, sans redéclaration —, la section de tuyau
+      <strong>effectivement retirée</strong> et vérifiée à <code>πr²</code> près sur deux
+      diamètres, la section négative ramenée à zéro plutôt que propagée, le volume vérifié à la
+      main sur un ordre de grandeur, la hauteur rendue <strong>même sans volume</strong> (les deux
+      ne viennent pas des mêmes données), le seuil du remblai initial à la borne exacte avec
+      l'<strong>accord prouvé</strong> avec <code>COTATION Couverture</code> de part et d'autre, le
+      pluriel irrégulier de « remblais initiaux insuffisants », le zéro sans signe, le plafond
+      U+00FF, la distinction <strong>ignoré / déduit</strong> vérifiée dans le texte lui-même, et
+      le parallèle avec le grillage sur les deux manques de prix ;</li>
     <li><strong>la largeur de tranchée</strong> : les <strong>quinze valeurs du Tableau
       11</strong> une par une et ses <strong>dix bornes</strong> — hautes pour le Dext, basses
       pour la profondeur —, les deux cases vides rendues en <code>NaN</code> et <strong>jamais

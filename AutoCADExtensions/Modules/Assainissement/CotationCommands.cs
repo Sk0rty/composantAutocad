@@ -17,7 +17,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     ///
     /// <code>
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
-    ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee]
+    ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -66,8 +66,8 @@ namespace AutoCADExtensions.Modules.Assainissement
 
             PromptKeywordOptions pko = new PromptKeywordOptions(
                 "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
-                + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee]"
-                + " <Points>: ");
+                + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
+                + "ENrobage] <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
             pko.Keywords.Add("Branche");
@@ -82,6 +82,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("Lit");
             pko.Keywords.Add("Grillage");
             pko.Keywords.Add("Tranchee");
+            pko.Keywords.Add("ENrobage");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -102,6 +103,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "Lit") CoterLit(doc, db, ed);
             else if (mode == "Grillage") CoterGrillage(doc, db, ed);
             else if (mode == "Tranchee") CoterTranchee(doc, db, ed);
+            else if (mode == "ENrobage") CoterEnrobage(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -2915,6 +2917,153 @@ namespace AutoCADExtensions.Modules.Assainissement
             // Le point du second retrait est a 2 x DistanceCote : le porter a 3 x revient
             // a le multiplier par 1,5.
             return new Point3d(ancre.X + dx * 1.5, ancre.Y + dy * 1.5, 0.0);
+        }
+
+
+        // ─────────────────────────────────────────────────────────────────────────
+        //  Enrobage : la zone d'enrobage, sa hauteur et son volume
+        // ─────────────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Relève la zone d'enrobage de chaque canalisation enterrée : sa hauteur, et le
+        /// volume de matériau qu'elle demande.
+        ///
+        /// F70-I §5.1.2.2.2 et F70 simplifié p. 56 : « lit de pose → assise → remblai
+        /// latéral → remblai initial = **zone d'enrobage** ». Le référentiel ne chiffre que
+        /// le lit et le remblai initial — mais l'assise et le remblai latéral entourent le
+        /// tuyau, donc leur épaisseur verticale **vaut le diamètre**. La hauteur totale est
+        /// ainsi connue même si sa répartition ne l'est pas.
+        ///
+        /// Le volume suit, avec la largeur du Tableau 11 : la section de la tranchée sur
+        /// cette hauteur, **moins celle du tuyau**, sur la longueur développée.
+        ///
+        /// **Ce passage ne dessine rien**, comme `COTATION Grillage` : la seule
+        /// non-conformité qu'il pourrait poser est déjà posée par `COTATION Couverture`.
+        /// </summary>
+        private static void CoterEnrobage(Document doc, Database db, Editor ed)
+        {
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    NatureSol sol = DemandeNatureSol(ed);
+
+                    int verrous;
+                    List<OuvrageFilEau> ouvrages = res.Ouvrages(tr, out verrous);
+                    ResultatFilEau calcul = FilEauRules.Calculer(ouvrages, res.Canaux);
+
+                    BilanEnrobage bilan = new BilanEnrobage();
+                    Dictionary<VerdictEnrobage, int> comptes =
+                        new Dictionary<VerdictEnrobage, int>();
+                    List<string> lignes = new List<string>();
+                    int enterrees = 0;
+
+                    for (int i = 0; i < res.Canaux.Count && i < res.CanauxIds.Count; i++)
+                    {
+                        CanalFilEau c = res.Canaux[i];
+                        Polyline pl = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead) as Polyline;
+                        if (pl == null || pl.NumberOfVertices < 2) continue;
+
+                        PipeType t;
+                        double diametre;
+                        string materiau;
+                        Situation sit;
+                        double pente;
+                        if (!PipeCommands.LireXData(pl, out t, out diametre, out materiau,
+                                                    out sit, out pente)) continue;
+                        bilan.Examinees++;
+
+                        bool enterree = PenteRules.EstEnterree(sit);
+                        if (enterree) enterrees++;
+
+                        SerieDiametres serie = DiametresRules.Serie(materiau, enterree);
+                        bool majorant = CouvertureRules.EstMajorant(serie);
+
+                        // La couverture de l'AMONT : c'est la que le remblai initial risque
+                        // de ne plus tenir. La largeur, elle, se prend sur la profondeur de
+                        // l'AVAL, la plus defavorable pour le Tableau 11.
+                        Profondeur pAmont, pAval;
+                        double profAmont = calcul.Profondeurs.TryGetValue(c.AmontId, out pAmont)
+                                           ? pAmont.Valeur : double.NaN;
+                        double profAval = calcul.Profondeurs.TryGetValue(c.AvalId, out pAval)
+                                          ? pAval.Valeur : double.NaN;
+
+                        double couverture = CouvertureRules.Couverture(profAmont, diametre);
+                        double hauteur = EnrobageRules.HauteurM(sol, diametre);
+
+                        double profondeurTranchee = LitDePoseRules.Fouille(profAval, sol);
+                        double largeur;
+                        TrancheeRules.Juger(diametre, profondeurTranchee, enterree, out largeur);
+                        double volume = EnrobageRules.VolumeM3(largeur, hauteur, diametre,
+                                                                c.Longueur);
+
+                        VerdictEnrobage v = EnrobageRules.Juger(hauteur, couverture, enterree);
+                        int n;
+                        comptes[v] = comptes.TryGetValue(v, out n) ? n + 1 : 1;
+
+                        string ligne = EnrobageRules.Ligne(c.AmontId, hauteur, volume, v,
+                                                            majorant);
+                        if (ligne == null)
+                        {
+                            if (v == VerdictEnrobage.SansObjet) bilan.SansObjet++;
+                            else bilan.Indeterminees++;
+                            continue;
+                        }
+                        lignes.Add(ligne);
+
+                        if (v == VerdictEnrobage.RemblaiInsuffisant) bilan.RemblaiInsuffisant++;
+                        else bilan.Relevees++;
+                        if (!double.IsNaN(volume) && volume > 0) bilan.VolumeM3 += volume;
+                    }
+
+                    // Rien n'est ecrit dans le dessin.
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + EnrobageRules.Bilan(bilan));
+
+                    VerdictEnrobage[] ordre =
+                    {
+                        VerdictEnrobage.RemblaiInsuffisant, VerdictEnrobage.Calcule,
+                        VerdictEnrobage.Indeterminee, VerdictEnrobage.SansObjet
+                    };
+                    foreach (VerdictEnrobage v in ordre)
+                    {
+                        int n;
+                        if (!comptes.TryGetValue(v, out n) || n == 0) continue;
+                        ed.WriteMessage($"\n  {n} {EnrobageRules.NomVerdict(v)}");
+                        string txt = EnrobageRules.Explication(v);
+                        if (txt != null) ed.WriteMessage("\n      " + txt);
+                    }
+
+                    if (lignes.Count > 0)
+                    {
+                        ed.WriteMessage("\n  ── zones d'enrobage ──");
+                        foreach (string l in lignes) ed.WriteMessage("\n      " + l);
+                    }
+
+                    string total = EnrobageRules.Total(bilan.VolumeM3);
+                    if (total != null) ed.WriteMessage("\n  " + total);
+
+                    string expl = EnrobageRules.Explication(
+                        bilan.Relevees, bilan.Examinees, enterrees);
+                    if (expl != null) ed.WriteMessage("\n  " + expl);
+
+                    ed.WriteMessage("\n  " + EnrobageRules.Repartition);
+                    ed.WriteMessage("\n  " + EnrobageRules.HorsControle);
+                    ed.WriteMessage("\n  " + EnrobageRules.PourquoiAucunDessin);
+                    ed.WriteMessage("\n  " + CouvertureRules.Reserve);
+                    FilEauCommands.Avertit(ed, res);
+                    foreach (string a in calcul.Avertissements) ed.WriteMessage("\n  ⚠ " + a);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
         }
 
         // ─────────────────────────────────────────────────────────────────────────

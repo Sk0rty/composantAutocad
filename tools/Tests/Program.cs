@@ -49,6 +49,7 @@ namespace ArodTests
             TestsLitDePose.Tout();
             TestsGrillage.Tout();
             TestsTranchee.Tout();
+            TestsEnrobage.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();
