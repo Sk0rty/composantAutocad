@@ -23,6 +23,15 @@ namespace AutoCADExtensions.Modules
     {
         // ── Bâtiment ────────────────────────────────────────────────────────────
         /// <summary>Murs de rez-de-chaussée.</summary>
+        /// <summary>
+        /// Calque de la légende, et plus largement des DIAGRAMMES encadrés posés à côté du
+        /// plan. Relevé dans le gabarit : il porte 26 lignes, 29 polylignes, 162 MTEXT, des
+        /// arcs, un cercle, des hachures et un bloc — ce n'est pas une simple liste de mots
+        /// mais bien la couche du dessin d'accompagnement. C'est pourquoi le PROFIL EN LONG
+        /// y va : la charte n'a pas de calque dédié, et c'est le seul qui corresponde.
+        /// </summary>
+        public const string Legende = "A002-LEGENDE";
+
         public const string MursRdc = "A210-MURS RDC";
         /// <summary>Murs de sous-sol.</summary>
         public const string MursSsol = "A220-MURS SSOL";

@@ -6,7 +6,7 @@
 
 ## En bref
 
-L'extension expose **27 commandes** dans AutoCAD. Elle est un **sous-ensemble volontaire**
+L'extension expose **28 commandes** dans AutoCAD. Elle est un **sous-ensemble volontaire**
 de l'application `arod-ecosystem` : l'app est la référence fonctionnelle (112 modules), et
 l'extension porte au fil de l'eau ce qui a du sens à la ligne de commande AutoCAD.
 
@@ -21,7 +21,7 @@ Trois règles qui gouvernent tout le reste :
    (aucun type AutoCAD) et donc testables hors AutoCAD ; les `*Commands.cs` dialoguent et
    dessinent. Le banc de test tient exactement cette frontière.
 
-## Les 27 commandes
+## Les 28 commandes
 
 | Commande | Module | Ce qu'elle pose | Calque | État |
 |---|---|---|---|---|
@@ -50,6 +50,7 @@ Trois règles qui gouvernent tout le reste :
 | `TE` | Assainissement | té de visite / pied de chute | calque de la canalisation | ✅ |
 | `SIPHON` | Assainissement | siphon de sol / siphon té | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
 | `FILEAU` | Assainissement | cale les profondeurs de tout le réseau | attribut `FILEAUREGARD` | ✅ |
+| `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -250,7 +251,8 @@ AutoCADExtensions/
     Canalisations/             CanalisationRules ★PUR, CanalisationConfig, PipeConfig, PipeCommands
     VRD/                       VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
-                               FilEauRules ★, FilEauCommands,
+                               FilEauRules ★, FilEauCommands, ReseauLecture,
+                               CoupeRules ★, CoupeCommands,
                                OuvrageCarre, OuvragePonctuel, AssainissementDraw,
                                *Config, *Commands
 tools/
@@ -605,6 +607,62 @@ gabarit écrit `-`, et c'est ce que la commande relit comme « pas de contrainte
   conservé / tête de réseau / calculée) : un calcul silencieux n'apprend rien sur un réseau
   qu'on découvre.
 
+## `COUPE` — le profil en long
+
+La représentation classique du métier, et l'équivalent d'une coupe Revit :
+
+```
+  sol  ────●─────────────────●──────────  sol (+0.00 m)
+           │                 │
+           │ -2.50 m         │ -2.10 m
+           ●─────────────────●            (fil d'eau)
+          R1                R2
+```
+
+**C'est ce qui rend lisible le travail de `FILEAU`.** Une profondeur écrite dans un attribut
+se vérifie mal ; un fil d'eau qui remonte se voit du premier coup d'œil.
+
+On **désigne les deux bouts** de la branche sur le plan — « profil de R1 à R5 » — et la
+commande trouve le chemin **en suivant le sens des canalisations**. Pas de chemin ? Elle le
+dit, et explique : sur un réseau bien tracé, deux ouvrages d'une même branche sont toujours
+joignables, donc c'est un sens de tracé à revoir ou les deux bouts à inverser.
+
+| Élément | Ce qui est dessiné |
+|---|---|
+| le sol | une ligne horizontale, avec son libellé à droite |
+| chaque ouvrage | son fût vertical du sol au fil d'eau, un cercle au sol, son repère au-dessus, sa cote en dessous |
+| chaque tronçon | la ligne de fil d'eau, avec `PVCØ125 · 2 %` au milieu |
+| la graduation | sous le profil, au pas adapté |
+| le **regard de limite de propriété** | double cercle + badge `LP` — c'est lui qui marque la limite de responsabilité (fascicule 70) |
+
+### L'exagération verticale
+
+**×2 par défaut**, et ce n'est pas un ornement : sur une branche de 60 m creusée à 1,50 m, un
+profil à l'échelle 1:1 est illisible. L'app rend 10 px/m à l'horizontale contre 20 à la
+verticale — le même rapport. Réglable à l'invite, 1 pour l'échelle vraie.
+
+### La pente réelle, qui est un contrôle
+
+Chaque tronçon porte la pente **réellement obtenue** entre ses deux profondeurs, et pas celle
+qui avait été saisie. Sur un réseau calé à diamètre constant les deux coïncident — le banc le
+vérifie. Un écart signale un diamètre qui change (couronnes alignées) ou une profondeur
+verrouillée, et une pente **négative** signale un fil d'eau qui **remonte** : la commande le
+marque d'un avertissement, et le dessin le montre.
+
+### Le calque, et pourquoi
+
+`A002-LEGENDE`. La charte n'a pas de calque de profil, mais celui-là n'est pas une simple
+liste de mots : relevé dans le gabarit, il porte **26 lignes, 29 polylignes, 162 MTEXT**, des
+arcs, un cercle, des hachures et un bloc. C'est la couche du **dessin d'accompagnement**
+posé à côté du plan, donc la seule qui corresponde à un profil encadré. Un test vérifie qu'il
+fait bien partie des 27.
+
+### Une seule lecture du réseau
+
+`FILEAU` et `COUPE` reconstituent le réseau par le **même** code (`ReseauLecture`) — un profil
+qui contredirait les profondeurs du plan serait pire que pas de profil. Un ouvrage sans
+profondeur est dessiné **au niveau du sol**, et la commande dit combien et quoi faire.
+
 ## Ouvertures : `PORTE` et `OUVERTURE`
 
 La fonctionnalité qui sépare un outil de bâtiment d'un outil de dessin. Dans Revit comme
@@ -768,7 +826,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**1193 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**1274 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -804,6 +862,13 @@ Ce qu'il couvre :
 - **l'offset** : côté du clic (segment le plus proche, projection bornée), décalage en onglet,
   colinéaires, sommet double recopié, et **l'accord des deux offsets** du dépôt sur
   40 combinaisons ;
+- **le profil en long** : le cheminement dans le réseau (l'ordre des étapes, la branche
+  latérale, le chemin du moins de tronçons quand un raccourci existe, et l'**absence** de
+  chemin à contre-courant — le sens des canalisations compte), la reconnaissance du regard de
+  limite de propriété par type **et** par nom, les cotes sans caractère au-delà de U+00FF, la
+  graduation qui ne dépasse jamais dix repères sur onze longueurs d'essai, les métrages
+  cumulés, et la **pente réelle** — y compris négative, qui est tout l'intérêt du contrôle,
+  et son accord avec la pente saisie sur un réseau calé à diamètre constant ;
 - **la pente par tronçon** : le piège du NaN (`Math.Abs(NaN − 2) > 1e-9` vaut **faux**, donc
   une comparaison naïve manquerait la frontière entre « pas de pente » et 2 %), le changement
   de pente seul qui ouvre une portion, la pente apparue, la pente nulle distincte d'une pente
@@ -886,7 +951,7 @@ quitté la couche pure.
     - **cotation** (`arod-cotation.js`) — `L = 12.50 m   ΔH = −0.45 m   p = 3.6 %` ;
     - **étages** (`arod-etages-store.js`, qui se dit lui-même « inspiré de Revit (Levels) ») —
       altitude NGF par niveau ;
-    - **coupe verticale / profil en long** (`arod-coupe-verticale.js`).
+    - ~~**coupe verticale / profil en long**~~ — **fait** (`COUPE`).
 
 ### L'export IFC : écarté, et pourquoi
 

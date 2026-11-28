@@ -106,18 +106,19 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">27 commandes · 27 calques · 1193 vérifications · 2026-11-28</p>
+  <p class="meta">28 commandes · 27 calques · 1274 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
   <a href="#brief">En bref</a>
-  <a href="#commandes">Les 27 commandes</a>
+  <a href="#commandes">Les 28 commandes</a>
   <a href="#mur">Tracer un mur</a>
   <a href="#courbe">Murs courbes</a>
   <a href="#guides">Lignes de guidage</a>
   <a href="#cana-chg">Ø / matériau en route</a>
   <a href="#canalmodif">CANALMODIF</a>
   <a href="#fileau">Fil d'eau</a>
+  <a href="#coupe">Profil en long</a>
   <a href="#ouvertures">Portes &amp; ouvertures</a>
   <a href="#amenagement">Muret, clôture, bordure</a>
   <a href="#offset">Offset parallèle</a>
@@ -135,9 +136,9 @@
 <section id="brief">
   <h2><span class="n">01</span>En bref</h2>
   <div class="kpi">
-    <div><b>27</b><span>commandes AutoCAD</span></div>
-    <div><b>27</b><span>calques du gabarit</span></div>
-    <div><b>1193</b><span>vérifications au banc</span></div>
+    <div><b>28</b><span>commandes AutoCAD</span></div>
+    <div><b>28</b><span>calques du gabarit</span></div>
+    <div><b>1274</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -158,7 +159,7 @@
 </section>
 
 <section id="commandes">
-  <h2><span class="n">02</span>Les 27 commandes</h2>
+  <h2><span class="n">02</span>Les 28 commandes</h2>
   <div class="tw"><table>
     <thead><tr><th>Commande</th><th>Module</th><th>Ce qu'elle pose</th><th>Calque</th><th>État</th></tr></thead>
     <tbody>
@@ -187,6 +188,7 @@
       <tr><td><code>TE</code></td><td>Assainissement</td><td>té de visite / pied de chute</td><td>celui de la canalisation</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>SIPHON</code></td><td>Assainissement</td><td>siphon de sol / siphon té</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>FILEAU</code></td><td>Assainissement</td><td>cale les profondeurs de tout le réseau</td><td>attribut <code>FILEAUREGARD</code></td><td><span class="pill ok">ok</span></td></tr>
+      <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -661,8 +663,69 @@
   </ul>
 </section>
 
+<section id="coupe">
+  <h2><span class="n">09</span>COUPE — le profil en long</h2>
+  <p>La représentation classique du métier, et l'équivalent d'une coupe Revit :</p>
+<pre><code>  sol  ────●─────────────────●──────────  sol (+0.00 m)
+           │                 │
+           │ -2.50 m         │ -2.10 m
+           ●─────────────────●            (fil d'eau)
+          R1                R2</code></pre>
+
+  <div class="note">
+    <p><strong>C'est ce qui rend lisible le travail de <code>FILEAU</code>.</strong> Une
+    profondeur écrite dans un attribut se vérifie mal ; un fil d'eau qui remonte se voit du
+    premier coup d'œil.</p>
+  </div>
+
+  <p>On <strong>désigne les deux bouts</strong> de la branche sur le plan — « profil de R1 à
+  R5 » — et la commande trouve le chemin <strong>en suivant le sens des canalisations</strong>.
+  Pas de chemin ? Elle le dit, et explique : sur un réseau bien tracé, deux ouvrages d'une même
+  branche sont toujours joignables, donc c'est un sens de tracé à revoir ou les deux bouts à
+  inverser.</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Élément</th><th>Ce qui est dessiné</th></tr></thead>
+    <tbody>
+      <tr><td>le sol</td><td>une ligne horizontale, avec son libellé à droite</td></tr>
+      <tr><td>chaque ouvrage</td><td>son fût vertical du sol au fil d'eau, un cercle au sol, son repère au-dessus, sa cote en dessous</td></tr>
+      <tr><td>chaque tronçon</td><td>la ligne de fil d'eau, avec <code>PVCØ125 · 2 %</code> au milieu</td></tr>
+      <tr><td>la graduation</td><td>sous le profil, au pas adapté</td></tr>
+      <tr><td>le <strong>regard de limite de propriété</strong></td><td>double cercle + badge <code>LP</code> — c'est lui qui marque la limite de responsabilité (fascicule 70)</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>L'exagération verticale</h3>
+  <p><strong>×2 par défaut</strong>, et ce n'est pas un ornement : sur une branche de 60 m
+  creusée à 1,50 m, un profil à l'échelle 1:1 est illisible. L'app rend 10 px/m à l'horizontale
+  contre 20 à la verticale — le même rapport. Réglable à l'invite, 1 pour l'échelle vraie.</p>
+
+  <h3>La pente réelle, qui est un contrôle</h3>
+  <p>Chaque tronçon porte la pente <strong>réellement obtenue</strong> entre ses deux
+  profondeurs, et pas celle qui avait été saisie. Sur un réseau calé à diamètre constant les
+  deux coïncident — le banc le vérifie. Un écart signale un diamètre qui change (couronnes
+  alignées) ou une profondeur verrouillée, et une pente <strong>négative</strong> signale un
+  fil d'eau qui <strong>remonte</strong> : la commande le marque d'un avertissement, et le
+  dessin le montre.</p>
+
+  <h3>Le calque, et pourquoi</h3>
+  <p><code>A002-LEGENDE</code>. La charte n'a pas de calque de profil, mais celui-là n'est pas
+  une simple liste de mots : relevé dans le gabarit, il porte <strong>26 lignes, 29 polylignes,
+  162 MTEXT</strong>, des arcs, un cercle, des hachures et un bloc. C'est la couche du
+  <strong>dessin d'accompagnement</strong> posé à côté du plan, donc la seule qui corresponde à
+  un profil encadré. Un test vérifie qu'il fait bien partie des 27.</p>
+
+  <div class="note">
+    <p><strong>Une seule lecture du réseau.</strong> <code>FILEAU</code> et <code>COUPE</code>
+    reconstituent le réseau par le <strong>même</strong> code (<code>ReseauLecture</code>) — un
+    profil qui contredirait les profondeurs du plan serait pire que pas de profil. Un ouvrage
+    sans profondeur est dessiné <strong>au niveau du sol</strong>, et la commande dit combien et
+    quoi faire.</p>
+  </div>
+</section>
+
 <section id="ouvertures">
-  <h2><span class="n">09</span>Portes et ouvertures</h2>
+  <h2><span class="n">10</span>Portes et ouvertures</h2>
   <p>La fonctionnalité qui sépare un outil de bâtiment d'un outil de dessin. Dans Revit comme
   dans ArchiCAD, une porte est <strong>hébergée</strong> par son mur et le perce.</p>
   <p>Sélection du mur → longueur (celle du bloc, ou saisie pour une baie) → position (métrage
@@ -729,7 +792,7 @@
 </section>
 
 <section id="amenagement">
-  <h2><span class="n">10</span>Aménagement extérieur : muret, clôture, bordure</h2>
+  <h2><span class="n">11</span>Aménagement extérieur : muret, clôture, bordure</h2>
   <p>Les trois natures que l'outil Mur de l'app porte en plus des murs
   (<code>KIND_DEFAULTS</code> de <code>data/arod-wall-config.js</code>).
   <strong>Toutes les valeurs viennent de là</strong> — aucune n'est de mon cru.</p>
@@ -792,7 +855,7 @@
 </section>
 
 <section id="offset">
-  <h2><span class="n">11</span>OFFSETAROD — dessiner un parallèle</h2>
+  <h2><span class="n">12</span>OFFSETAROD — dessiner un parallèle</h2>
   <p>Sélectionner un élément, donner une distance (<strong>10 cm par défaut</strong>), cliquer du
   côté voulu.</p>
 
@@ -836,7 +899,7 @@
 </section>
 
 <section id="defaut">
-  <h2><span class="n">12</span>DEFAUT — annoter un défaut</h2>
+  <h2><span class="n">13</span>DEFAUT — annoter un défaut</h2>
 
   <h3>Une ligne de repère, pas un texte posé</h3>
   <p>Relevé dans le gabarit : <code>A700-OBSERVATIONS</code> porte <strong>34 MULTILEADER</strong>
@@ -880,7 +943,7 @@
 </section>
 
 <section id="calques">
-  <h2><span class="n">13</span>Les 27 calques</h2>
+  <h2><span class="n">14</span>Les 27 calques</h2>
   <p>Relevés dans la table <code>LAYER</code> du gabarit. <strong>Aucun autre nom n'est admis</strong> :
   <code>CalquesArod.Existe</code> le vérifie, et le banc rejoue toutes les combinaisons que le
   code peut produire.</p>
@@ -908,7 +971,7 @@
 </section>
 
 <section id="archi">
-  <h2><span class="n">14</span>Architecture</h2>
+  <h2><span class="n">15</span>Architecture</h2>
 <pre><code>AutoCADExtensions/
   ExtensionApplication.cs      point d'entrée (IExtensionApplication) + commande AIDE
   GlobalUsings.cs              alias Application -&gt; ApplicationServices.Core
@@ -932,7 +995,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="etat">
-  <h2><span class="n">15</span>Ce qui a été corrigé, et ce qui reste faux</h2>
+  <h2><span class="n">16</span>Ce qui a été corrigé, et ce qui reste faux</h2>
   <h3>Corrigé</h3>
   <div class="tw"><table>
     <thead><tr><th>Défaut</th><th>Ce qui se passait</th></tr></thead>
@@ -965,7 +1028,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="manque">
-  <h2><span class="n">16</span>Ce que l'app fait et que l'extension ne fait pas</h2>
+  <h2><span class="n">17</span>Ce que l'app fait et que l'extension ne fait pas</h2>
   <p>Chaque ligne existe <strong>déjà</strong> dans <code>arod-ecosystem</code> : le port est du
   travail de transcription, pas de conception.</p>
   <div class="tw"><table>
@@ -985,7 +1048,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="agents">
-  <h2><span class="n">17</span>Agents et skills de l'écosystème</h2>
+  <h2><span class="n">18</span>Agents et skills de l'écosystème</h2>
   <p><code>arod-ecosystem</code> compte <strong>50 agents</strong> (<code>agents/*.md</code>) et
   <strong>23 skills</strong> (<code>skills/*/</code>). Ceux qui touchent au dessin :</p>
   <div class="tw"><table>
@@ -1016,9 +1079,9 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="tests">
-  <h2><span class="n">18</span>Le banc de test</h2>
+  <h2><span class="n">19</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>1193 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>1274 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -1056,6 +1119,14 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     <li><strong>l'offset</strong> : côté du clic (segment le plus proche, projection bornée),
       décalage en onglet, colinéaires, sommet double recopié, et <strong>l'accord des deux
       offsets</strong> du dépôt sur 40 combinaisons ;</li>
+    <li><strong>le profil en long</strong> : le cheminement dans le réseau (l'ordre des
+      étapes, la branche latérale, le chemin du moins de tronçons quand un raccourci existe, et
+      l'<strong>absence</strong> de chemin à contre-courant — le sens des canalisations
+      compte), la reconnaissance du regard de limite de propriété par type <strong>et</strong>
+      par nom, les cotes sans caractère au-delà de U+00FF, la graduation qui ne dépasse jamais
+      dix repères sur onze longueurs d'essai, les métrages cumulés, et la <strong>pente
+      réelle</strong> — y compris négative, qui est tout l'intérêt du contrôle, et son accord
+      avec la pente saisie sur un réseau calé à diamètre constant ;</li>
     <li><strong>la pente par tronçon</strong> : le piège du NaN
       (<code>Math.Abs(NaN − 2) &gt; 1e-9</code> vaut <strong>faux</strong>, donc une
       comparaison naïve manquerait la frontière entre « pas de pente » et 2 %), le changement
@@ -1114,7 +1185,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="ajouter">
-  <h2><span class="n">19</span>Ajouter une commande : la liste de contrôle</h2>
+  <h2><span class="n">20</span>Ajouter une commande : la liste de contrôle</h2>
   <ol>
     <li>Les <strong>décisions</strong> dans un <code>*Rules.cs</code> pur ; le <strong>dialogue et
       le dessin</strong> dans <code>*Commands.cs</code>.</li>
@@ -1131,7 +1202,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="suite">
-  <h2><span class="n">20</span>Ce qui vient ensuite</h2>
+  <h2><span class="n">21</span>Ce qui vient ensuite</h2>
   <ol>
     <li><strong>Refonder <code>CULOTTE</code></strong> et trancher les calques VRD : deux commandes
       produisent aujourd'hui du dessin hors charte.</li>
@@ -1158,8 +1229,8 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
           <code>L = 12.50 m&nbsp;&nbsp;ΔH = −0.45 m&nbsp;&nbsp;p = 3.6 %</code> ;</li>
         <li><strong>étages</strong> (<code>arod-etages-store.js</code>, qui se dit lui-même
           « inspiré de Revit (Levels) ») — altitude NGF par niveau ;</li>
-        <li><strong>coupe verticale / profil en long</strong>
-          (<code>arod-coupe-verticale.js</code>).</li>
+        <li><s>coupe verticale / profil en long</s> — <strong>fait</strong>
+          (<code>COUPE</code>).</li>
       </ul>
     </li>
   </ol>

@@ -308,6 +308,99 @@ namespace AutoCADExtensions.Modules.Assainissement
             return Calculer(ouvrages, canalisations, ProfondeurSourceDefaut, PenteDefautPourcent);
         }
 
+        /// <summary>Une étape d'un cheminement : un ouvrage, et la canalisation qui en part.</summary>
+        public sealed class Etape
+        {
+            public string OuvrageId;
+            /// <summary>La canalisation vers l'ouvrage suivant, null à la dernière étape.</summary>
+            public CanalFilEau Vers;
+        }
+
+        /// <summary>
+        /// Le cheminement de l'amont vers l'aval dans le réseau, en suivant le SENS des
+        /// canalisations. C'est ce qui donne l'ordre et le métrage d'un profil en long :
+        /// « profil de R1 à R5 ».
+        ///
+        /// Parcours en largeur, donc le chemin rendu est celui du MOINS de tronçons. Rend
+        /// null s'il n'existe aucun chemin — l'aval n'est pas en aval, ou la branche est
+        /// coupée — et c'est une information utile : sur un réseau bien tracé, deux
+        /// ouvrages d'une même branche sont toujours joignables.
+        /// </summary>
+        public static List<Etape> CheminEntre(IList<OuvrageFilEau> ouvrages,
+                                              IList<CanalFilEau> canalisations,
+                                              string amontId, string avalId)
+        {
+            if (ouvrages == null || canalisations == null) return null;
+            if (string.IsNullOrWhiteSpace(amontId) || string.IsNullOrWhiteSpace(avalId)) return null;
+
+            HashSet<string> connus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (OuvrageFilEau o in ouvrages)
+                if (o != null && !string.IsNullOrWhiteSpace(o.Id)) connus.Add(o.Id);
+            if (!connus.Contains(amontId) || !connus.Contains(avalId)) return null;
+
+            if (string.Equals(amontId, avalId, StringComparison.OrdinalIgnoreCase))
+                return new List<Etape> { new Etape { OuvrageId = amontId, Vers = null } };
+
+            Dictionary<string, List<CanalFilEau>> sortantes =
+                new Dictionary<string, List<CanalFilEau>>(StringComparer.OrdinalIgnoreCase);
+            foreach (CanalFilEau c in canalisations)
+            {
+                if (c == null) continue;
+                if (string.IsNullOrWhiteSpace(c.AmontId) || string.IsNullOrWhiteSpace(c.AvalId)) continue;
+                if (!connus.Contains(c.AmontId) || !connus.Contains(c.AvalId)) continue;
+                if (!sortantes.ContainsKey(c.AmontId)) sortantes[c.AmontId] = new List<CanalFilEau>();
+                sortantes[c.AmontId].Add(c);
+            }
+
+            // Parcours en largeur, avec mémoire du prédécesseur.
+            Dictionary<string, CanalFilEau> arrivePar =
+                new Dictionary<string, CanalFilEau>(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> vus = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { amontId };
+            Queue<string> file = new Queue<string>();
+            file.Enqueue(amontId);
+            bool atteint = false;
+
+            while (file.Count > 0 && !atteint)
+            {
+                string id = file.Dequeue();
+                List<CanalFilEau> sorts;
+                if (!sortantes.TryGetValue(id, out sorts)) continue;
+                foreach (CanalFilEau c in sorts)
+                {
+                    if (vus.Contains(c.AvalId)) continue;
+                    vus.Add(c.AvalId);
+                    arrivePar[c.AvalId] = c;
+                    if (string.Equals(c.AvalId, avalId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        atteint = true;
+                        break;
+                    }
+                    file.Enqueue(c.AvalId);
+                }
+            }
+            if (!atteint) return null;
+
+            // Remontée, puis remise dans l'ordre amont -> aval.
+            List<CanalFilEau> rebours = new List<CanalFilEau>();
+            string courant = avalId;
+            while (!string.Equals(courant, amontId, StringComparison.OrdinalIgnoreCase))
+            {
+                CanalFilEau c;
+                if (!arrivePar.TryGetValue(courant, out c)) return null;
+                rebours.Add(c);
+                courant = c.AmontId;
+            }
+            rebours.Reverse();
+
+            List<Etape> chemin = new List<Etape>();
+            for (int i = 0; i < rebours.Count; i++)
+            {
+                chemin.Add(new Etape { OuvrageId = rebours[i].AmontId, Vers = rebours[i] });
+            }
+            chemin.Add(new Etape { OuvrageId = avalId, Vers = null });
+            return chemin;
+        }
+
         /// <summary>
         /// Tolérance par défaut (m) pour reconnaître qu'un bout de canalisation arrive
         /// SUR un ouvrage. Une demi-cote de regard : à 0,60 m on couvre les regards du
