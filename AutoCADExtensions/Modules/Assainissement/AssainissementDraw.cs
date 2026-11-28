@@ -37,6 +37,13 @@ namespace AutoCADExtensions.Modules.Assainissement
         internal const string XDataAppCotePente = "AUTOCADEXT_COTE_PENTE";
 
         /// <summary>
+        /// Nom d'application des XData qui rattachent une COTE DE DIMENSION au repère de
+        /// son ouvrage. Un troisième nom, et non un drapeau dans les deux autres : un
+        /// passage sur les dimensions ne doit pas pouvoir retirer une cote de profondeur.
+        /// </summary>
+        internal const string XDataAppCoteDimension = "AUTOCADEXT_COTE_DIM";
+
+        /// <summary>
         /// Écrit le REPÈRE de l'ouvrage dans les XData de son symbole.
         ///
         /// Le repère est l'identité d'un ouvrage dans le réseau, mais il n'était porté que
@@ -151,13 +158,6 @@ namespace AutoCADExtensions.Modules.Assainissement
         }
 
         /// <summary>
-        /// Règle l'état de visibilité d'une référence de bloc dynamique.
-        /// La propriété de visibilité n'a pas le même NOM selon la langue de l'AutoCAD
-        /// qui a créé le bloc : on la cherche d'abord par nom connu, puis — filet de
-        /// sécurité — par ses valeurs autorisées (celle qui propose l'état demandé).
-        /// Retourne false si le bloc n'est pas dynamique ou si l'état n'existe pas.
-        /// </summary>
-        /// <summary>
         /// Essaie plusieurs orthographes d'état de visibilité et retient la première qui
         /// existe. Le gabarit AROD nomme ses états par le CÔTÉ EN CM (« 50 ») alors que
         /// les blocs de colonne les nomment autrement : plutôt que de deviner, on propose
@@ -229,15 +229,52 @@ namespace AutoCADExtensions.Modules.Assainissement
         internal static List<string> EtatsDisponibles(BlockReference bref)
         {
             List<string> res = new List<string>();
-            if (bref == null || !bref.IsDynamicBlock) return res;
+            DynamicBlockReferenceProperty prop = ProprieteVisibilite(bref);
+            if (prop == null) return res;
+
+            object[] valeurs = prop.GetAllowedValues();
+            if (valeurs == null) return res;
+            foreach (object v in valeurs)
+            {
+                if (v != null) res.Add(Convert.ToString(v, CultureInfo.InvariantCulture));
+            }
+            return res;
+        }
+
+        /// <summary>
+        /// L'état de visibilité COURANT d'une référence de bloc dynamique, ou null.
+        ///
+        /// C'est le pendant lecteur de <see cref="SetVisibiliteState(BlockReference, string)"/>,
+        /// et il compte : le gabarit AROD nomme les états de `R01Carre` par le CÔTÉ EN CM
+        /// (« 50 »), donc sur un plan tracé avec le gabarit, la taille d'un regard n'est pas
+        /// dans le nom du bloc — elle est **là**. Sans ce lecteur, un regard posé par
+        /// `REGARD` et dépourvu d'étiquette n'aurait de dimension nulle part.
+        /// </summary>
+        internal static string EtatVisibilite(BlockReference bref)
+        {
+            DynamicBlockReferenceProperty prop = ProprieteVisibilite(bref);
+            if (prop == null) return null;
+            object v = prop.Value;
+            return v == null ? null : Convert.ToString(v, CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// La propriété de visibilité d'un bloc dynamique : celle au nom connu, à défaut la
+        /// première qui offre une liste de valeurs — c'est la signature d'une visibilité.
+        ///
+        /// Mise en commun du choix, et non du parcours : c'est **le choix** qui est subtil
+        /// (le nom de la propriété dépend de la langue de l'AutoCAD qui a créé le bloc), et
+        /// deux copies finiraient par ne plus désigner la même propriété, donc par lire un
+        /// état que l'autre n'écrit pas.
+        /// </summary>
+        private static DynamicBlockReferenceProperty ProprieteVisibilite(BlockReference bref)
+        {
+            if (bref == null || !bref.IsDynamicBlock) return null;
 
             DynamicBlockReferencePropertyCollection props = bref.DynamicBlockReferencePropertyCollection;
-            if (props == null) return res;
+            if (props == null) return null;
 
-            // On privilégie la propriété au nom connu ; à défaut, la première propriété
-            // qui offre une liste de valeurs (c'est la signature d'une visibilité).
-            List<string> parNom = null;
-            List<string> premiere = null;
+            DynamicBlockReferenceProperty premiere = null;
 
             foreach (DynamicBlockReferenceProperty prop in props)
             {
@@ -245,30 +282,24 @@ namespace AutoCADExtensions.Modules.Assainissement
                 object[] valeurs = prop.GetAllowedValues();
                 if (valeurs == null || valeurs.Length == 0) continue;
 
-                List<string> liste = new List<string>();
-                foreach (object v in valeurs)
-                {
-                    if (v != null) liste.Add(Convert.ToString(v, CultureInfo.InvariantCulture));
-                }
-                if (liste.Count == 0) continue;
-
-                bool nomConnu = false;
                 foreach (string candidat in ColonneConfig.VisibilityPropertyNames)
                 {
-                    if (string.Equals(prop.PropertyName, candidat, StringComparison.OrdinalIgnoreCase))
-                    {
-                        nomConnu = true;
-                        break;
-                    }
+                    if (string.Equals(prop.PropertyName, candidat,
+                                      StringComparison.OrdinalIgnoreCase))
+                        return prop;
                 }
-
-                if (nomConnu) { parNom = liste; break; }
-                if (premiere == null) premiere = liste;
+                if (premiere == null) premiere = prop;
             }
-
-            return parNom ?? premiere ?? res;
+            return premiere;
         }
 
+        /// <summary>
+        /// Règle l'état de visibilité d'une référence de bloc dynamique.
+        /// La propriété de visibilité n'a pas le même NOM selon la langue de l'AutoCAD
+        /// qui a créé le bloc : on la cherche d'abord par nom connu, puis — filet de
+        /// sécurité — par ses valeurs autorisées (celle qui propose l'état demandé).
+        /// Retourne false si le bloc n'est pas dynamique ou si l'état n'existe pas.
+        /// </summary>
         internal static bool SetVisibiliteState(BlockReference bref, string etat)
         {
             if (!bref.IsDynamicBlock) return false;

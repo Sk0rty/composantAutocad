@@ -41,6 +41,7 @@ namespace ArodTests
         TestsEtiquetage.Tout();
             TestsCoteProfondeur.Tout();
             TestsPente.Tout();
+            TestsRegardCote.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();

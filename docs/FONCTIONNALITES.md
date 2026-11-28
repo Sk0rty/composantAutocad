@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p` d'un réseau, **étiquetage automatique des Ø**, **cotation automatique des profondeurs** ou **des pentes** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p` d'un réseau, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, des pentes ou des dimensions d'ouvrage** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -276,7 +276,7 @@ AutoCADExtensions/
                                EtageRules ★, EtageCommands
     Canalisations/             CanalisationRules ★PUR, CanalisationConfig, PipeConfig, PipeCommands,
                                DiametresRules ★, EtiquetageRules ★, PenteRules ★,
-                               CoteProfondeurRules ★,
+                               CoteProfondeurRules ★, RegardCoteRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1468,9 +1468,10 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et trois modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique des Ø
-de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, et `Pentes`, celle
-des pentes — avec leur verdict sur le référentiel.
+Et quatre modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique des Ø
+de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`, celle des
+pentes, et `Regards`, celle des dimensions d'ouvrage — les deux dernières avec leur verdict
+sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -1734,6 +1735,98 @@ repli en MTEXT est ancré en bas à gauche, donc s'étend vers la gauche du trac
 distance est celle des cotes de profondeur, pour que toutes les cotes automatiques de
 `A610` se tiennent au même retrait.
 
+### `Regards` : coter les dimensions, et ce qu'elles disent de l'accès
+
+```
+COTATION Regards
+  Coter [Manquantes/Toutes] <Manquantes>:
+```
+
+**Il n'y a pas de « diamètre » à lire.** Relevé dans `_trame-arod-extrait.dxf` : le gabarit
+n'a que des regards **carrés** — `Regard 20x20`, `30x30`, `40x40`, `50x50`, `60x60`,
+`70x70`, `80x80`, `100x100`, `120x120`. Pas de `90x90`, et **aucun regard rond**. La
+dimension est un **côté, en centimètres** ; le barème normatif, lui, parle de `DN/ID` en
+millimètres, d'où la conversion.
+
+**Et le barème existe.** `regles_conception.md` §6.2 cite **NF EN 476** via F70-I §2.7.3
+p. 35 :
+
+| DN/ID | Accès |
+|---|---|
+| **≥ 1000 mm** | regards **visitables** (accès personnel) |
+| **800 à 1000 mm** | accès **exceptionnel avec harnais** |
+
+Les deux seuils tombent **exactement entre deux tailles du gabarit** : `80x80` est le cas
+du harnais, `100x100` le premier visitable. Comme le gabarit saute de 80 à 100, **une
+seule** de ses neuf tailles demande le harnais et **deux** sont visitables — un banc le
+vérifie taille par taille.
+
+```
+R1 · 100x100 cm · visitable (NF EN 476)
+R2 · 80x80 cm · harnais (NF EN 476)
+R3 · 60x60 cm
+R4 · 80x80 cm (symbole) · harnais (NF EN 476)
+G1 · 40x40 cm
+```
+
+> **Sous 800 mm, la cote ne porte que la dimension.** Le référentiel donne le seuil du
+> harnais et celui du visitable, **pas ce qui est en dessous**. Écrire « non visitable »
+> serait une affirmation qu'aucune source dépouillée ne porte : l'opérateur lit la réserve
+> en console, pas une invention sur le plan.
+
+#### Trois sources pour la dimension, par ordre d'autorité
+
+1. l'attribut **`DIMENSIONREGARD`** de l'étiquette `txtRegard` — la cote **mesurée** ;
+2. l'**état de visibilité** du bloc dynamique `R01Carre`, que le gabarit nomme par le côté
+   en cm (« 50 ») ;
+3. le **nom du bloc**, `Regard 80x80`.
+
+Les deux dernières sont des tailles de **catalogue**, et la cote le dit : `(symbole)`.
+`RegardRules.FormatCote` est explicite — « c'est la cote MESURÉE qui est écrite, pas la
+taille du bloc ; le symbole est un symbole, l'étiquette est la donnée ». Une étiquette qui
+diffère de son symbole n'est donc **pas** un défaut : c'est le principe.
+
+> L'ordre 2 avant 3 n'est pas cosmétique. Sur un plan tracé avec le gabarit, `REGARD` pose
+> `R01Carre`, dont le **nom ne dit rien** : la taille est dans l'état de visibilité. Il a
+> donc fallu un **lecteur** d'état (`AssainissementDraw.EtatVisibilite`) à côté de
+> l'écrivain qui existait déjà — sans lui, un regard posé par `REGARD` et dépourvu
+> d'étiquette n'aurait de dimension nulle part. Le **choix** de la propriété de visibilité
+> (son nom dépend de la langue de l'AutoCAD qui a créé le bloc) est désormais mis en
+> commun : deux copies finiraient par lire un état que l'autre n'écrit pas.
+
+#### Un rectangle est jugé sur son petit côté
+
+C'est la plus petite dimension qui décide si un homme passe. **Choix raisonné, pas une
+norme** : NF EN 476 n'est pas reproduite au référentiel, qui n'en donne que les deux
+brackets en `DN/ID`. Un `80x200` reste donc le cas du harnais, et le dire ainsi vaut mieux
+que de laisser croire à une règle. Le gabarit porte d'ailleurs un bloc `R02Rectangle` que
+l'extension **n'exploite pas encore** — `RegardRules.FormatCote` n'écrit qu'un carré.
+
+#### Le barème ne vaut que pour les regards
+
+F70-I §6.2 traite les **regards de visite du réseau enterré**. Une grille, un caniveau, un
+té de visite ou un siphon n'en sont pas, et le référentiel ne leur donne aucun barème de
+dimension : leur cote porte la dimension, **sans verdict**. Une grille de 120x120 n'est pas
+« visitable ».
+
+L'hypothèse est **dite** une fois par passage, pas supposée en silence : la qualification
+s'applique aux repères `R`, parce que les ouvrages de bâtiment de l'extension ont leurs
+propres repères (`T` pour un té de visite, `SPH` pour un siphon) et qu'un regard de
+bâtiment n'a pas de barème de dimension dans les sources.
+
+#### Deux cotes sur le même ouvrage ne se superposent plus
+
+`Profondeurs` et `Regards` cotent tous deux **le même** ouvrage, et tous deux visaient le
+plus grand vide angulaire autour de lui : leurs textes se seraient recouverts. Chaque
+passage compte désormais les cotes de l'autre **comme obstacles**, au même titre que les
+canalisations et l'étiquette. La direction d'une cote existante est prise sur le centre de
+son encombrement, ce qui vaut pour un multileader comme pour le repli en MTEXT.
+
+> **Une cote non exploitée, et signée.** Le même §6.2 donne aussi la **distance maximale
+> entre deux regards de visite** : ≤ 80 m (F70-I §2.7.3, CCTP ; CEREMA : 80 m maxi,
+> standard 50 m, et un regard à chaque changement de pente ou de direction). C'est un
+> contrôle de réseau et non une cotation : il n'est **pas** fait ici.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -1918,7 +2011,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**2233 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**2341 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -2075,6 +2168,14 @@ Ce qu'il couvre :
   dit que le Ø reste libre ; la **situation** qui change la série du PVC (le 32 réservé à
   l'élévation, le 630 à l'enterré) et qui ne change rien à la fonte ; le plus proche dans les
   deux sens, au-delà des bornes, pile au milieu, et chaque DN qui est son propre plus proche ;
+- **la cotation des dimensions d'ouvrage** : la lecture d'un `A x B` sous ses six formes et
+  son refus d'un `Ø 1000` qu'aucun regard du gabarit ne justifie, le petit côté gouvernant,
+  les deux seuils de NF EN 476 à 100 et 80 cm pile — et les **neuf tailles du gabarit
+  passées une à une**, avec le compte de celles qui demandent le harnais (une) et de celles
+  qui sont visitables (deux) —, le rectangle long qui ne devient pas visitable, la grille
+  hors barème quelle que soit sa taille, la dimension seule sous 800 mm, le `(symbole)` des
+  cotes de second rang, le plafond U+00FF, et le témoin que la sélection est bien celle des
+  cotes de profondeur ;
 - **la cotation des pentes** : les quatre seuils sourcés et leur source rendue, les bornes
   exactes de la cible (2 % et 3 % compris), l'ordre des cas — une contre-pente avant un
   « sous le minimum » —, la **même** 0,5 % jugée différemment en élévation et enterrée,

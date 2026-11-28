@@ -18,6 +18,17 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// <summary>Étiquettes `txtRegard` par repère : c'est là qu'on écrit.</summary>
         internal Dictionary<string, ObjectId> Etiquettes =
             new Dictionary<string, ObjectId>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// SYMBOLES d'ouvrage par repère. Les positions suffisaient tant qu'on ne voulait
+        /// que placer ; lire la DIMENSION demande le bloc lui-même — son état de
+        /// visibilité, que le gabarit nomme par le côté en cm, ou son nom à défaut.
+        ///
+        /// Deux symboles portant le même repère : le dernier lu gagne. Le réseau est de
+        /// toute façon indexé par repère, et `COTATION` dédoublonne avant de coter.
+        /// </summary>
+        internal Dictionary<string, ObjectId> Symboles =
+            new Dictionary<string, ObjectId>(StringComparer.OrdinalIgnoreCase);
         /// <summary>Les canalisations raccordées à deux ouvrages distincts.</summary>
         internal List<CanalFilEau> Canaux = new List<CanalFilEau>();
 
@@ -119,6 +130,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 r.Reperes.Add(rep);
                 r.Positions.Add(bref.Position.X);
                 r.Positions.Add(bref.Position.Y);
+                r.Symboles[rep] = id;
             }
 
             if (r.Reperes.Count == 0) return r;

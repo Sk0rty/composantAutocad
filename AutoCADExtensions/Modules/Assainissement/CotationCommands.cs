@@ -16,7 +16,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// `COTATION` — coter, dans les deux sens du mot.
     ///
     /// <code>
-    /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes]
+    /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -31,7 +31,9 @@ namespace AutoCADExtensions.Modules.Assainissement
     ///   le même calcul que `COUPE` ;
     /// - `Pentes` cote automatiquement la pente de chaque canalisation, avec son verdict
     ///   sur le référentiel AROD — la seule donnée du dessin que le plan n'affichait
-    ///   nulle part.
+    ///   nulle part ;
+    /// - `Regards` cote automatiquement la dimension de chaque ouvrage, avec ce qu'elle
+    ///   dit de son accès (NF EN 476).
     ///
     /// Les deux derniers posent le triplet de `arod-cotation.js` —
     /// `L = 12.50 m   dH = -0.45 m   p = 2.0 %` — qu'AutoCAD ne sait pas produire, parce
@@ -47,7 +49,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             Editor ed = doc.Editor;
 
             PromptKeywordOptions pko = new PromptKeywordOptions(
-                "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes]"
+                "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -55,6 +57,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("Diametres");
             pko.Keywords.Add("Profondeurs");
             pko.Keywords.Add("Pentes");
+            pko.Keywords.Add("Regards");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -67,6 +70,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "Diametres") CoterDiametres(doc, db, ed);
             else if (mode == "Profondeurs") CoterProfondeurs(doc, db, ed);
             else if (mode == "Pentes") CoterPentes(doc, db, ed);
+            else if (mode == "Regards") CoterRegards(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -536,6 +540,12 @@ namespace AutoCADExtensions.Modules.Assainissement
                         StringComparer.OrdinalIgnoreCase);
                     List<string> dejaCotees = new List<string>(existantes.Keys);
 
+                    // Les cotes de DIMENSION déjà posées : des obstacles, pas des
+                    // doublons. Les deux passages viseraient sinon le même vide.
+                    Dictionary<string, List<ObjectId>> dimensions = CotesExistantes(
+                        tr, db, AssainissementDraw.XDataAppCoteDimension,
+                        StringComparer.OrdinalIgnoreCase);
+
                     List<string> aFaire = CoteProfondeurRules.ACoter(
                         res.Reperes, dejaCotees, toutRefaire);
 
@@ -579,8 +589,11 @@ namespace AutoCADExtensions.Modules.Assainissement
                                 bilan.Retirees += Effacer(tr, vieilles);
                         }
 
+                        List<ObjectId> obstacles;
+                        dimensions.TryGetValue(repere, out obstacles);
+
                         double angle = CoteProfondeurRules.DirectionLibre(
-                            DirectionsOccupees(tr, res, repere, x, y));
+                            DirectionsOccupees(tr, res, repere, x, y, obstacles));
                         double tx, ty;
                         CoteProfondeurRules.PointTexte(x, y, angle,
                             CoteProfondeurRules.DistanceCote, out tx, out ty);
@@ -784,7 +797,44 @@ namespace AutoCADExtensions.Modules.Assainissement
         private static List<double> DirectionsOccupees(Transaction tr, Reseau res,
                                                         string repere, double x, double y)
         {
+            return DirectionsOccupees(tr, res, repere, x, y, null);
+        }
+
+        /// <summary>
+        /// Les mêmes directions, plus celles d'entités à ÉVITER — les cotes automatiques
+        /// déjà posées sur le même ouvrage.
+        ///
+        /// Sans elles, deux passages successifs viseraient le même vide et leurs textes se
+        /// superposeraient : une cote illisible ne vaut pas mieux qu'une cote absente. La
+        /// direction d'une entité est prise sur le centre de son encombrement, ce qui vaut
+        /// pour un multileader comme pour le repli en MTEXT et un trait.
+        /// </summary>
+        private static List<double> DirectionsOccupees(Transaction tr, Reseau res,
+                                                        string repere, double x, double y,
+                                                        IList<ObjectId> aEviter)
+        {
             List<double> angles = new List<double>();
+
+            if (aEviter != null)
+            {
+                foreach (ObjectId id in aEviter)
+                {
+                    Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                    if (ent == null || ent.IsErased) continue;
+                    try
+                    {
+                        Extents3d e = ent.GeometricExtents;
+                        double cx = (e.MinPoint.X + e.MaxPoint.X) / 2.0 - x;
+                        double cy = (e.MinPoint.Y + e.MaxPoint.Y) / 2.0 - y;
+                        if (Math.Abs(cx) > 1e-12 || Math.Abs(cy) > 1e-12)
+                            angles.Add(Math.Atan2(cy, cx));
+                    }
+                    catch (Autodesk.AutoCAD.Runtime.Exception)
+                    {
+                        // Une entité sans encombrement (texte vide) n'encombre rien.
+                    }
+                }
+            }
 
             for (int i = 0; i < res.Canaux.Count && i < res.CanauxIds.Count; i++)
             {
@@ -1104,6 +1154,218 @@ namespace AutoCADExtensions.Modules.Assainissement
                     break;
                 }
             }
+        }
+
+
+        // ─────────────────────────────────────────────────────────────────────────
+        //  Regards : la cotation automatique des dimensions d'ouvrage
+        // ─────────────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Parcourt le plan et cote la dimension de chaque ouvrage repéré, avec ce qu'elle
+        /// dit de son ACCÈS.
+        ///
+        /// **Il n'y a pas de « diamètre » à lire.** Le gabarit n'a que des regards carrés —
+        /// `Regard 20x20` à `120x120`, sans `90x90` et sans aucun regard rond (relevé dans
+        /// `_trame-arod-extrait.dxf`). La dimension est un CÔTÉ, en centimètres ; le barème
+        /// normatif, lui, parle de `DN/ID` en millimètres.
+        ///
+        /// **Et le barème existe.** `regles_conception.md` §6.2 cite NF EN 476 via F70-I
+        /// §2.7.3 p. 35 : `DN/ID ≥ 1000` = regards visitables, `800 à 1000` = accès
+        /// exceptionnel avec harnais. Les deux seuils tombent entre deux tailles du
+        /// gabarit, ce qui rend la qualification immédiatement lisible : `80x80` est le cas
+        /// du harnais, `100x100` le premier visitable.
+        ///
+        /// **Trois sources pour la dimension, dans cet ordre d'autorité :** l'attribut
+        /// `DIMENSIONREGARD` de l'étiquette, qui porte la cote MESURÉE ; l'état de
+        /// visibilité du bloc dynamique `R01Carre`, que le gabarit nomme par le côté en cm ;
+        /// le nom du bloc `Regard NxN`. Les deux dernières sont des tailles de CATALOGUE, et
+        /// la cote le dit — `RegardRules.FormatCote` est explicite : « le symbole est un
+        /// symbole, l'étiquette est la donnée ».
+        /// </summary>
+        private static void CoterRegards(Document doc, Database db, Editor ed)
+        {
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    bool toutRefaire = DemandeReprise(ed,
+                        "\nCoter [Manquantes/Toutes] <Manquantes>: ",
+                        "Les anciennes cotes de dimension seront retirées et reposées à la"
+                        + " dimension courante.");
+
+                    Dictionary<string, List<ObjectId>> existantes = CotesExistantes(
+                        tr, db, AssainissementDraw.XDataAppCoteDimension,
+                        StringComparer.OrdinalIgnoreCase);
+                    List<string> dejaCotees = new List<string>(existantes.Keys);
+
+                    // Les cotes de PROFONDEUR déjà posées : des obstacles, pas des
+                    // doublons. Sans elles, les deux passages viseraient le même vide
+                    // autour de l'ouvrage et leurs textes se superposeraient.
+                    Dictionary<string, List<ObjectId>> autres = CotesExistantes(
+                        tr, db, AssainissementDraw.XDataAppCoteProfondeur,
+                        StringComparer.OrdinalIgnoreCase);
+
+                    List<string> aFaire = RegardCoteRules.ACoter(
+                        res.Reperes, dejaCotees, toutRefaire);
+
+                    BilanCoteRegard bilan = new BilanCoteRegard();
+                    bilan.DejaCotees = toutRefaire
+                        ? 0
+                        : RegardCoteRules.DejaCotees(res.Reperes, dejaCotees);
+                    Dictionary<AccesRegard, int> comptes = new Dictionary<AccesRegard, int>();
+
+                    CreerCalqueCotes(tr, db);
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
+
+                    string pose = null;
+                    foreach (string repere in aFaire)
+                    {
+                        bool duSymbole;
+                        double a, b;
+                        if (!DimensionOuvrage(tr, res, repere, out a, out b, out duSymbole))
+                        {
+                            bilan.SansDimension++;
+                            continue;
+                        }
+
+                        bool estRegard = repere.StartsWith(RegardConfig.PrefixeRepere,
+                                                           StringComparison.OrdinalIgnoreCase);
+                        AccesRegard acces = RegardCoteRules.Acces(a, b, estRegard);
+                        int n;
+                        comptes[acces] = comptes.TryGetValue(acces, out n) ? n + 1 : 1;
+
+                        string texte = RegardCoteRules.Texte(repere, a, b, estRegard, duSymbole);
+                        if (texte == null) { bilan.SansDimension++; continue; }
+
+                        double x, y;
+                        if (!res.Position(repere, out x, out y)) { bilan.SansPosition++; continue; }
+
+                        if (toutRefaire)
+                        {
+                            List<ObjectId> vieilles;
+                            if (existantes.TryGetValue(repere, out vieilles))
+                                bilan.Retirees += Effacer(tr, vieilles);
+                        }
+
+                        List<ObjectId> obstacles;
+                        autres.TryGetValue(repere, out obstacles);
+
+                        double angle = CoteProfondeurRules.DirectionLibre(
+                            DirectionsOccupees(tr, res, repere, x, y, obstacles));
+                        double tx, ty;
+                        CoteProfondeurRules.PointTexte(x, y, angle,
+                            CoteProfondeurRules.DistanceCote, out tx, out ty);
+
+                        Entity porteuse;
+                        pose = DefautCommands.PoserLigneDeRepere(tr, db, btr,
+                            new Point3d(x, y, 0), new Point3d(tx, ty, 0), texte,
+                            CalquesArod.CotesOuvrages, out porteuse);
+                        AssainissementDraw.Marquer(tr, db, porteuse,
+                            AssainissementDraw.XDataAppCoteDimension, repere);
+                        if (duSymbole) bilan.DepuisLeSymbole++;
+                        bilan.Posees++;
+                    }
+
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + RegardCoteRules.Bilan(bilan));
+
+                    AccesRegard[] ordre =
+                    {
+                        AccesRegard.Visitable, AccesRegard.Harnais, AccesRegard.NonQualifie,
+                        AccesRegard.SansObjet, AccesRegard.Inconnu
+                    };
+                    foreach (AccesRegard acc in ordre)
+                    {
+                        int n;
+                        if (!comptes.TryGetValue(acc, out n) || n == 0) continue;
+                        ed.WriteMessage($"\n  {n} {RegardCoteRules.NomAcces(acc)}");
+                        string txt = RegardCoteRules.Explication(acc);
+                        if (txt != null) ed.WriteMessage("\n      " + txt);
+                    }
+
+                    string res1 = RegardCoteRules.ReserveSymbole(bilan);
+                    if (res1 != null) ed.WriteMessage("\n  " + res1);
+                    string res2 = RegardCoteRules.Explication(bilan);
+                    if (res2 != null) ed.WriteMessage("\n  " + res2);
+                    if (bilan.Posees > 0)
+                    {
+                        ed.WriteMessage("\n  " + RegardCoteRules.HypotheseEnterre);
+                        ed.WriteMessage($"\n  Sur {CalquesArod.CotesOuvrages}, par"
+                            + $" « {pose} » — déplaçables à la souris. Posées dans le plus"
+                            + " grand vide autour de l'ouvrage, les cotes de profondeur"
+                            + " déjà en place comptant comme obstacles.");
+                    }
+                    FilEauCommands.Avertit(ed, res);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// La dimension d'un ouvrage, cherchée dans l'ordre d'autorité : l'étiquette, puis
+        /// l'état de visibilité du bloc dynamique, puis le nom du bloc.
+        ///
+        /// <paramref name="duSymbole"/> dit que la valeur ne vient PAS de l'étiquette. Ce
+        /// n'est pas un détail : l'étiquette porte la cote mesurée, le symbole une taille de
+        /// catalogue, et le gabarit n'en offre que neuf. Confondre les deux ferait passer un
+        /// choix de symbole pour un relevé.
+        ///
+        /// L'état de visibilité avant le nom du bloc, parce que c'est l'ordre de
+        /// l'information : sur un plan tracé avec le gabarit, `REGARD` pose `R01Carre`, dont
+        /// le NOM ne dit rien et dont l'état vaut le côté en cm.
+        /// </summary>
+        private static bool DimensionOuvrage(Transaction tr, Reseau res, string repere,
+                                             out double aCm, out double bCm, out bool duSymbole)
+        {
+            aCm = double.NaN;
+            bCm = double.NaN;
+            duSymbole = false;
+
+            ObjectId etq;
+            if (res.Etiquettes.TryGetValue(repere, out etq))
+            {
+                BlockReference be = tr.GetObject(etq, OpenMode.ForRead) as BlockReference;
+                string dim = ReseauLecture.LireAttribut(tr, be, RegardConfig.TagDimension);
+                if (RegardCoteRules.Dimensions(dim, out aCm, out bCm)) return true;
+            }
+
+            ObjectId symb;
+            if (!res.Symboles.TryGetValue(repere, out symb)) return false;
+            BlockReference bs = tr.GetObject(symb, OpenMode.ForRead) as BlockReference;
+            if (bs == null) return false;
+
+            duSymbole = true;
+
+            // L'état de visibilité du gabarit vaut le CÔTÉ EN CM (« 50 ») : un seul nombre,
+            // donc un carré.
+            string etat = AssainissementDraw.EtatVisibilite(bs);
+            double cote;
+            if (!string.IsNullOrWhiteSpace(etat)
+                && double.TryParse(etat.Trim().Replace(',', '.'), NumberStyles.Float,
+                                   CultureInfo.InvariantCulture, out cote)
+                && cote > 0)
+            {
+                aCm = cote;
+                bCm = cote;
+                return true;
+            }
+
+            if (RegardCoteRules.Dimensions(ReseauLecture.NomBloc(tr, bs), out aCm, out bCm))
+                return true;
+
+            duSymbole = false;
+            return false;
         }
 
         // ─────────────────────────────────────────────────────────────────────────
