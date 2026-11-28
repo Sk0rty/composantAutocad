@@ -106,7 +106,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 1997 vérifications · 2026-11-28</p>
+  <p class="meta">31 commandes · 27 calques · 2039 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -146,7 +146,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>1997</b><span>vérifications au banc</span></div>
+    <div><b>2039</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -198,7 +198,7 @@
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
-      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, ou <code>L</code> / <code>dH</code> / <code>p</code> d'un réseau</td><td><code>A610-COTES OUVRAGES</code></td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code> d'un réseau, ou <strong>étiquetage automatique des Ø</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -1590,7 +1590,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
 <section id="cotation">
   <h2><span class="n">17</span>COTATION — coter, dans les deux sens du mot</h2>
 
-<pre><code>COTATION [Points/Canalisation/Branche] &lt;Points&gt;</code></pre>
+<pre><code>COTATION [Points/Canalisation/Branche/Diametres] &lt;Points&gt;</code></pre>
 
   <p>L'app a <strong>trois</strong> modules de cotes. Un seul méritait d'être porté, et le dire
   est le cœur de cette commande.</p>
@@ -1603,6 +1603,9 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
       <tr><td><code>arod-cotes-anticollision.js</code> — trois passes anti-chevauchement</td><td><strong>non porté</strong> : sans objet dans AutoCAD</td></tr>
     </tbody>
   </table></div>
+
+  <p>Et un quatrième mode qui ne vient pas de l'app : <code>Diametres</code>, l'étiquetage
+  automatique de tout le plan.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -1645,6 +1648,56 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
   signifient</strong> quand ils sont anormaux — fil d'eau qui remonte, pente nulle, profondeur
   manquante à l'un des deux bouts, tronçon sans longueur exploitable (et dans ce dernier cas,
   que la portée est sous-estimée <strong>donc</strong> la pente surestimée).</p>
+
+  <h3><code>Diametres</code> : étiqueter tout le plan</h3>
+
+<pre><code>COTATION Diametres   [Manquantes/Toutes]</code></pre>
+
+  <p>Une canalisation tracée par <code>CANALISATION</code> reçoit sa flèche et son étiquette
+  <code>PVCØ125</code> au moment du tracé. Mais <strong>un plan réel en perd en route</strong> :
+  une étiquette effacée à la main, une canalisation copiée par un <code>COPIER</code>
+  d'AutoCAD, un Ø modifié par une édition directe. Le plan porte alors des canalisations
+  muettes, et <strong>rien ne le dit</strong>.</p>
+
+  <p>Ce mode les retrouve toutes et les étiquette — par le <strong>même code</strong> que
+  <code>CANALISATION</code> (<code>PoserFleche</code>), donc même bloc, même calque, même
+  format. Une étiquette posée après coup est indistinguable d'une étiquette posée au
+  tracé.</p>
+
+  <div class="note">
+    <p><strong>Le lien existait déjà.</strong> Chaque étiquette porte le <strong>handle</strong>
+    de sa polyligne dans ses XData — posé là pour que <code>CANALMODIF</code> retrouve la
+    bonne. C'est ce même lien qui dit ici, sans ambiguïté, quelle canalisation est déjà
+    étiquetée. Chercher « un bloc près du milieu » tomberait faux dès que deux
+    canalisations se croisent.</p>
+  </div>
+
+  <p><strong>Deux parcours, pas n².</strong> Le plan est lu <strong>deux fois</strong> : une pour
+  indexer les handles que les étiquettes désignent, une pour relever les canalisations.
+  Demander « celle-ci a-t-elle une étiquette ? » une fois par canalisation referait le tour de
+  l'espace objet à chaque coup, soit un coût au carré sur un plan fourni.</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Option</th><th>Pour quoi</th></tr></thead>
+    <tbody>
+      <tr><td><code>Manquantes</code> (défaut)</td><td>le cas sûr : on ne touche pas à ce qui existe</td></tr>
+      <tr><td><code>Toutes</code></td><td>quand un Ø a changé sans que l'étiquette suive — les anciennes sont retirées puis reposées au Ø que porte chaque canalisation</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="warn">
+    <p><strong>Pourquoi <code>Toutes</code> est nécessaire, et pourquoi ce n'est pas
+    automatique :</strong> l'étiquette ne porte que le <strong>handle</strong> de sa
+    canalisation, pas le diamètre qu'elle affichait. On ne peut donc <strong>pas
+    détecter</strong> qu'elle a vieilli. Faute de pouvoir comparer, on laisse choisir plutôt
+    que de tout refaire d'office.</p>
+  </div>
+
+  <p>Le bilan ne mentionne <strong>que ce qui est arrivé</strong> — un plan déjà en ordre ne
+  produit pas une liste de zéros — et il explique les polylignes sans données : s'il n'y a
+  <strong>que</strong> cela, c'est que le plan n'a pas été tracé par <code>CANALISATION</code>,
+  et le dire évite de chercher longtemps pourquoi rien ne s'étiquette. Un Ø ne se devine pas
+  d'un simple trait.</p>
 
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
@@ -1956,7 +2009,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
                                OuvertureRules ★, OuvertureCommands,
                                EtageRules ★, EtageCommands
     Canalisations/             CanalisationRules ★, CanalisationConfig, PipeConfig, PipeCommands,
-                               DiametresRules ★,
+                               DiametresRules ★, EtiquetageRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -2057,17 +2110,18 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     </tbody>
   </table></div>
   <div class="note">
-    <p><strong>Le référentiel des diamètres</strong> est dans
-    <code>arod-ecosystem/data/diametres_canalisations.md</code> : c'est de là que viennent les
-    9 codes matériau proposés par <code>CANALISATION</code>. Corriger ce fichier suffit ; le code
-    ne contient aucune liste de diamètres en dur.</p>
+    <p><strong>Où sont les diamètres.</strong> Ce paragraphe citait
+    <code>arod-ecosystem/data/diametres_canalisations.md</code> comme leur référentiel.
+    <strong>Ce fichier n'existe pas</strong> — vérifié dans le dépôt. Les séries sont dans
+    <code>DiametresRules</code>, chacune avec la norme qui la fonde ; les pièces du commerce
+    sont dans <code>skills/arod-pieces/references/bibliotheque_produits.json</code>.</p>
   </div>
 </section>
 
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>1997 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>2039 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -2262,6 +2316,13 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       <strong>situation</strong> qui change la série du PVC (le 32 réservé à l'élévation, le 630
       à l'enterré) et qui ne change rien à la fonte ; le plus proche dans les deux sens, au-delà
       des bornes, pile au milieu, et chaque DN qui est son propre plus proche ;</li>
+    <li><strong>l'étiquetage automatique</strong> : les manquantes seules ou toutes, l'ordre de
+      lecture conservé, les doublons écartés, la comparaison des handles <strong>sensible à la
+      casse</strong> (AutoCAD les écrit en hexadécimal majuscule), l'invariant que « à faire »
+      plus « déjà faites » redonne le total sur quatre répartitions, l'étiquette orpheline qui
+      ne compte pas, le bilan qui ne dit <strong>pas</strong> les zéros et qui accorde ses
+      pluriels, et les trois diagnostics des polylignes sans données — dont celui qui bascule
+      dès qu'<strong>une seule</strong> canalisation est trouvée ;</li>
     <li><strong>les repères</strong> : auto-incrément sur un plan mêlant <code>R</code>/<code>G</code>/<code>C</code>/<code>T</code>/<code>SPH</code>,
       avec les vraies chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.</li>
   </ul>

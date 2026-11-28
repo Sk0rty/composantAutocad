@@ -38,6 +38,7 @@ namespace ArodTests
         TestsHachureMur.Tout();
         TestsFosse.Tout();
         TestsDiametres.Tout();
+        TestsEtiquetage.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();

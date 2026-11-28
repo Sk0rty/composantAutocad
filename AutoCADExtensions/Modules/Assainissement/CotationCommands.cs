@@ -4,6 +4,7 @@ using Autodesk.AutoCAD.EditorInput;
 using Autodesk.AutoCAD.Geometry;
 using Autodesk.AutoCAD.Runtime;
 using AutoCADExtensions.Modules;
+using AutoCADExtensions.Modules.Canalisations;
 using System;
 using System.Collections.Generic;
 
@@ -37,10 +38,11 @@ namespace AutoCADExtensions.Modules.Assainissement
             Editor ed = doc.Editor;
 
             PromptKeywordOptions pko = new PromptKeywordOptions(
-                "\nCoter [Points/Canalisation/Branche] <Points>: ");
+                "\nCoter [Points/Canalisation/Branche/Diametres] <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
             pko.Keywords.Add("Branche");
+            pko.Keywords.Add("Diametres");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -50,6 +52,7 @@ namespace AutoCADExtensions.Modules.Assainissement
 
             if (mode == "Points") CoterPoints(doc, db, ed);
             else if (mode == "Canalisation") CoterCanalisation(doc, db, ed);
+            else if (mode == "Diametres") CoterDiametres(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -312,6 +315,151 @@ namespace AutoCADExtensions.Modules.Assainissement
             }
         }
 
+        // ─────────────────────────────────────────────────────────────────────────
+        //  Diametres : l'étiquetage automatique de tout le plan
+        // ─────────────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Parcourt le plan et étiquette toutes les canalisations qui n'en portent pas.
+        ///
+        /// Un plan réel perd des étiquettes en route : une effacée à la main, une
+        /// canalisation copiée par un `COPIER` d'AutoCAD, un Ø modifié sans que
+        /// l'étiquette suive. Le plan porte alors des canalisations muettes, et rien ne le
+        /// dit.
+        ///
+        /// Les étiquettes sont posées par le MÊME code que `CANALISATION`
+        /// (`PoserFleche`), pour que celles posées après coup soient identiques à celles
+        /// posées au tracé — même bloc, même calque, même format.
+        /// </summary>
+        private static void CoterDiametres(Document doc, Database db, Editor ed)
+        {
+            bool toutRefaire = DemandeToutRefaire(ed);
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
+
+                    // Un seul parcours pour savoir qui est déjà étiqueté.
+                    HashSet<string> dejaEtiquetees = PipeCommands.HandlesEtiquetes(tr, db);
+
+                    // Un second pour relever les canalisations. On garde les données lues :
+                    // y revenir ensuite coûterait un troisième tour.
+                    List<string> handles = new List<string>();
+                    Dictionary<string, Polyline> parHandle =
+                        new Dictionary<string, Polyline>(StringComparer.Ordinal);
+                    Dictionary<string, string> materiaux =
+                        new Dictionary<string, string>(StringComparer.Ordinal);
+                    Dictionary<string, double> diametres =
+                        new Dictionary<string, double>(StringComparer.Ordinal);
+
+                    BilanEtiquetage bilan = new BilanEtiquetage();
+
+                    foreach (ObjectId id in btr)
+                    {
+                        Polyline pl = tr.GetObject(id, OpenMode.ForRead) as Polyline;
+                        if (pl == null || pl.NumberOfVertices < 2) continue;
+
+                        PipeType t;
+                        double d;
+                        string m;
+                        Situation sit;
+                        double pente;
+                        if (!PipeCommands.LireXData(pl, out t, out d, out m, out sit, out pente))
+                        {
+                            bilan.SansDonnees++;
+                            continue;
+                        }
+
+                        string h = pl.Handle.ToString();
+                        handles.Add(h);
+                        parHandle[h] = pl;
+                        materiaux[h] = m;
+                        diametres[h] = d;
+                    }
+
+                    List<string> aFaire = EtiquetageRules.AEtiqueter(
+                        handles, dejaEtiquetees, toutRefaire);
+                    bilan.DejaEtiquetees = toutRefaire
+                        ? 0
+                        : EtiquetageRules.DejaEtiquetees(handles, dejaEtiquetees);
+
+                    foreach (string h in aFaire)
+                    {
+                        Polyline pl = parHandle[h];
+
+                        // En mode « toutes », l'ancienne part d'abord : sinon on
+                        // superposerait deux étiquettes au même endroit.
+                        if (toutRefaire && dejaEtiquetees.Contains(h))
+                        {
+                            bilan.Retirees += PipeCommands.EffaceEtiquettes(tr, db, h);
+                        }
+
+                        List<Point3d> pts = new List<Point3d>();
+                        for (int i = 0; i < pl.NumberOfVertices; i++)
+                        {
+                            Point2d p = pl.GetPoint2dAt(i);
+                            pts.Add(new Point3d(p.X, p.Y, 0));
+                        }
+
+                        string pose = PipeCommands.PoserFleche(tr, db, btr, pts, pl.Layer,
+                            materiaux[h], diametres[h], h);
+                        if (pose != null && pose.StartsWith("aucune", StringComparison.Ordinal))
+                        {
+                            bilan.TropCourtes++;
+                            continue;
+                        }
+                        bilan.Posees++;
+                    }
+
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + EtiquetageRules.Bilan(bilan));
+                    string explication = EtiquetageRules.Explication(bilan);
+                    if (explication != null) ed.WriteMessage("\n  " + explication);
+                    if (bilan.Posees > 0)
+                    {
+                        ed.WriteMessage("\n  Même bloc, même calque et même format qu'au"
+                            + " tracé : ces étiquettes sont posées par le code de"
+                            + " CANALISATION.");
+                    }
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Refaire toutes les étiquettes, ou seulement les manquantes.
+        ///
+        /// « Manquantes » par défaut, parce que c'est le cas sûr. « Toutes » sert quand un
+        /// Ø a changé sans que l'étiquette suive — un cas qu'on ne peut PAS détecter :
+        /// l'étiquette ne porte que le handle de sa canalisation, pas le diamètre qu'elle
+        /// affichait. Faute de pouvoir comparer, on laisse choisir.
+        /// </summary>
+        private static bool DemandeToutRefaire(Editor ed)
+        {
+            PromptKeywordOptions pko = new PromptKeywordOptions(
+                "\nÉtiqueter [Manquantes/Toutes] <Manquantes>: ");
+            pko.Keywords.Add("Manquantes");
+            pko.Keywords.Add("Toutes");
+            pko.Keywords.Default = "Manquantes";
+            pko.AllowNone = true;
+            PromptResult r = ed.GetKeywords(pko);
+            if (r.Status == PromptStatus.OK && r.StringResult == "Toutes")
+            {
+                ed.WriteMessage("\n  Les anciennes étiquettes seront retirées et reposées"
+                    + " au Ø que porte chaque canalisation.");
+                return true;
+            }
+            return false;
+        }
         // ─────────────────────────────────────────────────────────────────────────
         //  Commun
         // ─────────────────────────────────────────────────────────────────────────

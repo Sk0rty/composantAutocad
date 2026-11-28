@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, ou `L` / `dH` / `p` d'un réseau | `A610-COTES OUVRAGES` | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p` d'un réseau, ou **étiquetage automatique des Ø** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -275,7 +275,7 @@ AutoCADExtensions/
                                OuvertureRules ★, OuvertureCommands,
                                EtageRules ★, EtageCommands
     Canalisations/             CanalisationRules ★PUR, CanalisationConfig, PipeConfig, PipeCommands,
-                               DiametresRules ★,
+                               DiametresRules ★, EtiquetageRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1467,6 +1467,9 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
+Et un quatrième mode qui ne vient pas de l'app : `Diametres`, l'étiquetage automatique de tout
+le plan.
+
 ### `Points` : une **vraie** cote AutoCAD
 
 L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -1504,6 +1507,46 @@ La commande ne se contente pas d'afficher trois nombres : elle **dit ce qu'ils s
 quand ils sont anormaux — fil d'eau qui remonte, pente nulle, profondeur manquante à l'un des
 deux bouts, tronçon sans longueur exploitable (et dans ce dernier cas, que la portée est
 sous-estimée **donc** la pente surestimée).
+
+### `Diametres` : étiqueter tout le plan
+
+```
+COTATION Diametres   [Manquantes/Toutes]
+```
+
+Une canalisation traçée par `CANALISATION` reçoit sa flèche et son étiquette `PVCØ125` au
+moment du tracé. Mais **un plan réel en perd en route** : une étiquette effacée à la main, une
+canalisation copiée par un `COPIER` d'AutoCAD, un Ø modifié par une édition directe. Le plan
+porte alors des canalisations muettes, et **rien ne le dit**.
+
+Ce mode les retrouve toutes et les étiquette — par le **même code** que `CANALISATION`
+(`PoserFleche`), donc même bloc, même calque, même format. Une étiquette posée après coup est
+indistinguable d'une étiquette posée au tracé.
+
+**Le lien existait déjà.** Chaque étiquette porte le **handle** de sa polyligne dans ses
+XData — posé là pour que `CANALMODIF` retrouve la bonne. C'est ce même lien qui dit ici, sans
+ambiguïté, quelle canalisation est déjà étiquetée. Chercher « un bloc près du milieu »
+tomberait faux dès que deux canalisations se croisent.
+
+**Deux parcours, pas n².** Le plan est lu **deux fois** : une pour indexer les handles que les
+étiquettes désignent, une pour relever les canalisations. Demander « celle-ci a-t-elle une
+étiquette ? » une fois par canalisation referait le tour de l'espace objet à chaque coup, soit
+un coût au carré sur un plan fourni.
+
+| Option | Pour quoi |
+|---|---|
+| `Manquantes` (défaut) | le cas sûr : on ne touche pas à ce qui existe |
+| `Toutes` | quand un Ø a changé sans que l'étiquette suive — les anciennes sont retirées puis reposées au Ø que porte chaque canalisation |
+
+**Pourquoi `Toutes` est nécessaire, et pourquoi ce n'est pas automatique :** l'étiquette ne
+porte que le **handle** de sa canalisation, pas le diamètre qu'elle affichait. On ne peut donc
+**pas détecter** qu'elle a vieilli. Faute de pouvoir comparer, on laisse choisir plutôt que de
+tout refaire d'office.
+
+Le bilan ne mentionne **que ce qui est arrivé** — un plan déjà en ordre ne produit pas une
+liste de zéros — et il explique les polylignes sans données : s'il n'y a **que** cela, c'est
+que le plan n'a pas été tracé par `CANALISATION`, et le dire évite de chercher longtemps
+pourquoi rien ne s'étiquette. Un Ø ne se devine pas d'un simple trait.
 
 ### Le `Δ` est impossible
 
@@ -1678,9 +1721,10 @@ touchent au dessin :
 | Skill | `arod-pieces` | référentiel produits (`bibliotheque_produits.json`) |
 | Skill | `arod-conventions` | vocabulaire contrôlé, territoires |
 
-**Le référentiel des diamètres** est dans `arod-ecosystem/data/diametres_canalisations.md` :
-c'est de là que viennent les 9 codes matériau proposés par `CANALISATION`. Corriger ce
-fichier suffit ; le code ne contient aucune liste de diamètres en dur.
+**Où sont les diamètres.** Ce paragraphe citait `arod-ecosystem/data/diametres_canalisations.md`
+comme leur référentiel. **Ce fichier n'existe pas** — vérifié dans le dépôt. Les séries sont
+dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du commerce sont dans
+`skills/arod-pieces/references/bibliotheque_produits.json`.
 
 ## Le banc de test
 
@@ -1688,7 +1732,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**1997 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**2039 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -1845,6 +1889,12 @@ Ce qu'il couvre :
   dit que le Ø reste libre ; la **situation** qui change la série du PVC (le 32 réservé à
   l'élévation, le 630 à l'enterré) et qui ne change rien à la fonte ; le plus proche dans les
   deux sens, au-delà des bornes, pile au milieu, et chaque DN qui est son propre plus proche ;
+- **l'étiquetage automatique** : les manquantes seules ou toutes, l'ordre de lecture conservé,
+  les doublons écartés, la comparaison des handles **sensible à la casse** (AutoCAD les écrit
+  en hexadécimal majuscule), l'invariant que « à faire » plus « déjà faites » redonne le total
+  sur quatre répartitions, l'étiquette orpheline qui ne compte pas, le bilan qui ne dit **pas**
+  les zéros et qui accorde ses pluriels, et les trois diagnostics des polylignes sans données —
+  dont celui qui bascule dès qu'**une seule** canalisation est trouvée ;
 - **les repères** : auto-incrément sur un plan mêlant `R`/`G`/`C`/`T`/`SPH`, avec les vraies
   chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.
 

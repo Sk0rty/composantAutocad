@@ -42,6 +42,7 @@
     <Compile Include="TestsHachureMur.cs" />
     <Compile Include="TestsFosse.cs" />
     <Compile Include="TestsDiametres.cs" />
+    <Compile Include="TestsEtiquetage.cs" />
     <Compile Include="TestsOffset.cs" />
     <Compile Include="TestsDefaut.cs" />
     <Compile Include="TestsGuides.cs" />
@@ -68,6 +69,7 @@
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/AssainissementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Canalisations/CanalisationRules.cs" />
     <Compile Include="..\..\AutoCADExtensions\Modules\Canalisations\DiametresRules.cs" />
+    <Compile Include="..\..\AutoCADExtensions\Modules\Canalisations\EtiquetageRules.cs" />
   </ItemGroup>
 
 </Project>

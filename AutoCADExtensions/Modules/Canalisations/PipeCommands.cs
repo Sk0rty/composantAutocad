@@ -1115,6 +1115,43 @@ namespace AutoCADExtensions.Modules.Canalisations
         /// Une étiquette sans marquage n'est PAS touchée : l'effacer au jugé risquerait de
         /// retirer celle d'une canalisation voisine.
         /// </summary>
+        /// <summary>
+        /// Les handles de canalisation que les étiquettes du plan désignent, en UN SEUL
+        /// parcours.
+        ///
+        /// Un seul, et c'est le point : chercher « cette canalisation a-t-elle une
+        /// étiquette ? » une fois par canalisation referait le tour de l'espace objet à
+        /// chaque coup, soit un coût au carré sur un plan fourni. Ici le plan est lu une
+        /// fois, et la réponse se lit ensuite dans l'ensemble.
+        /// </summary>
+        internal static HashSet<string> HandlesEtiquetes(Transaction tr, Database db)
+        {
+            HashSet<string> sortie = new HashSet<string>(StringComparer.Ordinal);
+
+            BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+            BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+
+            foreach (ObjectId id in btr)
+            {
+                Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                if (ent == null) continue;
+                if (!(ent is BlockReference) && !(ent is MText)) continue;
+
+                using (ResultBuffer rb = ent.GetXDataForApplication(XDataAppFleche))
+                {
+                    if (rb == null) continue;
+                    foreach (TypedValue tv in rb)
+                    {
+                        if (tv.TypeCode != (short)DxfCode.ExtendedDataAsciiString) continue;
+                        string h = Convert.ToString(tv.Value);
+                        if (!string.IsNullOrWhiteSpace(h)) sortie.Add(h.Trim());
+                    }
+                }
+            }
+            return sortie;
+        }
+
         internal static int EffaceEtiquettes(Transaction tr, Database db, string handle)
         {
             if (string.IsNullOrWhiteSpace(handle)) return 0;

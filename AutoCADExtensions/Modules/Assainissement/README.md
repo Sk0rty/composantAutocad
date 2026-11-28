@@ -327,5 +327,7 @@ la commande renseigne les trois attributs de `txtRegard`, qui sont ceux du gabar
 
 ## Voir aussi
 
-- Diamètres par matériau, sourcés : `data/diametres_canalisations.md` (dépôt `arod-ecosystem`)
+- Diamètres par matériau, sourcés : `../Canalisations/DiametresRules.cs` (chaque série porte
+  sa norme). Cette ligne citait `data/diametres_canalisations.md` du dépôt `arod-ecosystem` :
+  **ce fichier n'existe pas**, vérifié.
 - Étiquettes et blocs par matériau côté LISP : `skills/arod-plan-cad/scripts/txt_materiaux.lsp`
