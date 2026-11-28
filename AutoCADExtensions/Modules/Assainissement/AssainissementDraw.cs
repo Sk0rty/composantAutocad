@@ -65,6 +65,13 @@ namespace AutoCADExtensions.Modules.Assainissement
         internal const string XDataAppCoteRupture = "AUTOCADEXT_COTE_RUPTURE";
 
         /// <summary>
+        /// Nom d'application des XData qui rattachent une cote de COUVERTURE au handle de
+        /// sa canalisation. Une par canalisation : la couverture contrôlée est celle de son
+        /// amont, le point le plus défavorable du tronçon.
+        /// </summary>
+        internal const string XDataAppCoteCouverture = "AUTOCADEXT_COTE_COUVERTURE";
+
+        /// <summary>
         /// Écrit le REPÈRE de l'ouvrage dans les XData de son symbole.
         ///
         /// Le repère est l'identité d'un ouvrage dans le réseau, mais il n'était porté que

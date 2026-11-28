@@ -116,7 +116,7 @@ namespace AutoCADExtensions
                 + " A700 ; aucun dimensionnement de bassin");
             ed.WriteMessage("\n  COTATION     - Coter"
                 + " [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/"
-                + "Regards/Espacement/Direction/Rupture]"
+                + "Regards/Espacement/Direction/Rupture/Couverture]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -137,6 +137,9 @@ namespace AutoCADExtensions
                 + " CEREMA ; le seuil d'angle est demande, il n'est dans aucune source)");
             ed.WriteMessage("\n     Rupture : signale les changements de PENTE sans regard"
                 + " -- y compris sur une grille, ou le reseau est pourtant raccorde");
+            ed.WriteMessage("\n     Couverture : terre au-dessus de la generatrice SUP."
+                + " = Fe - diametre exterieur (F70-I : 0,8 m sous chaussee, 0,6 sous"
+                + " trottoir)");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

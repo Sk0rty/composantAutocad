@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement des regards, des coudes et des ruptures de pente sans regard** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement des regards, des coudes, des ruptures de pente et de la couverture** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -279,6 +279,7 @@ AutoCADExtensions/
                                CoteProfondeurRules ★, RegardCoteRules ★,
                                EspacementRegardsRules ★,
                                ChangementDirectionRules ★, RupturePenteRules ★,
+                               CouvertureRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1470,11 +1471,12 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et sept modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique des Ø de
+Et huit modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique des Ø de
 tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`, celle des
 pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de la distance
-entre regards de visite, `Direction`, celui des coudes sans regard, et `Rupture`, celui des
-changements de pente — les cinq derniers avec leur verdict sur le référentiel.
+entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`, celui des
+changements de pente, et `Couverture`, celui de la hauteur de terre au-dessus du tuyau —
+les six derniers avec leur verdict sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -2111,6 +2113,100 @@ L'annotation se pose dans le plus grand vide entre les deux canalisations de la 
 tangentes exactes comprises : une canalisation qui arrive **en courbe** n'occupe pas la
 direction de sa corde.
 
+### `Couverture` : la terre au-dessus du tuyau
+
+```
+COTATION Couverture
+  Coter [Manquantes/Toutes] <Manquantes>:
+```
+
+**Couverture n'est pas profondeur**, et c'est tout le point. Le `Fe` que porte le plan est
+la distance du sol au **radier**, le bas intérieur du tuyau. La couverture est la hauteur de
+terre au-dessus de la **génératrice supérieure**. Entre les deux, il y a tout le diamètre
+**extérieur** :
+
+```
+couverture = profondeur du fil d'eau - diametre exterieur
+```
+
+> Un collecteur de **500 posé à 0,90 m de fil d'eau** a une profondeur supérieure au seuil
+> de 0,80 m — et une couverture de **0,40 m**. Confondre les deux le ferait passer pour
+> conforme. Le banc vérifie exactement ce cas.
+
+#### Les seuils, et leurs sources
+
+Tous relevés dans `arod-ecosystem/skills/arod-prescriptions/references/`.
+
+| Seuil | Valeur | Source |
+|---|---|---|
+| Sous **chaussée** | **0,80 m** | `regles_conception.md` §5, F70-I p. 70 — domaine d'application du calcul mécanique |
+| Sous **trottoir ou cour** | **0,60 m** | Fascicule 70, la valeur déjà citée sur `FilEauRules.ProfondeurSourceDefaut` |
+| **Grillage avertisseur** | **0,30 m** au-dessus de la génératrice supérieure | F70-I §6.8.3.3 p. 133, NF P 98-332 |
+| **Remblai initial** | **0,15 m** au-dessus de la génératrice supérieure | F70-I p. 72 |
+
+Le 0,80 m **n'est pas une interdiction** : c'est le domaine du calcul mécanique, et le
+référentiel dit ce qui se passe en deçà — « conditions spéciales / méthode de compactage
+adaptée à préciser au marché ». Le verdict le dit ainsi, et non « non conforme », qui
+serait plus fort que la source.
+
+```
+R1 · couv. 1.20 m
+R2 · couv. 0.65 m · sous 0.8 m : pas sous chaussee (F70-I)
+R3 · couv. 0.45 m · sous 0.6 m : conditions speciales (F70-I)
+R4 · couv. 0.25 m · pas de place pour le grillage avertisseur a 0.3 m (F70-I)
+R5 · couv. 0.10 m · sous le remblai initial de 0.15 m (F70-I)
+R6 · couv. -0.05 m · CONDUITE A NU
+R7 · couv. 0.85 m (majorant)
+```
+
+**Une couverture conforme est cotée aussi**, à la différence des contrôles de coude et de
+rupture : c'est un nombre que le plan n'a nulle part et **qu'un terrassier lit**, pas
+seulement un verdict.
+
+#### La couverture calculée est un majorant
+
+Deux approximations tirent dans le même sens, et il faut le dire plutôt que de laisser
+croire à une mesure :
+
+1. **le diamètre extérieur n'est pas toujours connu.** `DiametresRules` **type** ses
+   séries, et c'est ici que ça paie : le PVC et le PP enterrés sont en `DN/OD`, donc le
+   nombre **est** le diamètre extérieur et la soustraction est exacte — et le PP est le
+   matériau imposé AROD pour l'enterré. La fonte, le grès et le béton sont en `DN
+   intérieur` : l'extérieur vaut l'intérieur plus deux épaisseurs de paroi, que le
+   référentiel ne donne pas ;
+2. **la profondeur d'un ouvrage est celle du fil d'eau le plus BAS** qui s'y raccorde
+   (`FilEauRules`). Une canalisation dont le radier est plus haut se voit donc créditer une
+   profondeur trop grande.
+
+> D'où la seule lecture correcte, que la commande énonce à chaque passage : **un passage
+> sous le seuil est une certitude, un dépassement n'est pas une preuve de conformité.** Et
+> la cote porte `(majorant)` quand elle est dans ce cas — sans quoi un `0.85 m` de fonte
+> passerait pour une mesure. Une série inconnue est traitée comme un majorant : c'est le
+> sens prudent.
+
+#### Le point contrôlé est l'amont
+
+Le fil d'eau remonte vers l'amont, donc la couverture y est la plus faible : c'est là qu'on
+la contrôle, et non à l'aval ni en moyenne. La limite de ce choix est dite aussi — un
+terrain qui remonte en cours de tronçon pourrait créer un point plus défavorable ailleurs,
+et le dessin ne porte pas le profil du terrain, seulement les cotes aux ouvrages.
+
+**Une canalisation en élévation n'a pas de couverture** : elle est comptée `sans objet`, pas
+jugée non conforme.
+
+#### Les cotes automatiques s'empilent radialement
+
+La cote de couverture s'ancre au **premier** segment — celui de l'amont, le point
+contrôlé — à droite du sens d'écoulement et au **second retrait**. La cote de pente est au
+premier. Les deux cotes d'une même canalisation ne se superposent donc pas, même quand
+elle n'a qu'un segment et que les deux partent du même point.
+
+| Cote | Ancre | Côté | Retrait |
+|---|---|---|---|
+| pente | plus long segment | droite | 1,20 m |
+| couverture | **premier** segment | droite | **2,40 m** |
+| espacement | plus long segment de la portée | gauche | 1,20 m |
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -2295,7 +2391,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**2597 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**2698 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -2452,6 +2548,15 @@ Ce qu'il couvre :
   dit que le Ø reste libre ; la **situation** qui change la série du PVC (le 32 réservé à
   l'élévation, le 630 à l'enterré) et qui ne change rien à la fonte ; le plus proche dans les
   deux sens, au-delà des bornes, pile au milieu, et chaque DN qui est son propre plus proche ;
+- **le contrôle de la couverture** : le cas qui fonde le contrôle — un **500 à 0,90 m de
+  fil d'eau** dont la profondeur passe le seuil et dont la couverture ne le passe pas —,
+  les cinq tranches aux **bornes exactes** (0,80 / 0,60 / 0,30 / 0,15 comprises), la
+  conduite à nu distinguée d'une couverture faible, les huit séries de `DiametresRules`
+  passées une à une sur le type de DN — trois exactes, cinq majorantes, plus la série
+  inconnue traitée **par prudence** comme majorante —, le `(majorant)` écrit sur la cote,
+  la mesure au centimètre contre le seuil en nombre rond, le zéro sans signe, le plafond
+  U+00FF, le témoin que le défaut de `FilEauRules` est bien le 0,80 du fascicule 70, et les
+  **trois** diagnostics distincts de l'absence de cote ;
 - **le contrôle des ruptures de pente** : l'appairage aval-sur-amont et le refus des trois
   autres configurations — bifurcation, confluence, tracé fermé —, la tolérance de
   raccordement avec sa borne **comprise**, la délégation à `CanalisationRules.MemePente`

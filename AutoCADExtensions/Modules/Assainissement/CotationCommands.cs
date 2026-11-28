@@ -17,7 +17,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     ///
     /// <code>
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
-    ///          Espacement/Direction/Rupture]
+    ///          Espacement/Direction/Rupture/Couverture]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -40,7 +40,9 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// - `Direction` contrôle les changements de direction et signale ceux qui n'ont pas
     ///   de regard au sommet ;
     /// - `Rupture` fait de même pour les changements de PENTE, l'autre moitié de la règle
-    ///   CEREMA.
+    ///   CEREMA ;
+    /// - `Couverture` contrôle la hauteur de terre au-dessus de la génératrice supérieure
+    ///   — qui n'est pas la profondeur du fil d'eau, et c'est tout le point.
     ///
     /// Les deux derniers posent le triplet de `arod-cotation.js` —
     /// `L = 12.50 m   dH = -0.45 m   p = 2.0 %` — qu'AutoCAD ne sait pas produire, parce
@@ -57,7 +59,7 @@ namespace AutoCADExtensions.Modules.Assainissement
 
             PromptKeywordOptions pko = new PromptKeywordOptions(
                 "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
-                + "Espacement/Direction/Rupture] <Points>: ");
+                + "Espacement/Direction/Rupture/Couverture] <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
             pko.Keywords.Add("Branche");
@@ -68,6 +70,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("Espacement");
             pko.Keywords.Add("Direction");
             pko.Keywords.Add("Rupture");
+            pko.Keywords.Add("Couverture");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -84,6 +87,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "Espacement") CoterEspacement(doc, db, ed);
             else if (mode == "Direction") CoterDirection(doc, db, ed);
             else if (mode == "Rupture") CoterRupture(doc, db, ed);
+            else if (mode == "Couverture") CoterCouverture(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -2102,6 +2106,204 @@ namespace AutoCADExtensions.Modules.Assainissement
                 angles.Add(MurArc.TangenteDebut(p.X, p.Y, q.X, q.Y, aval.GetBulgeAt(0)));
             }
             return angles;
+        }
+
+
+        // ─────────────────────────────────────────────────────────────────────────
+        //  Couverture : le contrôle de la hauteur de couverture
+        // ─────────────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Contrôle la hauteur de couverture de chaque canalisation enterrée du réseau, et
+        /// la cote.
+        ///
+        /// **Couverture n'est pas profondeur.** Le `Fe` du plan est la distance du sol au
+        /// RADIER ; la couverture est la hauteur de terre au-dessus de la génératrice
+        /// SUPÉRIEURE. Entre les deux, tout le diamètre extérieur. Confondre les deux
+        /// ferait passer pour conforme un collecteur de 500 posé à 0,90 m de fil d'eau,
+        /// dont la couverture réelle est de 0,40 m.
+        ///
+        /// Les seuils et leurs sources sont sur <see cref="CouvertureRules"/> : 0,80 m sous
+        /// chaussée (F70-I p. 70), 0,60 m sous trottoir ou cour (fascicule 70), 0,30 m pour
+        /// le grillage avertisseur (F70-I §6.8.3.3), 0,15 m de remblai initial (F70-I
+        /// p. 72).
+        ///
+        /// **Le point contrôlé est l'AMONT** de chaque canalisation : le fil d'eau y est le
+        /// plus haut, donc la couverture la plus faible.
+        ///
+        /// **Et la couverture calculée est un MAJORANT**, pour deux raisons que le passage
+        /// énonce. Un passage sous le seuil est donc une certitude ; un dépassement n'est
+        /// pas une preuve de conformité.
+        /// </summary>
+        private static void CoterCouverture(Document doc, Database db, Editor ed)
+        {
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    bool toutRefaire = DemandeReprise(ed,
+                        "\nCoter [Manquantes/Toutes] <Manquantes>: ",
+                        "Les anciennes cotes de couverture seront retirées et reposées.");
+
+                    int verrous;
+                    List<OuvrageFilEau> ouvrages = res.Ouvrages(tr, out verrous);
+                    ResultatFilEau calcul = FilEauRules.Calculer(ouvrages, res.Canaux);
+
+                    Dictionary<string, List<ObjectId>> existantes = CotesExistantes(
+                        tr, db, AssainissementDraw.XDataAppCoteCouverture,
+                        StringComparer.Ordinal);
+
+                    CreerCalqueCotes(tr, db);
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
+
+                    BilanCouverture bilan = new BilanCouverture();
+                    Dictionary<VerdictCouverture, int> comptes =
+                        new Dictionary<VerdictCouverture, int>();
+                    int enterrees = 0;
+                    string pose = null;
+
+                    for (int i = 0; i < res.Canaux.Count && i < res.CanauxIds.Count; i++)
+                    {
+                        CanalFilEau c = res.Canaux[i];
+                        Polyline pl = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead) as Polyline;
+                        if (pl == null || pl.NumberOfVertices < 2) continue;
+
+                        PipeType t;
+                        double diametre;
+                        string materiau;
+                        Situation sit;
+                        double pente;
+                        if (!PipeCommands.LireXData(pl, out t, out diametre, out materiau,
+                                                    out sit, out pente)) continue;
+                        bilan.Examinees++;
+
+                        bool enterree = PenteRules.EstEnterree(sit);
+                        if (enterree) enterrees++;
+
+                        // Le diametre EXTERIEUR : exact quand la serie est en DN/OD,
+                        // majorant quand elle est en DN interieur -- l'epaisseur de paroi
+                        // n'est pas au referentiel.
+                        SerieDiametres serie = DiametresRules.Serie(materiau, enterree);
+                        bool majorant = CouvertureRules.EstMajorant(serie);
+
+                        Profondeur p;
+                        double prof = calcul.Profondeurs.TryGetValue(c.AmontId, out p)
+                                      ? p.Valeur : double.NaN;
+                        double couverture = CouvertureRules.Couverture(prof, diametre);
+
+                        VerdictCouverture v = CouvertureRules.Juger(couverture, enterree);
+                        int n;
+                        comptes[v] = comptes.TryGetValue(v, out n) ? n + 1 : 1;
+
+                        string texte = CouvertureRules.Texte(c.AmontId, couverture, v,
+                                                              majorant);
+                        if (texte == null)
+                        {
+                            if (v == VerdictCouverture.SansObjet) bilan.SansObjet++;
+                            else bilan.Indeterminees++;
+                            continue;
+                        }
+
+                        string cle = pl.Handle.ToString();
+                        bool deja = existantes.ContainsKey(cle);
+                        if (deja && !toutRefaire) { bilan.DejaCotees++; continue; }
+                        if (deja) bilan.Retirees += Effacer(tr, existantes[cle]);
+
+                        Point3d ancre, texteAu;
+                        if (!PointsDeCoteAmont(pl, out ancre, out texteAu)) continue;
+
+                        Entity porteuse;
+                        pose = DefautCommands.PoserLigneDeRepere(tr, db, btr, ancre, texteAu,
+                            texte, CalquesArod.CotesOuvrages, out porteuse);
+                        AssainissementDraw.Marquer(tr, db, porteuse,
+                            AssainissementDraw.XDataAppCoteCouverture, cle);
+                        bilan.Posees++;
+                        if (majorant) bilan.Majorants++;
+                    }
+
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + CouvertureRules.Bilan(bilan));
+
+                    VerdictCouverture[] ordre =
+                    {
+                        VerdictCouverture.Decouverte, VerdictCouverture.SousRemblaiInitial,
+                        VerdictCouverture.SansGrillage, VerdictCouverture.ConditionsSpeciales,
+                        VerdictCouverture.SousChaussee, VerdictCouverture.Conforme,
+                        VerdictCouverture.Indeterminee, VerdictCouverture.SansObjet
+                    };
+                    foreach (VerdictCouverture v in ordre)
+                    {
+                        int n;
+                        if (!comptes.TryGetValue(v, out n) || n == 0) continue;
+                        ed.WriteMessage($"\n  {n} {CouvertureRules.NomVerdict(v)}");
+                        string txt = CouvertureRules.Explication(v);
+                        if (txt != null) ed.WriteMessage("\n      " + txt);
+                    }
+
+                    string expl = CouvertureRules.Explication(
+                        bilan.Posees, bilan.Examinees, enterrees, bilan.Indeterminees);
+                    if (expl != null) ed.WriteMessage("\n  " + expl);
+
+                    ed.WriteMessage("\n  " + CouvertureRules.Reserve);
+                    ed.WriteMessage("\n  " + CouvertureRules.HorsControle);
+                    if (bilan.Posees > 0)
+                    {
+                        ed.WriteMessage($"\n  Sur {CalquesArod.CotesOuvrages}, par"
+                            + $" « {pose} » — au PREMIER segment, à droite du sens"
+                            + " d'écoulement et au second retrait : les cotes automatiques"
+                            + " d'une même canalisation s'empilent ainsi radialement, la"
+                            + " pente au premier retrait, la couverture au second.");
+                    }
+                    FilEauCommands.Avertit(ed, res);
+                    foreach (string a in calcul.Avertissements) ed.WriteMessage("\n  ⚠ " + a);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Où ancrer une cote qui parle de l'AMONT d'une canalisation : au milieu de la
+        /// corde de son PREMIER segment, texte à droite du sens d'écoulement et au SECOND
+        /// retrait.
+        ///
+        /// Trois différences voulues avec <see cref="PointsDeCote(Polyline, out Point3d,
+        /// out Point3d)"/>, qui sert à la pente : le premier segment plutôt que le plus
+        /// long, parce que la couverture contrôlée est celle de l'amont ; et le double de
+        /// la distance, pour que les deux cotes d'une même canalisation s'empilent
+        /// radialement au lieu de se superposer. Sur une canalisation d'un seul segment,
+        /// les deux partent donc du même point mais écrivent à deux retraits différents.
+        ///
+        /// L'ancre n'est pas posée SUR l'ouvrage amont, et c'est voulu aussi : son
+        /// voisinage porte déjà les cotes de profondeur et de dimension.
+        /// </summary>
+        private static bool PointsDeCoteAmont(Polyline pl, out Point3d ancre,
+                                               out Point3d texteAu)
+        {
+            ancre = Point3d.Origin;
+            texteAu = Point3d.Origin;
+            if (pl == null || pl.NumberOfVertices < 2) return false;
+
+            Point2d a = pl.GetPoint2dAt(0);
+            Point2d b = pl.GetPoint2dAt(1);
+            if (a.GetDistanceTo(b) < 1e-9) return false;
+
+            ancre = new Point3d((a.X + b.X) / 2.0, (a.Y + b.Y) / 2.0, 0.0);
+            double angle = Math.Atan2(b.Y - a.Y, b.X - a.X) - Math.PI / 2.0;
+            double tx, ty;
+            CoteProfondeurRules.PointTexte(ancre.X, ancre.Y, angle,
+                2.0 * CoteProfondeurRules.DistanceCote, out tx, out ty);
+            texteAu = new Point3d(tx, ty, 0.0);
+            return true;
         }
 
         // ─────────────────────────────────────────────────────────────────────────
