@@ -106,12 +106,13 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">18 commandes · 27 calques · 175 vérifications · 2026-11-28</p>
+  <p class="meta">18 commandes · 27 calques · 229 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
   <a href="#brief">En bref</a>
   <a href="#commandes">Les 18 commandes</a>
+  <a href="#mur">Tracer un mur</a>
   <a href="#calques">Les 27 calques</a>
   <a href="#archi">Architecture</a>
   <a href="#etat">Corrigé / encore faux</a>
@@ -127,7 +128,7 @@
   <div class="kpi">
     <div><b>18</b><span>commandes AutoCAD</span></div>
     <div><b>27</b><span>calques du gabarit</span></div>
-    <div><b>175</b><span>vérifications au banc</span></div>
+    <div><b>229</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -153,9 +154,9 @@
     <thead><tr><th>Commande</th><th>Module</th><th>Ce qu'elle pose</th><th>Calque</th><th>État</th></tr></thead>
     <tbody>
       <tr><td><code>AIDE</code></td><td>—</td><td>la liste des commandes</td><td>—</td><td><span class="pill ok">OK</span></td></tr>
-      <tr><td><code>MURSOUSOL</code></td><td>Bâtiment</td><td>mur de sous-sol</td><td><code>A220-MURS SSOL</code></td><td><span class="pill warn">partiel</span></td></tr>
-      <tr><td><code>MURRDC</code></td><td>Bâtiment</td><td>mur de RDC</td><td><code>A210-MURS RDC</code></td><td><span class="pill warn">partiel</span></td></tr>
-      <tr><td><code>CLOISON</code></td><td>Bâtiment</td><td>cloison de cave</td><td><code>A230-CLOISONS CAVES</code></td><td><span class="pill warn">partiel</span></td></tr>
+      <tr><td><code>MURSOUSOL</code></td><td>Bâtiment</td><td>mur de sous-sol, largeur variable</td><td><code>A220-MURS SSOL</code></td><td><span class="pill ok">OK</span></td></tr>
+      <tr><td><code>MURRDC</code></td><td>Bâtiment</td><td>mur de RDC, largeur variable</td><td><code>A210-MURS RDC</code></td><td><span class="pill ok">OK</span></td></tr>
+      <tr><td><code>CLOISON</code></td><td>Bâtiment</td><td>cloison de cave, largeur variable</td><td><code>A230-CLOISONS CAVES</code></td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>MURCONFIG</code></td><td>Bâtiment</td><td>réglages de mur</td><td>—</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>CANALISATION</code></td><td>Canalisations</td><td>polyligne + flèche étiquetée</td><td><code>A5x0</code> selon effluent / situation</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>CULOTTE</code></td><td>Canalisations</td><td>bloc de culotte</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill bad">géométrie inventée</span></td></tr>
@@ -174,8 +175,65 @@
   </table></div>
 </section>
 
+<section id="mur">
+  <h2><span class="n">03</span>Tracer un mur : les options en cours de saisie</h2>
+  <p><code>MURSOUSOL</code>, <code>MURRDC</code> et <code>CLOISON</code> gardent cinq options
+  accessibles <strong>sans quitter la commande</strong>, comme l'outil Mur de l'app :</p>
+  <div class="tw"><table>
+    <thead><tr><th>Touche</th><th>Effet</th></tr></thead>
+    <tbody>
+      <tr><td><code>L</code></td><td><strong>Largeur</strong> : change la largeur pour les segments <strong>suivants</strong>, puis demande quelle face reste affleurante</td></tr>
+      <tr><td><code>J</code></td><td><strong>Justification</strong> : cycle axe → face extérieure → face intérieure</td></tr>
+      <tr><td><code>I</code></td><td><strong>Inverser</strong> : échange les deux faces</td></tr>
+      <tr><td><code>F</code></td><td><strong>Fermer</strong> : referme le contour sur le premier point (à partir de 3 points)</td></tr>
+      <tr><td><code>U</code></td><td><strong>Undo</strong> : retire le dernier point</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>La justification</h3>
+  <p>Le tracé cliqué n'est pas forcément l'axe du mur.</p>
+  <ul>
+    <li><strong>axe</strong> — le mur déborde symétriquement de part et d'autre du tracé ;</li>
+    <li><strong>face extérieure</strong> — le tracé cliqué <strong>est</strong> la face extérieure, le mur part vers l'intérieur ;</li>
+    <li><strong>face intérieure</strong> — l'inverse.</li>
+  </ul>
+  <p>C'est ce qui permet de suivre un nu de façade relevé au lieu de deviner l'axe. La
+  justification est conservée d'une commande à l'autre dans la session.</p>
+
+  <h3>Changer la largeur en route</h3>
+  <p>Après <code>L</code> et la nouvelle largeur, la commande demande <strong>quelle face reste
+  affleurante</strong>. Trois réponses :</p>
+  <ol>
+    <li><strong>un clic du côté voulu</strong> — le plus direct : on montre la face qui ne doit pas bouger ;</li>
+    <li><strong><code>A</code></strong> — axes alignés, le mur s'épaissit symétriquement ;</li>
+    <li><strong>Entrée</strong> — reconduit la justification courante.</li>
+  </ol>
+  <div class="note">
+    <p>Un côté cliqué est <strong>prioritaire</strong> sur la justification globale. C'est la règle
+    du C# d'origine, conservée par l'app (<code>alignmentDelta</code>, commentaire
+    « C# Side ≠ 0 ») et reportée telle quelle.</p>
+  </div>
+
+  <h3>Deux refus à la saisie</h3>
+  <ul>
+    <li>un point <strong>confondu</strong> avec le précédent (à moins de 1 mm) est ignoré ;</li>
+    <li>un angle au sommet <strong>inférieur à 15°</strong> est refusé : le raccord se replierait
+      sur lui-même et le contour deviendrait faux. Même seuil que l'app (<code>CORNER_MIN_DEG</code>).</li>
+  </ul>
+
+  <h3>Le raccord en onglet</h3>
+  <p>L'axe réel du mur est le tracé cliqué <strong>décalé</strong>, segment par segment. Décaler
+  chaque segment indépendamment laisserait un trou — ou un chevauchement — dans chaque angle,
+  parce que les deux axes décalés ne se rencontrent plus au sommet d'origine.
+  <code>MurRules.DecalerTrace</code> intersecte donc les deux droites décalées.</p>
+  <p>Quand elles sont parallèles — changement de largeur sur un alignement <strong>droit</strong> —
+  il n'y a rien à intersecter et l'axe fait un <strong>ressaut</strong>. C'est le comportement
+  juste : l'app comble l'encoche au rendu (<code>buildBoundaryPatches</code>), elle ne déplace pas
+  l'axe. L'extension ne comble pas encore.</p>
+</section>
+
 <section id="calques">
-  <h2><span class="n">03</span>Les 27 calques</h2>
+  <h2><span class="n">04</span>Les 27 calques</h2>
   <p>Relevés dans la table <code>LAYER</code> du gabarit. <strong>Aucun autre nom n'est admis</strong> :
   <code>CalquesArod.Existe</code> le vérifie, et le banc rejoue toutes les combinaisons que le
   code peut produire.</p>
@@ -203,7 +261,7 @@
 </section>
 
 <section id="archi">
-  <h2><span class="n">04</span>Architecture</h2>
+  <h2><span class="n">05</span>Architecture</h2>
 <pre><code>AutoCADExtensions/
   ExtensionApplication.cs      point d'entrée (IExtensionApplication) + commande AIDE
   GlobalUsings.cs              alias Application -&gt; ApplicationServices.Core
@@ -223,7 +281,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="etat">
-  <h2><span class="n">05</span>Ce qui a été corrigé, et ce qui reste faux</h2>
+  <h2><span class="n">06</span>Ce qui a été corrigé, et ce qui reste faux</h2>
   <h3>Corrigé</h3>
   <div class="tw"><table>
     <thead><tr><th>Défaut</th><th>Ce qui se passait</th></tr></thead>
@@ -256,15 +314,15 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="manque">
-  <h2><span class="n">06</span>Ce que l'app fait et que l'extension ne fait pas</h2>
+  <h2><span class="n">07</span>Ce que l'app fait et que l'extension ne fait pas</h2>
   <p>Chaque ligne existe <strong>déjà</strong> dans <code>arod-ecosystem</code> : le port est du
   travail de transcription, pas de conception.</p>
   <div class="tw"><table>
     <thead><tr><th>Fonctionnalité</th><th>Où elle vit dans l'app</th><th>Ce qu'il faut porter</th></tr></thead>
     <tbody>
-      <tr><td>Changer la <strong>largeur</strong> d'un mur en cours de tracé</td><td><code>modules/arod-wall-trace-state.js</code> → <code>setWidth(w, {alignment, side, remember})</code></td><td>une option <code>[W]</code> dans le jig de mur</td></tr>
-      <tr><td><strong>Murs courbes</strong></td><td>même fichier, mode arc (<code>[A]</code>), bulge par segment</td><td><code>Polyline.SetBulgeAt</code></td></tr>
-      <tr><td><strong>Justification</strong> axe / intérieur / extérieur</td><td>même fichier → <code>JUSTIFICATIONS = ['axe','ext','int']</code></td><td>décalage du tracé avant dessin</td></tr>
+      <tr><td><s>Changer la <strong>largeur</strong> en cours de tracé</s></td><td>—</td><td><span class="pill ok">fait</span> touche <code>L</code></td></tr>
+      <tr><td><s><strong>Justification</strong> axe / intérieur / extérieur</s></td><td>—</td><td><span class="pill ok">fait</span> touche <code>J</code>, et <code>I</code> pour inverser</td></tr>
+      <tr><td><strong>Murs courbes</strong></td><td><code>modules/arod-wall-trace-state.js</code>, mode arc (<code>[A]</code>), bulge par segment</td><td><code>Polyline.SetBulgeAt</code></td></tr>
       <tr><td><strong>Lignes de guidage</strong> (parallèle, autre axe, autre point, intersections projetées)</td><td><code>modules/arod-wall-aids.js</code> → <code>harvestAids</code>, <code>applyAids</code>, <code>snapDirection</code>, <code>alignmentCandidates</code></td><td>un <code>Jig</code> avec accrochages personnalisés</td></tr>
       <tr><td><strong>Changer Ø ou matériau en cours de route</strong></td><td><code>modules/arod-cana-multiedit.js</code> → <code>applyMultiEdit</code></td><td>découper le tronçon + XData</td></tr>
       <tr><td><strong>Défauts</strong> (étiquette au clic ou à une distance donnée, plusieurs d'un coup)</td><td><code>modules/arod-defaut-severite.js</code>, <code>arod-obs-*</code></td><td>commande <code>DEFAUT</code>, calque <code>A700-OBSERVATIONS</code></td></tr>
@@ -276,7 +334,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="agents">
-  <h2><span class="n">07</span>Agents et skills de l'écosystème</h2>
+  <h2><span class="n">08</span>Agents et skills de l'écosystème</h2>
   <p><code>arod-ecosystem</code> compte <strong>50 agents</strong> (<code>agents/*.md</code>) et
   <strong>23 skills</strong> (<code>skills/*/</code>). Ceux qui touchent au dessin :</p>
   <div class="tw"><table>
@@ -307,9 +365,9 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="tests">
-  <h2><span class="n">08</span>Le banc de test</h2>
+  <h2><span class="n">09</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>175 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>229 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -324,6 +382,8 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       <code>COLONNE</code> ;</li>
     <li><strong>les tailles de bloc</strong> : Ø → bloc de colonne, cote → bloc de regard,
       plafonnement signalé ;</li>
+    <li><strong>les murs</strong> : justification, cumul des changements de largeur, côté cliqué
+      prioritaire, raccord en onglet (angle droit, tracé droit, ressaut, refus), seuil d'angle ;</li>
     <li><strong>les repères</strong> : auto-incrément sur un plan mêlant <code>R</code>/<code>G</code>/<code>C</code>/<code>T</code>/<code>SPH</code>,
       avec les vraies chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.</li>
   </ul>
@@ -336,7 +396,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="ajouter">
-  <h2><span class="n">09</span>Ajouter une commande : la liste de contrôle</h2>
+  <h2><span class="n">10</span>Ajouter une commande : la liste de contrôle</h2>
   <ol>
     <li>Les <strong>décisions</strong> dans un <code>*Rules.cs</code> pur ; le <strong>dialogue et
       le dessin</strong> dans <code>*Commands.cs</code>.</li>
@@ -353,12 +413,13 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="suite">
-  <h2><span class="n">10</span>Ce qui vient ensuite</h2>
+  <h2><span class="n">11</span>Ce qui vient ensuite</h2>
   <ol>
     <li><strong>Refonder <code>CULOTTE</code></strong> et trancher les calques VRD : deux commandes
       produisent aujourd'hui du dessin hors charte.</li>
-    <li><strong>Justification + largeur en cours de tracé</strong> pour les murs : le plus gros gain
-      pour le moins de code, la logique est déjà écrite dans l'app.</li>
+    <li><s>Justification + largeur en cours de tracé</s> — <strong>fait</strong>. Restent les
+      <strong>patchs de raccord</strong> qui comblent l'encoche en V à chaque changement de largeur
+      dans un angle (<code>buildBoundaryPatches</code> dans l'app).</li>
     <li><strong>Offset</strong> : utile aux murs comme aux canalisations.</li>
     <li><strong>Défauts</strong> sur <code>A700-OBSERVATIONS</code>.</li>
     <li><strong>Murs courbes</strong> et <strong>lignes de guidage</strong> : les plus lourds, à faire

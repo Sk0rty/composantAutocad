@@ -21,10 +21,23 @@ namespace AutoCADExtensions.Modules.Batiment
         public static double DefaultWidth { get; set; } = 0.20;  // 20 cm
         public static double DefaultHeight { get; set; } = 2.50; // 2.5 m
 
-        // Propriétés spécifiques par type de mur
-        private static readonly double BasementWallWidth = 0.25;    // 25 cm
-        private static readonly double GroundFloorWallWidth = 0.20; // 20 cm
-        private static readonly double PartitionWallWidth = 0.10;   // 10 cm
+        // Largeur par type. Ces valeurs ne sont PAS `readonly` : la dernière largeur
+        // saisie pour un type est mémorisée dans la session, comme l'outil Mur de l'app
+        // (`getLastWidth` / `setLastWidth`). Valeurs de départ relevées dans
+        // `app/ui-v2/data/arod-wall-config.js` : ssol 0,25 · rdc 0,20 · cloison 0,10.
+        private static double BasementWallWidth = 0.25;    // 25 cm
+        private static double GroundFloorWallWidth = 0.20; // 20 cm
+        private static double PartitionWallWidth = 0.10;   // 10 cm
+
+        /// <summary>
+        /// Justification courante du tracé : le tracé cliqué est-il l'axe du mur, sa face
+        /// extérieure ou sa face intérieure. Conservée d'une commande à l'autre dans la
+        /// session — on dessine rarement un seul mur.
+        /// </summary>
+        public static Justification Justification { get; set; } = Justification.Axe;
+
+        /// <summary>Faces échangées (touche « Inverser »).</summary>
+        public static bool Inverse { get; set; } = false;
 
         private static readonly double BasementWallHeight = 2.50;    // 2.5 m
         private static readonly double GroundFloorWallHeight = 2.50; // 2.5 m
@@ -45,6 +58,22 @@ namespace AutoCADExtensions.Modules.Batiment
                     return PartitionWallWidth;
                 default:
                     return DefaultWidth;
+            }
+        }
+
+        /// <summary>
+        /// Mémorise la dernière largeur saisie pour ce type de mur, pour la proposer au
+        /// tracé suivant.
+        /// </summary>
+        public static void SetWidth(WallType wallType, double largeur)
+        {
+            if (!MurRules.LargeurValide(largeur)) return;
+            switch (wallType)
+            {
+                case WallType.Basement:    BasementWallWidth = largeur; break;
+                case WallType.GroundFloor: GroundFloorWallWidth = largeur; break;
+                case WallType.Partition:   PartitionWallWidth = largeur; break;
+                default:                   DefaultWidth = largeur; break;
             }
         }
 

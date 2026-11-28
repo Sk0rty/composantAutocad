@@ -72,72 +72,188 @@ namespace AutoCADExtensions.Modules.Batiment
             ed.WriteMessage($"\n  Hauteur: {WallConfig.DefaultHeight} m\n");
         }
 
+        /// <summary>
+        /// Trace un mur. Pendant la saisie des points, cinq options restent accessibles
+        /// sans quitter la commande — c'est le geste de l'outil Mur de l'app, ramené à la
+        /// ligne de commande AutoCAD :
+        ///
+        ///   [L]argeur   change la largeur POUR LES SEGMENTS SUIVANTS, puis demande
+        ///               quelle face reste affleurante (un clic du côté voulu, ou [A]xe,
+        ///               ou Entrée pour reconduire la justification courante) ;
+        ///   [J]ustif    cycle axe -> face extérieure -> face intérieure ;
+        ///   [I]nverser  échange les deux faces ;
+        ///   [F]ermer    referme le contour sur le premier point ;
+        ///   [U] annuler retire le dernier point.
+        ///
+        /// Les décisions sont dans <see cref="MurRules"/>, sans dépendance AutoCAD.
+        /// </summary>
         private void CreateWall(WallType wallType)
         {
             Document doc = Application.DocumentManager.MdiActiveDocument;
             Database db = doc.Database;
             Editor ed = doc.Editor;
 
-            // Obtenir les propriétés du mur selon le type
-            double width = WallConfig.GetWidth(wallType);
-            double height = WallConfig.GetHeight(wallType);
+            double largeur = WallConfig.GetWidth(wallType);
+            double hauteur = WallConfig.GetHeight(wallType);
             string layerName = WallConfig.GetLayerName(wallType);
 
+            Justification justification = WallConfig.Justification;
+            bool inverse = WallConfig.Inverse;
+
             ed.WriteMessage($"\n=== Création de {WallConfig.GetDisplayName(wallType)} ===");
-            ed.WriteMessage($"\nLargeur: {width * 100} cm | Hauteur: {height} m");
-            ed.WriteMessage("\nCliquez pour définir les points du mur (Entrée pour fermer automatiquement):");
+            ed.WriteMessage($"\nCalque : {layerName} | hauteur {hauteur} m");
+            Resume(ed, largeur, justification, inverse);
 
             List<Point3d> points = new List<Point3d>();
+            // Une largeur PAR SEGMENT : c'est ce qui permet de la changer en route.
+            List<double> largeurs = new List<double>();
+            List<ChangementLargeur> changements = new List<ChangementLargeur>();
+            bool ferme = false;
 
             while (true)
             {
                 PromptPointOptions ppo = new PromptPointOptions(
-                    points.Count == 0
-                        ? "\nPoint de départ: "
-                        : "\nPoint suivant (Entrée pour terminer): "
-                );
+                    points.Count == 0 ? "\nPoint de départ" : "\nPoint suivant");
+                ppo.Keywords.Add("Largeur");
+                ppo.Keywords.Add("Justification");
+                ppo.Keywords.Add("Inverser");
+                if (points.Count >= 3) ppo.Keywords.Add("Fermer");
+                if (points.Count >= 1) ppo.Keywords.Add("Undo");
+                ppo.AllowNone = points.Count >= 2;
 
                 if (points.Count > 0)
                 {
                     ppo.UseBasePoint = true;
                     ppo.BasePoint = points[points.Count - 1];
                     ppo.UseDashedLine = true;
-                    ppo.AllowNone = true;
                 }
 
                 PromptPointResult ppr = ed.GetPoint(ppo);
 
-                if (ppr.Status == PromptStatus.None && points.Count >= 2)
-                {
-                    // Option de fermeture automatique
-                    PromptKeywordOptions kwo = new PromptKeywordOptions("\nFermer automatiquement? [Oui/Non]: ", "Oui Non");
-                    kwo.AllowNone = true;
-                    PromptResult kr = ed.GetKeywords(kwo);
+                if (ppr.Status == PromptStatus.None) break;          // Entrée = terminer
 
-                    if (kr.Status == PromptStatus.OK && kr.StringResult == "Oui")
+                if (ppr.Status == PromptStatus.Keyword)
+                {
+                    string k = ppr.StringResult;
+
+                    if (k == "Justification")
                     {
-                        // Fermer en ajoutant le premier point
-                        if (!points[0].IsEqualTo(points[points.Count - 1]))
+                        justification = MurRules.Suivante(justification);
+                        WallConfig.Justification = justification;
+                        Resume(ed, largeur, justification, inverse);
+                    }
+                    else if (k == "Inverser")
+                    {
+                        inverse = !inverse;
+                        WallConfig.Inverse = inverse;
+                        Resume(ed, largeur, justification, inverse);
+                    }
+                    else if (k == "Fermer")
+                    {
+                        ferme = true;
+                        break;
+                    }
+                    else if (k == "Undo")
+                    {
+                        if (points.Count > 0)
                         {
-                            points.Add(points[0]);
+                            points.RemoveAt(points.Count - 1);
+                            if (largeurs.Count > points.Count - 1 && largeurs.Count > 0)
+                            {
+                                largeurs.RemoveAt(largeurs.Count - 1);
+                            }
+                            // Un changement qui portait sur le segment retiré n'a plus
+                            // d'objet : le laisser décalerait le mur sans segment à décaler.
+                            changements.RemoveAll(c => c.SegIndex >= Math.Max(0, points.Count - 1) + 1);
+                            ed.WriteMessage($"\n  {points.Count} point(s) restant(s).");
                         }
                     }
-                    break;
+                    else if (k == "Largeur")
+                    {
+                        double nouvelle;
+                        if (!DemandeLargeur(ed, largeur, out nouvelle)) continue;
+
+                        if (points.Count == 0)
+                        {
+                            // Avant le premier point : rien à raccorder.
+                            largeur = nouvelle;
+                            Resume(ed, largeur, justification, inverse);
+                        }
+                        else
+                        {
+                            ModeAlignement mode;
+                            int cote;
+                            if (!DemandeAlignement(ed, points, justification, out mode, out cote)) continue;
+
+                            largeur = nouvelle;
+                            changements.Add(new ChangementLargeur
+                            {
+                                SegIndex = points.Count - 1,
+                                Alignement = mode,
+                                Cote = cote
+                            });
+                            ed.WriteMessage($"\n  Largeur {largeur * 100:0.#} cm à partir du prochain segment"
+                                + $" · {LibelleAlignement(mode, cote)}.");
+                        }
+                    }
+                    continue;
                 }
 
-                if (ppr.Status != PromptStatus.OK)
-                    return;
+                if (ppr.Status != PromptStatus.OK) return;
 
-                points.Add(ppr.Value);
+                Point3d p = ppr.Value;
+
+                // Dédoublonnage, puis contrôle de l'angle au sommet : un repli sur
+                // soi-même rend le contour faux, autant le refuser à la saisie.
+                if (points.Count > 0 && points[points.Count - 1].DistanceTo(p) < MurRules.TolerancePoint)
+                {
+                    ed.WriteMessage("\n  Point confondu avec le précédent, ignoré.");
+                    continue;
+                }
+                if (points.Count >= 2)
+                {
+                    Point3d a = points[points.Count - 2];
+                    Point3d b = points[points.Count - 1];
+                    if (MurRules.AngleTropAigu(a.X, a.Y, b.X, b.Y, p.X, p.Y))
+                    {
+                        ed.WriteMessage($"\n  Angle inférieur à {MurRules.AngleSommetMinDeg}° :"
+                            + " le raccord se replierait sur lui-même. Point refusé.");
+                        continue;
+                    }
+                }
+
+                points.Add(p);
+                if (points.Count >= 2) largeurs.Add(largeur);
             }
 
-            if (points.Count < 2)
+            if (ferme && points.Count >= 3)
+            {
+                points.Add(points[0]);
+                largeurs.Add(largeur);
+            }
+
+            if (points.Count < 2 || largeurs.Count == 0)
             {
                 ed.WriteMessage("\nAu moins 2 points sont nécessaires.");
                 return;
             }
 
-            // Créer les murs
+            // L'axe RÉEL du mur : le tracé cliqué décalé selon la justification et les
+            // changements de largeur, avec raccord en onglet aux sommets.
+            double[] plat = new double[points.Count * 2];
+            for (int i = 0; i < points.Count; i++)
+            {
+                plat[2 * i] = points[i].X;
+                plat[2 * i + 1] = points[i].Y;
+            }
+            double[] decalages = MurRules.DecalagesParSegment(largeurs, changements, justification, inverse);
+            double[] axe = MurRules.DecalerTrace(plat, decalages);
+            if (axe == null)
+            {
+                ed.WriteMessage("\nTracé inexploitable (segment de longueur nulle).");
+                return;
+            }
+
             using (Transaction tr = db.TransactionManager.StartTransaction())
             {
                 try
@@ -145,7 +261,6 @@ namespace AutoCADExtensions.Modules.Batiment
                     BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
                     BlockTableRecord btr = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
 
-                    // Créer ou obtenir le calque
                     LayerTable lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
                     if (!lt.Has(layerName))
                     {
@@ -160,34 +275,135 @@ namespace AutoCADExtensions.Modules.Batiment
                     }
 
                     int wallCount = 0;
-
-                    // Créer une polyligne pour chaque segment de mur
-                    for (int i = 0; i < points.Count - 1; i++)
+                    for (int i = 0; i < largeurs.Count; i++)
                     {
-                        Point3d p1 = points[i];
-                        Point3d p2 = points[i + 1];
+                        Point3d p1 = new Point3d(axe[2 * i], axe[2 * i + 1], 0);
+                        Point3d p2 = new Point3d(axe[2 * i + 2], axe[2 * i + 3], 0);
+                        if (p1.DistanceTo(p2) < MurRules.TolerancePoint) continue;
 
-                        // Créer une polyligne épaisse pour représenter le mur
-                        Polyline pline = CreateWallPolyline(p1, p2, width);
+                        Polyline pline = CreateWallPolyline(p1, p2, largeurs[i]);
                         pline.Layer = layerName;
-
-                        // Ajouter des données étendues pour stocker les propriétés
-                        AddWallXData(pline, wallType, width, height);
+                        AddWallXData(pline, wallType, largeurs[i], hauteur);
 
                         btr.AppendEntity(pline);
                         tr.AddNewlyCreatedDBObject(pline, true);
-
                         wallCount++;
                     }
 
                     tr.Commit();
-                    ed.WriteMessage($"\n✓ {wallCount} mur(s) créé(s) avec succès!");
+
+                    WallConfig.SetWidth(wallType, largeur);
+
+                    bool largeurVariable = false;
+                    foreach (double w in largeurs)
+                    {
+                        if (Math.Abs(w - largeurs[0]) > 1e-9) { largeurVariable = true; break; }
+                    }
+
+                    ed.WriteMessage($"\n✓ {wallCount} segment(s) de mur sur « {layerName} »"
+                        + $" · justification : {MurRules.Libelle(justification)}"
+                        + (inverse ? " (inversée)" : "")
+                        + (largeurVariable ? $" · {largeurs.Count} largeurs" : $" · {largeurs[0] * 100:0.#} cm"));
                 }
                 catch (System.Exception ex)
                 {
+                    tr.Abort();
                     ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
                 }
             }
+        }
+
+        /// <summary>Rappelle l'état courant après chaque bascule d'option.</summary>
+        private static void Resume(Editor ed, double largeur, Justification justification, bool inverse)
+        {
+            ed.WriteMessage($"\n  Largeur {largeur * 100:0.#} cm · justification {MurRules.Libelle(justification)}"
+                + (inverse ? " (inversée)" : "")
+                + "  [L]argeur [J]ustification [I]nverser [F]ermer [U]ndo");
+        }
+
+        /// <summary>Saisie d'une largeur, refusée en dessous de <see cref="MurRules.LargeurMin"/>.</summary>
+        private static bool DemandeLargeur(Editor ed, double actuelle, out double largeur)
+        {
+            largeur = actuelle;
+            PromptDoubleOptions opts = new PromptDoubleOptions("\nNouvelle largeur [m]: ")
+            {
+                DefaultValue = actuelle,
+                UseDefaultValue = true,
+                AllowNegative = false,
+                AllowZero = false
+            };
+            PromptDoubleResult res = ed.GetDouble(opts);
+            if (res.Status != PromptStatus.OK) return false;
+            if (!MurRules.LargeurValide(res.Value))
+            {
+                ed.WriteMessage($"\n  Largeur minimale {MurRules.LargeurMin * 100:0.#} cm. Inchangée.");
+                return false;
+            }
+            largeur = res.Value;
+            return true;
+        }
+
+        /// <summary>
+        /// Quelle face reste affleurante au changement de largeur. Trois réponses, comme
+        /// dans l'app : un CLIC du côté voulu (le plus direct — on montre la face qui ne
+        /// doit pas bouger), [A]xe pour épaissir symétriquement, ou Entrée pour reconduire
+        /// la justification courante.
+        /// </summary>
+        private static bool DemandeAlignement(Editor ed, List<Point3d> points,
+                                              Justification justification,
+                                              out ModeAlignement mode, out int cote)
+        {
+            mode = ModeAlignement.Axe;
+            cote = 0;
+
+            Point3d dernier = points[points.Count - 1];
+            PromptPointOptions opts = new PromptPointOptions(
+                "\nCôté affleurant : clic du côté voulu, [A]xe, ou Entrée pour reconduire");
+            opts.Keywords.Add("Axe");
+            opts.AllowNone = true;
+            opts.UseBasePoint = true;
+            opts.BasePoint = dernier;
+            opts.UseDashedLine = true;
+
+            PromptPointResult res = ed.GetPoint(opts);
+
+            if (res.Status == PromptStatus.None)
+            {
+                // Reconduire : la justification globale décide.
+                if (justification == Justification.Ext) mode = ModeAlignement.Ext;
+                else if (justification == Justification.Int) mode = ModeAlignement.Int;
+                else mode = ModeAlignement.Axe;
+                return true;
+            }
+            if (res.Status == PromptStatus.Keyword)
+            {
+                mode = ModeAlignement.Axe;
+                return true;
+            }
+            if (res.Status != PromptStatus.OK) return false;
+
+            // Direction du dernier segment posé : c'est par rapport à elle que « le côté »
+            // a un sens.
+            Point3d avant = points.Count >= 2 ? points[points.Count - 2] : dernier;
+            double dirX = dernier.X - avant.X, dirY = dernier.Y - avant.Y;
+            cote = MurRules.CoteClique(dirX, dirY, res.Value.X - dernier.X, res.Value.Y - dernier.Y);
+
+            if (cote == 0)
+            {
+                ed.WriteMessage("\n  Clic sur l'axe : les axes seront alignés.");
+                mode = ModeAlignement.Axe;
+                return true;
+            }
+            mode = ModeAlignement.Cote;
+            return true;
+        }
+
+        private static string LibelleAlignement(ModeAlignement mode, int cote)
+        {
+            if (mode == ModeAlignement.Cote) return cote > 0 ? "côté gauche affleurant" : "côté droit affleurant";
+            if (mode == ModeAlignement.Ext) return "face extérieure affleurante";
+            if (mode == ModeAlignement.Int) return "face intérieure affleurante";
+            return "axes alignés";
         }
 
         private Polyline CreateWallPolyline(Point3d p1, Point3d p2, double width)

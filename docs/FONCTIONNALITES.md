@@ -2,7 +2,7 @@
 
 > **À quoi sert ce document** : savoir d'un coup d'œil ce que l'extension fait, ce qu'elle
 > fait mal, ce qu'elle ne fait pas encore, et où aller chercher pour le modifier.
-> Dernière mise à jour : **2026-11-28** (commit de référence : voir `git log`).
+> Dernière mise à jour : **2026-11-28** (justification + largeur variable des murs) (commit de référence : voir `git log`).
 
 ## En bref
 
@@ -26,9 +26,9 @@ Trois règles qui gouvernent tout le reste :
 | Commande | Module | Ce qu'elle pose | Calque | État |
 |---|---|---|---|---|
 | `AIDE` | — | la liste des commandes | — | ✅ |
-| `MURSOUSOL` | Bâtiment | mur de sous-sol | `A220-MURS SSOL` | ⚠ partiel |
-| `MURRDC` | Bâtiment | mur de RDC | `A210-MURS RDC` | ⚠ partiel |
-| `CLOISON` | Bâtiment | cloison de cave | `A230-CLOISONS CAVES` | ⚠ partiel |
+| `MURSOUSOL` | Bâtiment | mur de sous-sol, largeur variable | `A220-MURS SSOL` | ✅ |
+| `MURRDC` | Bâtiment | mur de RDC, largeur variable | `A210-MURS RDC` | ✅ |
+| `CLOISON` | Bâtiment | cloison de cave, largeur variable | `A230-CLOISONS CAVES` | ✅ |
 | `MURCONFIG` | Bâtiment | réglages de mur | — | ✅ |
 | `CANALISATION` | Canalisations | polyligne + flèche étiquetée | `A5x0` selon effluent/situation | ✅ |
 | `CULOTTE` | Canalisations | bloc de culotte | `A600-ELEMENT ASSAINISSEMENT` | ❌ géométrie inventée |
@@ -43,6 +43,59 @@ Trois règles qui gouvernent tout le reste :
 | `CANIVEAU` | Assainissement | `G00caniveau` orienté | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
 | `TE` | Assainissement | té de visite / pied de chute | calque de la canalisation | ✅ |
 | `SIPHON` | Assainissement | siphon de sol / siphon té | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
+
+## Tracer un mur : les options en cours de saisie
+
+`MURSOUSOL`, `MURRDC` et `CLOISON` gardent cinq options accessibles **sans quitter la
+commande**, comme l'outil Mur de l'app :
+
+| Touche | Effet |
+|---|---|
+| `L` | **Largeur** : change la largeur pour les segments **suivants**, puis demande quelle face reste affleurante |
+| `J` | **Justification** : cycle axe → face extérieure → face intérieure |
+| `I` | **Inverser** : échange les deux faces |
+| `F` | **Fermer** : referme le contour sur le premier point (à partir de 3 points) |
+| `U` | **Undo** : retire le dernier point |
+
+### La justification
+
+Le tracé cliqué n'est pas forcément l'axe du mur.
+
+- **axe** — le mur déborde symétriquement de part et d'autre du tracé ;
+- **face extérieure** — le tracé cliqué **est** la face extérieure, le mur part vers l'intérieur ;
+- **face intérieure** — l'inverse.
+
+C'est ce qui permet de suivre un nu de façade relevé au lieu de deviner l'axe. La
+justification est conservée d'une commande à l'autre dans la session.
+
+### Changer la largeur en route
+
+Après `L` et la nouvelle largeur, la commande demande **quelle face reste affleurante**.
+Trois réponses :
+
+1. **un clic du côté voulu** — le plus direct : on montre la face qui ne doit pas bouger ;
+2. **`A`** — axes alignés, le mur s'épaissit symétriquement ;
+3. **Entrée** — reconduit la justification courante.
+
+Un côté cliqué est **prioritaire** sur la justification globale. C'est la règle du C# d'origine,
+conservée par l'app (`alignmentDelta`, commentaire « C# Side ≠ 0 ») et reportée telle quelle.
+
+### Deux refus à la saisie
+
+- un point **confondu** avec le précédent (à moins de 1 mm) est ignoré ;
+- un angle au sommet **inférieur à 15°** est refusé : le raccord se replierait sur lui-même et
+  le contour deviendrait faux. Même seuil que l'app (`CORNER_MIN_DEG`).
+
+### Le raccord en onglet
+
+L'axe réel du mur est le tracé cliqué **décalé**, segment par segment. Décaler chaque segment
+indépendamment laisserait un trou — ou un chevauchement — dans chaque angle, parce que les
+deux axes décalés ne se rencontrent plus au sommet d'origine. `MurRules.DecalerTrace`
+intersecte donc les deux droites décalées.
+
+Quand elles sont parallèles — changement de largeur sur un alignement **droit** — il n'y a rien
+à intersecter et l'axe fait un **ressaut**. C'est le comportement juste : l'app comble l'encoche
+au rendu (`buildBoundaryPatches`), elle ne déplace pas l'axe. L'extension ne comble pas encore.
 
 ## Les 27 calques
 
@@ -123,9 +176,9 @@ de transcription, pas de conception.
 
 | Fonctionnalité | Où elle vit dans l'app | Ce qu'il faut porter |
 |---|---|---|
-| Changer la **largeur** d'un mur en cours de tracé | `modules/arod-wall-trace-state.js` → `setWidth(w, {alignment, side, remember})` | une option `[W]` dans le jig de mur |
-| **Murs courbes** | même fichier, mode arc (`[A]`), bulge par segment | `Polyline.SetBulgeAt` |
-| **Justification** axe / intérieur / extérieur | même fichier → `JUSTIFICATIONS = ['axe','ext','int']` | décalage du tracé avant dessin |
+| ~~Changer la **largeur** en cours de tracé~~ | — | ✅ **fait** — touche `L` |
+| ~~**Justification** axe / intérieur / extérieur~~ | — | ✅ **fait** — touche `J`, et `I` pour inverser |
+| **Murs courbes** | `modules/arod-wall-trace-state.js`, mode arc (`[A]`), bulge par segment | `Polyline.SetBulgeAt` |
 | **Lignes de guidage** (parallèle, autre axe, autre point, intersections projetées) | `modules/arod-wall-aids.js` → `harvestAids`, `applyAids`, `snapDirection`, `alignmentCandidates` | un `Jig` avec accrochages personnalisés |
 | **Changer Ø ou matériau en cours de route** | `modules/arod-cana-multiedit.js` → `applyMultiEdit` | découper le tronçon + XData |
 | **Défauts** (étiquette au clic ou à une distance donnée, plusieurs d'un coup) | `modules/arod-defaut-severite.js`, `arod-obs-*` (catalogue, filtres, icônes) | commande `DEFAUT`, calque `A700-OBSERVATIONS` |
@@ -169,7 +222,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**175 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**229 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -183,6 +236,8 @@ Ce qu'il couvre :
 - **les étiquettes** : format `%%C` pour un attribut, caractère `Ø` pour un MTEXT, et la même
   convention entre `CANALISATION` et `COLONNE` ;
 - **les tailles de bloc** : Ø → bloc de colonne, cote → bloc de regard, plafonnement signalé ;
+- **les murs** : justification, cumul des changements de largeur, côté cliqué prioritaire,
+  raccord en onglet (angle droit, tracé droit, ressaut, refus), seuil d'angle ;
 - **les repères** : auto-incrément sur un plan mêlant `R`/`G`/`C`/`T`/`SPH`, avec les vraies
   chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.
 
@@ -205,8 +260,9 @@ quitté la couche pure.
 
 1. **Refonder `CULOTTE`** et trancher les calques VRD : deux commandes produisent aujourd'hui
    du dessin hors charte.
-2. **Justification + largeur en cours de tracé** pour les murs : le plus gros gain pour le
-   moins de code, la logique est déjà écrite dans l'app.
+2. ~~Justification + largeur en cours de tracé~~ — **fait**. Restent les **patchs de raccord**
+   qui comblent l'encoche en V à chaque changement de largeur dans un angle
+   (`buildBoundaryPatches` dans l'app).
 3. **Offset** (`arod-offset-geometry.js`) : utile aux murs comme aux canalisations.
 4. **Défauts** sur `A700-OBSERVATIONS`.
 5. **Murs courbes** et **lignes de guidage** : les plus lourds, à faire avec un vrai `Jig`.
