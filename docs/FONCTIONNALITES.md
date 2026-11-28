@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage et de l'évacuation** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation et de la réfection de surface** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -282,7 +282,7 @@ AutoCADExtensions/
                                CouvertureRules ★, LitDePoseRules ★,
                                GrillageRules ★, TrancheeRules ★,
                                EnrobageRules ★, RemblaiRules ★, CompactageRules ★,
-                               DeblaiRules ★,
+                               DeblaiRules ★, RefectionRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1474,7 +1474,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **quinze** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **seize** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1483,7 +1483,8 @@ tuyau, `Lit`, la profondeur de fouille que le lit de pose impose, `Grillage`, le
 grillage avertisseur, `Tranchee`, la largeur de tranchée et le blindage, `ENrobage`, la
 zone d'enrobage et son volume, `REMblai`, le remblai proprement dit au-dessus d'elle, et
 `COMpactage`, le nombre de couches et la méthode à préciser, et `DEblai`, l'évacuation des
-déblais — les **treize** derniers appuyés sur le référentiel.
+déblais, et `REFection`, la réfection de surface — les **quatorze** derniers appuyés sur le
+référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -2882,6 +2883,109 @@ plus. Ce passage dit **combien** sort ; il ne dit pas **où** cela va.
 
 Et il ne dessine rien, cinquième de suite.
 
+### `REFection` : la même surface, deux ou trois fois, et deux prix qui s'ajoutent
+
+```
+COTATION REFection
+  Nature du sol [Normal/Dur] <Normal>:
+  Finition [Dalle/Carrelage/Paves/Enrobe/GraveCiment/Aucune] <non renseignée>:
+  Epaisseur de dalle [m, Entrée = non renseignée, aucune valeur au référentiel]:
+```
+
+#### La surface est celle de la tranchée, sans surlargeur
+
+Le métré AROD est explicite : la ligne « Découpe et démolition de dalle béton, évacuation
+des gravois » est en m² et vaut `ROUNDUP(CoutX!N5, 0)`, où `N5` est la **surface de
+tranchée** `Σ L × l`.
+
+> Les travaux de voirie ajoutent souvent une **surlargeur de réfection** — on découpe plus
+> large qu'on ne creuse, pour un raccord propre. Le référentiel dépouillé n'en donne
+> **aucune**, et en inventer une serait fabriquer des mètres carrés.
+
+Et l'arrondi est **au-dessus** (`ROUNDUP`), là où le terrassement arrondit **au plus
+proche** (`ROUND`). Deux règles différentes dans le même classeur : chacune est respectée
+telle quelle, et le banc les oppose sur un cas. L'arrondi s'applique au **total**, pas
+tronçon par tronçon.
+
+#### La même surface est facturée deux ou trois fois
+
+Elle est démolie, puis refaite, puis éventuellement carrelée :
+
+| Ligne du devis | Unité | Quantité |
+|---|---|---|
+| Découpe et démolition de dalle béton, évacuation des gravois | m² | `ROUNDUP(N5, 0)` |
+| Réalisation de dalle béton en raccordement avec la dalle existante | m² | **`= surface découpée`** |
+| Fourniture et pose de carrelage au plus proche de l'existant | m² | **`= surface de dalle`** |
+
+Les deux dernières sont **chaînées par formule** à la première : les trois portent donc le
+**même entier**, l'arrondi au-dessus se propageant.
+
+> **C'est un contrôle de cohérence que le plan peut faire.** Si les trois quantités divergent
+> dans un devis, une formule a été **écrasée à la main**. Et comme la largeur retenue est
+> celle du Tableau 11 et non le 0,5 m du classeur, l'écart au classeur est **multiplié par
+> deux ou par trois** — c'est le seul poste du métré où une erreur de largeur se paie
+> plusieurs fois.
+
+#### Un conflit de prix, qui n'en est pas un
+
+`prix_base.md` donne **deux** prix pour le pavé, dans deux blocs différents, et un grep naïf
+en choisirait un au hasard :
+
+| Bloc du fichier | Ligne | Ce que c'est |
+|---|---|---|
+| **Fourniture** — « consommables et éléments préfabriqués » | `Pavé \| m² \| 100` | la **matière** |
+| **Sous-traitants** — « prestations sous-traitées … pavage/enrobé/asphalte » | `Pavage m² \| 55` | la **pose** |
+
+Ce ne sont pas deux estimations du même poste : c'est la fourniture **et** la pose, et elles
+**s'additionnent** — **155 €/m² posé**. La structure en blocs que `prix_base.md` décrit
+lui-même le dit. Le banc vérifie l'addition et chiffre les deux erreurs possibles : −55 € en
+prenant la fourniture seule, −100 € en prenant la pose.
+
+L'**enrobé**, lui, est à **31 €/m²** et n'a **aucune** ligne de fourniture distincte : son
+prix est pris tel quel, sans addition. La dalle béton, le carrelage et le grave-ciment n'ont
+**aucun prix** dans les sources — le grave-ciment par contraste frappant avec ses deux
+voisins de cour.
+
+#### Une omission qui parle
+
+Dans le bloc des sous-traitants, deux désignations portent leur unité dans leur **nom** —
+« Pavage **m²** », « Enrobé **m²** » — et la troisième, « Asphalte », ne la porte pas.
+
+> L'omission est donc **informative** : on ne peut pas supposer que 45 soit un prix au m².
+> L'asphalte est **nommé, pas chiffré**, et il n'est même pas proposé comme finition — même
+> discipline que pour le grillage avertisseur, dont le prix était lui aussi sans unité.
+
+#### Ce que le plan ne porte pas, et qui est donc demandé
+
+| Donnée | Pourquoi elle est demandée |
+|---|---|
+| la **nature** de la surface existante | c'est une observation de terrain, pas une donnée du dessin |
+| l'**épaisseur de dalle** | c'est une **saisie** du classeur (`C17`), aucune source ne la fixe |
+
+Et aucune des deux n'a de défaut inventé. Le défaut de la finition est **« non
+renseignée »**, pas la dalle béton : supposer une dalle ferait apparaître deux lignes de
+devis et un volume de béton que rien ne justifie. Sans l'épaisseur, le volume de béton est
+simplement **tu** — la surface, elle, ne dépend pas d'elle.
+
+```
+  ── surfaces a refaire ──
+      R1 · 70.00 m2 de surface
+      R2 · 12.60 m2 de surface
+  82.60 m2 de surface de tranchee, 83.00 m2 au devis (arrondi AU-DESSUS),
+  finition dalle beton + carrelage. Elle y passe 3 fois, soit 249.00 m2 factures.
+  Dalle de 0.15 m : 12.45 m3 de beton.
+```
+
+#### Ce qui reste hors de portée
+
+Le délai de séchage du béton, la signalisation de chantier, et les règles de raccord
+d'aspect : « **au plus proche de l'existant** » est un engagement de **résultat**, pas une
+quantité. Ce passage dit **combien** de surface est touchée et combien de fois elle passe au
+devis ; il ne dit pas **de quoi** elle est faite.
+
+Et il ne dessine rien, sixième de suite — l'emprise qu'il pourrait hachurer est exactement
+la tranchée, dont la largeur est déjà celle que `COTATION Tranchee` cote.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -3066,7 +3170,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**3561 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**3770 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -3272,6 +3376,18 @@ Ce qu'il couvre :
   vérifiées dans leur texte (le réemploi tranché par le devis, les jours déduits de la
   cadence), la divergence de boisage **1,4 m / 1,30 m** signalée avec la preuve que
   `TrancheeRules` n'a pas bougé, et le plafond U+00FF ;
+- **la réfection de surface** : les **trente et un** entiers exacts qui ne gagnent pas un
+  mètre carré au `ROUNDUP`, les deux arrondis du classeur **opposés** sur un cas (au-dessus
+  pour la surface, au plus proche pour le terrassement), le **témoin d'addition** des deux
+  prix du pavé avec les deux erreurs chiffrées (−55 € en ne prenant que la fourniture,
+  −100 € que la pose), les cinq finitions sans prix rendues `NaN` et **jamais zéro**, les
+  deux ou trois passages au devis et le fait que le carrelage en ajoute **exactement un** à
+  la dalle, les avertissements de divergence accordés en nombre (« les deux » / « les
+  trois »), la surface × profondeur qui refait le **volume terrassé** de `DeblaiRules`,
+  l'épaisseur manquante qui n'empêche **que** le béton, le défaut de finition qui n'est
+  surtout **pas** la dalle, l'asphalte qui ne se laisse pas saisir comme finition,
+  l'aller-retour des six mots-clés avec casse et espaces, leur unicité, et le plafond
+  U+00FF.
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de

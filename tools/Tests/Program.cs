@@ -53,6 +53,7 @@ namespace ArodTests
             TestsRemblai.Tout();
             TestsCompactage.Tout();
             TestsDeblai.Tout();
+            TestsRefection.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();

@@ -18,7 +18,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// <code>
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
     ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/
-    ///          REMblai/COMpactage/DEblai]
+    ///          REMblai/COMpactage/DEblai/REFection]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -68,7 +68,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             PromptKeywordOptions pko = new PromptKeywordOptions(
                 "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
-                + "ENrobage/REMblai/COMpactage/DEblai] <Points>: ");
+                + "ENrobage/REMblai/COMpactage/DEblai/REFection] <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
             pko.Keywords.Add("Branche");
@@ -87,6 +87,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("REMblai");
             pko.Keywords.Add("COMpactage");
             pko.Keywords.Add("DEblai");
+            pko.Keywords.Add("REFection");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -111,6 +112,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "REMblai") CoterRemblai(doc, db, ed);
             else if (mode == "COMpactage") CoterCompactage(doc, db, ed);
             else if (mode == "DEblai") CoterDeblai(doc, db, ed);
+            else if (mode == "REFection") CoterRefection(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -3539,6 +3541,204 @@ namespace AutoCADExtensions.Modules.Assainissement
                     ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
                 }
             }
+        }
+
+
+        /// <summary>
+        /// Relève la réfection de surface : la surface de tranchée à rouvrir puis à
+        /// refermer, le nombre de fois qu'elle passe au devis, le volume de béton et le
+        /// coût de la finition quand les sources le permettent. Ne dessine rien — voir
+        /// <see cref="RefectionRules.PourquoiAucunDessin"/>.
+        ///
+        /// Deux choses sont **demandées**, parce que le plan ne les porte pas : la
+        /// **nature** de la surface existante, qui est une observation de terrain, et
+        /// l'**épaisseur de dalle**, qui est une saisie du classeur sans valeur de
+        /// référentiel. Ni l'une ni l'autre n'a de défaut inventé : sans la nature, la
+        /// surface est quand même relevée ; sans l'épaisseur, le volume de béton est
+        /// simplement tu.
+        /// </summary>
+        private static void CoterRefection(Document doc, Database db, Editor ed)
+        {
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    NatureSol sol = DemandeNatureSol(ed);
+                    Finition finition = DemandeFinition(ed);
+                    double epaisseur = (finition == Finition.DalleBeton
+                                        || finition == Finition.Carrelage)
+                        ? DemandeEpaisseurDalle(ed) : double.NaN;
+
+                    int verrous;
+                    List<OuvrageFilEau> ouvrages = res.Ouvrages(tr, out verrous);
+                    ResultatFilEau calcul = FilEauRules.Calculer(ouvrages, res.Canaux);
+
+                    BilanRefection bilan = new BilanRefection();
+                    Dictionary<VerdictRefection, int> comptes =
+                        new Dictionary<VerdictRefection, int>();
+                    List<string> lignes = new List<string>();
+                    int enterrees = 0;
+
+                    for (int i = 0; i < res.Canaux.Count && i < res.CanauxIds.Count; i++)
+                    {
+                        CanalFilEau c = res.Canaux[i];
+                        Polyline pl = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead) as Polyline;
+                        if (pl == null || pl.NumberOfVertices < 2) continue;
+
+                        PipeType t;
+                        double diametre;
+                        string materiau;
+                        Situation sit;
+                        double pente;
+                        if (!PipeCommands.LireXData(pl, out t, out diametre, out materiau,
+                                                    out sit, out pente)) continue;
+                        bilan.Examinees++;
+
+                        bool enterree = PenteRules.EstEnterree(sit);
+                        if (enterree) enterrees++;
+
+                        Profondeur pAval;
+                        double profAval = calcul.Profondeurs.TryGetValue(c.AvalId, out pAval)
+                                          ? pAval.Valeur : double.NaN;
+
+                        // La largeur se prend sur l'aval, le palier le plus defavorable du
+                        // Tableau 11 -- comme Tranchee, ENrobage, REMblai et DEblai.
+                        double largeur;
+                        TrancheeRules.Juger(diametre, LitDePoseRules.Fouille(profAval, sol),
+                                             enterree, out largeur);
+
+                        double surface = RefectionRules.SurfaceM2(largeur, c.Longueur);
+
+                        VerdictRefection v = RefectionRules.Juger(surface, enterree);
+                        int n;
+                        comptes[v] = comptes.TryGetValue(v, out n) ? n + 1 : 1;
+
+                        string ligne = RefectionRules.Ligne(c.AmontId, surface, v);
+                        if (ligne == null)
+                        {
+                            if (v == VerdictRefection.SansObjet) bilan.SansObjet++;
+                            else bilan.Indeterminees++;
+                            continue;
+                        }
+                        lignes.Add(ligne);
+
+                        bilan.Relevees++;
+                        bilan.SurfaceM2 += surface;
+                    }
+
+                    // Rien n'est ecrit dans le dessin.
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + RefectionRules.Bilan(bilan));
+
+                    VerdictRefection[] ordre =
+                    {
+                        VerdictRefection.SurfaceRelevee, VerdictRefection.Indeterminee,
+                        VerdictRefection.SansObjet
+                    };
+                    foreach (VerdictRefection v in ordre)
+                    {
+                        int n;
+                        if (!comptes.TryGetValue(v, out n) || n == 0) continue;
+                        ed.WriteMessage($"\n  {n} {RefectionRules.NomVerdict(v)}");
+                        string txt = RefectionRules.Explication(v);
+                        if (txt != null) ed.WriteMessage("\n      " + txt);
+                    }
+
+                    if (lignes.Count > 0)
+                    {
+                        ed.WriteMessage("\n  ── surfaces a refaire ──");
+                        foreach (string l in lignes) ed.WriteMessage("\n      " + l);
+                    }
+
+                    // L'arrondi AU-DESSUS s'applique au TOTAL et non troncon par troncon :
+                    // arrondir chaque troncon au-dessus gonflerait la somme.
+                    string total = RefectionRules.Total(bilan.SurfaceM2, finition, epaisseur);
+                    if (total != null) ed.WriteMessage("\n  " + total);
+
+                    string expl = RefectionRules.Explication(
+                        bilan.Relevees, bilan.Examinees, enterrees);
+                    if (expl != null) ed.WriteMessage("\n  " + expl);
+
+                    string chaine = RefectionRules.ChaineDuDevis(finition);
+                    if (chaine != null) ed.WriteMessage("\n  " + chaine);
+                    string tarif = RefectionRules.Tarif(finition);
+                    if (tarif != null) ed.WriteMessage("\n  " + tarif);
+
+                    ed.WriteMessage("\n  " + RefectionRules.PasDeSurlargeur);
+                    ed.WriteMessage("\n  " + RefectionRules.LargeurRetenue);
+                    ed.WriteMessage("\n  " + RefectionRules.EpaisseurEstUneSaisie);
+                    ed.WriteMessage("\n  " + RefectionRules.Asphalte);
+                    ed.WriteMessage("\n  " + RefectionRules.HorsControle);
+                    ed.WriteMessage("\n  " + RefectionRules.PourquoiAucunDessin);
+                    FilEauCommands.Avertit(ed, res);
+                    foreach (string a in calcul.Avertissements) ed.WriteMessage("\n  ⚠ " + a);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Demande la nature de la surface à refaire. Le plan ne la porte pas : c'est une
+        /// observation de terrain.
+        ///
+        /// Le défaut est **« non renseignée »**, et non la dalle béton : supposer une
+        /// dalle ferait apparaître deux lignes de devis et un volume de béton que rien ne
+        /// justifie. L'asphalte n'est pas proposé — son prix existe sans unité, voir
+        /// <see cref="RefectionRules.Asphalte"/>.
+        /// </summary>
+        private static Finition DemandeFinition(Editor ed)
+        {
+            ed.WriteMessage("\nSurface existante a refaire -- paves "
+                + RefectionRules.PrixEuroM2(Finition.Paves).ToString("0.##",
+                    System.Globalization.CultureInfo.InvariantCulture)
+                + " EUR/m2 (fourniture + pose), enrobe "
+                + RefectionRules.PrixEuroM2(Finition.Enrobe).ToString("0.##",
+                    System.Globalization.CultureInfo.InvariantCulture)
+                + " EUR/m2 ; dalle, carrelage et grave-ciment sans prix aux sources.");
+
+            PromptKeywordOptions pko = new PromptKeywordOptions(
+                "\nFinition [Dalle/Carrelage/Paves/Enrobe/GraveCiment/Aucune]"
+                + " <non renseignee>: ");
+            pko.Keywords.Add(RefectionRules.MotCle(Finition.DalleBeton));
+            pko.Keywords.Add(RefectionRules.MotCle(Finition.Carrelage));
+            pko.Keywords.Add(RefectionRules.MotCle(Finition.Paves));
+            pko.Keywords.Add(RefectionRules.MotCle(Finition.Enrobe));
+            pko.Keywords.Add(RefectionRules.MotCle(Finition.GraveCiment));
+            pko.Keywords.Add(RefectionRules.MotCle(Finition.Aucune));
+            pko.AllowNone = true;
+
+            PromptResult r = ed.GetKeywords(pko);
+            if (r.Status != PromptStatus.OK) return Finition.Inconnue;
+            return RefectionRules.FinitionDepuisMotCle(r.StringResult);
+        }
+
+        /// <summary>
+        /// Demande l'épaisseur de dalle. Aucun défaut n'est proposé : c'est une saisie du
+        /// classeur (`C17`), sans valeur de référentiel, et un défaut passerait pour une
+        /// prescription. Un refus ou un zéro rend NaN, et le volume de béton est alors tu.
+        /// </summary>
+        private static double DemandeEpaisseurDalle(Editor ed)
+        {
+            PromptDoubleOptions opts = new PromptDoubleOptions(
+                "\nEpaisseur de dalle [m, Entree = non renseignee, aucune valeur au"
+                + " referentiel]: ")
+            {
+                DefaultValue = 0.0,
+                UseDefaultValue = true,
+                AllowNegative = false,
+                AllowZero = true
+            };
+            PromptDoubleResult r = ed.GetDouble(opts);
+            if (r.Status != PromptStatus.OK || r.Value <= 0) return double.NaN;
+            return r.Value;
         }
 
         // ─────────────────────────────────────────────────────────────────────────
