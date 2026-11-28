@@ -44,6 +44,7 @@ namespace ArodTests
             TestsRegardCote.Tout();
             TestsEspacementRegards.Tout();
             TestsChangementDirection.Tout();
+            TestsRupturePente.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();

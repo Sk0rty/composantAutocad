@@ -58,6 +58,13 @@ namespace AutoCADExtensions.Modules.Assainissement
         internal const string XDataAppCoteCoude = "AUTOCADEXT_COTE_COUDE";
 
         /// <summary>
+        /// Nom d'application des XData qui rattachent une annotation de RUPTURE DE PENTE
+        /// aux deux canalisations de sa jonction — `handleAmont>handleAval`. Les handles
+        /// et non le point : un point se déplace, les deux canalisations restent les mêmes.
+        /// </summary>
+        internal const string XDataAppCoteRupture = "AUTOCADEXT_COTE_RUPTURE";
+
+        /// <summary>
         /// Écrit le REPÈRE de l'ouvrage dans les XData de son symbole.
         ///
         /// Le repère est l'identité d'un ouvrage dans le réseau, mais il n'était porté que

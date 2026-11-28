@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement des regards et des coudes sans regard** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement des regards, des coudes et des ruptures de pente sans regard** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -278,7 +278,7 @@ AutoCADExtensions/
                                DiametresRules ★, EtiquetageRules ★, PenteRules ★,
                                CoteProfondeurRules ★, RegardCoteRules ★,
                                EspacementRegardsRules ★,
-                               ChangementDirectionRules ★,
+                               ChangementDirectionRules ★, RupturePenteRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1470,11 +1470,11 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et six modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique des Ø de
+Et sept modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique des Ø de
 tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`, celle des
 pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de la distance
-entre regards de visite, et `Direction`, celui des coudes sans regard — les quatre derniers
-avec leur verdict sur le référentiel.
+entre regards de visite, `Direction`, celui des coudes sans regard, et `Rupture`, celui des
+changements de pente — les cinq derniers avec leur verdict sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -1911,13 +1911,12 @@ pas quand elles visent la même canalisation.
 > manque au dessin — cas que `CANALISATION` signale déjà — et les deux textes peuvent alors
 > se chevaucher.
 
-#### Et le changement de direction ?
+#### Et les changements de pente et de direction ?
 
 La même règle CEREMA demande aussi **un regard à chaque changement de pente ou de
-direction**. Le changement de **direction** est le mode `Direction`, à la section suivante :
-les sources ne disent pas à partir de quel angle, donc le seuil y est **demandé**. Le
-changement de **pente** y est traité aussi — il se réduit à une frontière entre deux
-polylignes, que `ReseauLecture` rapporte déjà.
+direction**. Les deux ont leur mode : `Direction` pour le changement de direction — les
+sources ne disent pas à partir de quel angle, donc le seuil y est **demandé** — et
+`Rupture` pour le changement de pente.
 
 ### `Direction` : les coudes sans regard
 
@@ -2010,11 +2009,107 @@ précisément l'extérieur — 270° de place sur un coude à 90°.
 
 #### Et le changement de pente ?
 
-La même phrase CEREMA le demande aussi. Il ne se contrôle pas ici, **pour une raison de
-structure** : une canalisation porte **une** pente dans ses XData, donc un changement de
-pente est forcément une frontière entre deux polylignes — et une frontière sans ouvrage
-est déjà rapportée par `ReseauLecture` comme non raccordée. Le contrôle existe donc, là
-aussi sous un autre nom.
+La même phrase CEREMA le demande aussi, et il a son propre passage : le mode `Rupture`, à
+la section suivante.
+
+> J'avais d'abord soutenu qu'il n'en avait pas besoin — un changement de pente étant
+> forcément une frontière entre deux polylignes, et une frontière sans ouvrage étant déjà
+> rapportée comme « canalisation non raccordée ». **C'était incomplet**, et la section
+> suivante dit en quoi.
+
+### `Rupture` : les changements de pente sans regard
+
+```
+COTATION Rupture
+  Signaler [Manquantes/Toutes] <Manquantes>:
+```
+
+L'autre moitié de la phrase CEREMA : « regard de visite tous les 80 m maxi (standard
+50 m), regard à chaque changement de **pente**/direction ».
+
+#### Et ce n'était pas déjà couvert, contrairement à ce que j'ai soutenu deux fois
+
+J'ai écrit, dans les deux sections précédentes, qu'un changement de pente était forcément
+une frontière entre deux polylignes et qu'une frontière sans ouvrage était **déjà**
+rapportée par `ReseauLecture` comme « canalisation non raccordée ». C'était **incomplet**,
+de deux façons :
+
+1. **une jonction peut porter un ouvrage qui n'est pas un regard de visite.** Les deux
+   canalisations sont alors *parfaitement raccordées* au sens de `ReseauLecture`, qui ne
+   dit rien — et la pente change pourtant sur une grille, un caniveau, un té ou un siphon,
+   par lequel **on n'entre pas**. Ce cas échappait à tout contrôle ;
+2. **« non raccordée » n'est pas un diagnostic de pente.** Quand la jonction ne porte
+   rien, `ReseauLecture` **écarte les deux canalisations du réseau** : elles disparaissent
+   de `FILEAU`, de `COUPE` et de tous les autres passages. Le signalement existe, mais il
+   dit « ton tracé est douteux », pas « la pente change ici sans regard ». Ce ne sont ni
+   les mêmes mots, ni la même action à prendre.
+
+Ce passage lit donc les canalisations **directement dans l'espace objet**, sans passer par
+la reconstitution du réseau, et appaire les bouts lui-même. C'est ce qui lui permet de voir
+**ce que le réseau jette**.
+
+```
+rupture de pente : 2.0 % puis 3.0 % · aucun regard (CEREMA 2014)
+rupture de pente : 2.0 % puis 3.0 % · G1 n'est pas un regard de visite
+```
+
+#### Ce qu'est une jonction, ici
+
+**L'aval de l'une sur l'amont de l'autre** : la continuité de l'écoulement, dans la
+tolérance de raccordement (0,60 m, celle qui décide partout ailleurs qu'un bout de
+canalisation arrive **sur** un ouvrage).
+
+| Configuration | Jonction ? |
+|---|---|
+| aval de A sur amont de B | **oui** — la pente change le long du parcours |
+| deux **amonts** au même point | non : une bifurcation |
+| deux **avals** au même point | non : une confluence |
+| aval de A sur son propre amont | non : un tracé fermé |
+
+Une bifurcation ou une confluence est un **nœud de réseau**, pas un changement de pente le
+long d'un parcours — et un nœud sans ouvrage reste signalé par `ReseauLecture`. La commande
+le dit à chaque passage, pour qu'on ne la croie pas plus large qu'elle n'est.
+
+#### La comparaison des pentes est celle du découpage
+
+`CanalisationRules.MemePente` décide déjà, dans `CANALMODIF`, si deux portions diffèrent
+par leur pente. **C'est elle qui décide ici aussi** : deux définitions de « la même
+pente » finiraient par se contredire, et un plan découpé par l'une serait jugé par l'autre.
+Un témoin au banc le vérifie.
+
+| Les deux pentes | Résultat |
+|---|---|
+| égales | pas de rupture |
+| toutes deux **absentes** | pas de rupture — rien ne change, au sens de `MemePente` |
+| une seule absente | jonction rendue, marquée **indéterminée** : l'affirmer serait pire que de se taire |
+| différentes | **rupture**, et on regarde ce qu'il y a au point |
+
+> **La donnée a le dernier mot, pas le verdict.** `Texte` refuse d'écrire une jonction
+> indéterminée même si l'appelant l'a jugée autrement : sans cette garde, un
+> `rupture de pente : ? % puis 3.0 %` serait possible.
+
+#### Quatre verdicts
+
+| Au point de jonction | Verdict |
+|---|---|
+| un **regard de visite** (repère `R`) | conforme — **aucune annotation** |
+| un ouvrage qui n'est **pas** un regard de visite | signalé — **l'angle mort** que ce contrôle comble |
+| **rien** | signalé, et la conséquence est dite : les deux canalisations sont écartées du réseau |
+| une pente non déclarée | compté à part, avec `CANALMODIF` nommé |
+
+Comme pour les coudes, **une rupture conforme ne reçoit aucune annotation** : c'est un
+contrôle, et un plan couvert de mentions « conforme » ne se lit plus.
+
+#### Le coût quadratique, assumé
+
+L'appairage compare l'aval de chaque canalisation à l'amont de chaque autre. C'est
+quadratique, et c'est assumé : il s'agit d'**arithmétique sur une liste déjà en
+mémoire**, pas d'un tour de l'espace objet par canalisation. C'est ce dernier qui coûte,
+et c'est lui qu'on évite ailleurs (`HandlesEtiquetes`, les deux passes des autres modes).
+
+L'annotation se pose dans le plus grand vide entre les deux canalisations de la jonction,
+tangentes exactes comprises : une canalisation qui arrive **en courbe** n'occupe pas la
+direction de sa corde.
 
 ### Le `Δ` est impossible
 
@@ -2200,7 +2295,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**2523 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**2597 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -2357,6 +2452,15 @@ Ce qu'il couvre :
   dit que le Ø reste libre ; la **situation** qui change la série du PVC (le 32 réservé à
   l'élévation, le 630 à l'enterré) et qui ne change rien à la fonte ; le plus proche dans les
   deux sens, au-delà des bornes, pile au milieu, et chaque DN qui est son propre plus proche ;
+- **le contrôle des ruptures de pente** : l'appairage aval-sur-amont et le refus des trois
+  autres configurations — bifurcation, confluence, tracé fermé —, la tolérance de
+  raccordement avec sa borne **comprise**, la délégation à `CanalisationRules.MemePente`
+  **prouvée par témoin** sur les pentes égales comme sur les deux absences, l'unique
+  absence qui rend une jonction *indéterminée* plutôt qu'une rupture, le verdict
+  indéterminé qui l'emporte même sur un regard présent, la garde où **la donnée a le
+  dernier mot sur le verdict** (sans quoi un `? %` s'écrirait), l'ordre d'écoulement dans
+  le libellé, le zéro sans signe, le plafond U+00FF, et les **trois** diagnostics distincts
+  de l'absence de rupture ;
 - **le contrôle des changements de direction** : la déviation prise sur les **tangentes** et
   non sur les cordes — l'arc prolongé tangentiellement qui ne fait **pas** un coude, celui
   prolongé dans l'axe de sa corde qui en fait un de 45° là où la comparaison de cordes

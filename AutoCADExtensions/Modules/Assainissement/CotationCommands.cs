@@ -17,7 +17,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     ///
     /// <code>
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
-    ///          Espacement/Direction]
+    ///          Espacement/Direction/Rupture]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -38,7 +38,9 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// - `Espacement` contrôle la distance entre regards de visite consécutifs — 80 m
     ///   maxi, 50 m standard — et la cote ;
     /// - `Direction` contrôle les changements de direction et signale ceux qui n'ont pas
-    ///   de regard au sommet.
+    ///   de regard au sommet ;
+    /// - `Rupture` fait de même pour les changements de PENTE, l'autre moitié de la règle
+    ///   CEREMA.
     ///
     /// Les deux derniers posent le triplet de `arod-cotation.js` —
     /// `L = 12.50 m   dH = -0.45 m   p = 2.0 %` — qu'AutoCAD ne sait pas produire, parce
@@ -55,7 +57,7 @@ namespace AutoCADExtensions.Modules.Assainissement
 
             PromptKeywordOptions pko = new PromptKeywordOptions(
                 "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
-                + "Espacement/Direction] <Points>: ");
+                + "Espacement/Direction/Rupture] <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
             pko.Keywords.Add("Branche");
@@ -65,6 +67,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("Regards");
             pko.Keywords.Add("Espacement");
             pko.Keywords.Add("Direction");
+            pko.Keywords.Add("Rupture");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -80,6 +83,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "Regards") CoterRegards(doc, db, ed);
             else if (mode == "Espacement") CoterEspacement(doc, db, ed);
             else if (mode == "Direction") CoterDirection(doc, db, ed);
+            else if (mode == "Rupture") CoterRupture(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -1864,6 +1868,240 @@ namespace AutoCADExtensions.Modules.Assainissement
             PromptDoubleResult r = ed.GetDouble(opts);
             if (r.Status != PromptStatus.OK) return double.NaN;
             return ChangementDirectionRules.SeuilValide(r.Value);
+        }
+
+
+        // ─────────────────────────────────────────────────────────────────────────
+        //  Rupture : le contrôle des changements de pente sans regard
+        // ─────────────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Contrôle les ruptures de pente du plan et signale celles qui n'ont pas de
+        /// regard au point de jonction.
+        ///
+        /// **La moitié de phrase que `Direction` avait laissée.** CEREMA 2014 p. 15-16 :
+        /// « regard de visite tous les 80 m maxi (standard 50 m), regard à chaque
+        /// changement de **pente**/direction ».
+        ///
+        /// **Et ce n'était pas déjà couvert, contrairement à ce que j'ai soutenu deux
+        /// fois.** Deux cas y échappaient : une jonction qui porte un ouvrage *qui n'est
+        /// pas un regard de visite* — le réseau est alors correctement raccordé et rien ne
+        /// le dit — et une jonction nue, que `ReseauLecture` signale bien mais comme
+        /// « canalisation non raccordée », en ÉCARTANT les deux canalisations du réseau.
+        /// Ce n'est pas le même diagnostic, ni la même action à prendre.
+        ///
+        /// Ce passage lit donc les canalisations **directement dans l'espace objet**, sans
+        /// passer par la reconstitution du réseau, et appaire les bouts lui-même : c'est ce
+        /// qui lui permet de voir ce que le réseau jette. Tout le raisonnement est dans
+        /// <see cref="RupturePenteRules"/>, pur et testé.
+        /// </summary>
+        private static void CoterRupture(Document doc, Database db, Editor ed)
+        {
+            bool toutRefaire = DemandeReprise(ed,
+                "\nSignaler [Manquantes/Toutes] <Manquantes>: ",
+                "Les anciennes annotations de rupture seront retirées et reposées.");
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    // Lu, mais SANS garde : un plan sans ouvrage repéré est précisément le
+                    // cas où toutes les ruptures sont sans regard.
+                    Reseau res = ReseauLecture.Lire(tr, db);
+
+                    Dictionary<string, List<ObjectId>> existantes = CotesExistantes(
+                        tr, db, AssainissementDraw.XDataAppCoteRupture, StringComparer.Ordinal);
+
+                    CreerCalqueCotes(tr, db);
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
+
+                    // Les canalisations, réduites à leurs deux bouts et à leur pente.
+                    List<BoutCanal> canaux = new List<BoutCanal>();
+                    Dictionary<string, Polyline> parHandle =
+                        new Dictionary<string, Polyline>(StringComparer.Ordinal);
+                    int avecPente = 0;
+
+                    foreach (ObjectId id in btr)
+                    {
+                        Polyline pl = tr.GetObject(id, OpenMode.ForRead) as Polyline;
+                        if (pl == null || pl.NumberOfVertices < 2) continue;
+
+                        PipeType t;
+                        double d;
+                        string m;
+                        Situation sit;
+                        double pente;
+                        if (!PipeCommands.LireXData(pl, out t, out d, out m, out sit, out pente))
+                            continue;
+
+                        Point2d a = pl.GetPoint2dAt(0);
+                        Point2d b = pl.GetPoint2dAt(pl.NumberOfVertices - 1);
+                        string h = pl.Handle.ToString();
+
+                        canaux.Add(new BoutCanal
+                        {
+                            Handle = h,
+                            XAmont = a.X, YAmont = a.Y,
+                            XAval = b.X, YAval = b.Y,
+                            Pente = pente
+                        });
+                        parHandle[h] = pl;
+                        if (!double.IsNaN(pente)) avecPente++;
+                    }
+
+                    List<Rupture> ruptures = RupturePenteRules.Ruptures(
+                        canaux, FilEauRules.ToleranceRaccord);
+
+                    BilanRupture bilan = new BilanRupture();
+                    bilan.Relevees = ruptures.Count;
+                    Dictionary<VerdictRupture, int> comptes =
+                        new Dictionary<VerdictRupture, int>();
+                    string pose = null;
+
+                    foreach (Rupture r in ruptures)
+                    {
+                        string ouvrage;
+                        bool present, estRegard;
+                        Ouvrage(res, r.X, r.Y, out present, out estRegard, out ouvrage);
+
+                        VerdictRupture v = RupturePenteRules.Juger(r, present, estRegard);
+                        int n;
+                        comptes[v] = comptes.TryGetValue(v, out n) ? n + 1 : 1;
+
+                        string texte = RupturePenteRules.Texte(r, v, ouvrage);
+                        if (texte == null)
+                        {
+                            if (v == VerdictRupture.PenteNonDeclaree) bilan.Indeterminees++;
+                            else bilan.Conformes++;
+                            continue;
+                        }
+
+                        string cle = RupturePenteRules.Cle(r);
+                        if (cle == null) continue;
+
+                        bool deja = existantes.ContainsKey(cle);
+                        if (deja && !toutRefaire) { bilan.DejaSignalees++; continue; }
+                        if (deja) bilan.Retirees += Effacer(tr, existantes[cle]);
+
+                        double angle = CoteProfondeurRules.DirectionLibre(
+                            TangentesDeJonction(parHandle, r));
+                        double tx, ty;
+                        CoteProfondeurRules.PointTexte(r.X, r.Y, angle,
+                            CoteProfondeurRules.DistanceCote, out tx, out ty);
+
+                        Entity porteuse;
+                        pose = DefautCommands.PoserLigneDeRepere(tr, db, btr,
+                            new Point3d(r.X, r.Y, 0), new Point3d(tx, ty, 0), texte,
+                            CalquesArod.CotesOuvrages, out porteuse);
+                        AssainissementDraw.Marquer(tr, db, porteuse,
+                            AssainissementDraw.XDataAppCoteRupture, cle);
+                        bilan.Posees++;
+                    }
+
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + RupturePenteRules.Bilan(bilan));
+
+                    VerdictRupture[] ordre =
+                    {
+                        VerdictRupture.SansOuvrage, VerdictRupture.OuvrageNonRegard,
+                        VerdictRupture.PenteNonDeclaree, VerdictRupture.AvecRegard
+                    };
+                    foreach (VerdictRupture v in ordre)
+                    {
+                        int n;
+                        if (!comptes.TryGetValue(v, out n) || n == 0) continue;
+                        ed.WriteMessage($"\n  {n} {RupturePenteRules.NomVerdict(v)}");
+                        string txt = RupturePenteRules.Explication(v);
+                        if (txt != null) ed.WriteMessage("\n      " + txt);
+                    }
+
+                    string expl = RupturePenteRules.Explication(
+                        ruptures.Count, canaux.Count, avecPente);
+                    if (expl != null) ed.WriteMessage("\n  " + expl);
+
+                    ed.WriteMessage("\n  " + RupturePenteRules.HorsControle);
+                    if (bilan.Posees > 0)
+                    {
+                        ed.WriteMessage($"\n  Sur {CalquesArod.CotesOuvrages}, par"
+                            + $" « {pose} » — dans le plus grand vide entre les deux"
+                            + " canalisations de la jonction.");
+                    }
+                    FilEauCommands.Avertit(ed, res);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Ce qu'on trouve à un point : un ouvrage, et si c'en est un, s'il s'agit d'un
+        /// regard de visite.
+        ///
+        /// La proximité est jugée par <c>FilEauRules.OuvrageLePlusProche</c> et sa
+        /// tolérance de raccordement — la même qui décide qu'un bout de canalisation arrive
+        /// SUR un ouvrage, et la même que pour les coudes. Trois tolérances pour la même
+        /// question finiraient par se contredire.
+        /// </summary>
+        private static void Ouvrage(Reseau res, double x, double y,
+                                    out bool present, out bool estRegard, out string repere)
+        {
+            present = false;
+            estRegard = false;
+            repere = null;
+
+            int i = FilEauRules.OuvrageLePlusProche(res.Positions, x, y,
+                                                    FilEauRules.ToleranceRaccord);
+            if (i < 0 || i >= res.Reperes.Count) return;
+
+            present = true;
+            repere = res.Reperes[i];
+            estRegard = repere != null
+                     && repere.StartsWith(RegardConfig.PrefixeRepere,
+                                          StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// Les deux directions occupées au point d'une rupture : celle par laquelle la
+        /// canalisation amont ARRIVE, et celle par laquelle l'aval repart.
+        ///
+        /// Mêmes tangentes que pour les coudes (<c>MurArc</c>), donc exactes sur un arc :
+        /// une canalisation qui arrive en courbe n'occupe pas la direction de sa corde. La
+        /// tangente d'arrivée est retournée, parce que ce qui encombre le voisinage du
+        /// point, c'est la branche d'où l'on vient.
+        ///
+        /// Liste vide si l'une des deux polylignes manque — <c>DirectionLibre</c> retombe
+        /// alors sur sa direction par défaut, ce qui vaut mieux que de ne rien poser.
+        /// </summary>
+        private static List<double> TangentesDeJonction(
+            Dictionary<string, Polyline> parHandle, Rupture r)
+        {
+            List<double> angles = new List<double>();
+            if (r == null) return angles;
+
+            Polyline amont, aval;
+            if (parHandle.TryGetValue(r.HandleAmont ?? string.Empty, out amont)
+                && amont != null && amont.NumberOfVertices >= 2)
+            {
+                int n = amont.NumberOfVertices;
+                Point2d p = amont.GetPoint2dAt(n - 2);
+                Point2d q = amont.GetPoint2dAt(n - 1);
+                angles.Add(MurArc.TangenteFin(p.X, p.Y, q.X, q.Y,
+                                               amont.GetBulgeAt(n - 2)) + Math.PI);
+            }
+            if (parHandle.TryGetValue(r.HandleAval ?? string.Empty, out aval)
+                && aval != null && aval.NumberOfVertices >= 2)
+            {
+                Point2d p = aval.GetPoint2dAt(0);
+                Point2d q = aval.GetPoint2dAt(1);
+                angles.Add(MurArc.TangenteDebut(p.X, p.Y, q.X, q.Y, aval.GetBulgeAt(0)));
+            }
+            return angles;
         }
 
         // ─────────────────────────────────────────────────────────────────────────

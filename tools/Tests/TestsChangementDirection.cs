@@ -299,9 +299,14 @@ namespace ArodTests
             Banc.Verifie("avec regard : rien a expliquer",
                          ChangementDirectionRules.Explication(VerdictCoude.AvecRegard), null);
 
-            // Le changement de PENTE est annonce comme controle ailleurs, pas oublie.
-            Banc.Verifie("le changement de pente est situe",
-                         ChangementDirectionRules.HorsControle.Contains("non raccordee"), true);
+            // Le changement de PENTE est situe, et il l'est maintenant par son propre
+            // mode : j'avais d'abord ecrit qu'une lecture du reseau suffisait, ce qui
+            // etait incomplet -- une pente qui change sur une grille laisse le reseau
+            // correctement raccorde.
+            Banc.Verifie("le changement de pente renvoie a son mode",
+                         ChangementDirectionRules.HorsControle.Contains("Rupture"), true);
+            Banc.Verifie("et le cas que le reseau ne voit pas est nomme",
+                         ChangementDirectionRules.HorsControle.Contains("grille"), true);
         }
 
         private static void Cles()

@@ -81,12 +81,14 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// distinctes n'est pas un sommet : si leur jonction ne porte pas d'ouvrage,
     /// `ReseauLecture` la signale déjà comme « canalisation non raccordée ».
     ///
-    /// **Et le changement de PENTE ?** La même phrase CEREMA le demande aussi. Il ne se
-    /// contrôle pas ici, et pour une raison de structure : une canalisation porte UNE
-    /// pente dans ses XData, donc un changement de pente est forcément une frontière entre
-    /// deux polylignes — et une frontière sans ouvrage est déjà rapportée par
-    /// `ReseauLecture` comme non raccordée. Le contrôle existe donc, ailleurs et sous un
-    /// autre nom.
+    /// **Et le changement de PENTE ?** La même phrase CEREMA le demande aussi, et il a son
+    /// propre passage : <see cref="RupturePenteRules"/>, `COTATION Rupture`.
+    ///
+    /// J'avais d'abord soutenu qu'il n'en avait pas besoin — un changement de pente étant
+    /// forcément une frontière entre deux polylignes, et une frontière sans ouvrage étant
+    /// déjà rapportée comme « canalisation non raccordée ». C'était **incomplet** : une
+    /// jonction peut porter un ouvrage qui n'est pas un regard de visite, auquel cas le
+    /// réseau est correctement raccordé et rien ne le dit.
     ///
     /// Fichier PUR : aucun type AutoCAD.
     /// </summary>
@@ -256,11 +258,10 @@ namespace AutoCADExtensions.Modules.Assainissement
 
         /// <summary>Ce que ce passage ne contrôle pas, dit plutôt que laissé croire.</summary>
         public const string HorsControle =
-            "Le changement de PENTE, que la meme phrase CEREMA demande aussi, n'est pas"
-            + " controle ici -- et pour une raison de structure : une canalisation porte UNE"
-            + " pente dans ses XData, donc un changement de pente est forcement une"
-            + " frontiere entre deux polylignes, et une frontiere sans ouvrage est deja"
-            + " rapportee comme canalisation non raccordee.";
+            "Le changement de PENTE, que la meme phrase CEREMA demande aussi, est controle"
+            + " par COTATION Rupture -- y compris le cas qu'une lecture du reseau ne voit"
+            + " pas : une pente qui change sur une grille ou un te, ou les canalisations"
+            + " sont pourtant correctement raccordees.";
 
         /// <summary>Libellé court d'un verdict, pour un relevé en console.</summary>
         public static string NomVerdict(VerdictCoude verdict)
