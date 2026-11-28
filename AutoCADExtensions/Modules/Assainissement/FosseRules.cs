@@ -154,7 +154,8 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// </summary>
         public static string Etiquette(NatureFosse nature, ConstatFosse constat,
                                        FormeFosse forme, double a, double b = 0,
-                                       double plaqueA = 0, double plaqueB = 0)
+                                       double plaqueA = 0, double plaqueB = 0,
+                                       int nombrePlaques = 1)
         {
             string interieur = TexteEmprise(forme, a, b);
             if (interieur == null) return null;
@@ -165,7 +166,15 @@ namespace AutoCADExtensions.Modules.Assainissement
 
             string mesures = "int. " + interieur;
             string plaques = TexteEmprise(FormeFosse.Rectangle, plaqueA, plaqueB);
-            if (plaques != null) mesures += " · plaques " + plaques;
+            if (plaques != null)
+            {
+                int n = nombrePlaques < 1 ? 1 : nombrePlaques;
+                // Le nombre n'est écrit que s'il y en a plusieurs : « 1 plaque »
+                // alourdirait pour ne rien dire de plus.
+                mesures += n > 1
+                    ? " · " + n.ToString(CultureInfo.InvariantCulture) + " plaques " + plaques
+                    : " · plaques " + plaques;
+            }
 
             if (constat != null && nature == NatureFosse.Fosse)
             {
@@ -283,6 +292,79 @@ namespace AutoCADExtensions.Modules.Assainissement
                 sortie[2 * i + 1] = locaux[i, 0] * s + locaux[i, 1] * c + cy;
             }
             return sortie;
+        }
+
+        /// <summary>
+        /// Nombre maximal de plaques accepté — au-delà, c'est une erreur de saisie, pas un
+        /// ouvrage : une fosse à cinquante tampons n'existe pas.
+        /// </summary>
+        public const int MaxPlaques = 50;
+
+        /// <summary>
+        /// Les abscisses des centres de plaques, le long du grand côté de l'ouvrage et
+        /// comptées depuis SON centre.
+        ///
+        /// La longueur est divisée en `n` parts égales et chaque plaque est centrée dans
+        /// la sienne : la rangée est donc **symétrique** par rapport à l'ouvrage, et le
+        /// calcul ne suppose rien de la taille des plaques — elles n'ont pas à paver la
+        /// longueur exactement, ce qui n'arrive jamais sur un relevé.
+        ///
+        /// Pour une seule plaque, l'abscisse est 0 : le cas à une plaque n'est pas un cas
+        /// particulier, c'est le même calcul.
+        ///
+        /// Rend null hors bornes.
+        /// </summary>
+        public static double[] AbscissesPlaques(int nombre, double longueurOuvrage)
+        {
+            if (nombre < 1 || nombre > MaxPlaques) return null;
+            if (!Positif(longueurOuvrage)) return null;
+
+            double pas = longueurOuvrage / nombre;
+            double[] x = new double[nombre];
+            for (int k = 0; k < nombre; k++)
+            {
+                // Recalculé à chaque rang plutôt qu'accumulé : un cumul de flottants
+                // dériverait sur une longue rangée.
+                x[k] = -longueurOuvrage / 2.0 + (k + 0.5) * pas;
+            }
+            return x;
+        }
+
+        /// <summary>
+        /// Entraxe des plaques (m) : la longueur divisée par leur nombre. NaN hors bornes.
+        /// </summary>
+        public static double EntraxePlaques(int nombre, double longueurOuvrage)
+        {
+            if (nombre < 1 || nombre > MaxPlaques) return double.NaN;
+            if (!Positif(longueurOuvrage)) return double.NaN;
+            return longueurOuvrage / nombre;
+        }
+
+        /// <summary>
+        /// Jour entre deux plaques voisines (m) : l'entraxe moins leur longueur. **Négatif
+        /// si elles se chevauchent**, et c'est une information — un chevauchement veut
+        /// dire que les deux mesures ne sont pas compatibles, et la commande le dit plutôt
+        /// que de dessiner un empilement silencieux.
+        ///
+        /// NaN pour une seule plaque : il n'y a pas de jour.
+        /// </summary>
+        public static double JourEntrePlaques(int nombre, double longueurOuvrage,
+                                              double longueurPlaque)
+        {
+            if (nombre < 2) return double.NaN;
+            double e = EntraxePlaques(nombre, longueurOuvrage);
+            if (double.IsNaN(e) || !Positif(longueurPlaque)) return double.NaN;
+            return e - longueurPlaque;
+        }
+
+        /// <summary>
+        /// Le centre d'une plaque en coordonnées du dessin, depuis son abscisse locale.
+        /// </summary>
+        public static void CentrePlaque(double cx, double cy, double angle, double abscisse,
+                                        out double px, out double py)
+        {
+            px = cx + Math.Cos(angle) * abscisse;
+            py = cy + Math.Sin(angle) * abscisse;
         }
 
         /// <summary>

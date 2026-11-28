@@ -852,7 +852,7 @@ FOSSE   [Fosse/Bassin] → territoire → [Rectangle/Rond]
 | Ce qui est dessiné | Trait | Pourquoi |
 |---|---|---|
 | la **dimension intérieure** de l'ouvrage | **`CACHE`** (tireté) | elle est **enterrée** : on ne la voit pas depuis la surface |
-| les **plaques** de couverture | **trait plein** | elles sont **au sol**, donc visibles |
+| les **plaques** de couverture, de 1 à 50 | **trait plein** | elles sont **au sol**, donc visibles |
 
 Les deux sur `A600-ELEMENT ASSAINISSEMENT`, et le constat en ligne de repère sur
 `A700-OBSERVATIONS` :
@@ -872,6 +872,37 @@ une dalle déborde ou non, et c'est la **dimension intérieure** qui dit le volu
 L'étiquette porte donc les deux. Les plaques sont **facultatives** : une fosse dont on n'a pas
 mesuré la dalle se relève quand même.
 
+### Plusieurs plaques
+
+Une grande fosse en porte deux ou trois. On donne leur **nombre** (1 à 50), et la rangée se
+répartit le long du grand côté : la longueur est divisée en autant de parts, chaque plaque
+centrée dans la sienne.
+
+```
+  ┌─────────────────────────────────┐   intérieur, en trait CACHÉ
+  │  ┌────┐    ┌────┐    ┌────┐    │
+  │  │    │    │    │    │    │    │   trois plaques, en trait plein
+  │  └────┘    └────┘    └────┘    │
+  └─────────────────────────────────┘
+     │── entraxe ──│
+```
+
+Trois choses en découlent, et le banc les vérifie :
+
+- **la rangée est symétrique** par rapport à l'ouvrage, quel que soit le nombre : la somme
+  des abscisses est nulle, testée de 1 à 50 plaques, et aucune ne sort de l'emprise ;
+- **une seule plaque n'est pas un cas particulier** : c'est le même calcul, et son abscisse
+  vaut 0. Les abscisses sont **recalculées** à chaque rang et non cumulées, pour qu'une longue
+  rangée ne dérive pas ;
+- **l'entraxe et le jour sont annoncés** — trois plaques de 0,80 m sur 3 m donnent un entraxe
+  de 1 m et un jour de 0,20 m. Et si les plaques **se chevauchent**, la commande le dit avec
+  le compte : « 3 × 0.90 m ne tient pas dans 2.00 m ». Elle dessine quand même, mais c'est le
+  relevé qu'il faut revoir — un chevauchement veut dire que les deux mesures ne sont pas
+  compatibles, et l'empiler en silence serait pire.
+
+Pour une fosse **ronde** à plusieurs plaques, la commande demande la **direction de la
+rangée** : un cercle n'a pas de grand côté, et choisir l'axe X en silence serait arbitraire.
+
 **Aucune dimension n'est proposée à l'invite**, et c'est voulu : le gabarit n'a pas de bloc de
 fosse, donc rien à suggérer. Une fosse mesurée est une donnée ; une fosse standard serait une
 invention.
@@ -889,7 +920,7 @@ développe.
 
 Un **cercle** se positionne par son centre : un cercle n'a pas de coin.
 
-Les plaques sont dessinées **concentriques** à l'ouvrage, et la commande le **dit** : leur
+Une plaque **unique** est dessinée centrée sur l'ouvrage, et la commande le **dit** : son
 décalage n'est pas demandé, faute de l'avoir relevé. À déplacer si le relevé dit autre chose.
 
 **Et pas de repère.** Le vocabulaire contrôlé n'a pas de code pour une fosse, là où il en a
@@ -1524,7 +1555,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**1759 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**1808 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

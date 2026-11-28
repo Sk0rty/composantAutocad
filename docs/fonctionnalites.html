@@ -106,7 +106,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 1759 vérifications · 2026-11-28</p>
+  <p class="meta">31 commandes · 27 calques · 1808 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -145,7 +145,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>1759</b><span>vérifications au banc</span></div>
+    <div><b>1808</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -900,7 +900,7 @@
     <thead><tr><th>Ce qui est dessiné</th><th>Trait</th><th>Pourquoi</th></tr></thead>
     <tbody>
       <tr><td>la <strong>dimension intérieure</strong> de l'ouvrage</td><td><strong><code>CACHE</code></strong> (tireté)</td><td>elle est <strong>enterrée</strong> : on ne la voit pas depuis la surface</td></tr>
-      <tr><td>les <strong>plaques</strong> de couverture</td><td><strong>trait plein</strong></td><td>elles sont <strong>au sol</strong>, donc visibles</td></tr>
+      <tr><td>les <strong>plaques</strong> de couverture, de 1 à 50</td><td><strong>trait plein</strong></td><td>elles sont <strong>au sol</strong>, donc visibles</td></tr>
     </tbody>
   </table></div>
 
@@ -923,6 +923,41 @@ int. 2.50 x 1.20 m · plaques 0.80 x 0.80 m · ARTICLE 31 (T1)</code></pre>
     même.</p>
   </div>
 
+  <h3>Plusieurs plaques</h3>
+  <p>Une grande fosse en porte deux ou trois. On donne leur <strong>nombre</strong> (1 à 50), et
+  la rangée se répartit le long du grand côté : la longueur est divisée en autant de parts,
+  chaque plaque centrée dans la sienne.</p>
+
+<pre><code>  ┌────────────────────────────────┐   intérieur, en trait CACHÉ
+  │  ┌────┐    ┌────┐    ┌────┐    │
+  │  │    │    │    │    │    │    │   trois plaques, en trait plein
+  │  └────┘    └────┘    └────┘    │
+  └────────────────────────────────┘
+     │── entraxe ──│</code></pre>
+
+  <p>Trois choses en découlent, et le banc les vérifie :</p>
+  <ul>
+    <li><strong>la rangée est symétrique</strong> par rapport à l'ouvrage, quel que soit le
+      nombre : la somme des abscisses est nulle, testée de 1 à 50 plaques, et aucune ne sort de
+      l'emprise ;</li>
+    <li><strong>une seule plaque n'est pas un cas particulier</strong> : c'est le même calcul, et
+      son abscisse vaut 0. Les abscisses sont <strong>recalculées</strong> à chaque rang et non
+      cumulées, pour qu'une longue rangée ne dérive pas ;</li>
+    <li><strong>l'entraxe et le jour sont annoncés</strong> — trois plaques de 0,80 m sur 3 m
+      donnent un entraxe de 1 m et un jour de 0,20 m.</li>
+  </ul>
+
+  <div class="warn">
+    <p>Si les plaques <strong>se chevauchent</strong>, la commande le dit avec le compte :
+    « 3 × 0.90 m ne tient pas dans 2.00 m ». Elle dessine quand même, mais c'est le relevé qu'il
+    faut revoir — un chevauchement veut dire que les deux mesures ne sont pas compatibles, et
+    l'empiler en silence serait pire.</p>
+  </div>
+
+  <p>Pour une fosse <strong>ronde</strong> à plusieurs plaques, la commande demande la
+  <strong>direction de la rangée</strong> : un cercle n'a pas de grand côté, et choisir l'axe X
+  en silence serait arbitraire.</p>
+
   <p><strong>Aucune dimension n'est proposée à l'invite</strong>, et c'est voulu : le gabarit n'a
   pas de bloc de fosse, donc rien à suggérer. Une fosse mesurée est une donnée ; une fosse
   standard serait une invention.</p>
@@ -941,8 +976,8 @@ int. 2.50 x 1.20 m · plaques 0.80 x 0.80 m · ARTICLE 31 (T1)</code></pre>
 
   <p>Un <strong>cercle</strong> se positionne par son centre : un cercle n'a pas de coin.</p>
 
-  <p>Les plaques sont dessinées <strong>concentriques</strong> à l'ouvrage, et la commande le
-  <strong>dit</strong> : leur décalage n'est pas demandé, faute de l'avoir relevé. À déplacer si
+  <p>Une plaque <strong>unique</strong> est dessinée centrée sur l'ouvrage, et la commande le
+  <strong>dit</strong> : son décalage n'est pas demandé, faute de l'avoir relevé. À déplacer si
   le relevé dit autre chose.</p>
 
   <p><strong>Et pas de repère.</strong> Le vocabulaire contrôlé n'a pas de code pour une fosse,
@@ -1879,7 +1914,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">26</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>1759 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>1808 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -2047,7 +2082,12 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       repère existants, et le positionnement <strong>par un coin</strong> : centre déduit dans
       les quatre configurations de direction et de côté, côtés du rectangle conservés en
       rotation, et surtout l'invariant que le coin accroché <strong>est</strong> l'un des quatre
-      coins obtenus ;</li>
+      coins obtenus ; et la <strong>rangée de plaques</strong> — symétrie vérifiée de 1 à 50
+      plaques, entraxe égal à l'écart entre deux abscisses voisines, jour <strong>absent</strong>
+      (et non nul) pour une seule plaque, jour <strong>négatif</strong> quand elles se
+      chevauchent, jour nul quand elles sont pile jointives, plafond à 50 accepté et 51 refusé,
+      plaques qui restent sur l'axe de l'ouvrage à cinq directions, et le nombre écrit à
+      l'étiquette seulement s'il y en a plusieurs ;</li>
     <li><strong>les repères</strong> : auto-incrément sur un plan mêlant <code>R</code>/<code>G</code>/<code>C</code>/<code>T</code>/<code>SPH</code>,
       avec les vraies chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.</li>
   </ul>

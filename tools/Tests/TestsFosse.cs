@@ -18,6 +18,7 @@ namespace ArodTests
             Etiquettes();
             Geometrie();
             Plaques();
+            Rangee();
             Refus();
         }
 
@@ -295,6 +296,125 @@ namespace ArodTests
             Banc.Verifie("plaque incomplete ignoree",
                 FosseRules.Etiquette(NatureFosse.Fosse, null, FormeFosse.Rectangle,
                     2.5, 1.2, 0.8, 0).Contains("plaques"), false);
+        }
+
+        private static void Rangee()
+        {
+            Banc.Groupe("FosseRules — plusieurs plaques, reparties");
+
+            // Une seule plaque n'est pas un cas particulier : c'est le meme calcul, et
+            // son abscisse est 0.
+            double[] une = FosseRules.AbscissesPlaques(1, 2.5);
+            Banc.Verifie("une plaque : une abscisse", une.Length, 1);
+            Banc.Verifie("une plaque : centree", une[0], 0.0);
+
+            // Trois plaques sur 3 m : la longueur est divisee en trois parts d'1 m,
+            // chacune centree dans la sienne.
+            double[] trois = FosseRules.AbscissesPlaques(3, 3.0);
+            Banc.Verifie("trois abscisses", trois.Length, 3);
+            Banc.Verifie("la 1re a -1 m", trois[0], -1.0);
+            Banc.Verifie("la 2e au centre", trois[1], 0.0);
+            Banc.Verifie("la 3e a +1 m", trois[2], 1.0);
+
+            // La rangee est SYMETRIQUE par rapport a l'ouvrage, quel que soit le nombre :
+            // la somme des abscisses est nulle.
+            foreach (int n in new[] { 1, 2, 3, 4, 7, 12, 50 })
+            {
+                double[] x = FosseRules.AbscissesPlaques(n, 4.0);
+                double somme = 0;
+                foreach (double v in x) somme += v;
+                Banc.Verifie($"{n} plaques : rangee symetrique", Math.Abs(somme) < 1e-9, true);
+                Banc.Verifie($"{n} plaques : toutes dans l'ouvrage",
+                    x[0] > -2.0 && x[x.Length - 1] < 2.0, true);
+            }
+
+            // Deux plaques sur 2 m : a +-0,5 m, donc l'entraxe vaut 1 m.
+            double[] deux = FosseRules.AbscissesPlaques(2, 2.0);
+            Banc.Verifie("deux plaques : -0,5", deux[0], -0.5);
+            Banc.Verifie("deux plaques : +0,5", deux[1], 0.5);
+            Banc.Verifie("entraxe = longueur / nombre",
+                FosseRules.EntraxePlaques(2, 2.0), 1.0);
+            Banc.Verifie("entraxe = l'ecart entre deux abscisses voisines",
+                deux[1] - deux[0], FosseRules.EntraxePlaques(2, 2.0));
+
+            Banc.Groupe("FosseRules — le jour entre plaques");
+
+            // Trois plaques de 0,80 m sur 3 m : entraxe 1 m, donc 0,20 m de jour.
+            Banc.Verifie("jour = entraxe - longueur de plaque",
+                FosseRules.JourEntrePlaques(3, 3.0, 0.80), 0.20);
+
+            // Une seule plaque : il n'y a PAS de jour, et ce n'est pas zero.
+            Banc.Verifie("une plaque : pas de jour",
+                double.IsNaN(FosseRules.JourEntrePlaques(1, 3.0, 0.8)), true);
+
+            // Chevauchement : le jour est NEGATIF, et c'est une information — les deux
+            // mesures ne sont pas compatibles, et la commande le dit.
+            double chev = FosseRules.JourEntrePlaques(3, 2.0, 0.90);
+            Banc.Verifie("chevauchement : jour negatif", chev < 0, true);
+            Banc.Verifie("de combien", chev, 2.0 / 3.0 - 0.90);
+
+            // Pile jointives : jour nul, ni chevauchement ni ecart.
+            Banc.Verifie("jointives : jour nul",
+                FosseRules.JourEntrePlaques(4, 4.0, 1.0), 0.0);
+
+            Banc.Groupe("FosseRules — refus de bornes de la rangee");
+
+            Banc.Verifie("zero plaque refuse", FosseRules.AbscissesPlaques(0, 2.5), null);
+            Banc.Verifie("nombre negatif refuse", FosseRules.AbscissesPlaques(-3, 2.5), null);
+            // Au-dela du plafond c'est une erreur de saisie, pas un ouvrage.
+            Banc.Verifie("plafond accepte", FosseRules.AbscissesPlaques(50, 2.5) != null, true);
+            Banc.Verifie("au-dela du plafond refuse",
+                FosseRules.AbscissesPlaques(51, 2.5), null);
+            Banc.Verifie("longueur nulle refusee", FosseRules.AbscissesPlaques(3, 0), null);
+            Banc.Verifie("longueur NaN refusee",
+                FosseRules.AbscissesPlaques(3, double.NaN), null);
+            Banc.Verifie("entraxe hors bornes",
+                double.IsNaN(FosseRules.EntraxePlaques(0, 2.5)), true);
+
+            Banc.Groupe("FosseRules.CentrePlaque");
+
+            // Direction +X : l'abscisse se lit en X.
+            double px, py;
+            FosseRules.CentrePlaque(10, 5, 0, 1.5, out px, out py);
+            Banc.Verifie("direction 0 : x decale", px, 11.5);
+            Banc.Verifie("direction 0 : y inchange", py, 5.0);
+
+            // Direction 90 degres : elle se lit en Y.
+            FosseRules.CentrePlaque(10, 5, Math.PI / 2, 1.5, out px, out py);
+            Banc.Verifie("direction 90 : x inchange", px, 10.0);
+            Banc.Verifie("direction 90 : y decale", py, 6.5);
+
+            // Une abscisse nulle laisse la plaque au centre de l'ouvrage.
+            FosseRules.CentrePlaque(10, 5, 0.7, 0, out px, out py);
+            Banc.Verifie("abscisse nulle : au centre", px, 10.0);
+
+            // Les plaques posees restent sur l'AXE de l'ouvrage : leur distance au centre
+            // vaut |abscisse| quelle que soit la direction.
+            foreach (double ang in new[] { 0.0, 0.3, Math.PI / 4, 2.0, -1.1 })
+            {
+                FosseRules.CentrePlaque(3, 7, ang, -1.25, out px, out py);
+                double d = Math.Sqrt((px - 3) * (px - 3) + (py - 7) * (py - 7));
+                Banc.Verifie($"sur l'axe a {ang:0.##} rad", d, 1.25);
+            }
+
+            Banc.Groupe("FosseRules.Etiquette — le nombre de plaques");
+
+            // Plusieurs : le nombre est ecrit.
+            Banc.Verifie("trois plaques dites",
+                FosseRules.Etiquette(NatureFosse.Fosse, null, FormeFosse.Rectangle,
+                    3.0, 1.2, 0.8, 0.8, 3),
+                "Ancienne fosse d'aisance\\Pint. 3.00 x 1.20 m · 3 plaques 0.80 x 0.80 m");
+
+            // Une seule : le nombre n'est PAS ecrit — « 1 plaque » alourdirait pour ne
+            // rien dire de plus.
+            Banc.Verifie("une plaque : pas de nombre",
+                FosseRules.Etiquette(NatureFosse.Fosse, null, FormeFosse.Rectangle,
+                    3.0, 1.2, 0.8, 0.8, 1).Contains("1 plaque"), false);
+
+            // Un nombre absurde ne casse pas l'etiquette : il retombe a une plaque.
+            Banc.Verifie("nombre nul tolere a l'etiquette",
+                FosseRules.Etiquette(NatureFosse.Fosse, null, FormeFosse.Rectangle,
+                    3.0, 1.2, 0.8, 0.8, 0).Contains("plaques 0.80"), true);
         }
     }
 }

@@ -59,11 +59,12 @@ namespace AutoCADExtensions.Modules.Assainissement
             // ── les plaques, facultatives, et toujours rectangulaires : une dalle de
             // couverture se mesure en longueur et largeur, même sur une fosse ronde.
             double plaqueA = 0, plaqueB = 0;
-            if (!DemandePlaques(ed, out plaqueA, out plaqueB)) return;
+            int nbPlaques = 1;
+            if (!DemandePlaques(ed, out plaqueA, out plaqueB, out nbPlaques)) return;
             bool avecPlaques = FosseRules.AvecPlaques(plaqueA, plaqueB);
 
             string etiquette = FosseRules.Etiquette(nature, constat, forme, a, b,
-                                                    plaqueA, plaqueB);
+                                                    plaqueA, plaqueB, nbPlaques);
             if (etiquette == null)
             {
                 ed.WriteMessage("\nEmprise intérieure inexploitable.");
@@ -73,6 +74,23 @@ namespace AutoCADExtensions.Modules.Assainissement
             // ── le positionnement
             double cx, cy, rotation;
             if (!DemandePosition(ed, forme, a, b, out cx, out cy, out rotation)) return;
+
+            // Un cercle n'a pas de direction : s'il porte PLUSIEURS plaques, il faut bien
+            // savoir le long de quoi les ranger. On la demande plutôt que de choisir
+            // l'axe X en silence.
+            if (forme == FormeFosse.Rond && avecPlaques && nbPlaques > 1)
+            {
+                PromptAngleOptions pad = new PromptAngleOptions(
+                    "\nDirection de la rangée de plaques")
+                {
+                    UseBasePoint = true,
+                    BasePoint = new Point3d(cx, cy, 0),
+                    UseDashedLine = true
+                };
+                PromptDoubleResult rd = ed.GetAngle(pad);
+                if (rd.Status != PromptStatus.OK) return;
+                rotation = rd.Value;
+            }
             Point3d centre = new Point3d(cx, cy, 0);
 
             using (Transaction tr = db.TransactionManager.StartTransaction())
@@ -117,15 +135,35 @@ namespace AutoCADExtensions.Modules.Assainissement
                     // ── les plaques, en TRAIT PLEIN : elles sont visibles au sol.
                     // Concentriques à l'ouvrage, à défaut d'une mesure de leur décalage —
                     // et c'est dit, plutôt que supposé en silence.
+                    int posees = 0;
                     if (avecPlaques)
                     {
-                        Polyline pp = Rectangle(
-                            FosseRules.Coins(cx, cy, plaqueA, plaqueB, rotation));
-                        pp.Layer = CalquesArod.ElementAssainissement;
-                        pp.Linetype = "ByLayer";
-                        pp.LinetypeScale = 1.0;
-                        btr.AppendEntity(pp);
-                        tr.AddNewlyCreatedDBObject(pp, true);
+                        // Les plaques sont réparties le long du grand côté : la longueur
+                        // est divisée en autant de parts, chaque plaque centrée dans la
+                        // sienne. La rangée est donc symétrique par rapport à l'ouvrage.
+                        // `a` est la longueur pour un rectangle et le diamètre pour un
+                        // rond : dans les deux cas, c'est la portée sur laquelle la
+                        // rangée se répartit.
+                        double[] abs = FosseRules.AbscissesPlaques(nbPlaques, a);
+                        if (abs == null)
+                        {
+                            tr.Abort();
+                            ed.WriteMessage("\nRépartition des plaques impossible.");
+                            return;
+                        }
+                        foreach (double x in abs)
+                        {
+                            double px, py;
+                            FosseRules.CentrePlaque(cx, cy, rotation, x, out px, out py);
+                            Polyline pp = Rectangle(
+                                FosseRules.Coins(px, py, plaqueA, plaqueB, rotation));
+                            pp.Layer = CalquesArod.ElementAssainissement;
+                            pp.Linetype = "ByLayer";
+                            pp.LinetypeScale = 1.0;
+                            btr.AppendEntity(pp);
+                            tr.AddNewlyCreatedDBObject(pp, true);
+                            posees++;
+                        }
                     }
 
                     PromptPointOptions po = new PromptPointOptions("\nPosition du texte")
@@ -148,7 +186,8 @@ namespace AutoCADExtensions.Modules.Assainissement
                         + (double.IsNaN(surface) ? ""
                            : $" ({surface.ToString("0.##", CultureInfo.InvariantCulture)} m²)")
                         + (avecPlaques
-                           ? $" · plaques {FosseRules.TexteEmprise(FormeFosse.Rectangle, plaqueA, plaqueB)}"
+                           ? $" · {posees} plaque(s)"
+                             + $" {FosseRules.TexteEmprise(FormeFosse.Rectangle, plaqueA, plaqueB)}"
                            : " · sans plaque relevée")
                         + $" sur « {CalquesArod.ElementAssainissement} »");
 
@@ -161,11 +200,29 @@ namespace AutoCADExtensions.Modules.Assainissement
                             + " donc indistinguable des plaques. Mieux vaut un trait plein"
                             + " qu'une commande qui échoue.");
                     }
-                    if (avecPlaques)
+                    if (avecPlaques && posees == 1)
                     {
-                        ed.WriteMessage("\n  Plaques CONCENTRIQUES à l'ouvrage : leur décalage"
-                            + " n'a pas été demandé, faute de l'avoir relevé. Déplace-les si"
-                            + " le relevé dit autre chose.");
+                        ed.WriteMessage("\n  Plaque CENTRÉE sur l'ouvrage : son décalage n'a"
+                            + " pas été demandé, faute de l'avoir relevé. Déplace-la si le"
+                            + " relevé dit autre chose.");
+                    }
+                    else if (avecPlaques)
+                    {
+                        double entraxe = FosseRules.EntraxePlaques(posees, a);
+                        double jour = FosseRules.JourEntrePlaques(posees, a, plaqueA);
+                        ed.WriteMessage($"\n  Rangée symétrique le long du grand côté ·"
+                            + $" entraxe {entraxe.ToString("0.###", CultureInfo.InvariantCulture)} m"
+                            + (double.IsNaN(jour) ? ""
+                               : $" · jour {jour.ToString("0.###", CultureInfo.InvariantCulture)} m"));
+                        if (!double.IsNaN(jour) && jour < 0)
+                        {
+                            ed.WriteMessage($"\n  ⚠ Les plaques SE CHEVAUCHENT de"
+                                + $" {(-jour).ToString("0.###", CultureInfo.InvariantCulture)} m :"
+                                + " les deux mesures ne sont pas compatibles."
+                                + $" {posees} × {plaqueA.ToString("0.##", CultureInfo.InvariantCulture)} m"
+                                + $" ne tient pas dans {a.ToString("0.##", CultureInfo.InvariantCulture)} m."
+                                + " Dessiné quand même, mais c'est le relevé qu'il faut revoir.");
+                        }
                     }
 
                     ed.WriteMessage($"\n  {pose} sur « {CalquesArod.Observations} »");
@@ -351,13 +408,27 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// Les plaques de couverture, FACULTATIVES : une fosse dont on n'a pas mesuré la
         /// dalle se relève quand même. Entrée les saute.
         /// </summary>
-        private static bool DemandePlaques(Editor ed, out double a, out double b)
+        private static bool DemandePlaques(Editor ed, out double a, out double b,
+                                           out int nombre)
         {
-            a = 0; b = 0;
+            a = 0; b = 0; nombre = 1;
             if (!Mesure(ed, "Longueur des plaques [m], Entrée = aucune", false, out a))
                 return false;
             if (a <= 0) return true;
             if (!Mesure(ed, "Largeur des plaques [m]", true, out b)) return false;
+
+            PromptIntegerOptions pio = new PromptIntegerOptions("\nNombre de plaques")
+            {
+                DefaultValue = 1,
+                UseDefaultValue = true,
+                LowerLimit = 1,
+                UpperLimit = FosseRules.MaxPlaques,
+                AllowNegative = false,
+                AllowZero = false
+            };
+            PromptIntegerResult r = ed.GetInteger(pio);
+            if (r.Status != PromptStatus.OK) return false;
+            nombre = r.Value;
             return true;
         }
 
