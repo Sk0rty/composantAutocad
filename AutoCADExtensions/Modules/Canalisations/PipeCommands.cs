@@ -1077,12 +1077,6 @@ namespace AutoCADExtensions.Modules.Canalisations
         }
 
         /// <summary>
-        /// XData de la canalisation, dans la transaction DÉJÀ ouverte. La version
-        /// précédente ouvrait une seconde transaction imbriquée et écrivait sur une entité
-        /// qui n'était pas encore dans la base. Le matériau et la situation s'y ajoutent :
-        /// ils servent à relire le plan.
-        /// </summary>
-        /// <summary>
         /// Écrit le handle de la polyligne propriétaire dans les XData de l'étiquette.
         /// Sans propriétaire, ne fait rien — une flèche posée par une version antérieure
         /// n'en porte pas, et `CANALMODIF` le dira plutôt que de deviner.
@@ -1109,12 +1103,6 @@ namespace AutoCADExtensions.Modules.Canalisations
             }
         }
 
-        /// <summary>
-        /// Supprime les étiquettes rattachées à une polyligne. Rend leur nombre.
-        ///
-        /// Une étiquette sans marquage n'est PAS touchée : l'effacer au jugé risquerait de
-        /// retirer celle d'une canalisation voisine.
-        /// </summary>
         /// <summary>
         /// Les handles de canalisation que les étiquettes du plan désignent, en UN SEUL
         /// parcours.
@@ -1152,6 +1140,12 @@ namespace AutoCADExtensions.Modules.Canalisations
             return sortie;
         }
 
+        /// <summary>
+        /// Supprime les étiquettes rattachées à une polyligne. Rend leur nombre.
+        ///
+        /// Une étiquette sans marquage n'est PAS touchée : l'effacer au jugé risquerait de
+        /// retirer celle d'une canalisation voisine.
+        /// </summary>
         internal static int EffaceEtiquettes(Transaction tr, Database db, string handle)
         {
             if (string.IsNullOrWhiteSpace(handle)) return 0;
@@ -1190,6 +1184,12 @@ namespace AutoCADExtensions.Modules.Canalisations
             return n;
         }
 
+        /// <summary>
+        /// XData de la canalisation, dans la transaction DÉJÀ ouverte. La version
+        /// précédente ouvrait une seconde transaction imbriquée et écrivait sur une entité
+        /// qui n'était pas encore dans la base. Le matériau et la situation s'y ajoutent :
+        /// ils servent à relire le plan.
+        /// </summary>
         internal static void AddPipeXData(Transaction tr, Database db, Polyline pline,
                                          PipeType pipeType, double diameter,
                                          string materiau, Situation situation)

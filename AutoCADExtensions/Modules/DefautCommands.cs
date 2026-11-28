@@ -283,6 +283,25 @@ namespace AutoCADExtensions.Modules
                                                  Point3d ptDefaut, Point3d ptTexte, string etiquette,
                                                  string calque)
         {
+            Entity ignoree;
+            return PoserLigneDeRepere(tr, db, btr, ptDefaut, ptTexte, etiquette, calque,
+                                      out ignoree);
+        }
+
+        /// <summary>
+        /// La même pose, en rendant l'entité qui PORTE le texte — le multileader, ou le
+        /// MTEXT du repli.
+        ///
+        /// Elle sert à l'appelant qui doit MARQUER son annotation : une cote de profondeur
+        /// porte le repère de son ouvrage dans ses XData, pour qu'un second passage sache
+        /// laquelle est déjà posée. Sans cela il faudrait relire le texte et en deviner le
+        /// repère, ce qui tomberait faux au premier commentaire ajouté à la main.
+        /// </summary>
+        internal static string PoserLigneDeRepere(Transaction tr, Database db, BlockTableRecord btr,
+                                                 Point3d ptDefaut, Point3d ptTexte, string etiquette,
+                                                 string calque, out Entity porteuse)
+        {
+            porteuse = null;
             try
             {
                 MText mt = new MText();
@@ -305,6 +324,7 @@ namespace AutoCADExtensions.Modules
 
                 btr.AppendEntity(ml);
                 tr.AddNewlyCreatedDBObject(ml, true);
+                porteuse = ml;
                 return "ligne de repère";
             }
             catch (Autodesk.AutoCAD.Runtime.Exception)
@@ -319,6 +339,7 @@ namespace AutoCADExtensions.Modules
                 mt.Attachment = ptTexte.X >= ptDefaut.X ? AttachmentPoint.MiddleLeft : AttachmentPoint.MiddleRight;
                 btr.AppendEntity(mt);
                 tr.AddNewlyCreatedDBObject(mt, true);
+                porteuse = mt;
 
                 Line trait = new Line(ptDefaut, ptTexte);
                 trait.Layer = calque;

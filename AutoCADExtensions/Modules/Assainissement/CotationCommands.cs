@@ -4,9 +4,11 @@ using Autodesk.AutoCAD.EditorInput;
 using Autodesk.AutoCAD.Geometry;
 using Autodesk.AutoCAD.Runtime;
 using AutoCADExtensions.Modules;
+using AutoCADExtensions.Modules.Batiment;
 using AutoCADExtensions.Modules.Canalisations;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace AutoCADExtensions.Modules.Assainissement
 {
@@ -14,7 +16,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// `COTATION` — coter, dans les deux sens du mot.
     ///
     /// <code>
-    /// COTATION [Points/Canalisation/Branche]
+    /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -22,7 +24,11 @@ namespace AutoCADExtensions.Modules.Assainissement
     ///   bouge. `[V]aleur` force le texte, ce qui couvre le mode « schéma » de l'app ;
     /// - `Canalisation` cote une canalisation désignée : sa longueur **développée**, le
     ///   dénivelé de son fil d'eau et sa pente réelle ;
-    /// - `Branche` cote le chemin entre deux ouvrages, par le réseau.
+    /// - `Branche` cote le chemin entre deux ouvrages, par le réseau ;
+    /// - `Diametres` étiquette automatiquement tout le plan, par le code de
+    ///   `CANALISATION` ;
+    /// - `Profondeurs` cote automatiquement la profondeur de chaque ouvrage repéré, par
+    ///   le même calcul que `COUPE`.
     ///
     /// Les deux derniers posent le triplet de `arod-cotation.js` —
     /// `L = 12.50 m   dH = -0.45 m   p = 2.0 %` — qu'AutoCAD ne sait pas produire, parce
@@ -38,11 +44,12 @@ namespace AutoCADExtensions.Modules.Assainissement
             Editor ed = doc.Editor;
 
             PromptKeywordOptions pko = new PromptKeywordOptions(
-                "\nCoter [Points/Canalisation/Branche/Diametres] <Points>: ");
+                "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs] <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
             pko.Keywords.Add("Branche");
             pko.Keywords.Add("Diametres");
+            pko.Keywords.Add("Profondeurs");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -53,6 +60,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             if (mode == "Points") CoterPoints(doc, db, ed);
             else if (mode == "Canalisation") CoterCanalisation(doc, db, ed);
             else if (mode == "Diametres") CoterDiametres(doc, db, ed);
+            else if (mode == "Profondeurs") CoterProfondeurs(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -460,6 +468,352 @@ namespace AutoCADExtensions.Modules.Assainissement
             }
             return false;
         }
+
+        // ─────────────────────────────────────────────────────────────────────────
+        //  Profondeurs : la cotation automatique de tout le plan
+        // ─────────────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Parcourt le plan et cote la profondeur de chaque ouvrage repéré.
+        ///
+        /// **Ce que le plan ne dit pas déjà.** Le gabarit porte la profondeur dans
+        /// l'attribut `FILEAUREGARD` de l'étiquette `txtRegard`, et c'est `FILEAU` qui
+        /// l'écrit. Mais un ouvrage **sans étiquette** n'a nulle part où la porter —
+        /// `FILEAU` le dit lui-même et s'arrête là — et un `Fe` ne dit pas de quel
+        /// PLANCHER il descend, ce qui rend deux `Fe : 0.85` incomparables dès qu'un
+        /// ouvrage est au sous-sol.
+        ///
+        /// **Les profondeurs ne sont pas recalculées ici** : elles viennent de
+        /// `FilEauRules.Calculer`, par le même appel que `COUPE` — celles déjà écrites
+        /// sont conservées, les manquantes complétées. Une cote du plan ne peut donc pas
+        /// contredire le profil en long ni l'étiquette d'à côté.
+        /// </summary>
+        private static void CoterProfondeurs(Document doc, Database db, Editor ed)
+        {
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    // ── l'étage de ces ouvrages, s'il y a un choix à faire
+                    Etage etage, reference;
+                    if (!DemandeEtage(tr, db, ed, out etage, out reference)) { tr.Abort(); return; }
+                    double decalage = etage == null || reference == null
+                        ? double.NaN
+                        : CoteProfondeurRules.Decalage(etage.AltitudeNGF, reference.AltitudeNGF);
+
+                    bool toutRefaire = DemandeToutRecoter(ed);
+
+                    // ── les profondeurs, par le même calcul que COUPE
+                    int verrous;
+                    List<OuvrageFilEau> ouvrages = res.Ouvrages(tr, out verrous);
+                    ResultatFilEau calcul = FilEauRules.Calculer(ouvrages, res.Canaux);
+
+                    // ── un seul parcours pour savoir qui est déjà coté
+                    Dictionary<string, List<ObjectId>> existantes = CotesExistantes(tr, db);
+                    List<string> dejaCotees = new List<string>(existantes.Keys);
+
+                    List<string> aFaire = CoteProfondeurRules.ACoter(
+                        res.Reperes, dejaCotees, toutRefaire);
+
+                    BilanCoteProfondeur bilan = new BilanCoteProfondeur();
+                    bilan.DejaCotees = toutRefaire
+                        ? 0
+                        : CoteProfondeurRules.DejaCotees(res.Reperes, dejaCotees);
+
+                    CreerCalqueCotes(tr, db);
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
+
+                    string pose = null;
+                    foreach (string repere in aFaire)
+                    {
+                        Profondeur p;
+                        double prof = calcul.Profondeurs.TryGetValue(repere, out p)
+                                      ? p.Valeur : double.NaN;
+
+                        string texte = CoteProfondeurRules.Texte(
+                            repere, prof,
+                            etage == null ? null : etage.Nom,
+                            reference == null ? null : reference.Nom,
+                            decalage);
+                        // Profondeur inconnue : on ne pose rien, et en mode « toutes » on
+                        // n'efface pas non plus l'ancienne cote — effacer un nombre pour
+                        // n'en écrire aucun ferait perdre au plan une information qu'il
+                        // portait.
+                        if (texte == null) { bilan.SansProfondeur++; continue; }
+
+                        double x, y;
+                        if (!res.Position(repere, out x, out y)) { bilan.SansPosition++; continue; }
+
+                        // En mode « toutes », l'ancienne part d'abord : sinon on
+                        // superposerait deux cotes au même endroit.
+                        if (toutRefaire)
+                        {
+                            List<ObjectId> vieilles;
+                            if (existantes.TryGetValue(repere, out vieilles))
+                                bilan.Retirees += Effacer(tr, vieilles);
+                        }
+
+                        double angle = CoteProfondeurRules.DirectionLibre(
+                            DirectionsOccupees(tr, res, repere, x, y));
+                        double tx, ty;
+                        CoteProfondeurRules.PointTexte(x, y, angle,
+                            CoteProfondeurRules.DistanceCote, out tx, out ty);
+
+                        Entity porteuse;
+                        pose = DefautCommands.PoserLigneDeRepere(tr, db, btr,
+                            new Point3d(x, y, 0), new Point3d(tx, ty, 0), texte,
+                            CalquesArod.CotesOuvrages, out porteuse);
+                        AssainissementDraw.Marquer(tr, db, porteuse,
+                            AssainissementDraw.XDataAppCoteProfondeur, repere);
+                        bilan.Posees++;
+                    }
+
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + CoteProfondeurRules.Bilan(bilan));
+                    string explication = CoteProfondeurRules.Explication(bilan);
+                    if (explication != null) ed.WriteMessage("\n  " + explication);
+                    if (bilan.Posees > 0)
+                    {
+                        ed.WriteMessage($"\n  Sur {CalquesArod.CotesOuvrages}, par « {pose} »"
+                            + " — déplaçables à la souris : la cote est posée dans le plus"
+                            + " grand vide autour de l'ouvrage, ce qui dégage les"
+                            + " canalisations et l'étiquette mais ne connaît pas le reste"
+                            + " du plan.");
+                    }
+                    if (verrous > 0)
+                    {
+                        ed.WriteMessage($"\n  {verrous} profondeur(s) déjà écrite(s) dans"
+                            + " les étiquettes : ce sont celles-là qui sont cotées, pas un"
+                            + " nouveau calcul.");
+                    }
+                    if (etage != null && reference != null && !double.IsNaN(decalage)
+                        && Math.Abs(decalage) > 1e-9)
+                    {
+                        ed.WriteMessage($"\n  Profondeurs rapportées à « {reference.Nom} » :"
+                            + " Fe + " + decalage.ToString("0.00", CultureInfo.InvariantCulture)
+                            + " m. C'est la règle de profondeurs.py (le Fe d'un ouvrage"
+                            + " descend du plancher de SON étage).");
+                    }
+                    FilEauCommands.Avertit(ed, res);
+                    foreach (string a in calcul.Avertissements) ed.WriteMessage("\n  ⚠ " + a);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// L'étage où se trouvent ces ouvrages, et l'étage de référence du dessin.
+        ///
+        /// **Ne demande rien quand il n'y a rien à demander** : sans étages cotés, ou avec
+        /// un seul, la question n'a pas d'objet et les deux sorties valent null — la cote
+        /// portera le `Fe` seul, ce qu'elle fait déjà très bien.
+        ///
+        /// L'étage n'est pas DEVINÉ. `profondeurs.py` fonde sa règle sur « l'emprise des
+        /// murs de sous-sol », et un contour de mur n'est pas l'emprise d'un local :
+        /// prétendre le déduire serait inventer. L'option `--cote-ssol` du même script
+        /// demande d'ailleurs sa cote à l'opérateur.
+        ///
+        /// Rend faux seulement si l'opérateur abandonne l'invite.
+        /// </summary>
+        private static bool DemandeEtage(Transaction tr, Database db, Editor ed,
+                                         out Etage etage, out Etage reference)
+        {
+            etage = null;
+            reference = null;
+
+            List<Etage> etages = EtageStore.Lire(tr, db);
+            if (etages.Count < 2) return true;
+
+            reference = EtageRules.Reference(etages);
+            if (reference == null)
+            {
+                ed.WriteMessage($"\n{etages.Count} étages déclarés, aucun coté en altitude :"
+                    + " les profondeurs ne peuvent pas être rapportées entre niveaux."
+                    + " ETAGE leur donnera leur altitude NGF.");
+                return true;
+            }
+
+            List<string> noms = new List<string>();
+            foreach (Etage e in EtageRules.Trier(etages))
+            {
+                noms.Add(EtageRules.Libelle(e));
+            }
+            ed.WriteMessage("\nÉtages du dessin : " + string.Join(", ", noms.ToArray()));
+
+            PromptStringOptions pso = new PromptStringOptions(
+                $"\nÉtage de ces ouvrages, Entrée pour « {reference.Nom} »: ")
+            { AllowSpaces = true };
+            PromptResult pr = ed.GetString(pso);
+            if (pr.Status != PromptStatus.OK && pr.Status != PromptStatus.None) return false;
+
+            string t = (pr.StringResult ?? string.Empty).Trim();
+            if (t.Length == 0) { etage = reference; return true; }
+
+            foreach (Etage e in etages)
+            {
+                if (!string.Equals(e.Nom, t, StringComparison.OrdinalIgnoreCase)) continue;
+                etage = e;
+                if (double.IsNaN(e.AltitudeNGF))
+                {
+                    ed.WriteMessage($"\n  « {e.Nom} » n'a pas d'altitude : la cote dira le Fe"
+                        + " et l'étage, sans profondeur absolue.");
+                }
+                return true;
+            }
+
+            ed.WriteMessage($"\n« {t} » n'est pas un étage de ce dessin : les profondeurs"
+                + " seront cotées telles quelles.");
+            return true;
+        }
+
+        /// <summary>
+        /// Recoter tous les ouvrages, ou seulement ceux qui n'ont pas de cote.
+        ///
+        /// « Manquantes » par défaut. « Toutes » sert quand une profondeur a changé sans
+        /// que la cote suive — un cas qu'on ne peut PAS détecter : la cote ne porte que le
+        /// repère de son ouvrage, pas la valeur qu'elle affichait. Même raison que pour
+        /// les diamètres, et même choix : faute de pouvoir comparer, on laisse choisir.
+        /// </summary>
+        private static bool DemandeToutRecoter(Editor ed)
+        {
+            PromptKeywordOptions pko = new PromptKeywordOptions(
+                "\nCoter [Manquantes/Toutes] <Manquantes>: ");
+            pko.Keywords.Add("Manquantes");
+            pko.Keywords.Add("Toutes");
+            pko.Keywords.Default = "Manquantes";
+            pko.AllowNone = true;
+            PromptResult r = ed.GetKeywords(pko);
+            if (r.Status == PromptStatus.OK && r.StringResult == "Toutes")
+            {
+                ed.WriteMessage("\n  Les anciennes cotes seront retirées et reposées à la"
+                    + " profondeur courante.");
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Les cotes de profondeur déjà posées, par repère d'ouvrage, en UN SEUL parcours.
+        ///
+        /// Un seul, et c'est le point : demander « cet ouvrage a-t-il une cote ? » une
+        /// fois par ouvrage referait le tour de l'espace objet à chaque coup, soit un coût
+        /// au carré sur un plan fourni. Même raison que pour l'étiquetage des diamètres.
+        ///
+        /// Une liste par repère, et non une seule entité : deux passages d'une version
+        /// antérieure peuvent en avoir laissé deux, et « Toutes » doit les retirer toutes.
+        /// </summary>
+        private static Dictionary<string, List<ObjectId>> CotesExistantes(
+            Transaction tr, Database db)
+        {
+            Dictionary<string, List<ObjectId>> sortie =
+                new Dictionary<string, List<ObjectId>>(StringComparer.OrdinalIgnoreCase);
+
+            BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+            BlockTableRecord espace = (BlockTableRecord)tr.GetObject(
+                bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+
+            foreach (ObjectId id in espace)
+            {
+                Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                if (ent == null) continue;
+                string repere = AssainissementDraw.LireMarque(
+                    ent, AssainissementDraw.XDataAppCoteProfondeur);
+                if (string.IsNullOrWhiteSpace(repere)) continue;
+
+                string k = repere.Trim();
+                List<ObjectId> liste;
+                if (!sortie.TryGetValue(k, out liste))
+                {
+                    liste = new List<ObjectId>();
+                    sortie[k] = liste;
+                }
+                liste.Add(id);
+            }
+            return sortie;
+        }
+
+        /// <summary>Efface des entités, et rend combien l'ont été.</summary>
+        private static int Effacer(Transaction tr, List<ObjectId> ids)
+        {
+            int n = 0;
+            if (ids == null) return 0;
+            foreach (ObjectId id in ids)
+            {
+                Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                if (ent == null || ent.IsErased) continue;
+                ent.UpgradeOpen();
+                ent.Erase();
+                n++;
+            }
+            return n;
+        }
+
+        /// <summary>
+        /// Les directions déjà prises autour d'un ouvrage : celles des canalisations qui
+        /// s'y raccordent, et celle de son étiquette.
+        ///
+        /// Pour une canalisation, c'est la direction de son PREMIER segment quand
+        /// l'ouvrage est son amont, et celle de son dernier segment à l'envers quand il en
+        /// est l'aval — autrement dit la direction par laquelle elle QUITTE l'ouvrage, qui
+        /// est bien celle à éviter.
+        /// </summary>
+        private static List<double> DirectionsOccupees(Transaction tr, Reseau res,
+                                                        string repere, double x, double y)
+        {
+            List<double> angles = new List<double>();
+
+            for (int i = 0; i < res.Canaux.Count && i < res.CanauxIds.Count; i++)
+            {
+                CanalFilEau c = res.Canaux[i];
+                bool amont = string.Equals(c.AmontId, repere, StringComparison.OrdinalIgnoreCase);
+                bool aval = string.Equals(c.AvalId, repere, StringComparison.OrdinalIgnoreCase);
+                if (!amont && !aval) continue;
+
+                Polyline pl = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead) as Polyline;
+                if (pl == null || pl.NumberOfVertices < 2) continue;
+
+                Point2d a, b;
+                if (amont)
+                {
+                    a = pl.GetPoint2dAt(0);
+                    b = pl.GetPoint2dAt(1);
+                }
+                else
+                {
+                    a = pl.GetPoint2dAt(pl.NumberOfVertices - 1);
+                    b = pl.GetPoint2dAt(pl.NumberOfVertices - 2);
+                }
+                double dx = b.X - a.X;
+                double dy = b.Y - a.Y;
+                if (Math.Abs(dx) < 1e-12 && Math.Abs(dy) < 1e-12) continue;
+                angles.Add(Math.Atan2(dy, dx));
+            }
+
+            ObjectId etq;
+            if (res.Etiquettes.TryGetValue(repere, out etq))
+            {
+                BlockReference be = tr.GetObject(etq, OpenMode.ForRead) as BlockReference;
+                if (be != null)
+                {
+                    double dx = be.Position.X - x;
+                    double dy = be.Position.Y - y;
+                    if (Math.Abs(dx) > 1e-12 || Math.Abs(dy) > 1e-12)
+                        angles.Add(Math.Atan2(dy, dx));
+                }
+            }
+            return angles;
+        }
+
         // ─────────────────────────────────────────────────────────────────────────
         //  Commun
         // ─────────────────────────────────────────────────────────────────────────

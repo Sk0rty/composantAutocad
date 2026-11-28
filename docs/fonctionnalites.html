@@ -106,7 +106,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 2039 vérifications · 2026-11-28</p>
+  <p class="meta">31 commandes · 27 calques · 2128 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -146,7 +146,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>2039</b><span>vérifications au banc</span></div>
+    <div><b>2128</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -198,7 +198,7 @@
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
-      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code> d'un réseau, ou <strong>étiquetage automatique des Ø</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code> d'un réseau, <strong>étiquetage automatique des Ø</strong> ou <strong>cotation automatique des profondeurs</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -1604,8 +1604,9 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et un quatrième mode qui ne vient pas de l'app : <code>Diametres</code>, l'étiquetage
-  automatique de tout le plan.</p>
+  <p>Et deux modes qui ne viennent pas de l'app : <code>Diametres</code>, l'étiquetage
+  automatique des Ø de tout le plan, et <code>Profondeurs</code>, la cotation automatique
+  des profondeurs.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -1698,6 +1699,93 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
   <strong>que</strong> cela, c'est que le plan n'a pas été tracé par <code>CANALISATION</code>,
   et le dire évite de chercher longtemps pourquoi rien ne s'étiquette. Un Ø ne se devine pas
   d'un simple trait.</p>
+
+  <h3><code>Profondeurs</code> : coter tout le plan d'un coup</h3>
+
+<pre><code>COTATION Profondeurs
+  Étages du dessin : SS (+139.15 m), RDC (+142.50 m)
+  Étage de ces ouvrages, Entrée pour « RDC »: SS
+  Coter [Manquantes/Toutes] &lt;Manquantes&gt;:</code></pre>
+
+  <p><strong>Ce que le plan dit déjà.</strong> Le gabarit porte la profondeur dans
+  l'attribut <code>FILEAUREGARD</code> de l'étiquette <code>txtRegard</code>, au format
+  <code>Fe : 0.85</code>, et c'est <code>FILEAU</code> qui l'y écrit. Restent deux trous,
+  tous deux vérifiés :</p>
+  <ol>
+    <li><strong>un ouvrage sans étiquette n'a nulle part où la porter.</strong>
+      <code>FILEAU</code> le dit lui-même — « leur fil d'eau est calculé mais n'a nulle
+      part à s'écrire » — et s'arrête là ;</li>
+    <li><strong>un <code>Fe</code> ne dit pas de quel plancher il descend.</strong>
+      <code>profondeurs.py</code> du dépôt <code>arod-ecosystem</code> documente la règle
+      et en tire son option <code>--cote-ssol</code> : « un regard dans l'emprise des murs
+      de sous-sol a son fil d'eau référencé au <strong>plancher du sous-sol</strong>, ~2 à
+      3 m plus bas que le RDC ». Deux ouvrages marqués <code>Fe : 0.85</code> peuvent donc
+      être à 3 m l'un de l'autre en profondeur réelle, et rien sur le plan ne le dit.</li>
+  </ol>
+
+  <p>Ce mode comble les deux. La cote s'écrit :</p>
+
+<pre><code>R1 · Fe : 0.85
+R3 · Fe : 0.85 (SS) · prof. 4.20 m sous RDC</code></pre>
+
+  <div class="note">
+    <p><strong>Rien n'est recalculé ici.</strong> Les profondeurs viennent de
+    <code>FilEauRules.Calculer</code>, par le <strong>même appel</strong> que
+    <code>COUPE</code> : celles déjà écrites sont conservées, les manquantes complétées.
+    Une cote du plan ne peut donc pas contredire le profil en long ni l'étiquette d'à
+    côté — et c'est tout l'intérêt de n'avoir qu'une seule lecture du réseau
+    (<code>ReseauLecture</code>) et qu'un seul calcul.</p>
+  </div>
+
+  <p><strong>L'étage n'est pas deviné.</strong> La règle de <code>profondeurs.py</code>
+  parle de « l'emprise des murs de sous-sol », et un contour de mur n'est pas l'emprise
+  d'un local : prétendre le déduire serait inventer. L'étage est donc
+  <strong>demandé</strong>, comme <code>--cote-ssol</code> demande sa cote — et la question
+  ne se pose <strong>que</strong> si le dessin a au moins deux étages cotés par
+  <code>ETAGE</code>. Sur un plan à un niveau, aucune invite de plus et la cote porte le
+  <code>Fe</code> seul.</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Ce que la cote sait</th><th>Ce qu'elle écrit</th></tr></thead>
+    <tbody>
+      <tr><td>l'étage est celui de référence</td><td>le <code>Fe</code> seul — la profondeur absolue <strong>est</strong> le <code>Fe</code>, un second nombre identique n'apprend rien</td></tr>
+      <tr><td>l'étage est plus bas, et coté</td><td><code>Fe</code>, l'étage, et <code>prof. 4.20 m sous RDC</code> (la formule de <code>--cote-ssol</code>)</td></tr>
+      <tr><td>l'étage est plus haut</td><td><code>au-dessus du RDC</code>, et non une profondeur négative, qui se lirait à contresens</td></tr>
+      <tr><td>l'étage n'a pas d'altitude</td><td><code>altitude de Combles inconnue</code> — mieux vaut une cote qui dit ce qu'elle ne sait pas</td></tr>
+      <tr><td>la profondeur est inconnue</td><td><strong>rien</strong> : une profondeur ne s'invente pas, et <code>FILEAU</code> est nommé</td></tr>
+    </tbody>
+  </table></div>
+
+  <p><strong>Où la cote se pose.</strong> Dans le <strong>plus grand vide angulaire</strong>
+  autour de l'ouvrage — la bissectrice du plus grand écart entre les directions par
+  lesquelles les canalisations le quittent et celle de son étiquette. Une cote posée sur
+  une canalisation n'est pas une cote, et c'est le seul choix qui ne demande rien à
+  l'opérateur. Un regard de tête, avec une seule canalisation, reçoit donc sa cote à
+  l'opposé.</p>
+
+  <div class="warn">
+    <p>Des vides <strong>égaux</strong> vont au premier lu, et la comparaison se fait à
+    <code>1e-9</code> près. Ce n'est pas une précaution de style : trois branches à 120°
+    donnent trois vides qui diffèrent d'un <em>ulp</em>, et une comparaison stricte
+    laissait le bruit du calcul flottant choisir le côté où la cote se pose. Le banc l'a
+    attrapé.</p>
+  </div>
+
+  <p>La distance est de <strong>1,20 m</strong>, dix hauteurs de texte d'observation : de
+  quoi dégager le plus grand regard du gabarit (<code>Regard 120x120</code>, demi-diagonale
+  0,85 m). Ce n'est pas une règle de la charte, c'est un point de départ — et une ligne de
+  repère AutoCAD se déplace à la souris. C'est exactement pourquoi
+  <code>arod-cotes-anticollision.js</code> n'a pas été porté.</p>
+
+  <p><strong><code>Manquantes</code> / <code>Toutes</code></strong> comme pour les
+  diamètres, et pour la même raison : la cote ne porte que le <strong>repère</strong> de son
+  ouvrage dans ses XData, pas la valeur qu'elle affichait. On ne peut donc pas détecter
+  qu'elle a vieilli. Une différence toutefois : la clé est ici un repère et non un
+  <em>handle</em>, donc la comparaison <strong>ignore la casse</strong> — tout le réseau
+  indexe ainsi, et sans cela <code>R2</code> et <code>r2</code> recevraient deux cotes. Et
+  en mode <code>Toutes</code>, un ouvrage dont la profondeur est devenue inconnue
+  <strong>garde</strong> son ancienne cote : effacer un nombre pour n'en écrire aucun
+  ferait perdre au plan une information qu'il portait.</p>
 
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
@@ -2010,6 +2098,7 @@ L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
                                EtageRules ★, EtageCommands
     Canalisations/             CanalisationRules ★, CanalisationConfig, PipeConfig, PipeCommands,
                                DiametresRules ★, EtiquetageRules ★,
+                               CoteProfondeurRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -2121,7 +2210,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>2039 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>2128 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -2316,6 +2405,16 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       <strong>situation</strong> qui change la série du PVC (le 32 réservé à l'élévation, le 630
       à l'enterré) et qui ne change rien à la fonte ; le plus proche dans les deux sens, au-delà
       des bornes, pile au milieu, et chaque DN qui est son propre plus proche ;</li>
+    <li><strong>la cotation des profondeurs</strong> : le <code>Fe</code> au format du
+      gabarit, le zéro coté là où le profil le refuse (avec le témoin qui le prouve), la
+      formule de <code>--cote-ssol</code> bout à bout jusqu'au texte affiché, le « au-dessus
+      de » plutôt qu'un nombre négatif, l'étage non coté qui le <strong>dit</strong>, la
+      casse ignorée sur les repères — avec le témoin que l'étiquetage des diamètres, lui,
+      la distingue —, le plafond U+00FF vérifié caractère par caractère, et la direction de
+      pose : l'opposé d'une branche unique, la perpendiculaire d'un regard de passage, le
+      plus grand vide et non le premier, les directions confondues qui comptent pour une,
+      le résultat toujours dans [0, 2π[, et les vides égaux qui ne dépendent plus du bruit
+      flottant ;</li>
     <li><strong>l'étiquetage automatique</strong> : les manquantes seules ou toutes, l'ordre de
       lecture conservé, les doublons écartés, la comparaison des handles <strong>sensible à la
       casse</strong> (AutoCAD les écrit en hexadécimal majuscule), l'invariant que « à faire »

@@ -17,9 +17,16 @@ namespace AutoCADExtensions.Modules.Assainissement
     internal static class AssainissementDraw
     {
 
-        /// <summary>Crée le calque s'il manque (couleur DuBloc par défaut, comme le gabarit).</summary>
         /// <summary>Nom d'application des XData qui rattachent un symbole à son repère.</summary>
         internal const string XDataAppOuvrage = "AUTOCADEXT_OUVRAGE";
+
+        /// <summary>
+        /// Nom d'application des XData qui rattachent une COTE DE PROFONDEUR au repère de
+        /// son ouvrage. Distinct de <see cref="XDataAppOuvrage"/> : une cote n'est pas un
+        /// ouvrage, et les confondre ferait passer une annotation pour un regard à la
+        /// prochaine lecture du réseau.
+        /// </summary>
+        internal const string XDataAppCoteProfondeur = "AUTOCADEXT_COTE_PROF";
 
         /// <summary>
         /// Écrit le REPÈRE de l'ouvrage dans les XData de son symbole.
@@ -33,20 +40,35 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// </summary>
         internal static void MarquerRepere(Transaction tr, Database db, Entity ent, string repere)
         {
-            if (ent == null || string.IsNullOrWhiteSpace(repere)) return;
+            Marquer(tr, db, ent, XDataAppOuvrage, repere);
+        }
+
+        /// <summary>
+        /// Écrit une chaîne dans les XData d'une entité, sous le nom d'application donné,
+        /// en enregistrant l'application si le dessin ne la connaît pas encore.
+        ///
+        /// Mis en commun parce que le marquage est le même geste pour le repère d'un
+        /// symbole et pour celui d'une cote de profondeur : deux copies finiraient par
+        /// différer sur l'enregistrement du RegApp, qui est la partie facile à oublier.
+        /// </summary>
+        internal static void Marquer(Transaction tr, Database db, Entity ent,
+                                     string application, string valeur)
+        {
+            if (ent == null || string.IsNullOrWhiteSpace(valeur)) return;
+            if (string.IsNullOrWhiteSpace(application)) return;
 
             RegAppTable rat = (RegAppTable)tr.GetObject(db.RegAppTableId, OpenMode.ForRead);
-            if (!rat.Has(XDataAppOuvrage))
+            if (!rat.Has(application))
             {
                 rat.UpgradeOpen();
-                RegAppTableRecord ratr = new RegAppTableRecord { Name = XDataAppOuvrage };
+                RegAppTableRecord ratr = new RegAppTableRecord { Name = application };
                 rat.Add(ratr);
                 tr.AddNewlyCreatedDBObject(ratr, true);
             }
 
             using (ResultBuffer rb = new ResultBuffer(
-                new TypedValue((int)DxfCode.ExtendedDataRegAppName, XDataAppOuvrage),
-                new TypedValue((int)DxfCode.ExtendedDataAsciiString, repere.Trim())))
+                new TypedValue((int)DxfCode.ExtendedDataRegAppName, application),
+                new TypedValue((int)DxfCode.ExtendedDataAsciiString, valeur.Trim())))
             {
                 ent.XData = rb;
             }
@@ -58,8 +80,16 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// </summary>
         internal static string LireRepere(Entity ent)
         {
-            if (ent == null) return null;
-            using (ResultBuffer rb = ent.GetXDataForApplication(XDataAppOuvrage))
+            return LireMarque(ent, XDataAppOuvrage);
+        }
+
+        /// <summary>
+        /// La chaîne marquée sur une entité sous le nom d'application donné, ou null.
+        /// </summary>
+        internal static string LireMarque(Entity ent, string application)
+        {
+            if (ent == null || string.IsNullOrWhiteSpace(application)) return null;
+            using (ResultBuffer rb = ent.GetXDataForApplication(application))
             {
                 if (rb == null) return null;
                 foreach (TypedValue tv in rb)
@@ -72,6 +102,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             return null;
         }
 
+        /// <summary>Crée le calque s'il manque (couleur DuBloc par défaut, comme le gabarit).</summary>
         internal static void EnsureLayer(Transaction tr, Database db, string nom)
         {
             LayerTable lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);

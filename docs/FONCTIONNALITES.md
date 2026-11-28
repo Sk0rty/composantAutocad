@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p` d'un réseau, ou **étiquetage automatique des Ø** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p` d'un réseau, **étiquetage automatique des Ø** ou **cotation automatique des profondeurs** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -276,6 +276,7 @@ AutoCADExtensions/
                                EtageRules ★, EtageCommands
     Canalisations/             CanalisationRules ★PUR, CanalisationConfig, PipeConfig, PipeCommands,
                                DiametresRules ★, EtiquetageRules ★,
+                               CoteProfondeurRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1467,8 +1468,8 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et un quatrième mode qui ne vient pas de l'app : `Diametres`, l'étiquetage automatique de tout
-le plan.
+Et deux modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique des Ø de
+tout le plan, et `Profondeurs`, la cotation automatique des profondeurs.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -1547,6 +1548,78 @@ Le bilan ne mentionne **que ce qui est arrivé** — un plan déjà en ordre ne 
 liste de zéros — et il explique les polylignes sans données : s'il n'y a **que** cela, c'est
 que le plan n'a pas été tracé par `CANALISATION`, et le dire évite de chercher longtemps
 pourquoi rien ne s'étiquette. Un Ø ne se devine pas d'un simple trait.
+
+### `Profondeurs` : coter tout le plan d'un coup
+
+```
+COTATION Profondeurs
+  Étages du dessin : SS (+139.15 m), RDC (+142.50 m)
+  Étage de ces ouvrages, Entrée pour « RDC »: SS
+  Coter [Manquantes/Toutes] <Manquantes>:
+```
+
+**Ce que le plan dit déjà.** Le gabarit porte la profondeur dans l'attribut
+`FILEAUREGARD` de l'étiquette `txtRegard`, au format `Fe : 0.85`, et c'est `FILEAU` qui
+l'y écrit. Restent deux trous, tous deux vérifiés :
+
+1. **un ouvrage sans étiquette n'a nulle part où la porter.** `FILEAU` le dit lui-même —
+   « leur fil d'eau est calculé mais n'a nulle part à s'écrire » — et s'arrête là ;
+2. **un `Fe` ne dit pas de quel plancher il descend.** `profondeurs.py` du dépôt
+   `arod-ecosystem` documente la règle et en tire son option `--cote-ssol` : « un regard
+   dans l'emprise des murs de sous-sol a son fil d'eau référencé au **plancher du
+   sous-sol**, ~2 à 3 m plus bas que le RDC ». Deux ouvrages marqués `Fe : 0.85` peuvent
+   donc être à 3 m l'un de l'autre en profondeur réelle, et rien sur le plan ne le dit.
+
+Ce mode comble les deux. La cote s'écrit :
+
+```
+R1 · Fe : 0.85
+R3 · Fe : 0.85 (SS) · prof. 4.20 m sous RDC
+```
+
+**Rien n'est recalculé ici.** Les profondeurs viennent de `FilEauRules.Calculer`, par le
+**même appel** que `COUPE` : celles déjà écrites sont conservées, les manquantes
+complétées. Une cote du plan ne peut donc pas contredire le profil en long ni l'étiquette
+d'à côté — et c'est tout l'intérêt de n'avoir qu'une seule lecture du réseau
+(`ReseauLecture`) et qu'un seul calcul.
+
+**L'étage n'est pas deviné.** La règle de `profondeurs.py` parle de « l'emprise des murs
+de sous-sol », et un contour de mur n'est pas l'emprise d'un local : prétendre le déduire
+serait inventer. L'étage est donc **demandé**, comme `--cote-ssol` demande sa cote — et la
+question ne se pose **que** si le dessin a au moins deux étages cotés par `ETAGE`. Sur un
+plan à un niveau, aucune invite de plus et la cote porte le `Fe` seul.
+
+| Ce que la cote sait | Ce qu'elle écrit |
+|---|---|
+| l'étage est celui de référence | le `Fe` seul — la profondeur absolue **est** le `Fe`, un second nombre identique n'apprend rien |
+| l'étage est plus bas, et coté | `Fe`, l'étage, et `prof. 4.20 m sous RDC` (la formule de `--cote-ssol`) |
+| l'étage est plus haut | `au-dessus du RDC`, et non une profondeur négative, qui se lirait à contresens |
+| l'étage n'a pas d'altitude | `altitude de Combles inconnue` — mieux vaut une cote qui dit ce qu'elle ne sait pas |
+| la profondeur est inconnue | **rien** : une profondeur ne s'invente pas, et `FILEAU` est nommé |
+
+**Où la cote se pose.** Dans le **plus grand vide angulaire** autour de l'ouvrage — la
+bissectrice du plus grand écart entre les directions par lesquelles les canalisations le
+quittent et celle de son étiquette. Une cote posée sur une canalisation n'est pas une
+cote, et c'est le seul choix qui ne demande rien à l'opérateur. Un regard de tête, avec
+une seule canalisation, reçoit donc sa cote à l'opposé.
+
+> Des vides **égaux** vont au premier lu, et la comparaison se fait à `1e-9` près. Ce
+> n'est pas une précaution de style : trois branches à 120° donnent trois vides qui
+> diffèrent d'un *ulp*, et une comparaison stricte laissait le bruit du calcul flottant
+> choisir le côté où la cote se pose. Le banc l'a attrapé.
+
+La distance est de **1,20 m**, dix hauteurs de texte d'observation : de quoi dégager le
+plus grand regard du gabarit (`Regard 120x120`, demi-diagonale 0,85 m). Ce n'est pas une
+règle de la charte, c'est un point de départ — et une ligne de repère AutoCAD se déplace
+à la souris. C'est exactement pourquoi `arod-cotes-anticollision.js` n'a pas été porté.
+
+**`Manquantes` / `Toutes`** comme pour les diamètres, et pour la même raison : la cote ne
+porte que le **repère** de son ouvrage dans ses XData, pas la valeur qu'elle affichait. On
+ne peut donc pas détecter qu'elle a vieilli. Une différence toutefois : la clé est ici un
+repère et non un *handle*, donc la comparaison **ignore la casse** — tout le réseau indexe
+ainsi, et sans cela `R2` et `r2` recevraient deux cotes. Et en mode `Toutes`, un ouvrage
+dont la profondeur est devenue inconnue **garde** son ancienne cote : effacer un nombre
+pour n'en écrire aucun ferait perdre au plan une information qu'il portait.
 
 ### Le `Δ` est impossible
 
@@ -1732,7 +1805,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**2039 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**2128 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -1889,6 +1962,15 @@ Ce qu'il couvre :
   dit que le Ø reste libre ; la **situation** qui change la série du PVC (le 32 réservé à
   l'élévation, le 630 à l'enterré) et qui ne change rien à la fonte ; le plus proche dans les
   deux sens, au-delà des bornes, pile au milieu, et chaque DN qui est son propre plus proche ;
+- **la cotation des profondeurs** : le `Fe` au format du gabarit, le zéro coté là où le
+  profil le refuse (avec le témoin qui le prouve), la formule de `--cote-ssol` bout à bout
+  jusqu'au texte affiché, le « au-dessus de » plutôt qu'un nombre négatif, l'étage non
+  coté qui le DIT, la casse ignorée sur les repères — avec le témoin que l'étiquetage des
+  diamètres, lui, la distingue —, le plafond U+00FF vérifié caractère par caractère, et la
+  direction de pose : l'opposé d'une branche unique, la perpendiculaire d'un regard de
+  passage, le plus grand vide et non le premier, les directions confondues qui comptent
+  pour une, le résultat toujours dans [0, 2π[, et les vides égaux qui ne dépendent plus du
+  bruit flottant ;
 - **l'étiquetage automatique** : les manquantes seules ou toutes, l'ordre de lecture conservé,
   les doublons écartés, la comparaison des handles **sensible à la casse** (AutoCAD les écrit
   en hexadécimal majuscule), l'invariant que « à faire » plus « déjà faites » redonne le total
