@@ -82,6 +82,7 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");
+            ed.WriteMessage("\n  DEFAUT       - Annoter un defaut : au clic ou au metrage, plusieurs d'un coup");
             ed.WriteMessage("\n");
         }
     }

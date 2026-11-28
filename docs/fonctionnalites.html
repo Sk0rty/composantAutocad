@@ -106,14 +106,15 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">19 commandes · 27 calques · 327 vérifications · 2026-11-28</p>
+  <p class="meta">20 commandes · 27 calques · 399 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
   <a href="#brief">En bref</a>
-  <a href="#commandes">Les 19 commandes</a>
+  <a href="#commandes">Les 20 commandes</a>
   <a href="#mur">Tracer un mur</a>
   <a href="#offset">Offset parallèle</a>
+  <a href="#defaut">Défauts</a>
   <a href="#calques">Les 27 calques</a>
   <a href="#archi">Architecture</a>
   <a href="#etat">Corrigé / encore faux</a>
@@ -127,9 +128,9 @@
 <section id="brief">
   <h2><span class="n">01</span>En bref</h2>
   <div class="kpi">
-    <div><b>19</b><span>commandes AutoCAD</span></div>
+    <div><b>20</b><span>commandes AutoCAD</span></div>
     <div><b>27</b><span>calques du gabarit</span></div>
-    <div><b>327</b><span>vérifications au banc</span></div>
+    <div><b>399</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -150,7 +151,7 @@
 </section>
 
 <section id="commandes">
-  <h2><span class="n">02</span>Les 19 commandes</h2>
+  <h2><span class="n">02</span>Les 20 commandes</h2>
   <div class="tw"><table>
     <thead><tr><th>Commande</th><th>Module</th><th>Ce qu'elle pose</th><th>Calque</th><th>État</th></tr></thead>
     <tbody>
@@ -173,6 +174,7 @@
       <tr><td><code>TE</code></td><td>Assainissement</td><td>té de visite / pied de chute</td><td>celui de la canalisation</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>SIPHON</code></td><td>Assainissement</td><td>siphon de sol / siphon té</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
+      <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
   </table></div>
 </section>
@@ -299,8 +301,52 @@
   <strong>40 combinaisons</strong> de tracés, distances et côtés : si l'une dérive, le banc le dit.</p>
 </section>
 
+<section id="defaut">
+  <h2><span class="n">05</span>DEFAUT — annoter un défaut</h2>
+
+  <h3>Une ligne de repère, pas un texte posé</h3>
+  <p>Relevé dans le gabarit : <code>A700-OBSERVATIONS</code> porte <strong>34 MULTILEADER</strong>
+  contre une poignée de MTEXT isolés. C'est la convention du plan, et elle a une raison — la flèche
+  désigne le défaut sur la canalisation, le texte va où il reste de la place. Hauteur
+  <strong>0,12</strong>, la hauteur dominante des observations du gabarit (ni les 0,17 des
+  canalisations, ni les 0,2 des ouvrages).</p>
+  <p>Si le dessin refuse la ligne de repère (style absent), repli sur un MTEXT et un trait de
+  rappel — et la commande le dit.</p>
+
+  <h3>Deux façons de désigner le défaut</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Mode</th><th>Geste</th><th>Quand</th></tr></thead>
+    <tbody>
+      <tr><td><code>Point</code></td><td>un clic</td><td>on sait où c'est sur le plan</td></tr>
+      <tr><td><code>Metrage</code></td><td>sélectionner la canalisation, donner la distance depuis l'amont</td><td>c'est ainsi que le relevé d'inspection note les défauts</td></tr>
+    </tbody>
+  </table></div>
+  <p>Le métrage suit le <strong>tracé</strong>, pas le vol d'oiseau : à 5 m sur un coude 3-4-5, on
+  est à 2 m sur la seconde branche. Au-delà de la longueur du tracé, le défaut est posé à
+  l'extrémité <strong>et c'est signalé</strong> — pas une étiquette au hasard.</p>
+
+  <h3>Plusieurs défauts d'un coup</h3>
+  <p>La saisie boucle : un défaut par ligne dans l'étiquette, séparés par <code>\P</code> comme le
+  gabarit le fait déjà.</p>
+  <p>Le catalogue est le <strong>vocabulaire contrôlé AROD</strong> (§3), treize libellés extraits
+  des menus déroulants des trames Word de référence. <code>Autre</code> laisse saisir un libellé
+  libre — le gabarit lui-même en contient (« colerette fissurée », « dégradation totale du
+  revêtement »).</p>
+
+  <h3>Deux champs demandés, jamais déduits</h3>
+  <div class="note">
+    <p><strong>La sévérité</strong> 1–5 (EN 13508-2) : le catalogue qui associe une note à chaque
+    défaut vit dans l'app (<code>obsSev</code>) et n'est pas porté ici. La deviner serait inventer
+    une donnée.</p>
+    <p><strong>La famille</strong> (structurel / étanchéité / fonctionnement hydraulique) : le
+    vocabulaire donne les treize défauts <strong>et</strong> les trois familles, mais <strong>pas la
+    correspondance</strong> entre eux.</p>
+    <p>Les deux sont facultatifs : Entrée les laisse de côté.</p>
+  </div>
+</section>
+
 <section id="calques">
-  <h2><span class="n">05</span>Les 27 calques</h2>
+  <h2><span class="n">06</span>Les 27 calques</h2>
   <p>Relevés dans la table <code>LAYER</code> du gabarit. <strong>Aucun autre nom n'est admis</strong> :
   <code>CalquesArod.Existe</code> le vérifie, et le banc rejoue toutes les combinaisons que le
   code peut produire.</p>
@@ -328,7 +374,7 @@
 </section>
 
 <section id="archi">
-  <h2><span class="n">06</span>Architecture</h2>
+  <h2><span class="n">07</span>Architecture</h2>
 <pre><code>AutoCADExtensions/
   ExtensionApplication.cs      point d'entrée (IExtensionApplication) + commande AIDE
   GlobalUsings.cs              alias Application -&gt; ApplicationServices.Core
@@ -348,7 +394,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="etat">
-  <h2><span class="n">07</span>Ce qui a été corrigé, et ce qui reste faux</h2>
+  <h2><span class="n">08</span>Ce qui a été corrigé, et ce qui reste faux</h2>
   <h3>Corrigé</h3>
   <div class="tw"><table>
     <thead><tr><th>Défaut</th><th>Ce qui se passait</th></tr></thead>
@@ -381,7 +427,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="manque">
-  <h2><span class="n">08</span>Ce que l'app fait et que l'extension ne fait pas</h2>
+  <h2><span class="n">09</span>Ce que l'app fait et que l'extension ne fait pas</h2>
   <p>Chaque ligne existe <strong>déjà</strong> dans <code>arod-ecosystem</code> : le port est du
   travail de transcription, pas de conception.</p>
   <div class="tw"><table>
@@ -392,7 +438,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       <tr><td><strong>Murs courbes</strong></td><td><code>modules/arod-wall-trace-state.js</code>, mode arc (<code>[A]</code>), bulge par segment</td><td><code>Polyline.SetBulgeAt</code></td></tr>
       <tr><td><strong>Lignes de guidage</strong> (parallèle, autre axe, autre point, intersections projetées)</td><td><code>modules/arod-wall-aids.js</code> → <code>harvestAids</code>, <code>applyAids</code>, <code>snapDirection</code>, <code>alignmentCandidates</code></td><td>un <code>Jig</code> avec accrochages personnalisés</td></tr>
       <tr><td><strong>Changer Ø ou matériau en cours de route</strong></td><td><code>modules/arod-cana-multiedit.js</code> → <code>applyMultiEdit</code></td><td>découper le tronçon + XData</td></tr>
-      <tr><td><strong>Défauts</strong> (étiquette au clic ou à une distance donnée, plusieurs d'un coup)</td><td><code>modules/arod-defaut-severite.js</code>, <code>arod-obs-*</code></td><td>commande <code>DEFAUT</code>, calque <code>A700-OBSERVATIONS</code></td></tr>
+      <tr><td><s><strong>Défauts</strong> (au clic ou à une distance donnée, plusieurs d'un coup)</s></td><td>—</td><td><span class="pill ok">fait</span> <code>DEFAUT</code></td></tr>
       <tr><td><s><strong>Offset</strong> à 10 cm d'un mur ou d'une canalisation</s></td><td>—</td><td><span class="pill ok">fait</span> <code>OFFSETAROD</code></td></tr>
     </tbody>
   </table></div>
@@ -401,7 +447,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="agents">
-  <h2><span class="n">09</span>Agents et skills de l'écosystème</h2>
+  <h2><span class="n">10</span>Agents et skills de l'écosystème</h2>
   <p><code>arod-ecosystem</code> compte <strong>50 agents</strong> (<code>agents/*.md</code>) et
   <strong>23 skills</strong> (<code>skills/*/</code>). Ceux qui touchent au dessin :</p>
   <div class="tw"><table>
@@ -432,9 +478,9 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="tests">
-  <h2><span class="n">10</span>Le banc de test</h2>
+  <h2><span class="n">11</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>327 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>399 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -457,6 +503,10 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     <li><strong>l'offset</strong> : côté du clic (segment le plus proche, projection bornée),
       décalage en onglet, colinéaires, sommet double recopié, et <strong>l'accord des deux
       offsets</strong> du dépôt sur 40 combinaisons ;</li>
+    <li><strong>les défauts</strong> : les treize libellés du vocabulaire contrôlé avec leurs
+      accents, les mots-clés tapables dans AutoCAD (ni espace, ni accent, tous distincts),
+      l'étiquette multiligne, la sévérité hors bornes ignorée, et le <strong>métrage le long du
+      tracé</strong> avec son plafonnement signalé ;</li>
     <li><strong>les repères</strong> : auto-incrément sur un plan mêlant <code>R</code>/<code>G</code>/<code>C</code>/<code>T</code>/<code>SPH</code>,
       avec les vraies chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.</li>
   </ul>
@@ -469,7 +519,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="ajouter">
-  <h2><span class="n">11</span>Ajouter une commande : la liste de contrôle</h2>
+  <h2><span class="n">12</span>Ajouter une commande : la liste de contrôle</h2>
   <ol>
     <li>Les <strong>décisions</strong> dans un <code>*Rules.cs</code> pur ; le <strong>dialogue et
       le dessin</strong> dans <code>*Commands.cs</code>.</li>
@@ -486,13 +536,13 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="suite">
-  <h2><span class="n">12</span>Ce qui vient ensuite</h2>
+  <h2><span class="n">13</span>Ce qui vient ensuite</h2>
   <ol>
     <li><strong>Refonder <code>CULOTTE</code></strong> et trancher les calques VRD : deux commandes
       produisent aujourd'hui du dessin hors charte.</li>
     <li><s>Justification, largeur en cours de tracé, patchs de raccord</s> — <strong>fait</strong>.</li>
     <li><s>Offset</s> — <strong>fait</strong>.</li>
-    <li><strong>Défauts</strong> sur <code>A700-OBSERVATIONS</code>.</li>
+    <li><s>Défauts</s> — <strong>fait</strong>.</li>
     <li><strong>Murs courbes</strong> et <strong>lignes de guidage</strong> : les plus lourds, à faire
       avec un vrai <code>Jig</code>.</li>
   </ol>

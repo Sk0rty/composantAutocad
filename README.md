@@ -9,7 +9,7 @@ fait mal, ce qu'elle ne fait pas encore, les 27 calques du gabarit, les agents e
 l'écosystème, et la liste de contrôle pour ajouter une commande.
 Même contenu en page autonome : [`docs/fonctionnalites.html`](docs/fonctionnalites.html).
 
-**Banc de test** : `dotnet run --project tools/Tests/Tests.csproj` — 327 vérifications des
+**Banc de test** : `dotnet run --project tools/Tests/Tests.csproj` — 399 vérifications des
 règles du module, sans AutoCAD. Lancé par la CI à chaque poussée.
 
 ## Modules
@@ -139,6 +139,7 @@ Elle se charge depuis son dossier — inutile de la copier ailleurs. Puis **`AID
 
 ### Outils
 - `OFFSETAROD` - Dessiner un mur ou une canalisation parallèle (10 cm par défaut)
+- `DEFAUT` - Annoter un défaut : au clic ou au métrage, plusieurs d'un coup
 
 ## Intégration continue
 

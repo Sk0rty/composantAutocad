@@ -2,11 +2,11 @@
 
 > **À quoi sert ce document** : savoir d'un coup d'œil ce que l'extension fait, ce qu'elle
 > fait mal, ce qu'elle ne fait pas encore, et où aller chercher pour le modifier.
-> Dernière mise à jour : **2026-11-28** (offset parallèle) (commit de référence : voir `git log`).
+> Dernière mise à jour : **2026-11-28** (défauts) (commit de référence : voir `git log`).
 
 ## En bref
 
-L'extension expose **19 commandes** dans AutoCAD. Elle est un **sous-ensemble volontaire**
+L'extension expose **20 commandes** dans AutoCAD. Elle est un **sous-ensemble volontaire**
 de l'application `arod-ecosystem` : l'app est la référence fonctionnelle (112 modules), et
 l'extension porte au fil de l'eau ce qui a du sens à la ligne de commande AutoCAD.
 
@@ -21,7 +21,7 @@ Trois règles qui gouvernent tout le reste :
    (aucun type AutoCAD) et donc testables hors AutoCAD ; les `*Commands.cs` dialoguent et
    dessinent. Le banc de test tient exactement cette frontière.
 
-## Les 19 commandes
+## Les 20 commandes
 
 | Commande | Module | Ce qu'elle pose | Calque | État |
 |---|---|---|---|---|
@@ -44,6 +44,7 @@ Trois règles qui gouvernent tout le reste :
 | `TE` | Assainissement | té de visite / pied de chute | calque de la canalisation | ✅ |
 | `SIPHON` | Assainissement | siphon de sol / siphon té | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
+| `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
 ## Tracer un mur : les options en cours de saisie
 
@@ -158,6 +159,48 @@ double au lieu de refuser — un dessin réel en contient).
 
 Leur **arithmétique**, elle, doit rester identique. Un test l'épingle sur 40 combinaisons de
 tracés, distances et côtés : si l'une dérive, le banc le dit.
+
+## `DEFAUT` — annoter un défaut
+
+### Une ligne de repère, pas un texte posé
+
+Relevé dans le gabarit : `A700-OBSERVATIONS` porte **34 MULTILEADER** contre une poignée de
+MTEXT isolés. C'est la convention du plan, et elle a une raison — la flèche désigne le défaut
+sur la canalisation, le texte va où il reste de la place. Hauteur **0,12**, la hauteur dominante
+des observations du gabarit (ni les 0,17 des canalisations, ni les 0,2 des ouvrages).
+
+Si le dessin refuse la ligne de repère (style absent), repli sur un MTEXT et un trait de rappel
+— et la commande le dit.
+
+### Deux façons de désigner le défaut
+
+| Mode | Geste | Quand |
+|---|---|---|
+| `Point` | un clic | on sait où c'est sur le plan |
+| `Metrage` | sélectionner la canalisation, donner la distance depuis l'amont | c'est ainsi que le relevé d'inspection note les défauts |
+
+Le métrage suit le **tracé**, pas le vol d'oiseau : à 5 m sur un coude 3-4-5, on est à 2 m sur la
+seconde branche. Au-delà de la longueur du tracé, le défaut est posé à l'extrémité **et c'est
+signalé** — pas une étiquette au hasard.
+
+### Plusieurs défauts d'un coup
+
+La saisie boucle : un défaut par ligne dans l'étiquette, séparés par `\P` comme le gabarit le
+fait déjà (« dépôt dur \P incrusté »).
+
+Le catalogue est le **vocabulaire contrôlé AROD** (`vocabulaire_controle_arod.md` §3), treize
+libellés extraits des menus déroulants des trames Word de référence. `Autre` laisse saisir un
+libellé libre — le gabarit lui-même en contient (« colerette fissurée », « dégradation totale du
+revêtement »).
+
+### Deux champs demandés, jamais déduits
+
+- **la sévérité** 1–5 (EN 13508-2) : le catalogue qui associe une note à chaque défaut vit dans
+  l'app (`obsSev`) et n'est pas porté ici. La deviner serait inventer une donnée ;
+- **la famille** (structurel / étanchéité / fonctionnement hydraulique) : le vocabulaire donne
+  les treize défauts **et** les trois familles, mais **pas la correspondance** entre eux.
+
+Les deux sont facultatifs : Entrée les laisse de côté.
 
 ## Les 27 calques
 
@@ -284,7 +327,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**327 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**399 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -306,6 +349,10 @@ Ce qu'il couvre :
 - **l'offset** : côté du clic (segment le plus proche, projection bornée), décalage en onglet,
   colinéaires, sommet double recopié, et **l'accord des deux offsets** du dépôt sur
   40 combinaisons ;
+- **les défauts** : les treize libellés du vocabulaire contrôlé avec leurs accents, les
+  mots-clés tapables dans AutoCAD (ni espace, ni accent, tous distincts), l'étiquette
+  multiligne, la sévérité hors bornes ignorée, et le **métrage le long du tracé** avec son
+  plafonnement signalé ;
 - **les repères** : auto-incrément sur un plan mêlant `R`/`G`/`C`/`T`/`SPH`, avec les vraies
   chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.
 
@@ -330,7 +377,7 @@ quitté la couche pure.
    du dessin hors charte.
 2. ~~Justification, largeur en cours de tracé, patchs de raccord~~ — **fait**.
 3. **Offset** (`arod-offset-geometry.js`) : utile aux murs comme aux canalisations.
-4. **Défauts** sur `A700-OBSERVATIONS`.
+4. ~~Défauts~~ — **fait**.
 5. **Murs courbes** et **lignes de guidage** : les plus lourds, à faire avec un vrai `Jig`.
 
 **Fosses et bassins** restent bloqués, et pour deux raisons : le gabarit n'a aucun bloc pour
