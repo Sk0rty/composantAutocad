@@ -115,7 +115,8 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n     emprise relevee sur A600, constat en ligne de repere sur"
                 + " A700 ; aucun dimensionnement de bassin");
             ed.WriteMessage("\n  COTATION     - Coter"
-                + " [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards]"
+                + " [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/"
+                + "Regards/Espacement]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -130,6 +131,8 @@ namespace AutoCADExtensions
                 + " du referentiel (cible AROD 2-3 %, planchers DTU 60.11 / CEREMA)");
             ed.WriteMessage("\n     Regards : cote la dimension de chaque ouvrage et ce"
                 + " qu'elle dit de l'acces (NF EN 476 : 800 harnais, 1000 visitable)");
+            ed.WriteMessage("\n     Espacement : controle la distance entre regards de"
+                + " VISITE, le long du reseau (CEREMA : 80 m maxi, 50 m standard)");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

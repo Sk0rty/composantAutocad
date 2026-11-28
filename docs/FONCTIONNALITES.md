@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p` d'un réseau, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, des pentes ou des dimensions d'ouvrage** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement des regards** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -277,6 +277,7 @@ AutoCADExtensions/
     Canalisations/             CanalisationRules ★PUR, CanalisationConfig, PipeConfig, PipeCommands,
                                DiametresRules ★, EtiquetageRules ★, PenteRules ★,
                                CoteProfondeurRules ★, RegardCoteRules ★,
+                               EspacementRegardsRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1468,10 +1469,11 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et quatre modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique des Ø
-de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`, celle des
-pentes, et `Regards`, celle des dimensions d'ouvrage — les deux dernières avec leur verdict
-sur le référentiel.
+Et cinq modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique des Ø de
+tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`, celle des
+pentes, `Regards`, celle des dimensions d'ouvrage, et `Espacement`, le contrôle de la
+distance entre regards de visite — les trois derniers avec leur verdict sur le
+référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -1822,10 +1824,99 @@ passage compte désormais les cotes de l'autre **comme obstacles**, au même tit
 canalisations et l'étiquette. La direction d'une cote existante est prise sur le centre de
 son encombrement, ce qui vaut pour un multileader comme pour le repli en MTEXT.
 
-> **Une cote non exploitée, et signée.** Le même §6.2 donne aussi la **distance maximale
-> entre deux regards de visite** : ≤ 80 m (F70-I §2.7.3, CCTP ; CEREMA : 80 m maxi,
-> standard 50 m, et un regard à chaque changement de pente ou de direction). C'est un
-> contrôle de réseau et non une cotation : il n'est **pas** fait ici.
+> **Et la distance entre regards ?** Le même §6.2 donne aussi la **distance maximale entre
+> deux regards de visite** : ≤ 80 m (F70-I §2.7.3, CCTP ; CEREMA : 80 m maxi, standard
+> 50 m). Ce n'est pas une dimension d'ouvrage, donc pas ici : c'est le mode `Espacement`,
+> à la section suivante.
+
+### `Espacement` : le contrôle de la distance entre regards
+
+```
+COTATION Espacement
+  Coter [Manquantes/Toutes] <Manquantes>:
+```
+
+La règle que la section précédente renvoyait ici.
+
+**Deux textes, un maximum et un standard.**
+
+| Seuil | Valeur | Source |
+|---|---|---|
+| Maximum | **80 m** | CEREMA 2014 p. 15-16 (« regard de visite tous les 80 m maxi ») ; F70-I §2.7.3 p. 35, fixé au CCTP, pour les regards `DN/ID ≥ 1000` (NF EN 476 / NF EN 752) |
+| Standard | **50 m** | CEREMA 2014 p. 15-16 (« standard 50 m ») |
+
+Le maximum n'a **pas** besoin de la condition de diamètre : la règle CEREMA est énoncée
+sans elle, et c'est F70-I qui l'attache aux regards visitables. La commande cite donc
+CEREMA dans tous les cas, et **ajoute** F70-I quand les deux regards de la portée sont
+visitables — ce qu'elle sait juger par `RegardCoteRules`. La citer à tort serait aussi faux
+que l'omettre.
+
+```
+R1 - R2 · 42.50 m
+R2 - R3 · 62.40 m · au-dela du standard de 50 m
+R3 - R5 (par G1) · 120.00 m · au-dela du maximum de 80 m (CEREMA 2014)
+```
+
+> Un **seuil de règlement est un nombre rond** : `80 m`, et non `80.00 m`, qui laisserait
+> croire à une précision que le texte n'a pas. Une longueur **mesurée**, elle, se donne au
+> centimètre. Deux formats, parce qu'ils ne disent pas la même chose.
+
+#### La distance se mesure le long du réseau
+
+C'est la longueur **développée cumulée** des canalisations, celle que `ReseauLecture`
+relève déjà et que `COUPE` et `COTATION Canalisation` utilisent. Deux regards à 70 m à vol
+d'oiseau peuvent être séparés par 95 m de collecteur courbe — **et c'est le collecteur
+qu'on cure.**
+
+#### Une grille ne coupe pas une portée
+
+La règle parle de **regards de VISITE** : ceux par lesquels un homme ou un furet entre. Une
+grille, un caniveau, un té de visite, un siphon n'en sont pas. Le parcours les
+**traverse**, et les relève.
+
+Un collecteur `R1 → G1 → R2` de 60 + 60 m est donc **une portée de 120 m**, hors maximum,
+et non deux portées de 60 m toutes deux conformes. C'est cette lecture qui rend le
+contrôle utile ; l'autre le rendrait complaisant. La cote le montre : `(par G1)` — ce qui
+explique la portée longue.
+
+Le découpage « regard / autre ouvrage » se lit sur le **préfixe du repère** (`R`), les
+autres familles ayant les leurs : `G`, `C`, `T`, `SPH`.
+
+#### Ce que le parcours fait des réseaux douteux
+
+| Cas | Ce qui est rendu |
+|---|---|
+| **embranchement** sur un ouvrage traversé | une portée **par branche** : les deux chemins doivent être contrôlés |
+| **boucle** | coupée et **signalée**. Sans garde, le parcours tournerait indéfiniment |
+| **chemin sans regard aval** | rendu, qualifié `sans regard aval` : un collecteur qui finit sur une grille **n'est pas curable** |
+| **un tronçon sans longueur** | le cumul devient **NaN** et la portée n'est pas jugée. Une portée sous-estimée se dirait conforme à tort |
+| **longueur nulle** | acceptée : deux ouvrages accolés existent |
+| **plus de 200 portées** | le parcours est **borné**, et le dit. Un réseau qui en produit autant a des embranchements en cascade |
+
+La clé d'une portée est le **chemin** — `R1>G1>R2` — et non le handle d'une entité : une
+portée n'est pas un objet du dessin. Les ouvrages traversés en font partie, parce que deux
+chemins différents peuvent relier les mêmes regards et qu'une clé réduite aux bouts n'en
+coterait qu'un. Le `>` rappelle que le sens compte.
+
+#### Où la cote se pose
+
+Sur la **plus longue canalisation de la portée** — la plus longue et non la première : sur
+une portée qui enchaîne 2 m et 90 m, c'est le second tronçon qu'on regarde. Et **à gauche**
+du sens d'écoulement, l'opposé de la cote de pente, pour que les deux ne se superposent
+pas quand elles visent la même canalisation.
+
+> Réserve assumée : le repli en MTEXT de l'étiquette de Ø est ancré en bas à gauche, donc
+> s'étend aussi vers la gauche. Ce repli n'arrive que lorsque le bloc de flèche du gabarit
+> manque au dessin — cas que `CANALISATION` signale déjà — et les deux textes peuvent alors
+> se chevaucher.
+
+#### Ce qui n'est toujours pas contrôlé, et pourquoi
+
+La même règle CEREMA demande aussi **un regard à chaque changement de pente ou de
+direction**. Ce contrôle n'est **pas** fait, et la commande le dit à chaque passage : les
+sources dépouillées ne disent pas **à partir de quel angle** il y a changement de
+direction, et un collecteur courbe en change continûment sans qu'aucun coude existe. Le
+fonder sur un angle inventé vaudrait moins que de le dire.
 
 ### Le `Δ` est impossible
 
@@ -2011,7 +2102,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**2341 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**2442 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -2168,6 +2259,16 @@ Ce qu'il couvre :
   dit que le Ø reste libre ; la **situation** qui change la série du PVC (le 32 réservé à
   l'élévation, le 630 à l'enterré) et qui ne change rien à la fonte ; le plus proche dans les
   deux sens, au-delà des bornes, pile au milieu, et chaque DN qui est son propre plus proche ;
+- **le contrôle de l'espacement des regards** : le parcours du réseau à travers les ouvrages
+  qui ne sont pas des regards de visite — avec le cas qui fonde le contrôle, `R1 → G1 → R2`
+  de 60 + 60 qui donne **une** portée de 120 m hors maximum et non deux de 60 conformes —,
+  les embranchements qui donnent une portée par branche, la boucle coupée et signalée, le
+  chemin sans regard aval, le `NaN` qui contamine un cumul plutôt que de sous-estimer, la
+  longueur nulle acceptée, le parcours borné à 200 portées, les deux seuils aux bornes
+  exactes (50 et 80 compris), la clé qui inclut les traversés et distingue deux chemins
+  entre les mêmes regards, la citation de F70-I **conditionnelle** aux regards visitables,
+  le seuil écrit en nombre rond là où la longueur mesurée va au centimètre, et le plafond
+  U+00FF ;
 - **la cotation des dimensions d'ouvrage** : la lecture d'un `A x B` sous ses six formes et
   son refus d'un `Ø 1000` qu'aucun regard du gabarit ne justifie, le petit côté gouvernant,
   les deux seuils de NF EN 476 à 100 et 80 cm pile — et les **neuf tailles du gabarit

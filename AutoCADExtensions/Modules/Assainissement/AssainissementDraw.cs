@@ -44,6 +44,13 @@ namespace AutoCADExtensions.Modules.Assainissement
         internal const string XDataAppCoteDimension = "AUTOCADEXT_COTE_DIM";
 
         /// <summary>
+        /// Nom d'application des XData qui rattachent une COTE D'ESPACEMENT au chemin
+        /// qu'elle mesure — `R1>G1>R2`, et non le handle d'une entité : une portée entre
+        /// deux regards n'est pas un objet du dessin, c'est un chemin dans le réseau.
+        /// </summary>
+        internal const string XDataAppCoteEspacement = "AUTOCADEXT_COTE_ESPACEMENT";
+
+        /// <summary>
         /// Écrit le REPÈRE de l'ouvrage dans les XData de son symbole.
         ///
         /// Le repère est l'identité d'un ouvrage dans le réseau, mais il n'était porté que

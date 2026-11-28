@@ -16,7 +16,8 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// `COTATION` — coter, dans les deux sens du mot.
     ///
     /// <code>
-    /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards]
+    /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
+    ///          Espacement]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -33,7 +34,9 @@ namespace AutoCADExtensions.Modules.Assainissement
     ///   sur le référentiel AROD — la seule donnée du dessin que le plan n'affichait
     ///   nulle part ;
     /// - `Regards` cote automatiquement la dimension de chaque ouvrage, avec ce qu'elle
-    ///   dit de son accès (NF EN 476).
+    ///   dit de son accès (NF EN 476) ;
+    /// - `Espacement` contrôle la distance entre regards de visite consécutifs — 80 m
+    ///   maxi, 50 m standard — et la cote.
     ///
     /// Les deux derniers posent le triplet de `arod-cotation.js` —
     /// `L = 12.50 m   dH = -0.45 m   p = 2.0 %` — qu'AutoCAD ne sait pas produire, parce
@@ -49,8 +52,8 @@ namespace AutoCADExtensions.Modules.Assainissement
             Editor ed = doc.Editor;
 
             PromptKeywordOptions pko = new PromptKeywordOptions(
-                "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards]"
-                + " <Points>: ");
+                "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
+                + "Espacement] <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
             pko.Keywords.Add("Branche");
@@ -58,6 +61,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("Profondeurs");
             pko.Keywords.Add("Pentes");
             pko.Keywords.Add("Regards");
+            pko.Keywords.Add("Espacement");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -71,6 +75,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "Profondeurs") CoterProfondeurs(doc, db, ed);
             else if (mode == "Pentes") CoterPentes(doc, db, ed);
             else if (mode == "Regards") CoterRegards(doc, db, ed);
+            else if (mode == "Espacement") CoterEspacement(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -1091,6 +1096,25 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// </summary>
         private static bool PointsDeCote(Polyline pl, out Point3d ancre, out Point3d texteAu)
         {
+            return PointsDeCote(pl, out ancre, out texteAu, false);
+        }
+
+        /// <summary>
+        /// Le même ancrage, avec le choix du côté : à droite du sens d'écoulement par
+        /// défaut, à GAUCHE sur demande.
+        ///
+        /// Deux cotes automatiques peuvent viser la même canalisation — sa pente et
+        /// l'espacement de la portée qui la contient — et les poser du même côté les
+        /// superposerait. La pente va à droite, l'espacement à gauche.
+        ///
+        /// Réserve assumée : le repli en MTEXT de l'étiquette de Ø est ancré en bas à
+        /// gauche, donc s'étend aussi vers la gauche. Ce repli n'arrive que lorsque le bloc
+        /// de flèche du gabarit manque au dessin — cas déjà signalé par `CANALISATION` — et
+        /// les deux textes peuvent alors se chevaucher.
+        /// </summary>
+        private static bool PointsDeCote(Polyline pl, out Point3d ancre, out Point3d texteAu,
+                                          bool aGauche)
+        {
             ancre = Point3d.Origin;
             texteAu = Point3d.Origin;
             if (pl == null || pl.NumberOfVertices < 2) return false;
@@ -1107,7 +1131,8 @@ namespace AutoCADExtensions.Modules.Assainissement
             Point2d b = pl.GetPoint2dAt(seg + 1);
             ancre = new Point3d((a.X + b.X) / 2.0, (a.Y + b.Y) / 2.0, 0.0);
 
-            double angle = Math.Atan2(b.Y - a.Y, b.X - a.X) - Math.PI / 2.0;
+            double angle = Math.Atan2(b.Y - a.Y, b.X - a.X)
+                         + (aGauche ? Math.PI / 2.0 : -Math.PI / 2.0);
             double tx, ty;
             CoteProfondeurRules.PointTexte(ancre.X, ancre.Y, angle,
                 CoteProfondeurRules.DistanceCote, out tx, out ty);
@@ -1366,6 +1391,223 @@ namespace AutoCADExtensions.Modules.Assainissement
 
             duSymbole = false;
             return false;
+        }
+
+
+        // ─────────────────────────────────────────────────────────────────────────
+        //  Espacement : le contrôle de la distance entre regards de visite
+        // ─────────────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Contrôle la distance entre regards de visite consécutifs, et la cote.
+        ///
+        /// **Deux textes, un maximum et un standard.** CEREMA 2014 p. 15-16 : « regard de
+        /// visite tous les 80 m maxi (standard 50 m) ». F70-I §2.7.3 p. 35 fixe le même
+        /// maximum au CCTP pour les regards `DN/ID ≥ 1000`. Le maximum s'applique donc
+        /// sans condition de dimension — c'est la règle CEREMA — et la citation de F70-I
+        /// s'ajoute quand les deux regards de la portée sont visitables, ce que le passage
+        /// sait juger par <see cref="RegardCoteRules"/>.
+        ///
+        /// **La distance se mesure le long du réseau**, en longueur développée cumulée, et
+        /// **une grille ne coupe pas une portée** : la règle parle de regards de VISITE.
+        /// Un collecteur `R1 → G1 → R2` de 120 m est une portée de 120 m, pas deux de 60.
+        ///
+        /// Tout le parcours et le verdict sont dans <see cref="EspacementRegardsRules"/>,
+        /// pur et testé.
+        /// </summary>
+        private static void CoterEspacement(Document doc, Database db, Editor ed)
+        {
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    bool toutRefaire = DemandeReprise(ed,
+                        "\nCoter [Manquantes/Toutes] <Manquantes>: ",
+                        "Les anciennes cotes d'espacement seront retirées et reposées aux"
+                        + " longueurs courantes.");
+
+                    // Les regards de VISITE : ceux dont le repère porte le préfixe des
+                    // regards. Une grille, un caniveau, un té ou un siphon ont les leurs,
+                    // et ne sont pas des regards de visite.
+                    List<string> regards = new List<string>();
+                    foreach (string r in res.Reperes)
+                    {
+                        if (r != null && r.StartsWith(RegardConfig.PrefixeRepere,
+                                                      StringComparison.OrdinalIgnoreCase))
+                            regards.Add(r);
+                    }
+
+                    List<PorteeEntreRegards> portees = EspacementRegardsRules.Portees(
+                        res.Reperes, res.Canaux, regards);
+
+                    Dictionary<string, List<ObjectId>> existantes = CotesExistantes(
+                        tr, db, AssainissementDraw.XDataAppCoteEspacement,
+                        StringComparer.OrdinalIgnoreCase);
+
+                    // Les portées à coter, par leur clé — le chemin, pas une entité.
+                    List<string> cles = new List<string>();
+                    Dictionary<string, PorteeEntreRegards> parCle =
+                        new Dictionary<string, PorteeEntreRegards>(StringComparer.OrdinalIgnoreCase);
+                    Dictionary<VerdictEspacement, int> comptes =
+                        new Dictionary<VerdictEspacement, int>();
+
+                    foreach (PorteeEntreRegards p in portees)
+                    {
+                        VerdictEspacement v = EspacementRegardsRules.Juger(p);
+                        int n;
+                        comptes[v] = comptes.TryGetValue(v, out n) ? n + 1 : 1;
+
+                        string cle = EspacementRegardsRules.Cle(p);
+                        if (cle == null) continue;
+                        if (parCle.ContainsKey(cle)) continue;
+                        parCle[cle] = p;
+                        cles.Add(cle);
+                    }
+
+                    List<string> dejaCotees = new List<string>(existantes.Keys);
+                    List<string> aFaire = CoteProfondeurRules.ACoter(cles, dejaCotees,
+                                                                     toutRefaire);
+
+                    BilanEspacement bilan = new BilanEspacement();
+                    bilan.DejaCotees = toutRefaire
+                        ? 0
+                        : CoteProfondeurRules.DejaCotees(cles, dejaCotees);
+
+                    CreerCalqueCotes(tr, db);
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
+
+                    string pose = null;
+                    bool deuxVisitables = false;
+                    foreach (string cle in aFaire)
+                    {
+                        PorteeEntreRegards p = parCle[cle];
+                        string texte = EspacementRegardsRules.Texte(p);
+                        if (texte == null)
+                        {
+                            if (double.IsNaN(p.Longueur)) bilan.SansLongueur++;
+                            continue;
+                        }
+
+                        Polyline pl = PolyligneLaPlusLongue(tr, res, p);
+                        Point3d ancre, texteAu;
+                        if (pl == null || !PointsDeCote(pl, out ancre, out texteAu, true))
+                        {
+                            bilan.SansPosition++;
+                            continue;
+                        }
+
+                        if (toutRefaire)
+                        {
+                            List<ObjectId> vieilles;
+                            if (existantes.TryGetValue(cle, out vieilles))
+                                bilan.Retirees += Effacer(tr, vieilles);
+                        }
+
+                        Entity porteuse;
+                        pose = DefautCommands.PoserLigneDeRepere(tr, db, btr, ancre, texteAu,
+                            texte, CalquesArod.CotesOuvrages, out porteuse);
+                        AssainissementDraw.Marquer(tr, db, porteuse,
+                            AssainissementDraw.XDataAppCoteEspacement, cle);
+                        bilan.Posees++;
+
+                        if (EstVisitable(tr, res, p.Amont) && EstVisitable(tr, res, p.Aval))
+                            deuxVisitables = true;
+                    }
+
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + EspacementRegardsRules.Bilan(bilan));
+
+                    VerdictEspacement[] ordre =
+                    {
+                        VerdictEspacement.AuDelaDuMaximum, VerdictEspacement.AuDelaDuStandard,
+                        VerdictEspacement.DansLeStandard, VerdictEspacement.SansAval,
+                        VerdictEspacement.Indeterminee
+                    };
+                    foreach (VerdictEspacement v in ordre)
+                    {
+                        int n;
+                        if (!comptes.TryGetValue(v, out n) || n == 0) continue;
+                        ed.WriteMessage($"\n  {n} portee(s) {EspacementRegardsRules.NomVerdict(v)}");
+                        string txt = EspacementRegardsRules.Explication(v, deuxVisitables);
+                        if (txt != null) ed.WriteMessage("\n      " + txt);
+                    }
+
+                    string expl = EspacementRegardsRules.Explication(
+                        portees.Count, res.Reperes.Count, regards.Count);
+                    if (expl != null) ed.WriteMessage("\n  " + expl);
+
+                    if (portees.Count >= EspacementRegardsRules.MaxPortees)
+                    {
+                        ed.WriteMessage($"\n  ⚠ {EspacementRegardsRules.MaxPortees} portées :"
+                            + " le parcours a été borné. Un réseau qui en produit autant a"
+                            + " des embranchements en cascade — le relevé est partiel.");
+                    }
+                    ed.WriteMessage("\n  " + EspacementRegardsRules.HorsControle);
+                    if (bilan.Posees > 0)
+                    {
+                        ed.WriteMessage($"\n  Sur {CalquesArod.CotesOuvrages}, par"
+                            + $" « {pose} » — à GAUCHE du sens d'écoulement, l'opposé de la"
+                            + " cote de pente, sur la plus longue canalisation de la"
+                            + " portée.");
+                    }
+                    FilEauCommands.Avertit(ed, res);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// La plus longue canalisation d'une portée : c'est là que la cote est ancrée.
+        ///
+        /// La plus longue, et non la première : sur une portée qui enchaîne un tronçon de
+        /// 2 m et un de 90 m, c'est le second qui porte la portée et qu'on regarde. Null
+        /// si aucune n'est exploitable.
+        /// </summary>
+        private static Polyline PolyligneLaPlusLongue(Transaction tr, Reseau res,
+                                                       PorteeEntreRegards p)
+        {
+            Polyline meilleure = null;
+            double max = double.NegativeInfinity;
+
+            foreach (int rang in p.Canaux)
+            {
+                if (rang < 0 || rang >= res.CanauxIds.Count) continue;
+                Polyline pl = tr.GetObject(res.CanauxIds[rang], OpenMode.ForRead) as Polyline;
+                if (pl == null || pl.NumberOfVertices < 2) continue;
+
+                double l = res.Canaux[rang].Longueur;
+                if (double.IsNaN(l) || double.IsInfinity(l)) l = 0;
+                if (l > max) { max = l; meilleure = pl; }
+            }
+            return meilleure;
+        }
+
+        /// <summary>
+        /// Vrai si cet ouvrage est un regard VISITABLE au sens de NF EN 476 — la condition
+        /// sous laquelle F70-I §2.7.3 attache le maximum de 80 m. La citer à tort serait
+        /// aussi faux que l'omettre.
+        /// </summary>
+        private static bool EstVisitable(Transaction tr, Reseau res, string repere)
+        {
+            if (string.IsNullOrWhiteSpace(repere)) return false;
+
+            bool duSymbole;
+            double a, b;
+            if (!DimensionOuvrage(tr, res, repere, out a, out b, out duSymbole)) return false;
+
+            bool estRegard = repere.StartsWith(RegardConfig.PrefixeRepere,
+                                               StringComparison.OrdinalIgnoreCase);
+            return RegardCoteRules.Acces(a, b, estRegard) == AccesRegard.Visitable;
         }
 
         // ─────────────────────────────────────────────────────────────────────────
