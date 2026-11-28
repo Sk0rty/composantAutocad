@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p` d'un réseau, **étiquetage automatique des Ø** ou **cotation automatique des profondeurs** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p` d'un réseau, **étiquetage automatique des Ø**, **cotation automatique des profondeurs** ou **des pentes** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -275,7 +275,7 @@ AutoCADExtensions/
                                OuvertureRules ★, OuvertureCommands,
                                EtageRules ★, EtageCommands
     Canalisations/             CanalisationRules ★PUR, CanalisationConfig, PipeConfig, PipeCommands,
-                               DiametresRules ★, EtiquetageRules ★,
+                               DiametresRules ★, EtiquetageRules ★, PenteRules ★,
                                CoteProfondeurRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
@@ -1468,8 +1468,9 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et deux modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique des Ø de
-tout le plan, et `Profondeurs`, la cotation automatique des profondeurs.
+Et trois modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique des Ø
+de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, et `Pentes`, celle
+des pentes — avec leur verdict sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -1620,6 +1621,118 @@ repère et non un *handle*, donc la comparaison **ignore la casse** — tout le 
 ainsi, et sans cela `R2` et `r2` recevraient deux cotes. Et en mode `Toutes`, un ouvrage
 dont la profondeur est devenue inconnue **garde** son ancienne cote : effacer un nombre
 pour n'en écrire aucun ferait perdre au plan une information qu'il portait.
+
+### `Pentes` : coter tout le plan, avec le verdict
+
+```
+COTATION Pentes
+  Coter [Manquantes/Toutes] <Manquantes>:
+```
+
+**La seule donnée du dessin que le plan n'affichait nulle part.** La pente est enregistrée
+dans les XData de chaque portion depuis `CANALISATION` et `CANALMODIF`, et
+`CanalisationRules` l'écrit noir sur blanc :
+
+> « deux portions qui ne diffèrent que par leur pente portent la **MÊME étiquette**,
+> puisque le plan n'affiche pas la pente »
+
+La donnée est donc dans le dessin et **invisible** — une contre-pente peut s'y trouver sans
+que rien ne le dise. Ce mode l'écrit, et la **juge**.
+
+```
+p = 2.0 %
+p = 1.5 % (cible AROD 2.0-3.0 %)
+p = 0.5 % (mini 1.0 % DTU 60.11 P2 §6.1 et §6.3)
+p = -0.8 % CONTRE-PENTE
+p = 2.0 % · reel 1.2 %
+```
+
+#### Les seuils, et leurs sources
+
+Tous relevés dans `arod-ecosystem/skills/arod-prescriptions/references/`. **Aucun n'est
+inventé.**
+
+| Seuil | Valeur | Source |
+|---|---|---|
+| Cible de conception AROD | **2 à 3 %** | `regles_conception.md` §1 — « règle métier imposée par AROD », fourchette de **bonne pratique** |
+| Minimum en élévation (bâtiment) | **1 %** | DTU 60.11 P2 §6.1 (raccordement) et §6.3 (collecteurs), p. 16 |
+| Minimum enterré, eaux usées | **0,2 %** (2 ‰) | CEREMA 2014 p. 15, d'après INT 77-284 |
+| Minimum enterré, EP et unitaire | **0,3 %** (3 ‰) | CEREMA 2014 p. 16, d'après INT 77-284 |
+
+Deux choses que le référentiel souligne et que le code respecte :
+
+- **la cible AROD est plus exigeante que les planchers**, qui sont « des planchers, pas des
+  cibles ». Une pente de 1,5 % en bâtiment est donc *conforme* **et** *sous la cible* : ce
+  sont deux énoncés différents, et le libellé les distingue ;
+- **aucun barème fin Ø → pente** n'existe dans les sources dépouillées
+  (`coefficients_rugosite_auto-curage.md` : « non trouvé sous forme de table »). Le minimum
+  ne dépend donc **pas** du diamètre, et la signature de `Minimum` n'en prend pas.
+
+> **La même pente ne dit pas la même chose selon la situation.** 0,5 % en élévation est
+> **sous le plancher** du DTU ; la même 0,5 % enterrée en EU est au-dessus du plancher
+> public de 0,2 %. C'est tout l'intérêt de juger sur la `Situation` que la canalisation
+> porte déjà dans ses XData.
+
+#### Ce qui n'est pas tranché, et qui est donc dit
+
+Pour une canalisation **enterrée**, le référentiel distingue le réseau *public* (minima
+CEREMA) du *privatif* (où le DTU 60.11 s'applique), et prévient que le règlement
+d'assainissement de l'EPT impose souvent ~3 % à un branchement. Les XData ne disent pas
+laquelle des deux : la commande cite le minimum du réseau public et **signale la
+réserve** en console, au lieu de choisir à la place de l'opérateur.
+
+**Et aucun plafond.** Le référentiel ne limite pas la pente ; il plafonne la **vitesse** à
+4 m/s (CEREMA p. 15-16), ce qui n'est pas la même grandeur et demande un débit pour être
+évalué. Une pente de 20 % est donc rapportée comme **hors cible**, et pas comme un défaut.
+
+| Verdict | Ce que la cote porte |
+|---|---|
+| dans la cible | la valeur seule — rien à ajouter |
+| sous la cible / au-delà | la cible rappelée : un nombre seul ne dit pas s'il est bon |
+| sous le minimum | le minimum **et sa source** : la seule non-conformité normative des sept cas, et elle se défend sur le plan |
+| nulle, contre-pente | dit **en mots**. Un `-0.8 %` passe inaperçu, un « CONTRE-PENTE » non |
+| non déclarée, eau potable | **rien** — et l'eau potable est sous pression, la pente n'a pas d'objet |
+
+#### La pente réelle comme contrôle
+
+`CoupeRules.PenteReelle` se décrit elle-même comme un **contrôle** : « elle doit retomber
+sur la pente saisie, et un écart signale un diamètre qui change ou une profondeur
+verrouillée ». Quand les deux divergent, la cote montre les **deux** — la déclarée est
+l'intention, la réelle est ce que les profondeurs calées donnent. N'en afficher qu'une
+serait choisir laquelle mentir.
+
+Le seuil de divergence n'est pas une tolérance inventée : c'est celui de l'**affichage**.
+Deux pentes qui s'écrivent pareil ne diffèrent pas, et `p = 2.0 % · reel 2.0 %` serait du
+bruit.
+
+> **Deux conditions, et non une.** `EcartVisible` dit si les deux pentes *diffèrent*, et
+> une pente inconnue diffère bien d'une pente déclarée — c'est la sémantique de
+> `CanalisationRules.MemePente`. Mais afficher un second nombre demande de l'**avoir** :
+> sans profondeurs aux deux bouts, il n'y a pas de contradiction à montrer, seulement un
+> calcul qui n'a pas eu lieu. Le banc a attrapé le `reel NaN %` que la confusion
+> produisait.
+
+#### Deux pièges, deux fois attrapés par le banc
+
+- **le zéro n'a pas de signe.** Une pente de −1e−12 arrondie à la décimale est nulle, et
+  `(-1e-12).ToString("0.0")` écrit `-0.0` : un moins devant un zéro, qui se lit comme une
+  contre-pente alors que c'est une pente nulle. Le signe se lit sur la valeur
+  **arrondie** — troisième fois que ce piège se présente, après le dénivelé de
+  `CotationRules.Format` et la profondeur absolue ;
+- **le format du nombre** est celui de `CotationRules.Format`, une décimale, point décimal,
+  culture invariante. Un **témoin** vérifie que le triplet `L / dH / p` et le passage
+  automatique écrivent la même pente : deux façons de l'écrire finiraient par différer.
+
+#### Où la cote se pose
+
+L'ancre est le milieu de la **corde du plus long segment** — exactement là où
+`PoserFleche` pose l'étiquette de Ø, par le même `CanalisationRules.SegmentLePlusLong`.
+Les deux annotations d'une même canalisation partent donc du même point.
+
+Le texte part **à droite du sens d'écoulement** : l'étiquette de Ø occupe l'axe, et son
+repli en MTEXT est ancré en bas à gauche, donc s'étend vers la gauche du tracé. La
+distance est celle des cotes de profondeur, pour que toutes les cotes automatiques de
+`A610` se tiennent au même retrait.
 
 ### Le `Δ` est impossible
 
@@ -1805,7 +1918,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**2128 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**2233 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -1962,6 +2075,13 @@ Ce qu'il couvre :
   dit que le Ø reste libre ; la **situation** qui change la série du PVC (le 32 réservé à
   l'élévation, le 630 à l'enterré) et qui ne change rien à la fonte ; le plus proche dans les
   deux sens, au-delà des bornes, pile au milieu, et chaque DN qui est son propre plus proche ;
+- **la cotation des pentes** : les quatre seuils sourcés et leur source rendue, les bornes
+  exactes de la cible (2 % et 3 % compris), l'ordre des cas — une contre-pente avant un
+  « sous le minimum » —, la **même** 0,5 % jugée différemment en élévation et enterrée,
+  l'eau potable sans objet à toute valeur, les sept libellés, le plafond U+00FF sur chacun
+  d'eux, le témoin que le triplet `L / dH / p` écrit la même pente que le passage
+  automatique, le zéro sans signe, le seuil de divergence pris sur l'affichage et non
+  inventé, et le `reel NaN %` que deux conditions confondues produisaient ;
 - **la cotation des profondeurs** : le `Fe` au format du gabarit, le zéro coté là où le
   profil le refuse (avec le témoin qui le prouve), la formule de `--cote-ssol` bout à bout
   jusqu'au texte affiché, le « au-dessus de » plutôt qu'un nombre négatif, l'étage non

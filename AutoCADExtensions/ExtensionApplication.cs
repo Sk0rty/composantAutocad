@@ -115,7 +115,7 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n     emprise relevee sur A600, constat en ligne de repere sur"
                 + " A700 ; aucun dimensionnement de bassin");
             ed.WriteMessage("\n  COTATION     - Coter"
-                + " [Points/Canalisation/Branche/Diametres/Profondeurs]"
+                + " [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -126,6 +126,8 @@ namespace AutoCADExtensions
                 + " [Manquantes/Toutes], par le code et le calque de CANALISATION");
             ed.WriteMessage("\n     Profondeurs : cote tout le plan d'un coup, par le calcul"
                 + " de COUPE ; rapportees a l'etage de reference quand ETAGE les a cotes");
+            ed.WriteMessage("\n     Pentes : cote tout le plan d'un coup, avec le verdict"
+                + " du referentiel (cible AROD 2-3 %, planchers DTU 60.11 / CEREMA)");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

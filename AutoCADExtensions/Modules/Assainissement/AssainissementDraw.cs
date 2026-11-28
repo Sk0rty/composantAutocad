@@ -29,6 +29,14 @@ namespace AutoCADExtensions.Modules.Assainissement
         internal const string XDataAppCoteProfondeur = "AUTOCADEXT_COTE_PROF";
 
         /// <summary>
+        /// Nom d'application des XData qui rattachent une COTE DE PENTE au handle de sa
+        /// canalisation. Le handle et non un repère : une canalisation n'a pas de nom.
+        /// Distinct de la cote de profondeur, pour qu'un passage sur les pentes ne touche
+        /// pas aux cotes de l'autre.
+        /// </summary>
+        internal const string XDataAppCotePente = "AUTOCADEXT_COTE_PENTE";
+
+        /// <summary>
         /// Écrit le REPÈRE de l'ouvrage dans les XData de son symbole.
         ///
         /// Le repère est l'identité d'un ouvrage dans le réseau, mais il n'était porté que

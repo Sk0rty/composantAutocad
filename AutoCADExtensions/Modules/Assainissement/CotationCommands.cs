@@ -16,7 +16,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// `COTATION` — coter, dans les deux sens du mot.
     ///
     /// <code>
-    /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs]
+    /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -28,7 +28,10 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// - `Diametres` étiquette automatiquement tout le plan, par le code de
     ///   `CANALISATION` ;
     /// - `Profondeurs` cote automatiquement la profondeur de chaque ouvrage repéré, par
-    ///   le même calcul que `COUPE`.
+    ///   le même calcul que `COUPE` ;
+    /// - `Pentes` cote automatiquement la pente de chaque canalisation, avec son verdict
+    ///   sur le référentiel AROD — la seule donnée du dessin que le plan n'affichait
+    ///   nulle part.
     ///
     /// Les deux derniers posent le triplet de `arod-cotation.js` —
     /// `L = 12.50 m   dH = -0.45 m   p = 2.0 %` — qu'AutoCAD ne sait pas produire, parce
@@ -44,12 +47,14 @@ namespace AutoCADExtensions.Modules.Assainissement
             Editor ed = doc.Editor;
 
             PromptKeywordOptions pko = new PromptKeywordOptions(
-                "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs] <Points>: ");
+                "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes]"
+                + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
             pko.Keywords.Add("Branche");
             pko.Keywords.Add("Diametres");
             pko.Keywords.Add("Profondeurs");
+            pko.Keywords.Add("Pentes");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -61,6 +66,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "Canalisation") CoterCanalisation(doc, db, ed);
             else if (mode == "Diametres") CoterDiametres(doc, db, ed);
             else if (mode == "Profondeurs") CoterProfondeurs(doc, db, ed);
+            else if (mode == "Pentes") CoterPentes(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -453,8 +459,22 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// </summary>
         private static bool DemandeToutRefaire(Editor ed)
         {
-            PromptKeywordOptions pko = new PromptKeywordOptions(
-                "\nÉtiqueter [Manquantes/Toutes] <Manquantes>: ");
+            return DemandeReprise(ed, "\nÉtiqueter [Manquantes/Toutes] <Manquantes>: ",
+                "Les anciennes étiquettes seront retirées et reposées au Ø que porte"
+                + " chaque canalisation.");
+        }
+
+        /// <summary>
+        /// L'invite commune aux trois passages automatiques : refaire tout, ou seulement
+        /// ce qui manque.
+        ///
+        /// Mise en commun parce que la QUESTION est la même et que la réponse par défaut
+        /// doit l'être aussi : « Manquantes », le cas sûr, qui ne touche pas à ce qui
+        /// existe. Trois copies finiraient par ne plus avoir le même défaut.
+        /// </summary>
+        private static bool DemandeReprise(Editor ed, string invite, string avertissement)
+        {
+            PromptKeywordOptions pko = new PromptKeywordOptions(invite);
             pko.Keywords.Add("Manquantes");
             pko.Keywords.Add("Toutes");
             pko.Keywords.Default = "Manquantes";
@@ -462,8 +482,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             PromptResult r = ed.GetKeywords(pko);
             if (r.Status == PromptStatus.OK && r.StringResult == "Toutes")
             {
-                ed.WriteMessage("\n  Les anciennes étiquettes seront retirées et reposées"
-                    + " au Ø que porte chaque canalisation.");
+                ed.WriteMessage("\n  " + avertissement);
                 return true;
             }
             return false;
@@ -512,7 +531,9 @@ namespace AutoCADExtensions.Modules.Assainissement
                     ResultatFilEau calcul = FilEauRules.Calculer(ouvrages, res.Canaux);
 
                     // ── un seul parcours pour savoir qui est déjà coté
-                    Dictionary<string, List<ObjectId>> existantes = CotesExistantes(tr, db);
+                    Dictionary<string, List<ObjectId>> existantes = CotesExistantes(
+                        tr, db, AssainissementDraw.XDataAppCoteProfondeur,
+                        StringComparer.OrdinalIgnoreCase);
                     List<string> dejaCotees = new List<string>(existantes.Keys);
 
                     List<string> aFaire = CoteProfondeurRules.ACoter(
@@ -686,37 +707,31 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// </summary>
         private static bool DemandeToutRecoter(Editor ed)
         {
-            PromptKeywordOptions pko = new PromptKeywordOptions(
-                "\nCoter [Manquantes/Toutes] <Manquantes>: ");
-            pko.Keywords.Add("Manquantes");
-            pko.Keywords.Add("Toutes");
-            pko.Keywords.Default = "Manquantes";
-            pko.AllowNone = true;
-            PromptResult r = ed.GetKeywords(pko);
-            if (r.Status == PromptStatus.OK && r.StringResult == "Toutes")
-            {
-                ed.WriteMessage("\n  Les anciennes cotes seront retirées et reposées à la"
-                    + " profondeur courante.");
-                return true;
-            }
-            return false;
+            return DemandeReprise(ed, "\nCoter [Manquantes/Toutes] <Manquantes>: ",
+                "Les anciennes cotes seront retirées et reposées à la profondeur"
+                + " courante.");
         }
 
         /// <summary>
-        /// Les cotes de profondeur déjà posées, par repère d'ouvrage, en UN SEUL parcours.
+        /// Les cotes déjà posées sous un nom d'application donné, par la marque qu'elles
+        /// portent — le repère de l'ouvrage pour une cote de profondeur, le handle de la
+        /// polyligne pour une cote de pente — en UN SEUL parcours.
         ///
         /// Un seul, et c'est le point : demander « cet ouvrage a-t-il une cote ? » une
         /// fois par ouvrage referait le tour de l'espace objet à chaque coup, soit un coût
         /// au carré sur un plan fourni. Même raison que pour l'étiquetage des diamètres.
         ///
-        /// Une liste par repère, et non une seule entité : deux passages d'une version
+        /// Une liste par marque, et non une seule entité : deux passages d'une version
         /// antérieure peuvent en avoir laissé deux, et « Toutes » doit les retirer toutes.
+        ///
+        /// Le comparateur est celui de la marque : la casse compte pour un handle, qu'on
+        /// ne lit que du dessin, et non pour un repère, qu'un opérateur peut taper.
         /// </summary>
         private static Dictionary<string, List<ObjectId>> CotesExistantes(
-            Transaction tr, Database db)
+            Transaction tr, Database db, string application, StringComparer comparateur)
         {
             Dictionary<string, List<ObjectId>> sortie =
-                new Dictionary<string, List<ObjectId>>(StringComparer.OrdinalIgnoreCase);
+                new Dictionary<string, List<ObjectId>>(comparateur);
 
             BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
             BlockTableRecord espace = (BlockTableRecord)tr.GetObject(
@@ -726,11 +741,10 @@ namespace AutoCADExtensions.Modules.Assainissement
             {
                 Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
                 if (ent == null) continue;
-                string repere = AssainissementDraw.LireMarque(
-                    ent, AssainissementDraw.XDataAppCoteProfondeur);
-                if (string.IsNullOrWhiteSpace(repere)) continue;
+                string marque = AssainissementDraw.LireMarque(ent, application);
+                if (string.IsNullOrWhiteSpace(marque)) continue;
 
-                string k = repere.Trim();
+                string k = marque.Trim();
                 List<ObjectId> liste;
                 if (!sortie.TryGetValue(k, out liste))
                 {
@@ -812,6 +826,284 @@ namespace AutoCADExtensions.Modules.Assainissement
                 }
             }
             return angles;
+        }
+
+
+        // ─────────────────────────────────────────────────────────────────────────
+        //  Pentes : la cotation automatique de tout le plan
+        // ─────────────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Parcourt le plan et cote la pente de chaque canalisation, avec son verdict.
+        ///
+        /// **Ce que le plan ne dit pas déjà.** La pente est dans les XData de chaque
+        /// portion depuis `CANALISATION` et `CANALMODIF`, et `CanalisationRules` l'écrit
+        /// noir sur blanc : « deux portions qui ne diffèrent que par leur pente portent la
+        /// MÊME étiquette, puisque **le plan n'affiche pas la pente** ». La donnée est donc
+        /// dans le dessin et invisible — une contre-pente peut s'y trouver sans que rien
+        /// ne le dise.
+        ///
+        /// Les seuils du verdict sont ceux du référentiel AROD, sourcés sur
+        /// <see cref="PenteRules"/> : cible de conception 2–3 %, planchers normatifs selon
+        /// que la canalisation est enterrée ou en élévation. Aucun n'est inventé, et le
+        /// barème fin Ø → pente qui n'existe pas dans les sources n'est pas suppléé.
+        ///
+        /// **La pente réelle sert de contrôle.** Quand les profondeurs des deux bouts sont
+        /// connues, `CoupeRules.PenteReelle` donne la pente que le calage produit
+        /// réellement ; elle « doit retomber sur la pente saisie, et un écart signale un
+        /// diamètre qui change ou une profondeur verrouillée ». La cote montre alors les
+        /// deux.
+        /// </summary>
+        private static void CoterPentes(Document doc, Database db, Editor ed)
+        {
+            bool toutRefaire = DemandeReprise(ed,
+                "\nCoter [Manquantes/Toutes] <Manquantes>: ",
+                "Les anciennes cotes de pente seront retirées et reposées à la pente"
+                + " courante.");
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    // ── les pentes RÉELLES, par la même lecture du réseau que COUPE et
+                    // FILEAU. Lue d'abord : elle n'écrit rien, et un plan sans ouvrage
+                    // n'empêche pas de coter les pentes déclarées.
+                    Dictionary<string, double> reelles = PentesReelles(tr, db);
+
+                    // ── un seul parcours pour savoir qui est déjà coté
+                    Dictionary<string, List<ObjectId>> existantes = CotesExistantes(
+                        tr, db, AssainissementDraw.XDataAppCotePente, StringComparer.Ordinal);
+                    List<string> dejaCotees = new List<string>(existantes.Keys);
+
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
+
+                    // ── un second pour relever les canalisations, en gardant ce qui a été
+                    // lu : y revenir coûterait un troisième tour.
+                    List<string> handles = new List<string>();
+                    Dictionary<string, Polyline> parHandle =
+                        new Dictionary<string, Polyline>(StringComparer.Ordinal);
+                    Dictionary<string, PipeType> types =
+                        new Dictionary<string, PipeType>(StringComparer.Ordinal);
+                    Dictionary<string, Situation> situations =
+                        new Dictionary<string, Situation>(StringComparer.Ordinal);
+                    Dictionary<string, double> pentes =
+                        new Dictionary<string, double>(StringComparer.Ordinal);
+
+                    BilanCotePente bilan = new BilanCotePente();
+                    Dictionary<VerdictPente, int> comptes = new Dictionary<VerdictPente, int>();
+
+                    foreach (ObjectId id in btr)
+                    {
+                        Polyline pl = tr.GetObject(id, OpenMode.ForRead) as Polyline;
+                        if (pl == null || pl.NumberOfVertices < 2) continue;
+
+                        PipeType t;
+                        double d;
+                        string m;
+                        Situation sit;
+                        double pente;
+                        if (!PipeCommands.LireXData(pl, out t, out d, out m, out sit, out pente))
+                            continue;
+
+                        string h = pl.Handle.ToString();
+                        handles.Add(h);
+                        parHandle[h] = pl;
+                        types[h] = t;
+                        situations[h] = sit;
+                        pentes[h] = pente;
+                    }
+
+                    List<string> aFaire = EtiquetageRules.AEtiqueter(
+                        handles, dejaCotees, toutRefaire);
+                    bilan.DejaCotees = toutRefaire
+                        ? 0
+                        : EtiquetageRules.DejaEtiquetees(handles, dejaCotees);
+
+                    CreerCalqueCotes(tr, db);
+                    string pose = null;
+
+                    foreach (string h in aFaire)
+                    {
+                        double declaree = pentes[h];
+                        double reelle;
+                        if (!reelles.TryGetValue(h, out reelle)) reelle = double.NaN;
+
+                        VerdictPente verdict = PenteRules.Juger(declaree, types[h], situations[h]);
+                        int n;
+                        comptes[verdict] = comptes.TryGetValue(verdict, out n) ? n + 1 : 1;
+
+                        string texte = PenteRules.Libelle(declaree, reelle,
+                                                          types[h], situations[h]);
+
+                        // Pas de pente à coter : on ne pose rien, et en mode « toutes » on
+                        // n'efface pas non plus l'ancienne cote — effacer un nombre pour
+                        // n'en écrire aucun ferait perdre au plan ce qu'il portait.
+                        if (texte == null) { bilan.SansPente++; continue; }
+
+                        Point3d ancre, texteAu;
+                        if (!PointsDeCote(parHandle[h], out ancre, out texteAu))
+                        {
+                            bilan.TropCourtes++;
+                            continue;
+                        }
+
+                        if (toutRefaire)
+                        {
+                            List<ObjectId> vieilles;
+                            if (existantes.TryGetValue(h, out vieilles))
+                                bilan.Retirees += Effacer(tr, vieilles);
+                        }
+
+                        Entity porteuse;
+                        pose = DefautCommands.PoserLigneDeRepere(tr, db, btr, ancre, texteAu,
+                            texte, CalquesArod.CotesOuvrages, out porteuse);
+                        AssainissementDraw.Marquer(tr, db, porteuse,
+                            AssainissementDraw.XDataAppCotePente, h);
+                        bilan.Posees++;
+                    }
+
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + PenteRules.Bilan(bilan));
+                    RelevePentes(ed, comptes, types, situations, handles, pentes);
+                    if (bilan.Posees > 0)
+                    {
+                        ed.WriteMessage($"\n  Sur {CalquesArod.CotesOuvrages}, par"
+                            + $" « {pose} » — déplaçables à la souris. Posées à droite du"
+                            + " sens d'écoulement, l'étiquette de Ø occupant l'axe.");
+                    }
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Les pentes RÉELLES par handle de polyligne, déduites des profondeurs calées.
+        ///
+        /// Par la même lecture du réseau et le même calcul que `COUPE` — celles déjà
+        /// écrites conservées, les manquantes complétées — de sorte qu'une cote du plan ne
+        /// puisse pas contredire le profil en long.
+        ///
+        /// Vide quand le plan n'a pas d'ouvrage repéré : il n'y a alors aucune profondeur,
+        /// donc aucune pente réelle, et les pentes DÉCLARÉES se cotent quand même.
+        /// </summary>
+        private static Dictionary<string, double> PentesReelles(Transaction tr, Database db)
+        {
+            Dictionary<string, double> sortie =
+                new Dictionary<string, double>(StringComparer.Ordinal);
+
+            Reseau res = ReseauLecture.Lire(tr, db);
+            if (res.Reperes.Count == 0 || res.Canaux.Count == 0) return sortie;
+
+            int verrous;
+            List<OuvrageFilEau> ouvrages = res.Ouvrages(tr, out verrous);
+            ResultatFilEau calcul = FilEauRules.Calculer(ouvrages, res.Canaux);
+
+            for (int i = 0; i < res.Canaux.Count && i < res.CanauxIds.Count; i++)
+            {
+                CanalFilEau c = res.Canaux[i];
+                Profondeur amont, aval;
+                if (!calcul.Profondeurs.TryGetValue(c.AmontId, out amont)) continue;
+                if (!calcul.Profondeurs.TryGetValue(c.AvalId, out aval)) continue;
+
+                double p = CoupeRules.PenteReelle(amont.Valeur, aval.Valeur, c.Longueur);
+                if (double.IsNaN(p)) continue;
+
+                Entity ent = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead) as Entity;
+                if (ent == null) continue;
+                sortie[ent.Handle.ToString()] = p;
+            }
+            return sortie;
+        }
+
+        /// <summary>
+        /// Où ancrer la cote d'une canalisation, et où écrire son texte.
+        ///
+        /// L'ancre est le milieu de la CORDE du plus long segment — exactement là où
+        /// `PoserFleche` pose l'étiquette de Ø, par le même
+        /// <c>CanalisationRules.SegmentLePlusLong</c>. Les deux annotations d'une même
+        /// canalisation partent donc du même point, ce qui se lit comme un ensemble.
+        ///
+        /// Le texte part **à droite du sens d'écoulement** (perpendiculaire, angle − 90°).
+        /// À droite et non à gauche : l'étiquette de Ø occupe l'axe, et son repli en MTEXT
+        /// est ancré en bas à gauche, donc s'étend vers la gauche du tracé. La distance est
+        /// celle des cotes de profondeur, pour que toutes les cotes automatiques de `A610`
+        /// se tiennent au même retrait.
+        ///
+        /// Faux si le tracé est trop court pour avoir un segment — le même refus que
+        /// `PoserFleche`.
+        /// </summary>
+        private static bool PointsDeCote(Polyline pl, out Point3d ancre, out Point3d texteAu)
+        {
+            ancre = Point3d.Origin;
+            texteAu = Point3d.Origin;
+            if (pl == null || pl.NumberOfVertices < 2) return false;
+
+            List<double> longueurs = new List<double>();
+            for (int i = 0; i < pl.NumberOfVertices - 1; i++)
+            {
+                longueurs.Add(pl.GetPoint2dAt(i).GetDistanceTo(pl.GetPoint2dAt(i + 1)));
+            }
+            int seg = CanalisationRules.SegmentLePlusLong(longueurs);
+            if (seg < 0) return false;
+
+            Point2d a = pl.GetPoint2dAt(seg);
+            Point2d b = pl.GetPoint2dAt(seg + 1);
+            ancre = new Point3d((a.X + b.X) / 2.0, (a.Y + b.Y) / 2.0, 0.0);
+
+            double angle = Math.Atan2(b.Y - a.Y, b.X - a.X) - Math.PI / 2.0;
+            double tx, ty;
+            CoteProfondeurRules.PointTexte(ancre.X, ancre.Y, angle,
+                CoteProfondeurRules.DistanceCote, out tx, out ty);
+            texteAu = new Point3d(tx, ty, 0.0);
+            return true;
+        }
+
+        /// <summary>
+        /// Le relevé des verdicts, et ce qu'ils signifient — en console, pas sur le plan,
+        /// qui n'a pas la place.
+        ///
+        /// Ne dit **que** ce qui est arrivé, et nomme les canalisations concernées pour les
+        /// cas qui demandent une reprise : un « 3 contre-pentes » sans savoir lesquelles
+        /// n'avance à rien.
+        /// </summary>
+        private static void RelevePentes(Editor ed, Dictionary<VerdictPente, int> comptes,
+                                          Dictionary<string, PipeType> types,
+                                          Dictionary<string, Situation> situations,
+                                          List<string> handles,
+                                          Dictionary<string, double> pentes)
+        {
+            VerdictPente[] ordre =
+            {
+                VerdictPente.ContrePente, VerdictPente.Nulle, VerdictPente.SousLeMinimum,
+                VerdictPente.SousLaCible, VerdictPente.DansLaCible,
+                VerdictPente.AuDelaDeLaCible, VerdictPente.NonDeclaree,
+                VerdictPente.SansObjet
+            };
+
+            foreach (VerdictPente v in ordre)
+            {
+                int n;
+                if (!comptes.TryGetValue(v, out n) || n == 0) continue;
+                ed.WriteMessage($"\n  {n} {PenteRules.NomVerdict(v)}");
+
+                // L'explication a besoin d'un type et d'une situation : on prend ceux de
+                // la PREMIÈRE canalisation de ce verdict, parce que le minimum applicable
+                // en dépend et qu'un message générique citerait la mauvaise norme.
+                foreach (string h in handles)
+                {
+                    if (PenteRules.Juger(pentes[h], types[h], situations[h]) != v) continue;
+                    string txt = PenteRules.Explication(v, types[h], situations[h]);
+                    if (txt != null) ed.WriteMessage("\n      " + txt);
+                    break;
+                }
+            }
         }
 
         // ─────────────────────────────────────────────────────────────────────────

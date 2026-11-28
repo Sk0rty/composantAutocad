@@ -61,6 +61,7 @@
   h2{font-size:24px; margin:0 0 6px; letter-spacing:-.01em}
   h2 .n{color:var(--tx3); font-family:var(--mono); font-size:15px; margin-right:10px; font-weight:400}
   h3{font-size:17px; margin:30px 0 8px; color:var(--tx)}
+  h4{font-size:14px; margin:22px 0 6px; color:var(--tx2); font-weight:600; letter-spacing:.01em}
   p{margin:0 0 14px; max-width:76ch}
   p.lead{font-size:17px; color:var(--tx2)}
   ul,ol{margin:0 0 14px; padding-left:22px; max-width:76ch}
@@ -106,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 2128 vérifications · 2026-11-28</p>
+  <p class="meta">31 commandes · 27 calques · 2233 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -146,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>2128</b><span>vérifications au banc</span></div>
+    <div><b>2233</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -198,7 +199,7 @@
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
-      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code> d'un réseau, <strong>étiquetage automatique des Ø</strong> ou <strong>cotation automatique des profondeurs</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code> d'un réseau, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs</strong> ou <strong>des pentes</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -1604,9 +1605,10 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et deux modes qui ne viennent pas de l'app : <code>Diametres</code>, l'étiquetage
-  automatique des Ø de tout le plan, et <code>Profondeurs</code>, la cotation automatique
-  des profondeurs.</p>
+  <p>Et trois modes qui ne viennent pas de l'app : <code>Diametres</code>, l'étiquetage
+  automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation automatique des
+  profondeurs, et <code>Pentes</code>, celle des pentes — avec leur verdict sur le
+  référentiel.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -1786,6 +1788,138 @@ R3 · Fe : 0.85 (SS) · prof. 4.20 m sous RDC</code></pre>
   en mode <code>Toutes</code>, un ouvrage dont la profondeur est devenue inconnue
   <strong>garde</strong> son ancienne cote : effacer un nombre pour n'en écrire aucun
   ferait perdre au plan une information qu'il portait.</p>
+
+  <h3><code>Pentes</code> : coter tout le plan, avec le verdict</h3>
+
+<pre><code>COTATION Pentes
+  Coter [Manquantes/Toutes] &lt;Manquantes&gt;:</code></pre>
+
+  <p><strong>La seule donnée du dessin que le plan n'affichait nulle part.</strong> La pente
+  est enregistrée dans les XData de chaque portion depuis <code>CANALISATION</code> et
+  <code>CANALMODIF</code>, et <code>CanalisationRules</code> l'écrit noir sur blanc :</p>
+
+  <div class="note">
+    <p>« deux portions qui ne diffèrent que par leur pente portent la <strong>MÊME
+    étiquette</strong>, puisque le plan n'affiche pas la pente »</p>
+  </div>
+
+  <p>La donnée est donc dans le dessin et <strong>invisible</strong> — une contre-pente peut
+  s'y trouver sans que rien ne le dise. Ce mode l'écrit, et la <strong>juge</strong>.</p>
+
+<pre><code>p = 2.0 %
+p = 1.5 % (cible AROD 2.0-3.0 %)
+p = 0.5 % (mini 1.0 % DTU 60.11 P2 §6.1 et §6.3)
+p = -0.8 % CONTRE-PENTE
+p = 2.0 % · reel 1.2 %</code></pre>
+
+  <h4>Les seuils, et leurs sources</h4>
+
+  <p>Tous relevés dans
+  <code>arod-ecosystem/skills/arod-prescriptions/references/</code>. <strong>Aucun n'est
+  inventé.</strong></p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Seuil</th><th>Valeur</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td>Cible de conception AROD</td><td><strong>2 à 3 %</strong></td><td><code>regles_conception.md</code> §1 — « règle métier imposée par AROD », fourchette de <strong>bonne pratique</strong></td></tr>
+      <tr><td>Minimum en élévation (bâtiment)</td><td><strong>1 %</strong></td><td>DTU 60.11 P2 §6.1 (raccordement) et §6.3 (collecteurs), p. 16</td></tr>
+      <tr><td>Minimum enterré, eaux usées</td><td><strong>0,2 %</strong> (2 ‰)</td><td>CEREMA 2014 p. 15, d'après INT 77-284</td></tr>
+      <tr><td>Minimum enterré, EP et unitaire</td><td><strong>0,3 %</strong> (3 ‰)</td><td>CEREMA 2014 p. 16, d'après INT 77-284</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Deux choses que le référentiel souligne et que le code respecte :</p>
+  <ul>
+    <li><strong>la cible AROD est plus exigeante que les planchers</strong>, qui sont « des
+      planchers, pas des cibles ». Une pente de 1,5 % en bâtiment est donc <em>conforme</em>
+      <strong>et</strong> <em>sous la cible</em> : ce sont deux énoncés différents, et le
+      libellé les distingue ;</li>
+    <li><strong>aucun barème fin Ø → pente</strong> n'existe dans les sources dépouillées
+      (<code>coefficients_rugosite_auto-curage.md</code> : « non trouvé sous forme de
+      table »). Le minimum ne dépend donc <strong>pas</strong> du diamètre, et la signature
+      de <code>Minimum</code> n'en prend pas.</li>
+  </ul>
+
+  <div class="note">
+    <p><strong>La même pente ne dit pas la même chose selon la situation.</strong> 0,5 % en
+    élévation est <strong>sous le plancher</strong> du DTU ; la même 0,5 % enterrée en EU est
+    au-dessus du plancher public de 0,2 %. C'est tout l'intérêt de juger sur la
+    <code>Situation</code> que la canalisation porte déjà dans ses XData.</p>
+  </div>
+
+  <h4>Ce qui n'est pas tranché, et qui est donc dit</h4>
+
+  <p>Pour une canalisation <strong>enterrée</strong>, le référentiel distingue le réseau
+  <em>public</em> (minima CEREMA) du <em>privatif</em> (où le DTU 60.11 s'applique), et
+  prévient que le règlement d'assainissement de l'EPT impose souvent ~3 % à un branchement.
+  Les XData ne disent pas laquelle des deux : la commande cite le minimum du réseau public
+  et <strong>signale la réserve</strong> en console, au lieu de choisir à la place de
+  l'opérateur.</p>
+
+  <div class="warn">
+    <p><strong>Et aucun plafond.</strong> Le référentiel ne limite pas la pente ; il plafonne
+    la <strong>vitesse</strong> à 4 m/s (CEREMA p. 15-16), ce qui n'est pas la même grandeur
+    et demande un débit pour être évalué. Une pente de 20 % est donc rapportée comme
+    <strong>hors cible</strong>, et pas comme un défaut.</p>
+  </div>
+
+  <div class="tw"><table>
+    <thead><tr><th>Verdict</th><th>Ce que la cote porte</th></tr></thead>
+    <tbody>
+      <tr><td>dans la cible</td><td>la valeur seule — rien à ajouter</td></tr>
+      <tr><td>sous la cible / au-delà</td><td>la cible rappelée : un nombre seul ne dit pas s'il est bon</td></tr>
+      <tr><td>sous le minimum</td><td>le minimum <strong>et sa source</strong> : la seule non-conformité normative des sept cas, et elle se défend sur le plan</td></tr>
+      <tr><td>nulle, contre-pente</td><td>dit <strong>en mots</strong>. Un <code>-0.8 %</code> passe inaperçu, un « CONTRE-PENTE » non</td></tr>
+      <tr><td>non déclarée, eau potable</td><td><strong>rien</strong> — et l'eau potable est sous pression, la pente n'a pas d'objet</td></tr>
+    </tbody>
+  </table></div>
+
+  <h4>La pente réelle comme contrôle</h4>
+
+  <p><code>CoupeRules.PenteReelle</code> se décrit elle-même comme un <strong>contrôle</strong> :
+  « elle doit retomber sur la pente saisie, et un écart signale un diamètre qui change ou une
+  profondeur verrouillée ». Quand les deux divergent, la cote montre les <strong>deux</strong>
+  — la déclarée est l'intention, la réelle est ce que les profondeurs calées donnent. N'en
+  afficher qu'une serait choisir laquelle mentir.</p>
+
+  <p>Le seuil de divergence n'est pas une tolérance inventée : c'est celui de
+  l'<strong>affichage</strong>. Deux pentes qui s'écrivent pareil ne diffèrent pas, et
+  <code>p = 2.0 % · reel 2.0 %</code> serait du bruit.</p>
+
+  <div class="note">
+    <p><strong>Deux conditions, et non une.</strong> <code>EcartVisible</code> dit si les deux
+    pentes <em>diffèrent</em>, et une pente inconnue diffère bien d'une pente déclarée —
+    c'est la sémantique de <code>CanalisationRules.MemePente</code>. Mais afficher un second
+    nombre demande de l'<strong>avoir</strong> : sans profondeurs aux deux bouts, il n'y a pas
+    de contradiction à montrer, seulement un calcul qui n'a pas eu lieu. Le banc a attrapé
+    le <code>reel NaN %</code> que la confusion produisait.</p>
+  </div>
+
+  <h4>Deux pièges, deux fois attrapés par le banc</h4>
+  <ul>
+    <li><strong>le zéro n'a pas de signe.</strong> Une pente de −1e−12 arrondie à la
+      décimale est nulle, et <code>(-1e-12).ToString("0.0")</code> écrit <code>-0.0</code> :
+      un moins devant un zéro, qui se lit comme une contre-pente alors que c'est une pente
+      nulle. Le signe se lit sur la valeur <strong>arrondie</strong> — troisième fois que ce
+      piège se présente, après le dénivelé de <code>CotationRules.Format</code> et la
+      profondeur absolue ;</li>
+    <li><strong>le format du nombre</strong> est celui de <code>CotationRules.Format</code>,
+      une décimale, point décimal, culture invariante. Un <strong>témoin</strong> vérifie que
+      le triplet <code>L / dH / p</code> et le passage automatique écrivent la même pente :
+      deux façons de l'écrire finiraient par différer.</li>
+  </ul>
+
+  <h4>Où la cote se pose</h4>
+
+  <p>L'ancre est le milieu de la <strong>corde du plus long segment</strong> — exactement là
+  où <code>PoserFleche</code> pose l'étiquette de Ø, par le même
+  <code>CanalisationRules.SegmentLePlusLong</code>. Les deux annotations d'une même
+  canalisation partent donc du même point.</p>
+
+  <p>Le texte part <strong>à droite du sens d'écoulement</strong> : l'étiquette de Ø occupe
+  l'axe, et son repli en MTEXT est ancré en bas à gauche, donc s'étend vers la gauche du
+  tracé. La distance est celle des cotes de profondeur, pour que toutes les cotes
+  automatiques de <code>A610</code> se tiennent au même retrait.</p>
 
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
@@ -2097,7 +2231,7 @@ R3 · Fe : 0.85 (SS) · prof. 4.20 m sous RDC</code></pre>
                                OuvertureRules ★, OuvertureCommands,
                                EtageRules ★, EtageCommands
     Canalisations/             CanalisationRules ★, CanalisationConfig, PipeConfig, PipeCommands,
-                               DiametresRules ★, EtiquetageRules ★,
+                               DiametresRules ★, EtiquetageRules ★, PenteRules ★,
                                CoteProfondeurRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
@@ -2210,7 +2344,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>2128 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>2233 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -2405,6 +2539,14 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       <strong>situation</strong> qui change la série du PVC (le 32 réservé à l'élévation, le 630
       à l'enterré) et qui ne change rien à la fonte ; le plus proche dans les deux sens, au-delà
       des bornes, pile au milieu, et chaque DN qui est son propre plus proche ;</li>
+    <li><strong>la cotation des pentes</strong> : les quatre seuils sourcés et leur source
+      rendue, les bornes exactes de la cible (2 % et 3 % compris), l'ordre des cas — une
+      contre-pente avant un « sous le minimum » —, la <strong>même</strong> 0,5 % jugée
+      différemment en élévation et enterrée, l'eau potable sans objet à toute valeur, les
+      sept libellés, le plafond U+00FF sur chacun d'eux, le témoin que le triplet
+      <code>L / dH / p</code> écrit la même pente que le passage automatique, le zéro sans
+      signe, le seuil de divergence pris sur l'affichage et non inventé, et le
+      <code>reel NaN %</code> que deux conditions confondues produisaient ;</li>
     <li><strong>la cotation des profondeurs</strong> : le <code>Fe</code> au format du
       gabarit, le zéro coté là où le profil le refuse (avec le témoin qui le prouve), la
       formule de <code>--cote-ssol</code> bout à bout jusqu'au texte affiché, le « au-dessus
