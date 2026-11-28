@@ -20,6 +20,7 @@ namespace ArodTests
             Plaques();
             Rangee();
             Decalages();
+            RotationPlaques();
             Refus();
         }
 
@@ -528,6 +529,104 @@ namespace ArodTests
             Banc.Verifie("decalage infini refuse",
                 FosseRules.Debordements(1, 2.5, 1.2, 0.8, 0.8, 0,
                     double.PositiveInfinity, out dd, out df, out dl), false);
+        }
+
+        private static void RotationPlaques()
+        {
+            Banc.Groupe("FosseRules — les etendues PROJETEES d'une plaque tournee");
+
+            // Alignee : l'etendue dans l'axe EST la longueur, et en travers la largeur.
+            Banc.Verifie("0 deg : dans l'axe = longueur",
+                FosseRules.EtendueDansAxe(0.8, 0.6, 0), 0.8);
+            Banc.Verifie("0 deg : en travers = largeur",
+                FosseRules.EtendueEnTravers(0.8, 0.6, 0), 0.6);
+
+            // A 90 degres les deux s'echangent : c'est le controle qui prouve que la
+            // projection est la bonne.
+            Banc.Verifie("90 deg : dans l'axe = largeur",
+                FosseRules.EtendueDansAxe(0.8, 0.6, Math.PI / 2), 0.6);
+            Banc.Verifie("90 deg : en travers = longueur",
+                FosseRules.EtendueEnTravers(0.8, 0.6, Math.PI / 2), 0.8);
+
+            // A 45 degres : (L + l) / racine de 2, dans les deux directions.
+            Banc.Verifie("45 deg : dans l'axe",
+                FosseRules.EtendueDansAxe(0.8, 0.6, Math.PI / 4), (0.8 + 0.6) / Math.Sqrt(2));
+            Banc.Verifie("45 deg : en travers",
+                FosseRules.EtendueEnTravers(0.8, 0.6, Math.PI / 4), (0.8 + 0.6) / Math.Sqrt(2));
+
+            // Une plaque de travers occupe TOUJOURS au moins autant de place que la plus
+            // grande de ses cotes : c'est pourquoi la correction est necessaire.
+            foreach (double ang in new[] { 0.1, 0.4, 0.9, 1.2, 2.5, -0.7 })
+            {
+                double ax = FosseRules.EtendueDansAxe(0.8, 0.6, ang);
+                Banc.Verifie($"a {ang:0.##} rad : au moins la plus petite cote", ax >= 0.6 - 1e-9, true);
+                Banc.Verifie($"a {ang:0.##} rad : au plus la somme des cotes",
+                    ax <= 0.8 + 0.6 + 1e-9, true);
+            }
+
+            // Le signe de l'angle ne change rien : une plaque tournee de -30 occupe la
+            // meme place qu'a +30.
+            Banc.Verifie("le signe de l'angle est indifferent",
+                FosseRules.EtendueDansAxe(0.8, 0.6, 0.52),
+                FosseRules.EtendueDansAxe(0.8, 0.6, -0.52));
+            // Et un demi-tour non plus.
+            Banc.Verifie("un demi-tour est indifferent",
+                FosseRules.EtendueDansAxe(0.8, 0.6, 0.3),
+                FosseRules.EtendueDansAxe(0.8, 0.6, 0.3 + Math.PI));
+
+            Banc.Verifie("cote nulle -> pas d'etendue",
+                double.IsNaN(FosseRules.EtendueDansAxe(0, 0.6, 0)), true);
+            Banc.Verifie("angle NaN -> pas d'etendue",
+                double.IsNaN(FosseRules.EtendueDansAxe(0.8, 0.6, double.NaN)), true);
+
+            Banc.Groupe("FosseRules — le jour et le debord d'une plaque tournee");
+
+            // Trois plaques de 0,80 x 0,60 sur 3 m, alignees : jour de 0,20 m.
+            Banc.Verifie("alignees : jour inchange",
+                FosseRules.JourEntrePlaques(3, 3.0, 0.8, 0.6, 0), 0.20);
+
+            // Les memes tournees de 90 degres n'occupent plus que 0,60 m dans l'axe :
+            // le jour s'ELARGIT a 0,40 m.
+            Banc.Verifie("a 90 deg : le jour s'elargit",
+                FosseRules.JourEntrePlaques(3, 3.0, 0.8, 0.6, Math.PI / 2), 0.40);
+
+            // Sans largeur donnee, on garde l'ancien calcul — le cas aligne.
+            Banc.Verifie("sans largeur : ancien calcul",
+                FosseRules.JourEntrePlaques(3, 3.0, 0.8), 0.20);
+
+            // Une plaque tournee deborde plus qu'alignee, dans les DEUX directions.
+            double dd0, df0, dl0, dd45, df45, dl45;
+            FosseRules.Debordements(1, 1.0, 0.7, 0.8, 0.6, 0, 0,
+                out dd0, out df0, out dl0, 0);
+            FosseRules.Debordements(1, 1.0, 0.7, 0.8, 0.6, 0, 0,
+                out dd45, out df45, out dl45, Math.PI / 4);
+            Banc.Verifie("tournee : deborde plus dans l'axe", dd45 > dd0, true);
+            Banc.Verifie("tournee : deborde plus en travers", dl45 > dl0, true);
+            // Et le chiffre : (0,8+0,6)/racine(2) / 2 - 0,5 de chaque cote.
+            Banc.Verifie("de combien dans l'axe",
+                dd45, (0.8 + 0.6) / Math.Sqrt(2) / 2 - 0.5);
+
+            // A 90 degres sur une fosse etroite et longue, la plaque rentre MIEUX dans
+            // l'axe et moins bien en travers : les deux effets sont independants.
+            double dd90, df90, dl90;
+            FosseRules.Debordements(1, 1.0, 0.7, 0.8, 0.6, 0, 0,
+                out dd90, out df90, out dl90, Math.PI / 2);
+            Banc.Verifie("a 90 deg : rentre mieux dans l'axe", dd90 < dd0, true);
+            Banc.Verifie("a 90 deg : rentre moins bien en travers", dl90 > dl0, true);
+
+            // L'invariant du debordement total tient AUSSI avec une rotation : glisser la
+            // rangee ne cree pas de jeu, quel que soit l'angle des plaques.
+            foreach (double d in new[] { -0.8, 0.0, 0.35, 1.5 })
+            {
+                double x1, x2, x3;
+                FosseRules.Debordements(2, 2.5, 1.2, 0.8, 0.6, d, 0,
+                    out x1, out x2, out x3, 0.6);
+                double[] abs = FosseRules.AbscissesPlaques(2, 2.5);
+                double attendu = abs[1] - abs[0]
+                    + FosseRules.EtendueDansAxe(0.8, 0.6, 0.6) - 2.5;
+                Banc.Verifie($"total conserve a {d:0.##} m, plaques tournees",
+                    x1 + x2, attendu);
+            }
         }
     }
 }

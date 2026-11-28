@@ -341,6 +341,39 @@ namespace AutoCADExtensions.Modules.Assainissement
         }
 
         /// <summary>
+        /// Étendue d'une plaque LE LONG de l'axe de la rangée, quand elle est tournée de
+        /// `angleRelatif` par rapport à l'ouvrage.
+        ///
+        /// Une plaque de travers occupe plus de place dans l'axe que sa seule longueur :
+        /// c'est la projection de son rectangle, `|L·cosθ| + |l·sinθ|`. Sans cette
+        /// correction, le jour et le débordement annoncés seraient faux dès qu'une plaque
+        /// n'est plus alignée — et c'est justement le cas qu'on vient d'ouvrir.
+        ///
+        /// À 0° elle rend la longueur, à 90° la largeur, à 45° `(L+l)/√2`.
+        /// </summary>
+        public static double EtendueDansAxe(double longueur, double largeur,
+                                            double angleRelatif = 0)
+        {
+            if (!Positif(longueur) || !Positif(largeur)) return double.NaN;
+            if (double.IsNaN(angleRelatif) || double.IsInfinity(angleRelatif)) return double.NaN;
+            return Math.Abs(longueur * Math.Cos(angleRelatif))
+                 + Math.Abs(largeur * Math.Sin(angleRelatif));
+        }
+
+        /// <summary>
+        /// Étendue d'une plaque EN TRAVERS de l'axe de la rangée : l'autre projection,
+        /// `|L·sinθ| + |l·cosθ|`. À 0° elle rend la largeur.
+        /// </summary>
+        public static double EtendueEnTravers(double longueur, double largeur,
+                                              double angleRelatif = 0)
+        {
+            if (!Positif(longueur) || !Positif(largeur)) return double.NaN;
+            if (double.IsNaN(angleRelatif) || double.IsInfinity(angleRelatif)) return double.NaN;
+            return Math.Abs(longueur * Math.Sin(angleRelatif))
+                 + Math.Abs(largeur * Math.Cos(angleRelatif));
+        }
+
+        /// <summary>
         /// Jour entre deux plaques voisines (m) : l'entraxe moins leur longueur. **Négatif
         /// si elles se chevauchent**, et c'est une information — un chevauchement veut
         /// dire que les deux mesures ne sont pas compatibles, et la commande le dit plutôt
@@ -349,11 +382,22 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// NaN pour une seule plaque : il n'y a pas de jour.
         /// </summary>
         public static double JourEntrePlaques(int nombre, double longueurOuvrage,
-                                              double longueurPlaque)
+                                              double longueurPlaque,
+                                              double largeurPlaque = 0,
+                                              double angleRelatif = 0)
         {
             if (nombre < 2) return double.NaN;
             double e = EntraxePlaques(nombre, longueurOuvrage);
             if (double.IsNaN(e) || !Positif(longueurPlaque)) return double.NaN;
+
+            // Avec une plaque TOURNÉE, ce qui compte n'est plus sa longueur mais son
+            // étendue projetée sur l'axe. Sans largeur donnée on garde l'ancien calcul,
+            // qui est le cas aligné.
+            if (Positif(largeurPlaque))
+            {
+                double etendue = EtendueDansAxe(longueurPlaque, largeurPlaque, angleRelatif);
+                if (!double.IsNaN(etendue)) return e - etendue;
+            }
             return e - longueurPlaque;
         }
 
@@ -394,7 +438,8 @@ namespace AutoCADExtensions.Modules.Assainissement
                                         double largeurPlaque, double decalageLongitudinal,
                                         double decalageTransversal,
                                         out double debordDebut, out double debordFin,
-                                        out double debordLateral)
+                                        out double debordLateral,
+                                        double angleRelatif = 0)
         {
             debordDebut = 0; debordFin = 0; debordLateral = 0;
 
@@ -407,16 +452,22 @@ namespace AutoCADExtensions.Modules.Assainissement
             if (double.IsNaN(decalageTransversal) || double.IsInfinity(decalageTransversal))
                 return false;
 
+            // Les ÉTENDUES PROJETÉES, et non les côtes : une plaque tournée occupe plus
+            // de place dans les deux directions que son rectangle aligné.
+            double dansAxe = EtendueDansAxe(longueurPlaque, largeurPlaque, angleRelatif);
+            double enTravers = EtendueEnTravers(longueurPlaque, largeurPlaque, angleRelatif);
+            if (double.IsNaN(dansAxe) || double.IsNaN(enTravers)) return false;
+
             double demiL = longueurOuvrage / 2.0;
             double demiLa = largeurOuvrage / 2.0;
 
             // La rangée, bords des plaques compris, décalée.
-            double bordDebut = x[0] + decalageLongitudinal - longueurPlaque / 2.0;
-            double bordFin = x[x.Length - 1] + decalageLongitudinal + longueurPlaque / 2.0;
+            double bordDebut = x[0] + decalageLongitudinal - dansAxe / 2.0;
+            double bordFin = x[x.Length - 1] + decalageLongitudinal + dansAxe / 2.0;
 
             debordDebut = -demiL - bordDebut;        // > 0 si ça sort avant le début
             debordFin = bordFin - demiL;             // > 0 si ça sort après la fin
-            debordLateral = Math.Abs(decalageTransversal) + largeurPlaque / 2.0 - demiLa;
+            debordLateral = Math.Abs(decalageTransversal) + enTravers / 2.0 - demiLa;
             return true;
         }
 

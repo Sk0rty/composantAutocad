@@ -948,6 +948,33 @@ négatif au très positif.
 
 Sans décalage relevé, les plaques sont centrées sur l'ouvrage et la commande le **dit**.
 
+### La rotation des plaques, indépendante de l'ouvrage
+
+Une dalle posée de travers se relève comme elle est, pas comme elle devrait être. La rotation
+des plaques se saisit donc **relativement à l'ouvrage** — 0 = alignées — et seul leur
+**rectangle** tourne : leur **position** reste celle que la répartition et les décalages leur
+donnent, le long de l'axe de l'ouvrage.
+
+```
+  ┌─────────────────────────────┐
+  │    ◇          ◇          ◇    │   trois plaques à 45°, toujours sur l'axe
+  └─────────────────────────────┘
+```
+
+**Et ça oblige à corriger deux calculs.** Une plaque de travers occupe plus de place qu'alignée :
+ce qui compte n'est plus sa côte mais son **étendue projetée**, `|L·cosθ| + |l·sinθ|` dans
+l'axe et `|L·sinθ| + |l·cosθ|` en travers. Sans cette correction, le **jour** et le
+**débordement** annoncés seraient faux dès qu'une plaque n'est plus alignée — et c'est
+précisément le cas qu'on vient d'ouvrir. La commande annonce donc l'étendue obtenue, par
+exemple « étendue dans l'axe 0.990 m (au lieu de 0.80 m alignées) ».
+
+Le banc vérifie la projection par ses trois valeurs rondes — à 0° la longueur, à **90° les deux
+s'échangent**, à 45° `(L+l)/√2` — puis les bornes sur six angles (jamais moins que la plus
+petite côte, jamais plus que leur somme), l'indifférence au **signe** de l'angle et au
+**demi-tour**, et deux effets indépendants : à 90° sur une fosse étroite, la plaque rentre
+**mieux** dans l'axe et **moins bien** en travers. L'invariant du débordement total tient
+aussi avec une rotation.
+
 **Et pas de repère.** Le vocabulaire contrôlé n'a pas de code pour une fosse, là où il en a
 pour les regards (`R`), les grilles (`G`), les caniveaux (`C`), les tés (`T`) et les siphons
 (`SPH`). La commande le **dit** plutôt que d'en inventer un : un préfixe inventé rendrait le
@@ -1580,7 +1607,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**1850 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**1884 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -1705,7 +1732,12 @@ Ce qu'il couvre :
   **arcs conservés** de part et d'autre du joint avec leur signe, un second tronçon retourné
   dont les bulges sont **négués et renversés**, l'invariant de **longueur développée** (somme
   des deux plus l'écart) avec le contrôle qui prouve qu'ignorer les bulges raccourcirait, et
-  les six refus de bornes ;
+  les six refus de bornes ; et la **rotation des plaques** — l'étendue projetée à 0°, 90° (où
+  les deux s'échangent) et 45°, ses bornes sur six angles, son indifférence au signe et au
+  demi-tour, le jour qui **s'élargit** quand les plaques se mettent de travers dans le bon
+  sens, le débord qui augmente dans les deux directions à 45° mais où 90° fait rentrer
+  **mieux** dans l'axe et **moins bien** en travers, et l'invariant du débordement total qui
+  tient encore avec une rotation ;
 - **la voirie** : le calque des quatre natures appartient aux 27 et vaut `A800`, les six
   anciens noms restent refusés, et c'est bien le **même** calque que celui de `BORDURE` — le
   précédent qui a tranché ; le marquage admis sur une route et une rue, refusé sur un chemin

@@ -58,10 +58,10 @@ namespace AutoCADExtensions.Modules.Assainissement
 
             // ── les plaques, facultatives, et toujours rectangulaires : une dalle de
             // couverture se mesure en longueur et largeur, même sur une fosse ronde.
-            double plaqueA = 0, plaqueB = 0, decalLong = 0, decalTrans = 0;
+            double plaqueA = 0, plaqueB = 0, decalLong = 0, decalTrans = 0, rotPlaques = 0;
             int nbPlaques = 1;
             if (!DemandePlaques(ed, out plaqueA, out plaqueB, out nbPlaques,
-                                out decalLong, out decalTrans)) return;
+                                out decalLong, out decalTrans, out rotPlaques)) return;
             bool avecPlaques = FosseRules.AvecPlaques(plaqueA, plaqueB);
 
             string etiquette = FosseRules.Etiquette(nature, constat, forme, a, b,
@@ -159,8 +159,14 @@ namespace AutoCADExtensions.Modules.Assainissement
                             // l'entraxe ; le transversal la pousse perpendiculairement.
                             FosseRules.CentrePlaque(cx, cy, rotation, x + decalLong,
                                                     out px, out py, decalTrans);
+                            // La rotation des plaques s'ajoute à celle de l'ouvrage : elle
+                            // est RELATIVE, donc 0 veut dire « alignée ». Seul le
+                            // rectangle tourne ; sa POSITION reste celle que la
+                            // répartition et les décalages lui donnent, le long de l'axe
+                            // de l'ouvrage.
                             Polyline pp = Rectangle(
-                                FosseRules.Coins(px, py, plaqueA, plaqueB, rotation));
+                                FosseRules.Coins(px, py, plaqueA, plaqueB,
+                                                 rotation + rotPlaques));
                             pp.Layer = CalquesArod.ElementAssainissement;
                             pp.Linetype = "ByLayer";
                             pp.LinetypeScale = 1.0;
@@ -215,11 +221,22 @@ namespace AutoCADExtensions.Modules.Assainissement
                               + " en travers."
                             : "\n  Plaque(s) centrée(s) sur l'ouvrage : aucun décalage relevé.");
 
+                        if (Math.Abs(rotPlaques) > 1e-9)
+                        {
+                            double dansAxe = FosseRules.EtendueDansAxe(plaqueA, plaqueB, rotPlaques);
+                            ed.WriteMessage($"\n  Plaques tournées de"
+                                + $" {(rotPlaques * 180.0 / Math.PI).ToString("0.#", CultureInfo.InvariantCulture)}°"
+                                + " par rapport à l'ouvrage · étendue dans l'axe"
+                                + $" {dansAxe.ToString("0.###", CultureInfo.InvariantCulture)} m"
+                                + $" (au lieu de {plaqueA.ToString("0.##", CultureInfo.InvariantCulture)} m"
+                                + " alignées).");
+                        }
+
                         double dd, df, dl;
                         if (FosseRules.Debordements(posees, a,
                                 forme == FormeFosse.Rond ? a : b,
                                 plaqueA, plaqueB, decalLong, decalTrans,
-                                out dd, out df, out dl))
+                                out dd, out df, out dl, rotPlaques))
                         {
                             Deborde(ed, "avant le début du grand côté", dd);
                             Deborde(ed, "après la fin du grand côté", df);
@@ -229,7 +246,8 @@ namespace AutoCADExtensions.Modules.Assainissement
                     if (avecPlaques && posees > 1)
                     {
                         double entraxe = FosseRules.EntraxePlaques(posees, a);
-                        double jour = FosseRules.JourEntrePlaques(posees, a, plaqueA);
+                        double jour = FosseRules.JourEntrePlaques(posees, a, plaqueA,
+                                                                  plaqueB, rotPlaques);
                         ed.WriteMessage($"\n  Rangée symétrique le long du grand côté ·"
                             + $" entraxe {entraxe.ToString("0.###", CultureInfo.InvariantCulture)} m"
                             + (double.IsNaN(jour) ? ""
@@ -239,7 +257,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                             ed.WriteMessage($"\n  ⚠ Les plaques SE CHEVAUCHENT de"
                                 + $" {(-jour).ToString("0.###", CultureInfo.InvariantCulture)} m :"
                                 + " les deux mesures ne sont pas compatibles."
-                                + $" {posees} × {plaqueA.ToString("0.##", CultureInfo.InvariantCulture)} m"
+                                + $" {posees} × {FosseRules.EtendueDansAxe(plaqueA, plaqueB, rotPlaques).ToString("0.###", CultureInfo.InvariantCulture)} m"
                                 + $" ne tient pas dans {a.ToString("0.##", CultureInfo.InvariantCulture)} m."
                                 + " Dessiné quand même, mais c'est le relevé qu'il faut revoir.");
                         }
@@ -430,9 +448,9 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// </summary>
         private static bool DemandePlaques(Editor ed, out double a, out double b,
                                            out int nombre, out double decalLong,
-                                           out double decalTrans)
+                                           out double decalTrans, out double rotation)
         {
-            a = 0; b = 0; nombre = 1; decalLong = 0; decalTrans = 0;
+            a = 0; b = 0; nombre = 1; decalLong = 0; decalTrans = 0; rotation = 0;
             if (!Mesure(ed, "Longueur des plaques [m], Entrée = aucune", false, out a))
                 return false;
             if (a <= 0) return true;
@@ -457,6 +475,19 @@ namespace AutoCADExtensions.Modules.Assainissement
                           out decalLong)) return false;
             if (!Decalage(ed, "Décalage en travers [m], Entrée = 0", out decalTrans))
                 return false;
+
+            // La rotation des plaques, RELATIVE à l'ouvrage : 0 = alignées. Une dalle
+            // posée de travers se relève comme elle est, pas comme elle devrait être.
+            PromptAngleOptions pao = new PromptAngleOptions(
+                "\nRotation des plaques PAR RAPPORT à l'ouvrage, Entrée = alignées")
+            {
+                DefaultValue = 0.0,
+                UseDefaultValue = true
+            };
+            PromptDoubleResult ra = ed.GetAngle(pao);
+            if (ra.Status == PromptStatus.None) return true;
+            if (ra.Status != PromptStatus.OK) return false;
+            rotation = ra.Value;
             return true;
         }
 
