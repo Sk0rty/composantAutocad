@@ -9,7 +9,7 @@ fait mal, ce qu'elle ne fait pas encore, les 27 calques du gabarit, les agents e
 l'écosystème, et la liste de contrôle pour ajouter une commande.
 Même contenu en page autonome : [`docs/fonctionnalites.html`](docs/fonctionnalites.html).
 
-**Banc de test** : `dotnet run --project tools/Tests/Tests.csproj` — 263 vérifications des
+**Banc de test** : `dotnet run --project tools/Tests/Tests.csproj` — 327 vérifications des
 règles du module, sans AutoCAD. Lancé par la CI à chaque poussée.
 
 ## Modules
@@ -136,6 +136,9 @@ Elle se charge depuis son dossier — inutile de la copier ailleurs. Puis **`AID
 - `REGARD` - Poser un regard de visite carré et son étiquette
 - `GRILLE` - Poser une grille avaloir carrée et son étiquette
 - `CANIVEAU` - Poser un caniveau-grille orienté et son étiquette
+
+### Outils
+- `OFFSETAROD` - Dessiner un mur ou une canalisation parallèle (10 cm par défaut)
 
 ## Intégration continue
 

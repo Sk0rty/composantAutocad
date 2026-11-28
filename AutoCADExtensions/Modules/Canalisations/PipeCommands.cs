@@ -457,7 +457,7 @@ namespace AutoCADExtensions.Modules.Canalisations
         /// l'INSERT doit aller sur le calque de la canalisation pour en prendre la couleur.
         /// Bloc absent du dessin ⇒ MTEXT de même contenu, et on le dit.
         /// </summary>
-        private static string PoserFleche(Transaction tr, Database db, BlockTableRecord btr,
+        internal static string PoserFleche(Transaction tr, Database db, BlockTableRecord btr,
                                           IList<Point3d> points, string calque,
                                           string materiau, double diametreMm)
         {
@@ -513,6 +513,55 @@ namespace AutoCADExtensions.Modules.Canalisations
                  + "en MTEXT, sans flèche (ouvre le gabarit AROD pour l'avoir)";
         }
 
+        /// <summary>Nom d'application des XData de canalisation.</summary>
+        internal const string XDataApp = "AUTOCADEXT_PIPE";
+
+        /// <summary>
+        /// Relit les XData d'une canalisation. Rend faux si l'entité n'en porte pas.
+        /// L'ordre des valeurs est celui qu'écrit <c>AddPipeXData</c> : type, diamètre,
+        /// matériau, situation — les deux chaînes se distinguent par leur rang, donc
+        /// changer cet ordre casse la relecture. C'est la raison du commentaire.
+        /// </summary>
+        internal static bool LireXData(Entity ent, out PipeType type, out double diametre,
+                                       out string materiau, out Situation situation)
+        {
+            type = PipeType.EauxUsees;
+            diametre = 0;
+            materiau = "";
+            situation = Situation.Enterree;
+            if (ent == null) return false;
+
+            using (ResultBuffer rb = ent.GetXDataForApplication(XDataApp))
+            {
+                if (rb == null) return false;
+                int chaines = 0;
+                foreach (TypedValue tv in rb)
+                {
+                    if (tv.TypeCode == (short)DxfCode.ExtendedDataAsciiString)
+                    {
+                        string v = Convert.ToString(tv.Value);
+                        if (chaines == 0)
+                        {
+                            PipeType t;
+                            if (Enum.TryParse(v, out t)) type = t;
+                        }
+                        else if (chaines == 1) materiau = v;
+                        else if (chaines == 2)
+                        {
+                            Situation si;
+                            if (Enum.TryParse(v, out si)) situation = si;
+                        }
+                        chaines++;
+                    }
+                    else if (tv.TypeCode == (short)DxfCode.ExtendedDataReal && diametre <= 0)
+                    {
+                        diametre = Convert.ToDouble(tv.Value);
+                    }
+                }
+            }
+            return diametre > 0;
+        }
+
         /// <summary>
         /// XData de la canalisation, dans la transaction DÉJÀ ouverte. La version
         /// précédente ouvrait une seconde transaction imbriquée et écrivait sur une entité
@@ -524,16 +573,16 @@ namespace AutoCADExtensions.Modules.Canalisations
                                          string materiau, Situation situation)
         {
             RegAppTable rat = (RegAppTable)tr.GetObject(db.RegAppTableId, OpenMode.ForRead);
-            if (!rat.Has("AUTOCADEXT_PIPE"))
+            if (!rat.Has(XDataApp))
             {
                 rat.UpgradeOpen();
-                RegAppTableRecord ratr = new RegAppTableRecord { Name = "AUTOCADEXT_PIPE" };
+                RegAppTableRecord ratr = new RegAppTableRecord { Name = XDataApp };
                 rat.Add(ratr);
                 tr.AddNewlyCreatedDBObject(ratr, true);
             }
 
             using (ResultBuffer rb = new ResultBuffer(
-                new TypedValue((int)DxfCode.ExtendedDataRegAppName, "AUTOCADEXT_PIPE"),
+                new TypedValue((int)DxfCode.ExtendedDataRegAppName, XDataApp),
                 new TypedValue((int)DxfCode.ExtendedDataAsciiString, pipeType.ToString()),
                 new TypedValue((int)DxfCode.ExtendedDataReal, diameter),
                 new TypedValue((int)DxfCode.ExtendedDataAsciiString, materiau ?? ""),

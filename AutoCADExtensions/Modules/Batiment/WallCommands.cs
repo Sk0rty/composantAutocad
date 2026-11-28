@@ -278,51 +278,9 @@ namespace AutoCADExtensions.Modules.Batiment
                         tr.AddNewlyCreatedDBObject(ltr, true);
                     }
 
-                    // UN contour par tronçon, et non un rectangle par segment : un
-                    // rectangle ne se raccorde a rien, et laissait une encoche en V du
-                    // cote saillant de chaque angle. Le contour suit les deux faces en
-                    // onglet, donc les angles se ferment d'eux-memes.
-                    int nbContours = 0, nbReplis = 0;
-                    for (int k = 0; k < troncons.Count; k++)
-                    {
-                        MurRules.Troncon t = troncons[k];
-                        double[] anneau = MurRules.ContourTroncon(t.AxePlat, t.Largeur);
-
-                        if (anneau != null)
-                        {
-                            Polyline pl = PolyligneFermee(anneau);
-                            pl.Layer = layerName;
-                            AddWallXData(pl, wallType, t.Largeur, hauteur);
-                            btr.AppendEntity(pl);
-                            tr.AddNewlyCreatedDBObject(pl, true);
-                            nbContours++;
-                            continue;
-                        }
-
-                        // Repli, comme `segmentRectangles` dans l'app : un rectangle par
-                        // segment. Moins beau, mais un mur dessine vaut mieux que rien.
-                        int np = t.AxePlat.Length / 2;
-                        for (int i = 0; i < np - 1; i++)
-                        {
-                            Point3d p1 = new Point3d(t.AxePlat[2 * i], t.AxePlat[2 * i + 1], 0);
-                            Point3d p2 = new Point3d(t.AxePlat[2 * i + 2], t.AxePlat[2 * i + 3], 0);
-                            if (p1.DistanceTo(p2) < MurRules.TolerancePoint) continue;
-                            Polyline rect = CreateWallPolyline(p1, p2, t.Largeur);
-                            rect.Layer = layerName;
-                            AddWallXData(rect, wallType, t.Largeur, hauteur);
-                            btr.AppendEntity(rect);
-                            tr.AddNewlyCreatedDBObject(rect, true);
-                            nbReplis++;
-                        }
-                    }
-
-                    foreach (double[] patch in patchs)
-                    {
-                        Polyline pl = PolyligneFermee(patch);
-                        pl.Layer = layerName;
-                        btr.AppendEntity(pl);
-                        tr.AddNewlyCreatedDBObject(pl, true);
-                    }
+                    int nbContours, nbReplis;
+                    MurDessin.Dessiner(tr, db, btr, troncons, patchs, layerName,
+                                       wallType, hauteur, out nbContours, out nbReplis);
 
                     tr.Commit();
 
@@ -442,82 +400,89 @@ namespace AutoCADExtensions.Modules.Batiment
             return "axes alignés";
         }
 
-        /// <summary>
-        /// Polyligne FERMÉE à partir d'un anneau en coordonnées plates (x, y, x, y…).
-        /// Le dernier point ne répète pas le premier : c'est `Closed` qui ferme, ce qui
-        /// évite un sommet en double et les hachures qui s'y perdent.
-        /// </summary>
-        private static Polyline PolyligneFermee(double[] anneauPlat)
+        // PolyligneFermee et le rectangle par segment ont demenage dans MurDessin :
+        // la commande d'offset doit poser un mur exactement comme la commande de trace,
+        // et deux chemins de dessin pour le meme objet finissent par diverger.
+
+        internal static void AddWallXData(Transaction tr, Database db, Polyline pline,
+                                          WallType wallType, double width, double height,
+                                          IList<double> axePlat)
         {
-            Polyline pl = new Polyline();
-            pl.SetDatabaseDefaults();
-            int n = anneauPlat.Length / 2;
-            for (int i = 0; i < n; i++)
+            RegAppTable rat = (RegAppTable)tr.GetObject(db.RegAppTableId, OpenMode.ForRead);
+            if (!rat.Has(XDataApp))
             {
-                pl.AddVertexAt(i, new Point2d(anneauPlat[2 * i], anneauPlat[2 * i + 1]), 0, 0, 0);
+                rat.UpgradeOpen();
+                RegAppTableRecord ratr = new RegAppTableRecord { Name = XDataApp };
+                rat.Add(ratr);
+                tr.AddNewlyCreatedDBObject(ratr, true);
             }
-            pl.Closed = true;
-            return pl;
-        }
 
-        private Polyline CreateWallPolyline(Point3d p1, Point3d p2, double width)
-        {
-            // Créer une polyligne représentant le mur avec son épaisseur
-            Vector3d direction = (p2 - p1).GetNormal();
-            Vector3d perpendicular = new Vector3d(-direction.Y, direction.X, 0) * (width / 2);
-
-            Point3d[] corners = new Point3d[]
+            List<TypedValue> vals = new List<TypedValue>
             {
-                p1 + perpendicular,
-                p1 - perpendicular,
-                p2 - perpendicular,
-                p2 + perpendicular
+                new TypedValue((int)DxfCode.ExtendedDataRegAppName, XDataApp),
+                new TypedValue((int)DxfCode.ExtendedDataAsciiString, wallType.ToString()),
+                new TypedValue((int)DxfCode.ExtendedDataReal, width),
+                new TypedValue((int)DxfCode.ExtendedDataReal, height)
             };
-
-            Polyline pline = new Polyline();
-            pline.SetDatabaseDefaults();
-
-            for (int i = 0; i < corners.Length; i++)
+            if (axePlat != null)
             {
-                pline.AddVertexAt(i, new Point2d(corners[i].X, corners[i].Y), 0, 0, 0);
+                for (int i = 0; i + 1 < axePlat.Count; i += 2)
+                {
+                    vals.Add(new TypedValue((int)DxfCode.ExtendedDataXCoordinate,
+                                            new Point3d(axePlat[i], axePlat[i + 1], 0)));
+                }
             }
 
-            pline.Closed = true;
-            return pline;
+            using (ResultBuffer rb = new ResultBuffer(vals.ToArray()))
+            {
+                pline.XData = rb;
+            }
         }
 
-        private void AddWallXData(Polyline pline, WallType wallType, double width, double height)
+        /// <summary>Nom d'application des XData de mur.</summary>
+        internal const string XDataApp = "AUTOCADEXT_WALL";
+
+        /// <summary>
+        /// Relit les XData d'un mur. Rend faux si l'entité n'en porte pas — un mur
+        /// dessiné avant cette version, ou une polyligne quelconque.
+        /// </summary>
+        internal static bool LireXData(Entity ent, out WallType type, out double largeur,
+                                       out double hauteur, out List<double> axePlat)
         {
-            Document doc = Application.DocumentManager.MdiActiveDocument;
-            Database db = doc.Database;
+            type = WallType.GroundFloor;
+            largeur = 0;
+            hauteur = 0;
+            axePlat = new List<double>();
+            if (ent == null) return false;
 
-            using (Transaction tr = db.TransactionManager.StartTransaction())
+            using (ResultBuffer rb = ent.GetXDataForApplication(XDataApp))
             {
-                RegAppTable rat = (RegAppTable)tr.GetObject(db.RegAppTableId, OpenMode.ForRead);
-
-                if (!rat.Has("AUTOCADEXT_WALL"))
+                if (rb == null) return false;
+                int reels = 0;
+                bool typeLu = false;
+                foreach (TypedValue tv in rb)
                 {
-                    rat.UpgradeOpen();
-                    RegAppTableRecord ratr = new RegAppTableRecord
+                    if (tv.TypeCode == (short)DxfCode.ExtendedDataAsciiString && !typeLu)
                     {
-                        Name = "AUTOCADEXT_WALL"
-                    };
-                    rat.Add(ratr);
-                    tr.AddNewlyCreatedDBObject(ratr, true);
+                        WallType t;
+                        if (Enum.TryParse(Convert.ToString(tv.Value), out t)) { type = t; typeLu = true; }
+                    }
+                    else if (tv.TypeCode == (short)DxfCode.ExtendedDataReal)
+                    {
+                        double v = Convert.ToDouble(tv.Value);
+                        if (reels == 0) largeur = v;
+                        else if (reels == 1) hauteur = v;
+                        reels++;
+                    }
+                    else if (tv.TypeCode == (short)DxfCode.ExtendedDataXCoordinate)
+                    {
+                        Point3d p = (Point3d)tv.Value;
+                        axePlat.Add(p.X);
+                        axePlat.Add(p.Y);
+                    }
                 }
-
-                ResultBuffer rb = new ResultBuffer(
-                    new TypedValue((int)DxfCode.ExtendedDataRegAppName, "AUTOCADEXT_WALL"),
-                    new TypedValue((int)DxfCode.ExtendedDataAsciiString, wallType.ToString()),
-                    new TypedValue((int)DxfCode.ExtendedDataReal, width),
-                    new TypedValue((int)DxfCode.ExtendedDataReal, height)
-                );
-
-                pline.XData = rb;
-                rb.Dispose();
-
-                tr.Commit();
             }
+            return largeur > 0 && axePlat.Count >= 4;
         }
     }
 }

@@ -106,13 +106,14 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">18 commandes · 27 calques · 263 vérifications · 2026-11-28</p>
+  <p class="meta">19 commandes · 27 calques · 327 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
   <a href="#brief">En bref</a>
-  <a href="#commandes">Les 18 commandes</a>
+  <a href="#commandes">Les 19 commandes</a>
   <a href="#mur">Tracer un mur</a>
+  <a href="#offset">Offset parallèle</a>
   <a href="#calques">Les 27 calques</a>
   <a href="#archi">Architecture</a>
   <a href="#etat">Corrigé / encore faux</a>
@@ -126,9 +127,9 @@
 <section id="brief">
   <h2><span class="n">01</span>En bref</h2>
   <div class="kpi">
-    <div><b>18</b><span>commandes AutoCAD</span></div>
+    <div><b>19</b><span>commandes AutoCAD</span></div>
     <div><b>27</b><span>calques du gabarit</span></div>
-    <div><b>263</b><span>vérifications au banc</span></div>
+    <div><b>327</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -149,7 +150,7 @@
 </section>
 
 <section id="commandes">
-  <h2><span class="n">02</span>Les 18 commandes</h2>
+  <h2><span class="n">02</span>Les 19 commandes</h2>
   <div class="tw"><table>
     <thead><tr><th>Commande</th><th>Module</th><th>Ce qu'elle pose</th><th>Calque</th><th>État</th></tr></thead>
     <tbody>
@@ -171,6 +172,7 @@
       <tr><td><code>CANIVEAU</code></td><td>Assainissement</td><td><code>G00caniveau</code> orienté</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>TE</code></td><td>Assainissement</td><td>té de visite / pied de chute</td><td>celui de la canalisation</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>SIPHON</code></td><td>Assainissement</td><td>siphon de sol / siphon té</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
+      <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
   </table></div>
 </section>
@@ -253,8 +255,52 @@
   vaut mieux qu'un mur manquant, et le message le signale.</p>
 </section>
 
+<section id="offset">
+  <h2><span class="n">04</span>OFFSETAROD — dessiner un parallèle</h2>
+  <p>Sélectionner un élément, donner une distance (<strong>10 cm par défaut</strong>), cliquer du
+  côté voulu.</p>
+
+  <h3>Ce que l'OFFSET d'AutoCAD ne fait pas</h3>
+  <p>La commande native copie la géométrie sélectionnée <strong>telle quelle</strong>. Pour un mur,
+  l'entité dessinée est son <strong>contour</strong> : la copier décalée donne une forme qui n'est
+  le contour de rien — ni la bonne largeur, ni les bons raccords, ni les XData. Pour une
+  canalisation, elle copierait le trait mais ni la flèche, ni l'étiquette, ni le matériau.</p>
+  <p><code>OFFSETAROD</code> décale l'<strong>axe</strong>, puis <strong>recrée un vrai élément
+  AROD</strong> :</p>
+  <div class="tw"><table>
+    <thead><tr><th>Élément reconnu</th><th>Ce qui est reposé</th></tr></thead>
+    <tbody>
+      <tr><td><strong>mur</strong> (XData <code>AUTOCADEXT_WALL</code>)</td><td>contours en onglet + patchs, même largeur, même calque — par le <strong>même code</strong> que <code>MURRDC</code></td></tr>
+      <tr><td><strong>canalisation</strong> (XData <code>AUTOCADEXT_PIPE</code>)</td><td>trait à 0,03, flèche et étiquette, même matériau et même Ø</td></tr>
+      <tr><td>polyligne quelconque</td><td>décalée telle quelle sur son calque — et la commande le dit avant de le faire</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Pourquoi l'axe d'un mur est désormais enregistré</h3>
+  <p>Sans lui, un mur n'est pas décalable : son entité dessinée est un contour.
+  <code>AddWallXData</code> stocke donc l'axe, un point par sommet (code DXF 1010).</p>
+  <div class="note">
+    <p><strong>Un mur tracé avant cette version n'a pas son axe</strong> : il tombera dans le cas
+    « polyligne quelconque », et la commande propose de le retracer. C'est dit à l'écran, pas
+    deviné.</p>
+  </div>
+
+  <h3>Le côté se lit au clic</h3>
+  <p>C'est le segment <strong>le plus proche</strong> du clic qui décide, pas le premier — ce qui
+  rend le geste naturel sur un tracé en L : on clique à côté du segment qu'on regarde.</p>
+
+  <h3>Deux offsets dans le dépôt, et c'est voulu</h3>
+  <p><code>MurRules.DecalerTrace</code> décale un tracé qu'on vient de <strong>saisir</strong> (un
+  décalage par segment, et il <strong>refuse</strong> un segment de longueur nulle — c'est une
+  saisie fautive). <code>OffsetRules.DecalerPolyligne</code> décale un dessin
+  <strong>existant</strong> (une distance et un côté uniques, et il <strong>recopie</strong> un
+  sommet double au lieu de refuser — un dessin réel en contient).</p>
+  <p>Leur <strong>arithmétique</strong>, elle, doit rester identique. Un test l'épingle sur
+  <strong>40 combinaisons</strong> de tracés, distances et côtés : si l'une dérive, le banc le dit.</p>
+</section>
+
 <section id="calques">
-  <h2><span class="n">04</span>Les 27 calques</h2>
+  <h2><span class="n">05</span>Les 27 calques</h2>
   <p>Relevés dans la table <code>LAYER</code> du gabarit. <strong>Aucun autre nom n'est admis</strong> :
   <code>CalquesArod.Existe</code> le vérifie, et le banc rejoue toutes les combinaisons que le
   code peut produire.</p>
@@ -282,7 +328,7 @@
 </section>
 
 <section id="archi">
-  <h2><span class="n">05</span>Architecture</h2>
+  <h2><span class="n">06</span>Architecture</h2>
 <pre><code>AutoCADExtensions/
   ExtensionApplication.cs      point d'entrée (IExtensionApplication) + commande AIDE
   GlobalUsings.cs              alias Application -&gt; ApplicationServices.Core
@@ -302,7 +348,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="etat">
-  <h2><span class="n">06</span>Ce qui a été corrigé, et ce qui reste faux</h2>
+  <h2><span class="n">07</span>Ce qui a été corrigé, et ce qui reste faux</h2>
   <h3>Corrigé</h3>
   <div class="tw"><table>
     <thead><tr><th>Défaut</th><th>Ce qui se passait</th></tr></thead>
@@ -335,7 +381,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="manque">
-  <h2><span class="n">07</span>Ce que l'app fait et que l'extension ne fait pas</h2>
+  <h2><span class="n">08</span>Ce que l'app fait et que l'extension ne fait pas</h2>
   <p>Chaque ligne existe <strong>déjà</strong> dans <code>arod-ecosystem</code> : le port est du
   travail de transcription, pas de conception.</p>
   <div class="tw"><table>
@@ -347,7 +393,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       <tr><td><strong>Lignes de guidage</strong> (parallèle, autre axe, autre point, intersections projetées)</td><td><code>modules/arod-wall-aids.js</code> → <code>harvestAids</code>, <code>applyAids</code>, <code>snapDirection</code>, <code>alignmentCandidates</code></td><td>un <code>Jig</code> avec accrochages personnalisés</td></tr>
       <tr><td><strong>Changer Ø ou matériau en cours de route</strong></td><td><code>modules/arod-cana-multiedit.js</code> → <code>applyMultiEdit</code></td><td>découper le tronçon + XData</td></tr>
       <tr><td><strong>Défauts</strong> (étiquette au clic ou à une distance donnée, plusieurs d'un coup)</td><td><code>modules/arod-defaut-severite.js</code>, <code>arod-obs-*</code></td><td>commande <code>DEFAUT</code>, calque <code>A700-OBSERVATIONS</code></td></tr>
-      <tr><td><strong>Offset</strong> à 10 cm d'un mur ou d'une canalisation</td><td><code>modules/arod-offset-geometry.js</code>, <code>arod-wall-offset.js</code>, <code>components/canvas-tool-offset.js</code></td><td>commande <code>OFFSETAROD</code></td></tr>
+      <tr><td><s><strong>Offset</strong> à 10 cm d'un mur ou d'une canalisation</s></td><td>—</td><td><span class="pill ok">fait</span> <code>OFFSETAROD</code></td></tr>
     </tbody>
   </table></div>
   <p>Le HUD de l'app dit tout le modèle d'interaction en une ligne, et c'est la cible à viser :</p>
@@ -355,7 +401,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="agents">
-  <h2><span class="n">08</span>Agents et skills de l'écosystème</h2>
+  <h2><span class="n">09</span>Agents et skills de l'écosystème</h2>
   <p><code>arod-ecosystem</code> compte <strong>50 agents</strong> (<code>agents/*.md</code>) et
   <strong>23 skills</strong> (<code>skills/*/</code>). Ceux qui touchent au dessin :</p>
   <div class="tw"><table>
@@ -386,9 +432,9 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="tests">
-  <h2><span class="n">09</span>Le banc de test</h2>
+  <h2><span class="n">10</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>263 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>327 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -408,6 +454,9 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       largeur à l'onglet près), <strong>découpage en tronçons</strong>, <strong>patchs de
       raccord</strong> (patch à un angle, aucun patch sur un tracé droit, chanfrein quand l'onglet
       part trop loin), enveloppe convexe et ses dégénérescences, seuil d'angle ;</li>
+    <li><strong>l'offset</strong> : côté du clic (segment le plus proche, projection bornée),
+      décalage en onglet, colinéaires, sommet double recopié, et <strong>l'accord des deux
+      offsets</strong> du dépôt sur 40 combinaisons ;</li>
     <li><strong>les repères</strong> : auto-incrément sur un plan mêlant <code>R</code>/<code>G</code>/<code>C</code>/<code>T</code>/<code>SPH</code>,
       avec les vraies chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.</li>
   </ul>
@@ -420,7 +469,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="ajouter">
-  <h2><span class="n">10</span>Ajouter une commande : la liste de contrôle</h2>
+  <h2><span class="n">11</span>Ajouter une commande : la liste de contrôle</h2>
   <ol>
     <li>Les <strong>décisions</strong> dans un <code>*Rules.cs</code> pur ; le <strong>dialogue et
       le dessin</strong> dans <code>*Commands.cs</code>.</li>
@@ -437,12 +486,12 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="suite">
-  <h2><span class="n">11</span>Ce qui vient ensuite</h2>
+  <h2><span class="n">12</span>Ce qui vient ensuite</h2>
   <ol>
     <li><strong>Refonder <code>CULOTTE</code></strong> et trancher les calques VRD : deux commandes
       produisent aujourd'hui du dessin hors charte.</li>
     <li><s>Justification, largeur en cours de tracé, patchs de raccord</s> — <strong>fait</strong>.</li>
-    <li><strong>Offset</strong> : utile aux murs comme aux canalisations.</li>
+    <li><s>Offset</s> — <strong>fait</strong>.</li>
     <li><strong>Défauts</strong> sur <code>A700-OBSERVATIONS</code>.</li>
     <li><strong>Murs courbes</strong> et <strong>lignes de guidage</strong> : les plus lourds, à faire
       avec un vrai <code>Jig</code>.</li>

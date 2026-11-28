@@ -26,6 +26,7 @@ namespace ArodTests
             TestsColonne.Tout();
             TestsRegard.Tout();
             TestsMur.Tout();
+            TestsOffset.Tout();
 
             return Banc.Bilan();
         }

@@ -2,11 +2,11 @@
 
 > **À quoi sert ce document** : savoir d'un coup d'œil ce que l'extension fait, ce qu'elle
 > fait mal, ce qu'elle ne fait pas encore, et où aller chercher pour le modifier.
-> Dernière mise à jour : **2026-11-28** (patchs de raccord des murs) (commit de référence : voir `git log`).
+> Dernière mise à jour : **2026-11-28** (offset parallèle) (commit de référence : voir `git log`).
 
 ## En bref
 
-L'extension expose **18 commandes** dans AutoCAD. Elle est un **sous-ensemble volontaire**
+L'extension expose **19 commandes** dans AutoCAD. Elle est un **sous-ensemble volontaire**
 de l'application `arod-ecosystem` : l'app est la référence fonctionnelle (112 modules), et
 l'extension porte au fil de l'eau ce qui a du sens à la ligne de commande AutoCAD.
 
@@ -21,7 +21,7 @@ Trois règles qui gouvernent tout le reste :
    (aucun type AutoCAD) et donc testables hors AutoCAD ; les `*Commands.cs` dialoguent et
    dessinent. Le banc de test tient exactement cette frontière.
 
-## Les 18 commandes
+## Les 19 commandes
 
 | Commande | Module | Ce qu'elle pose | Calque | État |
 |---|---|---|---|---|
@@ -43,6 +43,7 @@ Trois règles qui gouvernent tout le reste :
 | `CANIVEAU` | Assainissement | `G00caniveau` orienté | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
 | `TE` | Assainissement | té de visite / pied de chute | calque de la canalisation | ✅ |
 | `SIPHON` | Assainissement | siphon de sol / siphon té | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
+| `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 
 ## Tracer un mur : les options en cours de saisie
 
@@ -116,6 +117,47 @@ Deux comportements à ne pas « corriger », parce qu'ils sont justes :
 Si un décalage de face échoue (segment de longueur nulle), le tronçon retombe sur un rectangle
 par segment — comme `segmentRectangles` dans l'app. Moins beau, mais un mur dessiné vaut mieux
 qu'un mur manquant, et le message le signale.
+
+## `OFFSETAROD` — dessiner un parallèle
+
+Sélectionner un élément, donner une distance (**10 cm par défaut**), cliquer du côté voulu.
+
+### Ce que l'`OFFSET` d'AutoCAD ne fait pas
+
+La commande native copie la géométrie sélectionnée **telle quelle**. Pour un mur, l'entité
+dessinée est son **contour** : la copier décalée donne une forme qui n'est le contour de rien —
+ni la bonne largeur, ni les bons raccords, ni les XData. Pour une canalisation, elle copierait
+le trait mais ni la flèche, ni l'étiquette, ni le matériau.
+
+`OFFSETAROD` décale l'**axe**, puis **recrée un vrai élément AROD** :
+
+| Élément reconnu | Ce qui est reposé |
+|---|---|
+| **mur** (XData `AUTOCADEXT_WALL`) | contours en onglet + patchs, même largeur, même calque — par le **même code** que `MURRDC` |
+| **canalisation** (XData `AUTOCADEXT_PIPE`) | trait à 0,03, flèche et étiquette, même matériau et même Ø |
+| polyligne quelconque | décalée telle quelle sur son calque — et la commande le dit avant de le faire |
+
+### Pourquoi l'axe d'un mur est désormais enregistré
+
+Sans lui, un mur n'est pas décalable : son entité dessinée est un contour. `AddWallXData`
+stocke donc l'axe, un point par sommet (code DXF 1010). **Un mur tracé avant cette version n'a
+pas son axe** : il tombera dans le cas « polyligne quelconque », et la commande propose de le
+retracer. C'est dit à l'écran, pas deviné.
+
+### Le côté se lit au clic
+
+C'est le segment **le plus proche** du clic qui décide, pas le premier — ce qui rend le geste
+naturel sur un tracé en L : on clique à côté du segment qu'on regarde.
+
+### Deux offsets dans le dépôt, et c'est voulu
+
+`MurRules.DecalerTrace` décale un tracé qu'on vient de **saisir** (un décalage par segment, et
+il **refuse** un segment de longueur nulle — c'est une saisie fautive). `OffsetRules.DecalerPolyligne`
+décale un dessin **existant** (une distance et un côté uniques, et il **recopie** un sommet
+double au lieu de refuser — un dessin réel en contient).
+
+Leur **arithmétique**, elle, doit rester identique. Un test l'épingle sur 40 combinaisons de
+tracés, distances et côtés : si l'une dérive, le banc le dit.
 
 ## Les 27 calques
 
@@ -202,7 +244,7 @@ de transcription, pas de conception.
 | **Lignes de guidage** (parallèle, autre axe, autre point, intersections projetées) | `modules/arod-wall-aids.js` → `harvestAids`, `applyAids`, `snapDirection`, `alignmentCandidates` | un `Jig` avec accrochages personnalisés |
 | **Changer Ø ou matériau en cours de route** | `modules/arod-cana-multiedit.js` → `applyMultiEdit` | découper le tronçon + XData |
 | **Défauts** (étiquette au clic ou à une distance donnée, plusieurs d'un coup) | `modules/arod-defaut-severite.js`, `arod-obs-*` (catalogue, filtres, icônes) | commande `DEFAUT`, calque `A700-OBSERVATIONS` |
-| **Offset** à 10 cm d'un mur ou d'une canalisation | `modules/arod-offset-geometry.js`, `arod-wall-offset.js`, `components/canvas-tool-offset.js` | commande `OFFSETAROD` |
+| ~~**Offset** à 10 cm d'un mur ou d'une canalisation~~ | — | ✅ **fait** — commande `OFFSETAROD` |
 
 Le HUD de l'app dit tout le modèle d'interaction en une ligne, et c'est la cible à viser :
 
@@ -242,7 +284,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**263 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**327 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -261,6 +303,9 @@ Ce qu'il couvre :
   **découpage en tronçons**, **patchs de raccord** (patch à un angle, aucun patch sur un tracé
   droit, chanfrein quand l'onglet part trop loin), enveloppe convexe et ses dégénérescences,
   seuil d'angle ;
+- **l'offset** : côté du clic (segment le plus proche, projection bornée), décalage en onglet,
+  colinéaires, sommet double recopié, et **l'accord des deux offsets** du dépôt sur
+  40 combinaisons ;
 - **les repères** : auto-incrément sur un plan mêlant `R`/`G`/`C`/`T`/`SPH`, avec les vraies
   chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.
 
