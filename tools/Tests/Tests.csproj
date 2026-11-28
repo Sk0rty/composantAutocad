@@ -35,6 +35,7 @@
     <Compile Include="TestsMurArc.cs" />
     <Compile Include="TestsOuverture.cs" />
     <Compile Include="TestsEtage.cs" />
+    <Compile Include="TestsCotation.cs" />
     <Compile Include="TestsOffset.cs" />
     <Compile Include="TestsDefaut.cs" />
     <Compile Include="TestsGuides.cs" />
@@ -45,6 +46,7 @@
     <Compile Include="../../AutoCADExtensions/Modules/Batiment/MurArc.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Batiment/OuvertureRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Batiment/EtageRules.cs" />
+    <Compile Include="..\..\AutoCADExtensions\Modules\Assainissement\CotationRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/OffsetRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/GuidesRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/AmenagementRules.cs" />

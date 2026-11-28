@@ -99,6 +99,12 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n  FILEAU       - Caler automatiquement les profondeurs du reseau");
             ed.WriteMessage("\n  COUPE        - Profil en long d'une branche (A002-LEGENDE),"
                 + " avec les niveaux declares par ETAGE");
+            ed.WriteMessage("\n  COTATION     - Coter [Points/Canalisation/Branche]"
+                + " (A610-COTES OUVRAGES)");
+            ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
+                + " Entree au texte = la mesure, un texte impose = mode schema");
+            ed.WriteMessage("\n     Canalisation / Branche : L = 12.50 m  dH = -0.45 m"
+                + "  p = 2.0 %, longueur DEVELOPPEE et pente reelle");
             ed.WriteMessage("\n     couronne contre couronne (fascicule 70) ; le sens vient du trace");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");

@@ -21,6 +21,16 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// <summary>Les canalisations raccordées à deux ouvrages distincts.</summary>
         internal List<CanalFilEau> Canaux = new List<CanalFilEau>();
 
+        /// <summary>
+        /// Les polylignes d'où viennent les canalisations, dans le MÊME ordre que
+        /// <see cref="Canaux"/> — ce qui permet de retrouver la canalisation du réseau
+        /// correspondant à une polyligne désignée (`COTATION Canalisation`).
+        ///
+        /// Elle est ici et non dans `CanalFilEau` parce que `FilEauRules` est un fichier
+        /// PUR : y mettre un `ObjectId` y ferait entrer un type Autodesk.
+        /// </summary>
+        internal List<ObjectId> CanauxIds = new List<ObjectId>();
+
         internal int SymbolesSansRepere;
         internal int CanauxSansPente;
         internal int CanauxNonRaccordes;
@@ -170,6 +180,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                     DiamAmont = diametre,
                     DiamAval = diametre
                 });
+                r.CanauxIds.Add(id);
                 if (double.IsNaN(pente)) r.CanauxSansPente++;
             }
 

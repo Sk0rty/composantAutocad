@@ -195,7 +195,8 @@ namespace AutoCADExtensions.Modules.Canalisations
                     {
                         AssainissementDrawLayer(tr, db, CalquesArod.Observations);
                         Point3d ptTexte = PositionTexte(ed, ptChg, etiquetteChg, ins.Pts);
-                        DefautCommands.PoserLigneDeRepere(tr, db, btr, ptChg, ptTexte, etiquetteChg);
+                        DefautCommands.PoserLigneDeRepere(tr, db, btr, ptChg, ptTexte,
+                            etiquetteChg, CalquesArod.Observations);
                     }
 
                     tr.Commit();

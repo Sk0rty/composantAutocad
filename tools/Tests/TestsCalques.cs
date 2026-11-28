@@ -28,6 +28,19 @@ namespace ArodTests
             Banc.Verifie("insensible a la casse", CalquesArod.Existe("a210-murs rdc"), true);
             Banc.Verifie("null", CalquesArod.Existe(null), false);
             Banc.Verifie("vide", CalquesArod.Existe("   "), false);
+
+            // La SEULE exception du depot, et elle est explicite : le gabarit ne porte
+            // aucun calque de cotation, mais `arod-design-system.js` en declare deux —
+            // les deux seuls qu'il declare et que le gabarit n'a pas. A610 est donc une
+            // autorite de la charte, plus faible que le gabarit, et la commande COTATION
+            // doit le CREER. Ce test est la pour que l'exception reste voulue : si
+            // quelqu'un l'ajoutait aux 27, il echouerait.
+            Banc.Verifie("A610-COTES OUVRAGES n'est PAS dans les 27",
+                CalquesArod.Existe(CalquesArod.CotesOuvrages), false);
+            Banc.Verifie("son nom suit la nomenclature Annn- de la charte",
+                CalquesArod.CotesOuvrages.StartsWith("A6"), true);
+            Banc.Verifie("sa couleur ACI est celle du design system",
+                (int)CalquesArod.CotesOuvragesAci, 5);
         }
 
         private static void ToutCalqueProduitExiste()

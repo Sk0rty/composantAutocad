@@ -32,6 +32,33 @@ namespace AutoCADExtensions.Modules
         /// </summary>
         public const string Legende = "A002-LEGENDE";
 
+        /// <summary>
+        /// Calque des COTES. **Le seul de cette classe qui ne soit PAS dans les 27 du
+        /// gabarit** — et c'est voulu.
+        ///
+        /// Le gabarit ne porte aucun calque de cotation : j'ai relevé ses 27, aucun nom ne
+        /// parle de cote. Mais `arod-design-system.js` en déclare deux, et ce sont
+        /// exactement les **deux seuls** calques que le design system déclare et que le
+        /// gabarit n'a pas :
+        ///
+        /// - `A610-COTES OUVRAGES`, ACI 5, type de ligne `Continuous` ;
+        /// - `A611-COTES OFFSETS`, ACI 6, type de ligne `CACHE` (cotes d'offset TV).
+        ///
+        /// L'explication tient : un gabarit ne contient pas de cotes, parce qu'une cote se
+        /// dessine, elle n'est pas du mobilier de fond de plan. Le nom suit la
+        /// nomenclature `Annn-` de la charte, et `A610` est le voisin immédiat de
+        /// `A600-ELEMENT ASSAINISSEMENT`. C'est donc une autorité de la charte, pas une
+        /// invention — mais une autorité plus faible que le gabarit, et dite comme telle.
+        ///
+        /// Conséquence pratique : la commande doit le CRÉER, avec la couleur et le type de
+        /// ligne que le design system déclare. Il n'est pas dans <see cref="Tous"/>, et un
+        /// test vérifie qu'il n'y est pas.
+        /// </summary>
+        public const string CotesOuvrages = "A610-COTES OUVRAGES";
+
+        /// <summary>Couleur ACI de <see cref="CotesOuvrages"/>, d'après le design system.</summary>
+        public const short CotesOuvragesAci = 5;
+
         public const string MursRdc = "A210-MURS RDC";
         /// <summary>Murs de sous-sol.</summary>
         public const string MursSsol = "A220-MURS SSOL";

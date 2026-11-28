@@ -6,7 +6,7 @@
 
 ## En bref
 
-L'extension expose **29 commandes** dans AutoCAD. Elle est un **sous-ensemble volontaire**
+L'extension expose **30 commandes** dans AutoCAD. Elle est un **sous-ensemble volontaire**
 de l'application `arod-ecosystem` : l'app est la référence fonctionnelle (112 modules), et
 l'extension porte au fil de l'eau ce qui a du sens à la ligne de commande AutoCAD.
 
@@ -21,7 +21,7 @@ Trois règles qui gouvernent tout le reste :
    (aucun type AutoCAD) et donc testables hors AutoCAD ; les `*Commands.cs` dialoguent et
    dessinent. Le banc de test tient exactement cette frontière.
 
-## Les 29 commandes
+## Les 30 commandes
 
 | Commande | Module | Ce qu'elle pose | Calque | État |
 |---|---|---|---|---|
@@ -52,6 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `FILEAU` | Assainissement | cale les profondeurs de tout le réseau | attribut `FILEAUREGARD` | ✅ |
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
+| `COTATION` | Outils | cote AutoCAD, ou `L` / `dH` / `p` d'un réseau | `A610-COTES OUVRAGES` | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -215,8 +216,9 @@ Les deux sont facultatifs : Entrée les laisse de côté.
 
 ## Les 27 calques
 
-Relevés dans la table `LAYER` du gabarit. **Aucun autre nom n'est admis** : `CalquesArod.Existe`
-le vérifie, et le banc de test rejoue toutes les combinaisons que le code peut produire.
+Relevés dans la table `LAYER` du gabarit. **Aucun autre nom n'est admis**, à UNE exception
+près, dite plus bas : `CalquesArod.Existe` le vérifie, et le banc de test rejoue toutes les
+combinaisons que le code peut produire.
 
 | Famille | Calques |
 |---|---|
@@ -235,6 +237,26 @@ le vérifie, et le banc de test rejoue toutes les combinaisons que le code peut 
 - **`A600-REGARDS` ne porte aucun INSERT** dans le gabarit : les regards réels sont sur
   `A600-ELEMENT ASSAINISSEMENT`. Deux documents du dépôt affirment le contraire, à tort.
 
+### La seule exception : `A610-COTES OUVRAGES`
+
+Le gabarit **ne porte aucun calque de cotation** — j'ai relevé ses 27, aucun nom ne parle de
+cote. Mais `arod-design-system.js` en déclare deux, et le relevé croisé est net : ce sont
+**exactement les deux seuls** calques que le design system déclare et que le gabarit n'a pas.
+
+| Calque | ACI | Type de ligne | Usage déclaré |
+|---|---|---|---|
+| `A610-COTES OUVRAGES` | 5 | `Continuous` | cotes des ouvrages |
+| `A611-COTES OFFSETS` | 6 | `CACHE` | cotes d'offset (inspection TV) |
+
+L'explication tient : **un gabarit ne contient pas de cotes**, parce qu'une cote se dessine, ce
+n'est pas du mobilier de fond de plan. Le nom suit la nomenclature `Annn-` de la charte, et
+`A610` est le voisin immédiat de `A600-ELEMENT ASSAINISSEMENT`.
+
+C'est donc une **autorité de la charte, pas une invention** — mais une autorité plus faible que
+le gabarit, et traitée comme telle : `A610` n'est **pas** dans les 27, `COTATION` le **crée**
+avec la couleur du design system, et un test vérifie qu'il n'a pas été glissé dans la liste.
+`A611` n'est pas utilisé : l'extension ne fait pas de cote d'offset TV.
+
 ## Architecture
 
 ```
@@ -248,12 +270,14 @@ AutoCADExtensions/
     DefautRules.cs ★           catalogue et étiquettes de défaut · DefautCommands.cs
     GuidesRules.cs ★           aides de tracé                    · GuidesDessin.cs (jig)
     Batiment/                  WallConfig, WallCommands, MurRules ★, MurArc ★, MurDessin,
-                               OuvertureRules ★, OuvertureCommands
+                               OuvertureRules ★, OuvertureCommands,
+                               EtageRules ★, EtageCommands
     Canalisations/             CanalisationRules ★PUR, CanalisationConfig, PipeConfig, PipeCommands
     VRD/                       VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
                                FilEauRules ★, FilEauCommands, ReseauLecture,
                                CoupeRules ★, CoupeCommands,
+                               CotationRules ★, CotationCommands,
                                OuvrageCarre, OuvragePonctuel, AssainissementDraw,
                                *Config, *Commands
 tools/
@@ -752,6 +776,76 @@ niveaux se superposent à l'écran. Dans la charte AROD, c'est le **calque** qui
 couleur : inventer une correspondance ACI pour ces huit teintes serait une invention sans
 autorité. La visibilité et les planches, elles, n'ont pas d'équivalent dans un dessin.
 
+## `COTATION` — coter, dans les deux sens du mot
+
+```
+COTATION [Points/Canalisation/Branche] <Points>
+```
+
+L'app a **trois** modules de cotes. Un seul méritait d'être porté, et le dire est le cœur de
+cette commande.
+
+| Module de l'app | Dans l'extension |
+|---|---|
+| `arod-cotation.js` — le triplet `L` / `dH` / `p` | **porté** : AutoCAD n'a aucun équivalent natif |
+| `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
+| `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
+
+### `Points` : une **vraie** cote AutoCAD
+
+L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
+SVG n'a rien d'autre. AutoCAD a un objet de cote **associatif** : une `AlignedDimension` se
+recalcule quand les points bougent. Reproduire le trait et le texte à la main aurait donné une
+cote qui **mentirait dès le premier déplacement**, et une cote qui mente est pire qu'une cote
+absente.
+
+Le **mode schéma** de l'app (une valeur saisie, pour un plan qui n'est pas à l'échelle) est
+couvert par l'invite de texte : Entrée laisse AutoCAD mesurer, un texte saisi s'impose — et la
+commande prévient que ce texte **ne suivra pas** la géométrie.
+
+Le style de cote est celui **courant dans le dessin**, donc celui du gabarit quand on travaille
+dedans. En inventer un imposerait une hauteur de texte et un format de flèche que la charte
+n'a jamais déclarés.
+
+### `Canalisation` et `Branche` : le triplet du métier
+
+```
+R1 - R5  (3 troncons)
+L = 46.31 m   dH = -0.92 m   p = 2.0 %
+```
+
+Ce que l'extension a et que l'app n'a pas : **les vraies profondeurs et les vraies longueurs**,
+lues dans le dessin. D'où deux choix qui comptent :
+
+- la portée est la longueur **développée** — deux regards distants de 50 m à vol d'oiseau
+  peuvent être reliés par 58 m de collecteur courbe, et la pente creuse sur sa vraie longueur.
+  Un banc le vérifie : à dénivelé égal, la courbe donne une pente **plus douce** que la corde ;
+- la pente est **déléguée** à `CoupeRules.PenteReelle`, celle que `COUPE` dessine et que
+  `FILEAU` calcule. Une cote qui contredirait le profil du même réseau serait pire que pas de
+  cote. Le cheminement entre deux ouvrages est lui aussi celui de `COUPE` (`CheminEntre`).
+
+La commande ne se contente pas d'afficher trois nombres : elle **dit ce qu'ils signifient**
+quand ils sont anormaux — fil d'eau qui remonte, pente nulle, profondeur manquante à l'un des
+deux bouts, tronçon sans longueur exploitable (et dans ce dernier cas, que la portée est
+sous-estimée **donc** la pente surestimée).
+
+### Le `Δ` est impossible
+
+L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
+`Δ` (U+0394) et le signe moins `−` (U+2212) en sont. Rien ne prouve que ses styles de texte
+sauraient les rendre, donc l'extension écrit **`dH = -0.45 m`** — le `d` du calcul
+différentiel, et le tiret ASCII. Troisième fois que ce plafond impose un écart, après les cotes
+de profondeur et les changements de section.
+
+### Deux détails qui se voient à l'usage
+
+- **le zéro n'a pas de signe.** Un dénivelé de −0,001 m arrondi à deux décimales est nul : le
+  signe se lit sur la valeur **arrondie**, sans quoi le libellé porterait `dH = -0.00 m` ;
+- **le point décimal est imposé.** Un dessin partagé ne doit pas changer de libellé selon les
+  réglages régionaux de qui l'ouvre. Le banc le prouve en plaçant une culture à virgule
+  décimale, avec un témoin qui vérifie que la culture mord bien — sinon le test ne prouverait
+  rien.
+
 ## Ouvertures : `PORTE` et `OUVERTURE`
 
 La fonctionnalité qui sépare un outil de bâtiment d'un outil de dessin. Dans Revit comme
@@ -883,6 +977,9 @@ Le HUD de l'app dit tout le modèle d'interaction en une ligne, et c'est la cibl
 [T]ype [W]largeur [F]2Faces [M]esurer [J]ustif [I]nverser [A]rc [C]Fermer [Bksp] [G]uides [Entrée]
 ```
 
+Tout y est désormais couvert, à deux près : `[F]2Faces` (tracer en désignant les deux faces plutôt que l'axe) et `[T]ype` (changer de nature de mur en cours de tracé).
+`[M]esurer` est `COTATION`, qui en fait plus : une cote associative, et le triplet du réseau.
+
 ## Agents et skills de l'écosystème
 
 `arod-ecosystem` compte **50 agents** (`agents/*.md`) et **23 skills** (`skills/*/`). Ceux qui
@@ -915,7 +1012,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**1370 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**1426 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -1007,6 +1104,15 @@ Ce qu'il couvre :
   gagne même s'il n'est ni le plus bas ni le premier, sinon le plus bas coté, et `Rez` qui
   n'est **pas** `RDC`), les libellés relatifs de profil dans les deux sens avec leur tiret
   ASCII, et le niveau le plus proche d'une altitude ;
+- **la cotation** : les quatre cas du banc de l'app rejoués tels quels (horizontale pure,
+  pente 2 % descendante, vertical pur sans pente, refus), le seuil de portée de part et
+  d'autre, le fait que le signe de la pente vienne du **dénivelé** et non du sens de cotation
+  (coter vers la gauche en s'enfonçant descend quand même — sans la valeur absolue au
+  dénominateur on lirait l'inverse), l'inversion de l'**ordre** qui, elle, oppose bien la
+  pente, l'accord exact avec `CoupeRules.PenteReelle`, la courbe plus douce que la corde à
+  dénivelé égal, les libellés dans les deux sens, le dénivelé nul écrit sans signe, la pente
+  qui disparaît du libellé quand elle n'existe pas, l'absence de `Δ` et de `−`, le zéro
+  négatif évité sur les deux nombres, et le point décimal tenu sous une culture à virgule ;
 - **les repères** : auto-incrément sur un plan mêlant `R`/`G`/`C`/`T`/`SPH`, avec les vraies
   chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.
 
@@ -1040,11 +1146,13 @@ quitté la couche pure.
 9. ~~**Muret, clôture, bordure**~~ — **fait** (`MURET`, `CLOTURE`, `BORDURE`).
 10. ~~**Étendre les guides et les arcs à `CANALISATION`**~~ — **fait**.
 11. ~~**Ouvertures**~~ — **fait** (`PORTE`, `OUVERTURE`).
-12. **Les autres fonctionnalités de type Revit / ArchiCAD que l'app porte déjà**, par ordre
-    d'intérêt décroissant pour l'extension :
+12. ~~**Les autres fonctionnalités de type Revit / ArchiCAD que l'app porte déjà**~~ —
+    **fait, les cinq.** Établi par relevé des modules de l'app ; ce qui reste de ce côté ne
+    tient pas à des fonctionnalités manquantes mais aux chantiers listés en 1. et dans
+    *Ce qui reste faux*. Par ordre d'intérêt décroissant, tel qu'il avait été posé :
     - ~~**fil d'eau automatique**~~ — **fait** (`FILEAU`) ;
     - ~~**pente par tronçon**~~ — **fait** (touche `P` de `CANALISATION`, et `CANALMODIF`) ;
-    - **cotation** (`arod-cotation.js`) — `L = 12.50 m   ΔH = −0.45 m   p = 3.6 %` ;
+    - ~~**cotation**~~ — **fait** (`COTATION`) ;
     - ~~**étages**~~ — **fait** (`ETAGE`, et les niveaux apparaissent sur `COUPE`) ;
     - ~~**coupe verticale / profil en long**~~ — **fait** (`COUPE`).
 

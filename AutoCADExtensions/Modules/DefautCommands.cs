@@ -81,7 +81,8 @@ namespace AutoCADExtensions.Modules
                     BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
                         bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
 
-                    string pose = PoserLigneDeRepere(tr, db, btr, ptDefaut, txtRes.Value, etiquette);
+                    string pose = PoserLigneDeRepere(tr, db, btr, ptDefaut, txtRes.Value, etiquette,
+                                                     CalquesArod.Observations);
 
                     tr.Commit();
                     ed.WriteMessage($"\n✓ {pose} sur « {CalquesArod.Observations} » · "
@@ -279,7 +280,8 @@ namespace AutoCADExtensions.Modules
         /// qui échoue.
         /// </summary>
         internal static string PoserLigneDeRepere(Transaction tr, Database db, BlockTableRecord btr,
-                                                 Point3d ptDefaut, Point3d ptTexte, string etiquette)
+                                                 Point3d ptDefaut, Point3d ptTexte, string etiquette,
+                                                 string calque)
         {
             try
             {
@@ -296,7 +298,7 @@ namespace AutoCADExtensions.Modules
                 ml.ContentType = ContentType.MTextContent;
                 ml.MText = mt;
                 ml.TextHeight = DefautRules.HauteurTexte;
-                ml.Layer = CalquesArod.Observations;
+                ml.Layer = calque;
 
                 int grappe = ml.AddLeaderLine(ptDefaut);
                 ml.AddFirstVertex(grappe, ptDefaut);
@@ -309,7 +311,7 @@ namespace AutoCADExtensions.Modules
             {
                 MText mt = new MText();
                 mt.SetDatabaseDefaults();
-                mt.Layer = CalquesArod.Observations;
+                mt.Layer = calque;
                 mt.TextHeight = DefautRules.HauteurTexte;
                 mt.Width = 0.0;
                 mt.Contents = etiquette;
@@ -319,7 +321,7 @@ namespace AutoCADExtensions.Modules
                 tr.AddNewlyCreatedDBObject(mt, true);
 
                 Line trait = new Line(ptDefaut, ptTexte);
-                trait.Layer = CalquesArod.Observations;
+                trait.Layer = calque;
                 btr.AppendEntity(trait);
                 tr.AddNewlyCreatedDBObject(trait, true);
 

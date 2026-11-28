@@ -364,7 +364,8 @@ namespace AutoCADExtensions.Modules.Canalisations
                             // La MÊME pose que la commande DEFAUT : deux façons d'écrire
                             // une observation A700 finiraient par différer.
                             DefautCommands.PoserLigneDeRepere(tr, db, btr, ptsFrontiere[k],
-                                                              ptTexte, textesFrontiere[k]);
+                                                              ptTexte, textesFrontiere[k],
+                                                              CalquesArod.Observations);
                             nbAnnot++;
                         }
                     }

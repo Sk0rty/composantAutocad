@@ -106,12 +106,12 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">29 commandes · 27 calques · 1370 vérifications · 2026-11-28</p>
+  <p class="meta">30 commandes · 27 calques · 1426 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
   <a href="#brief">En bref</a>
-  <a href="#commandes">Les 29 commandes</a>
+  <a href="#commandes">Les 30 commandes</a>
   <a href="#mur">Tracer un mur</a>
   <a href="#courbe">Murs courbes</a>
   <a href="#guides">Lignes de guidage</a>
@@ -120,6 +120,7 @@
   <a href="#fileau">Fil d'eau</a>
   <a href="#coupe">Profil en long</a>
   <a href="#etages">Étages</a>
+  <a href="#cotation">Cotation</a>
   <a href="#ouvertures">Portes &amp; ouvertures</a>
   <a href="#amenagement">Muret, clôture, bordure</a>
   <a href="#offset">Offset parallèle</a>
@@ -137,9 +138,9 @@
 <section id="brief">
   <h2><span class="n">01</span>En bref</h2>
   <div class="kpi">
-    <div><b>29</b><span>commandes AutoCAD</span></div>
-    <div><b>29</b><span>calques du gabarit</span></div>
-    <div><b>1370</b><span>vérifications au banc</span></div>
+    <div><b>30</b><span>commandes AutoCAD</span></div>
+    <div><b>30</b><span>calques du gabarit</span></div>
+    <div><b>1426</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -160,7 +161,7 @@
 </section>
 
 <section id="commandes">
-  <h2><span class="n">02</span>Les 29 commandes</h2>
+  <h2><span class="n">02</span>Les 30 commandes</h2>
   <div class="tw"><table>
     <thead><tr><th>Commande</th><th>Module</th><th>Ce qu'elle pose</th><th>Calque</th><th>État</th></tr></thead>
     <tbody>
@@ -191,6 +192,7 @@
       <tr><td><code>FILEAU</code></td><td>Assainissement</td><td>cale les profondeurs de tout le réseau</td><td>attribut <code>FILEAUREGARD</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, ou <code>L</code> / <code>dH</code> / <code>p</code> d'un réseau</td><td><code>A610-COTES OUVRAGES</code></td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -822,8 +824,89 @@
   n'ont pas d'équivalent dans un dessin.</p>
 </section>
 
+<section id="cotation">
+  <h2><span class="n">11</span>COTATION — coter, dans les deux sens du mot</h2>
+
+<pre><code>COTATION [Points/Canalisation/Branche] &lt;Points&gt;</code></pre>
+
+  <p>L'app a <strong>trois</strong> modules de cotes. Un seul méritait d'être porté, et le dire
+  est le cœur de cette commande.</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Module de l'app</th><th>Dans l'extension</th></tr></thead>
+    <tbody>
+      <tr><td><code>arod-cotation.js</code> — le triplet <code>L</code> / <code>dH</code> / <code>p</code></td><td><strong>porté</strong> : AutoCAD n'a aucun équivalent natif</td></tr>
+      <tr><td><code>arod-cotes-plan.js</code> — cotes de plan, modes topo et schéma</td><td><strong>non porté</strong> : c'est une cote AutoCAD, en mieux</td></tr>
+      <tr><td><code>arod-cotes-anticollision.js</code> — trois passes anti-chevauchement</td><td><strong>non porté</strong> : sans objet dans AutoCAD</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
+  <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
+  SVG n'a rien d'autre. AutoCAD a un objet de cote <strong>associatif</strong> : une
+  <code>AlignedDimension</code> se recalcule quand les points bougent.</p>
+
+  <div class="note">
+    <p>Reproduire le trait et le texte à la main aurait donné une cote qui
+    <strong>mentirait dès le premier déplacement</strong>. Une cote qui mente est pire qu'une
+    cote absente.</p>
+  </div>
+
+  <p>Le <strong>mode schéma</strong> de l'app (une valeur saisie, pour un plan qui n'est pas à
+  l'échelle) est couvert par l'invite de texte : Entrée laisse AutoCAD mesurer, un texte saisi
+  s'impose — et la commande prévient que ce texte <strong>ne suivra pas</strong> la géométrie.</p>
+
+  <p>Le style de cote est celui <strong>courant dans le dessin</strong>, donc celui du gabarit
+  quand on travaille dedans. En inventer un imposerait une hauteur de texte et un format de
+  flèche que la charte n'a jamais déclarés.</p>
+
+  <h3><code>Canalisation</code> et <code>Branche</code> : le triplet du métier</h3>
+
+<pre><code>R1 - R5  (3 troncons)
+L = 46.31 m   dH = -0.92 m   p = 2.0 %</code></pre>
+
+  <p>Ce que l'extension a et que l'app n'a pas : <strong>les vraies profondeurs et les vraies
+  longueurs</strong>, lues dans le dessin. D'où deux choix qui comptent :</p>
+  <ul>
+    <li>la portée est la longueur <strong>développée</strong> — deux regards distants de 50 m à
+      vol d'oiseau peuvent être reliés par 58 m de collecteur courbe, et la pente creuse sur sa
+      vraie longueur. Un banc le vérifie : à dénivelé égal, la courbe donne une pente
+      <strong>plus douce</strong> que la corde ;</li>
+    <li>la pente est <strong>déléguée</strong> à <code>CoupeRules.PenteReelle</code>, celle que
+      <code>COUPE</code> dessine et que <code>FILEAU</code> calcule. Une cote qui contredirait le
+      profil du même réseau serait pire que pas de cote. Le cheminement entre deux ouvrages est
+      lui aussi celui de <code>COUPE</code> (<code>CheminEntre</code>).</li>
+  </ul>
+
+  <p>La commande ne se contente pas d'afficher trois nombres : elle <strong>dit ce qu'ils
+  signifient</strong> quand ils sont anormaux — fil d'eau qui remonte, pente nulle, profondeur
+  manquante à l'un des deux bouts, tronçon sans longueur exploitable (et dans ce dernier cas,
+  que la portée est sous-estimée <strong>donc</strong> la pente surestimée).</p>
+
+  <h3>Le <code>Δ</code> est impossible</h3>
+  <div class="warn">
+    <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
+    au-delà de U+00FF</strong> : <code>Δ</code> (U+0394) et le signe moins <code>−</code>
+    (U+2212) en sont. Rien ne prouve que ses styles de texte sauraient les rendre, donc
+    l'extension écrit <strong><code>dH = -0.45 m</code></strong> — le <code>d</code> du calcul
+    différentiel, et le tiret ASCII. Troisième fois que ce plafond impose un écart, après les
+    cotes de profondeur et les changements de section.</p>
+  </div>
+
+  <h3>Deux détails qui se voient à l'usage</h3>
+  <ul>
+    <li><strong>le zéro n'a pas de signe.</strong> Un dénivelé de −0,001 m arrondi à deux
+      décimales est nul : le signe se lit sur la valeur <strong>arrondie</strong>, sans quoi le
+      libellé porterait <code>dH = -0.00 m</code> ;</li>
+    <li><strong>le point décimal est imposé.</strong> Un dessin partagé ne doit pas changer de
+      libellé selon les réglages régionaux de qui l'ouvre. Le banc le prouve en plaçant une
+      culture à virgule décimale, avec un <strong>témoin</strong> qui vérifie que la culture mord
+      bien — sinon le test ne prouverait rien.</li>
+  </ul>
+</section>
+
 <section id="ouvertures">
-  <h2><span class="n">11</span>Portes et ouvertures</h2>
+  <h2><span class="n">12</span>Portes et ouvertures</h2>
   <p>La fonctionnalité qui sépare un outil de bâtiment d'un outil de dessin. Dans Revit comme
   dans ArchiCAD, une porte est <strong>hébergée</strong> par son mur et le perce.</p>
   <p>Sélection du mur → longueur (celle du bloc, ou saisie pour une baie) → position (métrage
@@ -890,7 +973,7 @@
 </section>
 
 <section id="amenagement">
-  <h2><span class="n">12</span>Aménagement extérieur : muret, clôture, bordure</h2>
+  <h2><span class="n">13</span>Aménagement extérieur : muret, clôture, bordure</h2>
   <p>Les trois natures que l'outil Mur de l'app porte en plus des murs
   (<code>KIND_DEFAULTS</code> de <code>data/arod-wall-config.js</code>).
   <strong>Toutes les valeurs viennent de là</strong> — aucune n'est de mon cru.</p>
@@ -953,7 +1036,7 @@
 </section>
 
 <section id="offset">
-  <h2><span class="n">13</span>OFFSETAROD — dessiner un parallèle</h2>
+  <h2><span class="n">14</span>OFFSETAROD — dessiner un parallèle</h2>
   <p>Sélectionner un élément, donner une distance (<strong>10 cm par défaut</strong>), cliquer du
   côté voulu.</p>
 
@@ -997,7 +1080,7 @@
 </section>
 
 <section id="defaut">
-  <h2><span class="n">14</span>DEFAUT — annoter un défaut</h2>
+  <h2><span class="n">15</span>DEFAUT — annoter un défaut</h2>
 
   <h3>Une ligne de repère, pas un texte posé</h3>
   <p>Relevé dans le gabarit : <code>A700-OBSERVATIONS</code> porte <strong>34 MULTILEADER</strong>
@@ -1041,10 +1124,10 @@
 </section>
 
 <section id="calques">
-  <h2><span class="n">15</span>Les 27 calques</h2>
-  <p>Relevés dans la table <code>LAYER</code> du gabarit. <strong>Aucun autre nom n'est admis</strong> :
-  <code>CalquesArod.Existe</code> le vérifie, et le banc rejoue toutes les combinaisons que le
-  code peut produire.</p>
+  <h2><span class="n">16</span>Les 27 calques</h2>
+  <p>Relevés dans la table <code>LAYER</code> du gabarit. <strong>Aucun autre nom n'est
+  admis</strong>, à UNE exception près, dite plus bas : <code>CalquesArod.Existe</code> le
+  vérifie, et le banc rejoue toutes les combinaisons que le code peut produire.</p>
   <div class="tw"><table>
     <thead><tr><th>Famille</th><th>Calques</th></tr></thead>
     <tbody>
@@ -1066,10 +1149,35 @@
     réels sont sur <code>A600-ELEMENT ASSAINISSEMENT</code>. Deux documents du dépôt affirment le
     contraire, à tort.</p>
   </div>
+
+  <h3>La seule exception : <code>A610-COTES OUVRAGES</code></h3>
+  <p>Le gabarit <strong>ne porte aucun calque de cotation</strong> — j'ai relevé ses 27, aucun
+  nom ne parle de cote. Mais <code>arod-design-system.js</code> en déclare deux, et le relevé
+  croisé est net : ce sont <strong>exactement les deux seuls</strong> calques que le design
+  system déclare et que le gabarit n'a pas.</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Calque</th><th>ACI</th><th>Type de ligne</th><th>Usage déclaré</th></tr></thead>
+    <tbody>
+      <tr><td><code>A610-COTES OUVRAGES</code></td><td>5</td><td><code>Continuous</code></td><td>cotes des ouvrages</td></tr>
+      <tr><td><code>A611-COTES OFFSETS</code></td><td>6</td><td><code>CACHE</code></td><td>cotes d'offset (inspection TV)</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>L'explication tient : <strong>un gabarit ne contient pas de cotes</strong>, parce qu'une
+  cote se dessine, ce n'est pas du mobilier de fond de plan. Le nom suit la nomenclature
+  <code>Annn-</code> de la charte, et <code>A610</code> est le voisin immédiat de
+  <code>A600-ELEMENT ASSAINISSEMENT</code>.</p>
+
+  <p>C'est donc une <strong>autorité de la charte, pas une invention</strong> — mais une autorité
+  plus faible que le gabarit, et traitée comme telle : <code>A610</code> n'est <strong>pas</strong>
+  dans les 27, <code>COTATION</code> le <strong>crée</strong> avec la couleur du design system, et
+  un test vérifie qu'il n'a pas été glissé dans la liste. <code>A611</code> n'est pas utilisé :
+  l'extension ne fait pas de cote d'offset TV.</p>
 </section>
 
 <section id="archi">
-  <h2><span class="n">16</span>Architecture</h2>
+  <h2><span class="n">17</span>Architecture</h2>
 <pre><code>AutoCADExtensions/
   ExtensionApplication.cs      point d'entrée (IExtensionApplication) + commande AIDE
   GlobalUsings.cs              alias Application -&gt; ApplicationServices.Core
@@ -1079,10 +1187,15 @@
     AmenagementRules.cs ★      muret / clôture / bordure         · AmenagementCommands.cs
     DefautRules.cs ★           catalogue et étiquettes de défaut · DefautCommands.cs
     GuidesRules.cs ★           aides de tracé                    · GuidesDessin.cs (jig)
-    Batiment/                  WallConfig, WallCommands, MurRules ★, MurArc ★, MurDessin
+    Batiment/                  WallConfig, WallCommands, MurRules ★, MurArc ★, MurDessin,
+                               OuvertureRules ★, OuvertureCommands,
+                               EtageRules ★, EtageCommands
     Canalisations/             CanalisationRules ★, CanalisationConfig, PipeConfig, PipeCommands
     VRD/                       VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
+                               FilEauRules ★, FilEauCommands, ReseauLecture,
+                               CoupeRules ★, CoupeCommands,
+                               CotationRules ★, CotationCommands,
                                OuvrageCarre, OuvragePonctuel, AssainissementDraw,
                                *Config, *Commands
 tools/
@@ -1093,7 +1206,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="etat">
-  <h2><span class="n">17</span>Ce qui a été corrigé, et ce qui reste faux</h2>
+  <h2><span class="n">18</span>Ce qui a été corrigé, et ce qui reste faux</h2>
   <h3>Corrigé</h3>
   <div class="tw"><table>
     <thead><tr><th>Défaut</th><th>Ce qui se passait</th></tr></thead>
@@ -1126,7 +1239,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="manque">
-  <h2><span class="n">18</span>Ce que l'app fait et que l'extension ne fait pas</h2>
+  <h2><span class="n">19</span>Ce que l'app fait et que l'extension ne fait pas</h2>
   <p>Chaque ligne existe <strong>déjà</strong> dans <code>arod-ecosystem</code> : le port est du
   travail de transcription, pas de conception.</p>
   <div class="tw"><table>
@@ -1143,10 +1256,14 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
   </table></div>
   <p>Le HUD de l'app dit tout le modèle d'interaction en une ligne, et c'est la cible à viser :</p>
 <pre><code>[T]ype [W]largeur [F]2Faces [M]esurer [J]ustif [I]nverser [A]rc [C]Fermer [Bksp] [G]uides [Entrée]</code></pre>
+  <p>Tout y est désormais couvert, à deux près : <code>[F]2Faces</code> (tracer en désignant les
+  deux faces plutôt que l'axe) et <code>[T]ype</code> (changer de nature de mur en cours de
+  tracé). <code>[M]esurer</code> est <code>COTATION</code>, qui en fait plus : une cote
+  associative, et le triplet du réseau.</p>
 </section>
 
 <section id="agents">
-  <h2><span class="n">19</span>Agents et skills de l'écosystème</h2>
+  <h2><span class="n">20</span>Agents et skills de l'écosystème</h2>
   <p><code>arod-ecosystem</code> compte <strong>50 agents</strong> (<code>agents/*.md</code>) et
   <strong>23 skills</strong> (<code>skills/*/</code>). Ceux qui touchent au dessin :</p>
   <div class="tw"><table>
@@ -1177,9 +1294,9 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="tests">
-  <h2><span class="n">20</span>Le banc de test</h2>
+  <h2><span class="n">21</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>1370 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>1426 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -1280,6 +1397,17 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       <code>Rez</code> qui n'est <strong>pas</strong> <code>RDC</code>), les libellés relatifs
       de profil dans les deux sens avec leur tiret ASCII, et le niveau le plus proche d'une
       altitude ;</li>
+    <li><strong>la cotation</strong> : les quatre cas du banc de l'app rejoués tels quels
+      (horizontale pure, pente 2 % descendante, vertical pur sans pente, refus), le seuil de
+      portée de part et d'autre, le fait que le signe de la pente vienne du
+      <strong>dénivelé</strong> et non du sens de cotation (coter vers la gauche en s'enfonçant
+      descend quand même — sans la valeur absolue au dénominateur on lirait l'inverse),
+      l'inversion de l'<strong>ordre</strong> qui, elle, oppose bien la pente, l'accord exact
+      avec <code>CoupeRules.PenteReelle</code>, la courbe plus douce que la corde à dénivelé
+      égal, les libellés dans les deux sens, le dénivelé nul écrit sans signe, la pente qui
+      disparaît du libellé quand elle n'existe pas, l'absence de <code>Δ</code> et de
+      <code>−</code>, le zéro négatif évité sur les deux nombres, et le point décimal tenu sous
+      une culture à virgule ;</li>
     <li><strong>les repères</strong> : auto-incrément sur un plan mêlant <code>R</code>/<code>G</code>/<code>C</code>/<code>T</code>/<code>SPH</code>,
       avec les vraies chaînes MTEXT du gabarit, le padding dominant, et la non-interférence des préfixes.</li>
   </ul>
@@ -1292,7 +1420,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="ajouter">
-  <h2><span class="n">21</span>Ajouter une commande : la liste de contrôle</h2>
+  <h2><span class="n">22</span>Ajouter une commande : la liste de contrôle</h2>
   <ol>
     <li>Les <strong>décisions</strong> dans un <code>*Rules.cs</code> pur ; le <strong>dialogue et
       le dessin</strong> dans <code>*Commands.cs</code>.</li>
@@ -1309,7 +1437,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="suite">
-  <h2><span class="n">22</span>Ce qui vient ensuite</h2>
+  <h2><span class="n">23</span>Ce qui vient ensuite</h2>
   <ol>
     <li><strong>Refonder <code>CULOTTE</code></strong> et trancher les calques VRD : deux commandes
       produisent aujourd'hui du dessin hors charte.</li>
@@ -1326,14 +1454,16 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     <li><s>Étendre les guides et les arcs à <code>CANALISATION</code></s> — <strong>fait</strong>.</li>
     <li><s>Ouvertures</s> — <strong>fait</strong> (<code>PORTE</code>,
       <code>OUVERTURE</code>).</li>
-    <li><strong>Les autres fonctionnalités de type Revit / ArchiCAD que l'app porte déjà</strong>,
-      par ordre d'intérêt décroissant pour l'extension :
+    <li><s>Les autres fonctionnalités de type Revit / ArchiCAD que l'app porte déjà</s> —
+      <strong>fait, les cinq.</strong> Établi par relevé des modules de l'app ; ce qui reste de
+      ce côté ne tient pas à des fonctionnalités manquantes mais aux chantiers listés en 1. et
+      dans <em>Ce qui reste faux</em>. Par ordre d'intérêt décroissant, tel qu'il avait été
+      posé :
       <ul>
         <li><s>fil d'eau automatique</s> — <strong>fait</strong> (<code>FILEAU</code>) ;</li>
         <li><s>pente par tronçon</s> — <strong>fait</strong> (touche <code>P</code> de
           <code>CANALISATION</code>, et <code>CANALMODIF</code>) ;</li>
-        <li><strong>cotation</strong> (<code>arod-cotation.js</code>) —
-          <code>L = 12.50 m&nbsp;&nbsp;ΔH = −0.45 m&nbsp;&nbsp;p = 3.6 %</code> ;</li>
+        <li><s>cotation</s> — <strong>fait</strong> (<code>COTATION</code>) ;</li>
         <li><s>étages</s> — <strong>fait</strong> (<code>ETAGE</code>, et les niveaux
           apparaissent sur <code>COUPE</code>) ;</li>
         <li><s>coupe verticale / profil en long</s> — <strong>fait</strong>
