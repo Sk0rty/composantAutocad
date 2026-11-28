@@ -88,8 +88,12 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n  CANALCONFIG  - Configurer les canalisations");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n🛣️  MODULE VRD:");
-            ed.WriteMessage("\n  VOIRIE       - Tracer une voie : axe, bords, chaussee,"
+            ed.WriteMessage("\n  VOIRIE       - Tracer une voie : contour, chaussee, axe,"
                 + " marquage (A800-AMENAGEMENT EXTERIEUR)");
+            ed.WriteMessage("\n     en cours de trace : [L]argeur [A]rc [G]uides [B]ord"
+                + " [I]nverser [F]ermer [U]ndo");
+            ed.WriteMessage("\n     [B]ord : le trace suit un bord de chaussee au lieu de"
+                + " l'axe ; [I]nverser choisit de quel cote est la chaussee");
             ed.WriteMessage("\n  VRDCONFIG    - Hachure de chaussee et marquage au sol");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F573\uFE0F  MODULE ASSAINISSEMENT:");

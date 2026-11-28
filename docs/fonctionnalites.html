@@ -106,7 +106,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">30 commandes · 27 calques · 1556 vérifications · 2026-11-28</p>
+  <p class="meta">30 commandes · 27 calques · 1569 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -142,7 +142,7 @@
   <div class="kpi">
     <div><b>30</b><span>commandes AutoCAD</span></div>
     <div><b>30</b><span>calques du gabarit</span></div>
-    <div><b>1556</b><span>vérifications au banc</span></div>
+    <div><b>1569</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -182,7 +182,7 @@
       <tr><td><code>RACCORDER</code></td><td>Canalisations</td><td>raccorde deux polylignes</td><td>—</td><td><span class="pill warn">non vérifié</span></td></tr>
       <tr><td><code>CANALMODIF</code></td><td>Canalisations</td><td>change le Ø / matériau d'une canalisation <strong>déjà tracée</strong></td><td>celui de l'origine</td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>CANALCONFIG</code></td><td>Canalisations</td><td>défauts de saisie</td><td>—</td><td><span class="pill ok">OK</span></td></tr>
-      <tr><td><code>VOIRIE</code></td><td>VRD</td><td>axe, bords, chaussée, marquage</td><td><code>A800-AMENAGEMENT EXTERIEUR</code></td><td><span class="pill ok">corrigée</span></td></tr>
+      <tr><td><code>VOIRIE</code></td><td>VRD</td><td>contour, chaussée, axe, marquage — <strong>arcs et guides</strong></td><td><code>A800-AMENAGEMENT EXTERIEUR</code></td><td><span class="pill ok">refondue</span></td></tr>
       <tr><td><code>VRDCONFIG</code></td><td>VRD</td><td>réglages VRD</td><td>—</td><td><span class="pill warn">partiel</span></td></tr>
       <tr><td><code>COLONNE</code></td><td>Assainissement</td><td><code>C00</code>…<code>C04</code> + étiquette matériau</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>REGARD</code></td><td>Assainissement</td><td><code>Regard NxN</code> + étiquette</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
@@ -921,13 +921,67 @@ ACAD_ISO12W100              tiret deux points, motif 21     u</code></pre>
   sont — des <strong>ordres de grandeur</strong>, pas une norme — et la commande le répète à
   l'écran.</p>
 
-  <h3>Ce qui n'a PAS été touché, et qui reste à faire</h3>
-  <p><code>VOIRIE</code> décale toujours son axe avec <code>GetOffsetCurves</code> d'AutoCAD, et
-  trace en segments droits. Or le dépôt a déjà tout ce qu'il faut pour mieux :
-  <code>MurRules.ContourTronconArc</code> et <code>MurArc.Offset</code>, vérifiés sur 40
-  combinaisons, et <code>SaisiePoint</code> qui donnerait à la voirie les <strong>arcs</strong> et
-  les <strong>guides</strong>. Une voie de 7 m est géométriquement le même objet qu'un mur de
-  7 m. Ce n'était pas dans la question posée — les calques — donc ce n'est pas fait.</p>
+  <h3>La géométrie : le moteur des murs, tel quel</h3>
+  <p>Une voie de 7 m est géométriquement <strong>le même objet</strong> qu'un mur de 7 m.
+  <code>VOIRIE</code> ne décale donc plus son axe avec <code>GetOffsetCurves</code> d'AutoCAD en
+  segments droits : elle passe par le même chemin que <code>MURRDC</code>.</p>
+
+<pre><code>VOIRIE   en cours de tracé : [L]argeur [A]rc [G]uides [B]ord [I]nverser [F]ermer [U]ndo</code></pre>
+
+  <div class="tw"><table>
+    <thead><tr><th>Ce qu'elle gagne</th><th>D'où ça vient</th></tr></thead>
+    <tbody>
+      <tr><td>les <strong>arcs</strong> tangents, <code>[A]rc</code></td><td><code>SaisiePoint.BulgeModeArc</code> et <code>MurArc</code></td></tr>
+      <tr><td>les <strong>guides</strong> et l'aperçu dynamique, <code>[G]uides</code></td><td><code>SaisiePoint</code> et <code>GuidesRules</code></td></tr>
+      <tr><td>un <strong>contour fermé</strong> en onglet au lieu de deux bords indépendants</td><td><code>MurRules.ContourTronconArc</code></td></tr>
+      <tr><td>le <strong>chanfrein</strong> quand l'onglet part trop loin</td><td>le même contour</td></tr>
+      <tr><td>l'<strong>élargissement en cours de tracé</strong>, <code>[L]argeur</code></td><td><code>MurRules.DecouperTroncons</code></td></tr>
+      <tr><td>les <strong>patchs</strong> qui comblent l'encoche en V d'un élargissement dans un angle</td><td><code>MurRules.PatchsDeRaccord</code></td></tr>
+      <tr><td><code>[F]ermer</code> pour une boucle (un parking, un giratoire)</td><td>le même découpage</td></tr>
+    </tbody>
+  </table></div>
+
+  <p><strong><code>[B]ord</code> est la justification des murs, avec les mots d'une voie.</strong>
+  On relève souvent une bordure, pas un axe : <code>[B]ord</code> dit que le tracé suit un
+  <strong>bord de chaussée</strong>, et <code>[I]nverser</code> choisit de quel côté est la
+  chaussée. En interne c'est <code>Justification.Ext</code> — l'enum des murs dit « extérieur »
+  parce qu'il parle d'un bâtiment ; pour une voie c'est simplement le bord d'où l'on a tracé.</p>
+
+  <p>Même logique pour un élargissement : sur un tracé <strong>axial</strong> la chaussée
+  s'élargit symétriquement (<code>ModeAlignement.Axe</code>) ; sur un <strong>bord</strong>, c'est
+  le bord tracé qui reste en place et la chaussée qui s'élargit de l'autre côté
+  (<code>ModeAlignement.Ext</code>) — le geste réel d'un élargissement de voie.</p>
+
+  <h3>La hachure suit enfin les virages</h3>
+  <div class="note">
+    <p>C'est le gain le plus visible. <code>Hatch.AppendLoop</code> accepte une collection de
+    <strong>bulges</strong> : la chaussée est donc hachurée sur le <strong>contour du
+    tronçon</strong>, arcs compris. L'ancien code reconstruisait un polygone à partir des seuls
+    sommets de l'axe, et une voie courbe se retrouvait hachurée <strong>de travers</strong>, le
+    virage coupé à la corde.</p>
+  </div>
+
+  <h3>Le refus à la saisie, et ce qu'il n'est pas</h3>
+  <p>Un virage dont le rayon est <strong>inférieur ou égal à la demi-largeur</strong> est refusé
+  au clic : le bord intérieur de la chaussée se recouperait, et il n'existe alors
+  <strong>aucun</strong> contour. C'est de la géométrie, pas un rayon de giration réglementaire —
+  l'écosystème AROD n'en déclare aucun, et la classe <code>Standards</code> qui prétendait le
+  contraire a été supprimée.</p>
+
+  <p>Le banc le vérifie <strong>à l'échelle d'une voirie</strong>, là où la demi-largeur est
+  grande devant les rayons courants : un quart de cercle de rayon 50 avec une voie de 7 m donne
+  bien deux bords concentriques à 46,5 et 53,5 m, bulge conservé ; à rayon 3 le bord intérieur
+  <strong>n'existe pas</strong> alors que l'extérieur existe toujours — ce qui prouve que c'est
+  bien l'intérieur qui limite ; et pile à la demi-largeur il dégénère.</p>
+
+  <h3>Ce qui reste volontairement de côté</h3>
+  <div class="warn">
+    <p>La voirie <strong>ne porte pas</strong> de XData. Les murs en écrivent (type, largeur,
+    hauteur, axe, bulges) et <code>OFFSETAROD</code> les relit — si une voie en portait, elle
+    serait relue comme un <strong>mur</strong>. Lui donner ses propres données persistantes serait
+    une fonctionnalité de plus, pas une réutilisation ; <code>OFFSETAROD</code> ne sait donc pas
+    décaler une voie.</p>
+  </div>
 </section>
 
 <section id="culotte">
@@ -1518,7 +1572,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">23</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>1556 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>1569 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -1538,6 +1592,12 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       largeur à l'onglet près), <strong>découpage en tronçons</strong>, <strong>patchs de
       raccord</strong> (patch à un angle, aucun patch sur un tracé droit, chanfrein quand l'onglet
       part trop loin), enveloppe convexe et ses dégénérescences, seuil d'angle ;</li>
+    <li><strong>la géométrie à l'échelle d'une voirie</strong> : un quart de cercle de rayon 50
+      avec une voie de 7 m donne deux bords concentriques à 46,5 et 53,5 m, bulge conservé des
+      deux côtés, contour fermé portant bien des arcs, longueur développée égale à 50·π/2 ; à
+      rayon 3 le bord <strong>intérieur n'existe pas</strong> alors que l'extérieur existe
+      toujours, et pile à la demi-largeur il dégénère — la base géométrique du refus opposé à la
+      saisie ;</li>
     <li><strong>les lignes de guidage</strong> : directions modulo 180°, dédoublonnage à 0,5°
       (y compris 179,8° absorbée par l'horizontale), accrochage angulaire avec retournement
       vers l'arrière et distance conservée, alignements X et Y indépendants puis combinés en

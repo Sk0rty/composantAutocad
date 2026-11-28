@@ -40,7 +40,7 @@ Trois règles qui gouvernent tout le reste :
 | `RACCORDER` | Canalisations | raccorde deux polylignes | — | ⚠ non vérifié |
 | `CANALMODIF` | Canalisations | change le Ø / matériau d'une canalisation **déjà tracée** | celui de l'origine | ✅ |
 | `CANALCONFIG` | Canalisations | défauts de saisie | — | ✅ |
-| `VOIRIE` | VRD | axe, bords, chaussée, marquage | `A800-AMENAGEMENT EXTERIEUR` | ✅ **corrigée** |
+| `VOIRIE` | VRD | contour, chaussée, axe, marquage — **arcs et guides** | `A800-AMENAGEMENT EXTERIEUR` | ✅ **refondue** |
 | `VRDCONFIG` | VRD | réglages VRD | — | ⚠ |
 | `COLONNE` | Assainissement | `C00`…`C04` + étiquette matériau | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
 | `REGARD` | Assainissement | `Regard NxN` + étiquette | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
@@ -859,13 +859,63 @@ valeur réglementaire sans référence est pire qu'une valeur absente, parce qu'
 Les largeurs proposées à l'invite (7 / 5 / 3 / 5 m) restent, mais dites pour ce qu'elles sont
 — des **ordres de grandeur**, pas une norme — et la commande le répète à l'écran.
 
-### Ce qui n'a PAS été touché, et qui reste à faire
+### La géométrie : le moteur des murs, tel quel
 
-`VOIRIE` décale toujours son axe avec `GetOffsetCurves` d'AutoCAD, et trace en segments
-droits. Or le dépôt a déjà tout ce qu'il faut pour mieux : `MurRules.ContourTronconArc` et
-`MurArc.Offset`, vérifiés sur 40 combinaisons, et `SaisiePoint` qui donnerait à la voirie les
-**arcs** et les **guides**. Une voie de 7 m est géométriquement le même objet qu'un mur de 7 m.
-Ce n'était pas dans la question posée — les calques — donc ce n'est pas fait.
+Une voie de 7 m est géométriquement **le même objet** qu'un mur de 7 m. `VOIRIE` ne décale
+donc plus son axe avec `GetOffsetCurves` d'AutoCAD en segments droits : elle passe par le même
+chemin que `MURRDC`.
+
+```
+VOIRIE   en cours de tracé : [L]argeur [A]rc [G]uides [B]ord [I]nverser [F]ermer [U]ndo
+```
+
+| Ce qu'elle gagne | D'où ça vient |
+|---|---|
+| les **arcs** tangents, `[A]rc` | `SaisiePoint.BulgeModeArc` et `MurArc` |
+| les **guides** et l'aperçu dynamique, `[G]uides` | `SaisiePoint` et `GuidesRules` |
+| un **contour fermé** en onglet au lieu de deux bords indépendants | `MurRules.ContourTronconArc` |
+| le **chanfrein** quand l'onglet part trop loin | le même contour |
+| l'**élargissement en cours de tracé**, `[L]argeur` | `MurRules.DecouperTroncons` |
+| les **patchs** qui comblent l'encoche en V d'un élargissement dans un angle | `MurRules.PatchsDeRaccord` |
+| `[F]ermer` pour une boucle (un parking, un giratoire) | le même découpage |
+
+**`[B]ord` est la justification des murs, avec les mots d'une voie.** On relève souvent une
+bordure, pas un axe : `[B]ord` dit que le tracé suit un **bord de chaussée**, et `[I]nverser`
+choisit de quel côté est la chaussée. En interne c'est `Justification.Ext` — l'enum des murs
+dit « extérieur » parce qu'il parle d'un bâtiment ; pour une voie c'est simplement le bord
+d'où l'on a tracé.
+
+Même logique pour un élargissement : sur un tracé **axial** la chaussée s'élargit
+symétriquement (`ModeAlignement.Axe`) ; sur un **bord**, c'est le bord tracé qui reste en place
+et la chaussée qui s'élargit de l'autre côté (`ModeAlignement.Ext`) — le geste réel d'un
+élargissement de voie.
+
+### La hachure suit enfin les virages
+
+C'est le gain le plus visible. `Hatch.AppendLoop` accepte une collection de **bulges** : la
+chaussée est donc hachurée sur le **contour du tronçon**, arcs compris. L'ancien code
+reconstruisait un polygone à partir des seuls sommets de l'axe, et une voie courbe se
+retrouvait hachurée **de travers**, le virage coupé à la corde.
+
+### Le refus à la saisie, et ce qu'il n'est pas
+
+Un virage dont le rayon est **inférieur ou égal à la demi-largeur** est refusé au clic : le
+bord intérieur de la chaussée se recouperait, et il n'existe alors **aucun** contour. C'est de
+la géométrie, pas un rayon de giration réglementaire — l'écosystème AROD n'en déclare aucun,
+et la classe `Standards` qui prétendait le contraire a été supprimée.
+
+Le banc le vérifie **à l'échelle d'une voirie**, là où la demi-largeur est grande devant les
+rayons courants : un quart de cercle de rayon 50 avec une voie de 7 m donne bien deux bords
+concentriques à 46,5 et 53,5 m, bulge conservé ; à rayon 3 le bord intérieur **n'existe pas**
+alors que l'extérieur existe toujours — ce qui prouve que c'est bien l'intérieur qui limite ;
+et pile à la demi-largeur il dégénère.
+
+### Ce qui reste volontairement de côté
+
+La voirie **ne porte pas** de XData. Les murs en écrivent (type, largeur, hauteur, axe,
+bulges) et `OFFSETAROD` les relit — si une voie en portait, elle serait relue comme un
+**mur**. Lui donner ses propres données persistantes serait une fonctionnalité de plus, pas
+une réutilisation ; `OFFSETAROD` ne sait donc pas décaler une voie.
 
 ## `CULOTTE` — refondue : une culotte n'est pas un symbole
 
@@ -1205,7 +1255,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**1556 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**1569 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -1230,6 +1280,11 @@ Ce qu'il couvre :
   tangente sans raccord, chanfrein sur un repli à 180°, et les offsets qui **n'existent pas**
   (rayon atteint, segment inversé) ; les 24 combinaisons forme × côté × distance où
   `MurArc.Offset` doit concorder avec `MurRules.DecalerTrace` ;
+- **la géométrie à l'échelle d'une voirie** : un quart de cercle de rayon 50 avec une voie de
+  7 m donne deux bords concentriques à 46,5 et 53,5 m, bulge conservé des deux côtés, contour
+  fermé portant bien des arcs, longueur développée égale à 50·π/2 ; à rayon 3 le bord
+  **intérieur n'existe pas** alors que l'extérieur existe toujours, et pile à la demi-largeur
+  il dégénère — la base géométrique du refus opposé à la saisie ;
 - **les lignes de guidage** : directions modulo 180°, dédoublonnage à 0,5° (y compris
   179,8° absorbée par l'horizontale), accrochage angulaire avec retournement vers l'arrière
   et distance conservée, alignements X et Y indépendants puis combinés en coin, prolongement

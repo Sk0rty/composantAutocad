@@ -35,6 +35,7 @@ namespace ArodTests
             TronconsCourbes();
             TroisPoints();
             AccordAvecOffsetRules();
+            EchelleVoirie();
             SousChemins();
         }
 
@@ -574,6 +575,70 @@ namespace ArodTests
                 Banc.Verifie("double inversion : point [" + i + "]", retour.Pts[i], c.Pts[i]);
             for (int i = 0; i < 2; i++)
                 Banc.Verifie("double inversion : bulge [" + i + "]", retour.Bulges[i], c.Bulges[i]);
+        }
+
+        /// <summary>
+        /// Le moteur des murs, a l'echelle d'une VOIRIE. C'est ce que `VOIRIE` reutilise
+        /// desormais : une voie de 7 m est geometriquement le meme objet qu'un mur de 7 m,
+        /// mais la demi-largeur y est GRANDE devant les rayons courants, et c'est la que
+        /// l'offset d'un arc cesse d'exister.
+        /// </summary>
+        private static void EchelleVoirie()
+        {
+            Banc.Groupe("MurArc a l'echelle d'une voirie");
+
+            // Quart de cercle de rayon 50, de (50,0) a (0,50), centre a l'origine.
+            double bulge = Math.Tan(Math.PI / 8);          // tan(90/4)
+            double[] axe = { 50, 0, 0, 50 };
+            double[] bul = { bulge };
+
+            Banc.Verifie("rayon de l'axe", MurArc.RayonArc(50, 0, 0, 50, bulge), 50.0);
+
+            // Une voie de 7 m : les deux bords sont des arcs CONCENTRIQUES de rayon
+            // 46,5 et 53,5 — et le bulge est conserve, parce qu'un offset concentrique
+            // ne change pas l'angle balaye.
+            // Le signe : pour cet arc parcouru dans le sens trigonometrique, le centre
+            // est a GAUCHE, donc un offset POSITIF va vers le centre — le bord interieur.
+            Chemin interieur = MurArc.Offset(axe, bul, 3.5);
+            Chemin exterieur = MurArc.Offset(axe, bul, -3.5);
+            Banc.Verifie("bord interieur existe", interieur != null, true);
+            Banc.Verifie("bord exterieur existe", exterieur != null, true);
+            Banc.Verifie("rayon du bord interieur",
+                MurArc.RayonArc(interieur.Pts[0], interieur.Pts[1],
+                                interieur.Pts[2], interieur.Pts[3], interieur.Bulges[0]), 46.5);
+            Banc.Verifie("rayon du bord exterieur",
+                MurArc.RayonArc(exterieur.Pts[0], exterieur.Pts[1],
+                                exterieur.Pts[2], exterieur.Pts[3], exterieur.Bulges[0]), 53.5);
+            Banc.Verifie("bulge conserve a l'interieur", interieur.Bulges[0], bulge);
+            Banc.Verifie("bulge conserve a l'exterieur", exterieur.Bulges[0], bulge);
+
+            // La chaussee suit l'arc : le contour ferme a bien des bulges NON NULS. C'est
+            // ce qui permet a la hachure de suivre le virage au lieu de le couper a la
+            // corde.
+            Chemin anneau = MurRules.ContourTronconArc(axe, bul, 7.0);
+            Banc.Verifie("contour de chaussee existe", anneau != null, true);
+            bool aUnArc = false;
+            foreach (double b in anneau.Bulges) if (Math.Abs(b) >= MurArc.EpsBulge) aUnArc = true;
+            Banc.Verifie("le contour porte des arcs", aUnArc, true);
+
+            // Un virage plus serre que la demi-largeur : le bord interieur se recouperait,
+            // il n'existe AUCUN contour. C'est la base geometrique du refus que la commande
+            // oppose a la saisie — et ce n'est pas une norme de giration, qu'on n'a pas.
+            double[] serre = { 3, 0, 0, 3 };               // quart de cercle de rayon 3
+            Banc.Verifie("rayon 3 < demi-largeur 3,5 : pas de bord interieur",
+                MurArc.Offset(serre, bul, 3.5), null);
+            // Le bord EXTERIEUR, lui, existe toujours : c'est bien l'interieur qui limite.
+            Banc.Verifie("mais le bord exterieur existe",
+                MurArc.Offset(serre, bul, -3.5) != null, true);
+
+            // Pile a la demi-largeur, l'arc interieur degenere en un point.
+            Banc.Verifie("rayon 3,5 = demi-largeur : degenere",
+                MurArc.Offset(new double[] { 3.5, 0, 0, 3.5 }, bul, 3.5), null);
+
+            // Et la longueur developpee d'un quart de cercle de rayon 50 vaut bien
+            // 50 x pi/2 — un chainage de voirie se lit le long de l'axe.
+            Banc.Verifie("longueur developpee de l'axe",
+                MurArc.LongueurChemin(axe, bul), 50.0 * Math.PI / 2.0);
         }
     }
 }

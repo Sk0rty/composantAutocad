@@ -4,6 +4,7 @@ using Autodesk.AutoCAD.EditorInput;
 using Autodesk.AutoCAD.Geometry;
 using Autodesk.AutoCAD.Runtime;
 using AutoCADExtensions.Modules;
+using AutoCADExtensions.Modules.Batiment;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -39,123 +40,297 @@ namespace AutoCADExtensions.Modules.VRD
             Database db = doc.Database;
             Editor ed = doc.Editor;
 
-            ed.WriteMessage("\n=== Tracé d'une voie ===");
-
-            PromptKeywordOptions pko = new PromptKeywordOptions(
-                "\nNature de la voie [Route/Rue/Chemin/Parking] <Rue>: ");
-            pko.Keywords.Add("Route");
-            pko.Keywords.Add("Rue");
-            pko.Keywords.Add("Chemin");
-            pko.Keywords.Add("Parking");
-            pko.Keywords.Default = "Rue";
-            pko.AllowNone = true;
-            PromptResult pkr = ed.GetKeywords(pko);
-            if (pkr.Status != PromptStatus.OK && pkr.Status != PromptStatus.None) return;
-
             NatureVoie nature;
-            if (pkr.Status != PromptStatus.OK
-                || !VoirieRules.NatureDepuisMotCle(pkr.StringResult, out nature))
-            {
-                nature = NatureVoie.Rue;
-            }
+            if (!DemandeNature(ed, out nature)) return;
 
+            double largeur = VoirieRules.LargeurProposee(nature);
             PromptDoubleOptions pdo = new PromptDoubleOptions("\nLargeur de la voie [m]")
             {
-                DefaultValue = VoirieRules.LargeurProposee(nature),
+                DefaultValue = largeur,
                 UseDefaultValue = true,
                 AllowNegative = false,
                 AllowZero = false
             };
             PromptDoubleResult pdr = ed.GetDouble(pdo);
             if (pdr.Status != PromptStatus.OK) return;
-            double largeur = pdr.Value;
+            largeur = pdr.Value;
 
-            ed.WriteMessage($"\n{VoirieRules.Libelle(nature)} de {largeur.ToString("0.##", CultureInfo.InvariantCulture)} m"
-                + $" sur « {VoirieRules.Calque(nature)} »");
+            string calque = VoirieRules.Calque(nature);
+            ed.WriteMessage($"\n{VoirieRules.Libelle(nature)} de"
+                + $" {largeur.ToString("0.##", CultureInfo.InvariantCulture)} m sur « {calque} »");
             ed.WriteMessage("\n  La largeur proposée est un ordre de grandeur, pas une norme :"
                 + " l'écosystème AROD n'en déclare aucune.");
 
-            List<Point3d> pointsAxe = new List<Point3d>();
+            // ── le tracé, avec les mêmes aides que les murs
+            List<Point3d> points = new List<Point3d>();
+            List<double> largeurs = new List<double>();        // une PAR SEGMENT
+            List<double> bulges = new List<double>();          // une PAR SEGMENT, 0 = droit
+            List<ChangementLargeur> changements = new List<ChangementLargeur>();
+            bool modeArc = false;
+            bool ferme = false;
+            bool surBord = false;
+            bool inverse = false;
+            bool guides = SaisiePoint.GuidesActives;
+
+            SaisiePoint.ContexteAides ctx = new SaisiePoint.ContexteAides(guides);
+            ctx.Recolter(ed, db);
+            ctx.Annoncer(ed);
+            Resume(ed, largeur, surBord, inverse, modeArc, guides);
+
             while (true)
             {
-                PromptPointOptions ppo = new PromptPointOptions(
-                    pointsAxe.Count == 0
-                        ? "\nPoint de départ de l'axe"
-                        : "\nPoint suivant (Entrée pour terminer)");
-                if (pointsAxe.Count > 0)
+                List<string> mots = new List<string> { "Largeur", "Arc", "Guides", "Bord", "Inverser" };
+                if (points.Count >= 3) mots.Add("Fermer");
+                if (points.Count >= 1) mots.Add("Undo");
+
+                string invite = points.Count == 0
+                    ? (surBord ? "Point de départ (sur le bord)" : "Point de départ (sur l'axe)")
+                    : (modeArc ? "Point suivant (arc)" : "Point suivant");
+
+                SaisiePoint.Resultat saisie = SaisiePoint.Demander(
+                    ed, invite, mots, points.Count >= 2, points, bulges, ctx, modeArc);
+
+                if (saisie.Quoi == GuidesDessin.Issue.Terminer) break;
+                if (saisie.Quoi == GuidesDessin.Issue.Annuler) return;
+
+                if (saisie.Quoi == GuidesDessin.Issue.MotCle)
                 {
-                    ppo.UseBasePoint = true;
-                    ppo.BasePoint = pointsAxe[pointsAxe.Count - 1];
-                    ppo.UseDashedLine = true;
-                    ppo.AllowNone = true;
+                    string k = saisie.MotCle;
+
+                    if (k == "Guides")
+                    {
+                        guides = ctx.Basculer(ed, db);
+                        SaisiePoint.GuidesActives = guides;
+                        ctx.Annoncer(ed);
+                        Resume(ed, largeur, surBord, inverse, modeArc, guides);
+                    }
+                    else if (k == "Arc")
+                    {
+                        modeArc = !modeArc;
+                        Resume(ed, largeur, surBord, inverse, modeArc, guides);
+                    }
+                    else if (k == "Bord")
+                    {
+                        surBord = !surBord;
+                        ed.WriteMessage(surBord
+                            ? "\n  Le tracé suit un BORD de chaussée, pas l'axe."
+                            : "\n  Le tracé suit l'AXE de la chaussée.");
+                        Resume(ed, largeur, surBord, inverse, modeArc, guides);
+                    }
+                    else if (k == "Inverser")
+                    {
+                        inverse = !inverse;
+                        ed.WriteMessage(surBord
+                            ? "\n  Chaussée de l'autre côté du tracé."
+                            : "\n  Sens inversé (sans effet sur un tracé axial).");
+                        Resume(ed, largeur, surBord, inverse, modeArc, guides);
+                    }
+                    else if (k == "Largeur")
+                    {
+                        double nouvelle;
+                        if (!DemandeLargeur(ed, largeur, out nouvelle)) continue;
+                        if (points.Count == 0)
+                        {
+                            largeur = nouvelle;
+                        }
+                        else
+                        {
+                            // Une frontière de largeur ouvre un nouveau tronçon, au
+                            // segment qui s'ouvre — la mécanique des murs, telle quelle.
+                            // La largeur elle-même vit dans `largeurs`, un élément par
+                            // segment ; le changement ne marque que la FRONTIÈRE et la
+                            // façon de la raccorder. Sur un traçage axial la chaussée
+                            // s'élargit symétriquement ; sur un bord, c'est le bord tracé
+                            // qui reste en place et la chaussée qui s'élargit de l'autre
+                            // côté — ce qui est le geste réel d'un élargissement de voie.
+                            changements.Add(new ChangementLargeur
+                            {
+                                SegIndex = largeurs.Count,
+                                Alignement = surBord ? ModeAlignement.Ext : ModeAlignement.Axe
+                            });
+                            largeur = nouvelle;
+                            ed.WriteMessage($"\n  Élargissement à"
+                                + $" {largeur.ToString("0.##", CultureInfo.InvariantCulture)} m"
+                                + " à partir d'ici.");
+                        }
+                        Resume(ed, largeur, surBord, inverse, modeArc, guides);
+                    }
+                    else if (k == "Fermer")
+                    {
+                        ferme = true;
+                        break;
+                    }
+                    else if (k == "Undo")
+                    {
+                        if (points.Count > 0)
+                        {
+                            points.RemoveAt(points.Count - 1);
+                            if (largeurs.Count > 0) largeurs.RemoveAt(largeurs.Count - 1);
+                            if (bulges.Count > 0) bulges.RemoveAt(bulges.Count - 1);
+                            changements.RemoveAll(c => c.SegIndex >= largeurs.Count);
+                            ed.WriteMessage($"\n  Point retiré ({points.Count} restant(s)).");
+                        }
+                    }
+                    continue;
                 }
-                PromptPointResult ppr = ed.GetPoint(ppo);
-                if (ppr.Status == PromptStatus.None && pointsAxe.Count >= 2) break;
-                if (ppr.Status != PromptStatus.OK) return;
-                pointsAxe.Add(ppr.Value);
+
+                Point3d p = saisie.Point;
+
+                string ditAides = GuidesRules.Libelle(saisie.Ajust);
+                if (ditAides != null) ed.WriteMessage("\n  ↳ " + ditAides);
+
+                if (points.Count > 0
+                    && points[points.Count - 1].DistanceTo(p) < MurRules.TolerancePoint)
+                {
+                    ed.WriteMessage("\n  Point confondu avec le précédent, ignoré.");
+                    continue;
+                }
+
+                double bulge = 0;
+                if (modeArc)
+                {
+                    string motifArc;
+                    if (!SaisiePoint.BulgeModeArc(ed, points, bulges, p, out bulge, out motifArc))
+                        continue;
+                    if (motifArc != null) ed.WriteMessage("\n  " + motifArc);
+                }
+
+                // Un virage plus serré que la demi-largeur : le bord intérieur de la
+                // chaussée se recouperait, il n'existe pas de contour. Pour une voie
+                // c'est aussi un rayon de giration irréaliste — mais c'est la géométrie
+                // qui le dit, pas une norme qu'on n'a pas.
+                if (Math.Abs(bulge) >= MurArc.EpsBulge)
+                {
+                    Point3d prec = points[points.Count - 1];
+                    double rayon = MurArc.RayonArc(prec.X, prec.Y, p.X, p.Y, bulge);
+                    if (rayon <= largeur / 2.0)
+                    {
+                        ed.WriteMessage($"\n  Rayon {rayon:0.###} m ≤ demi-largeur"
+                            + $" {(largeur / 2.0):0.###} m : le bord intérieur se"
+                            + " recouperait. Point refusé.");
+                        continue;
+                    }
+                }
+
+                points.Add(p);
+                if (points.Count >= 2)
+                {
+                    largeurs.Add(largeur);
+                    bulges.Add(bulge);
+                }
             }
 
-            if (pointsAxe.Count < 2)
+            if (ferme && points.Count >= 3)
+            {
+                // Le segment de fermeture est toujours droit, comme pour les murs.
+                points.Add(points[0]);
+                largeurs.Add(largeur);
+                bulges.Add(0);
+            }
+
+            if (points.Count < 2 || largeurs.Count == 0)
             {
                 ed.WriteMessage("\nIl faut au moins deux points.");
                 return;
             }
 
+            double[] plat = new double[points.Count * 2];
+            for (int i = 0; i < points.Count; i++)
+            {
+                plat[2 * i] = points[i].X;
+                plat[2 * i + 1] = points[i].Y;
+            }
+
+            // La justification des murs, avec les mots d'une voie : « sur l'axe » ou
+            // « sur un bord ». `Ext` + `Inverser` donne les deux côtés — l'enum des murs
+            // dit « extérieur » parce qu'il parle d'un bâtiment ; pour une voie, c'est
+            // simplement le bord d'où l'on a tracé.
+            Justification justif = surBord ? Justification.Ext : Justification.Axe;
+
+            List<MurRules.Troncon> troncons = MurRules.DecouperTroncons(
+                plat, bulges, largeurs, changements, justif, inverse);
+            if (troncons == null || troncons.Count == 0)
+            {
+                ed.WriteMessage("\nTracé inexploitable (segment de longueur nulle).");
+                return;
+            }
+
+            List<double[]> patchs = MurRules.PatchsDeRaccord(troncons);
+
             using (Transaction tr = db.TransactionManager.StartTransaction())
             {
                 try
                 {
-                    string calque = VoirieRules.Calque(nature);
                     Assainissement.AssainissementDraw.EnsureLayer(tr, db, calque);
 
                     BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
                     BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
                         bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
 
-                    Polyline axe = new Polyline();
-                    axe.SetDatabaseDefaults();
-                    for (int i = 0; i < pointsAxe.Count; i++)
+                    int contours = 0, replis = 0, chaussees = 0;
+
+                    foreach (MurRules.Troncon t in troncons)
                     {
-                        axe.AddVertexAt(i, new Point2d(pointsAxe[i].X, pointsAxe[i].Y), 0, 0, 0);
-                    }
-                    axe.Layer = calque;
-
-                    double longueur = axe.Length;
-
-                    // Le motif d'AXE du gabarit, et seulement s'il y est. L'ancien code
-                    // posait « CENTER », absent de la table : la commande echouait la.
-                    bool axePointille = TypesDeLigne.Appliquer(tr, db, axe,
-                        TypesDeLigne.Axe, TypesDeLigne.LongueurAxe, longueur, 20);
-
-                    btr.AppendEntity(axe);
-                    tr.AddNewlyCreatedDBObject(axe, true);
-
-                    int bords = 0;
-                    foreach (double d in new[] { largeur / 2, -largeur / 2 })
-                    {
-                        DBObjectCollection cotes = axe.GetOffsetCurves(d);
-                        foreach (DBObject o in cotes)
+                        // Le MÊME contour que les murs : il suit les deux bords en onglet,
+                        // gère les arcs, et insère un chanfrein quand l'onglet part trop
+                        // loin. Les angles se ferment d'eux-mêmes.
+                        Chemin anneau = MurRules.ContourTronconArc(t.AxePlat, t.Bulges, t.Largeur);
+                        if (anneau != null)
                         {
-                            Polyline pl = o as Polyline;
-                            if (pl == null) continue;
+                            Polyline pl = MurDessin.PolyligneFermee(anneau);
                             pl.Layer = calque;
-                            // Le bord est un trait plein : l'axe seul est pointille.
-                            pl.Linetype = "ByLayer";
-                            pl.LinetypeScale = 1.0;
                             btr.AppendEntity(pl);
                             tr.AddNewlyCreatedDBObject(pl, true);
-                            bords++;
+                            contours++;
+
+                            if (VRDConfig.HachurerChaussee && Chaussee(tr, btr, anneau, calque))
+                                chaussees++;
+                            continue;
+                        }
+
+                        // Repli : un rectangle par segment. Moins beau, mais une voie
+                        // dessinée vaut mieux que rien — la même règle que les murs.
+                        int np = t.AxePlat.Length / 2;
+                        for (int i = 0; i < np - 1; i++)
+                        {
+                            Point3d a = new Point3d(t.AxePlat[2 * i], t.AxePlat[2 * i + 1], 0);
+                            Point3d b = new Point3d(t.AxePlat[2 * i + 2], t.AxePlat[2 * i + 3], 0);
+                            if (a.DistanceTo(b) < MurRules.TolerancePoint) continue;
+                            Polyline piece = MurDessin.RectangleDeSegment(a, b, t.Largeur);
+                            if (piece == null) continue;
+                            piece.Layer = calque;
+                            btr.AppendEntity(piece);
+                            tr.AddNewlyCreatedDBObject(piece, true);
+                            replis++;
                         }
                     }
 
-                    bool surface = false;
-                    if (VRDConfig.HachurerChaussee)
+                    // Les patchs qui comblent l'encoche en V à chaque élargissement dans
+                    // un angle.
+                    foreach (double[] patch in patchs)
                     {
-                        surface = Chaussee(tr, btr, pointsAxe, largeur, calque);
+                        Polyline pl = MurDessin.PolyligneFermee(patch);
+                        pl.Layer = calque;
+                        btr.AppendEntity(pl);
+                        tr.AddNewlyCreatedDBObject(pl, true);
                     }
 
-                    bool marquage = false;
-                    bool marquagePointille = false;
+                    // ── l'axe, avec ses arcs
+                    Polyline axe = new Polyline();
+                    axe.SetDatabaseDefaults();
+                    for (int i = 0; i < points.Count; i++)
+                    {
+                        double b = i < bulges.Count ? bulges[i] : 0;
+                        axe.AddVertexAt(i, new Point2d(points[i].X, points[i].Y), b, 0, 0);
+                    }
+                    axe.Layer = calque;
+                    double longueur = axe.Length;
+                    bool axePointille = TypesDeLigne.Appliquer(tr, db, axe,
+                        TypesDeLigne.Axe, TypesDeLigne.LongueurAxe, longueur, 20);
+                    btr.AppendEntity(axe);
+                    tr.AddNewlyCreatedDBObject(axe, true);
+
+                    bool marquage = false, marquagePointille = false;
                     if (VRDConfig.MarquageAuSol && VoirieRules.AdmetMarquage(nature))
                     {
                         marquage = Marquage(tr, db, btr, axe, calque, longueur,
@@ -164,24 +339,36 @@ namespace AutoCADExtensions.Modules.VRD
 
                     tr.Commit();
 
-                    ed.WriteMessage($"\n✓ {VoirieRules.Libelle(nature)} tracée sur"
-                        + $" « {calque} » · {longueur.ToString("0.##", CultureInfo.InvariantCulture)} m"
-                        + $" · axe + {bords} bord(s)"
-                        + (surface ? " + chaussée" : "")
-                        + (marquage ? " + marquage" : ""));
+                    int arcs = 0;
+                    foreach (double b in bulges) if (Math.Abs(b) >= MurArc.EpsBulge) arcs++;
 
+                    ed.WriteMessage($"\n✓ {VoirieRules.Libelle(nature)} sur « {calque} » ·"
+                        + $" {longueur.ToString("0.##", CultureInfo.InvariantCulture)} m ·"
+                        + $" {troncons.Count} tronçon(s)");
+                    ed.WriteMessage($"\n  {contours} contour(s)"
+                        + (replis > 0 ? $", {replis} rectangle(s) de repli" : "")
+                        + (patchs.Count > 0 ? $", {patchs.Count} patch(s) de raccord" : "")
+                        + (chaussees > 0 ? $", {chaussees} chaussée(s) hachurée(s)" : "")
+                        + (marquage ? ", marquage" : "")
+                        + $", axe" + (arcs > 0 ? $" dont {arcs} arc(s)" : ""));
+
+                    if (replis > 0)
+                    {
+                        ed.WriteMessage("\n  ⚠ Le contour en onglet a échoué sur un tronçon"
+                            + " (virage plus serré que la demi-largeur, ou repli sur"
+                            + " lui-même) : rectangles segment par segment.");
+                    }
                     if (!axePointille)
                     {
                         ed.WriteMessage($"\n  Ce dessin ne porte pas le motif"
-                            + $" « {TypesDeLigne.Axe} » : l'axe reste en trait continu."
-                            + " Mieux vaut un trait plein qu'une commande qui échoue.");
+                            + $" « {TypesDeLigne.Axe} » : l'axe reste en trait continu.");
                     }
                     if (marquage && !marquagePointille)
                     {
                         ed.WriteMessage($"\n  Ni le motif « {TypesDeLigne.Interrompu} » :"
                             + " le marquage reste en trait continu.");
                     }
-                    if (!VoirieRules.AdmetMarquage(nature) && VRDConfig.MarquageAuSol)
+                    if (VRDConfig.MarquageAuSol && !VoirieRules.AdmetMarquage(nature))
                     {
                         ed.WriteMessage($"\n  Pas de marquage sur un"
                             + $" {VoirieRules.Libelle(nature).ToLowerInvariant()}.");
@@ -193,6 +380,52 @@ namespace AutoCADExtensions.Modules.VRD
                     ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
                 }
             }
+        }
+
+        private static bool DemandeNature(Editor ed, out NatureVoie nature)
+        {
+            nature = NatureVoie.Rue;
+            PromptKeywordOptions pko = new PromptKeywordOptions(
+                "\nNature de la voie [Route/Rue/Chemin/Parking] <Rue>: ");
+            pko.Keywords.Add("Route");
+            pko.Keywords.Add("Rue");
+            pko.Keywords.Add("Chemin");
+            pko.Keywords.Add("Parking");
+            pko.Keywords.Default = "Rue";
+            pko.AllowNone = true;
+            PromptResult pkr = ed.GetKeywords(pko);
+            if (pkr.Status != PromptStatus.OK && pkr.Status != PromptStatus.None) return false;
+            if (pkr.Status == PromptStatus.OK)
+                VoirieRules.NatureDepuisMotCle(pkr.StringResult, out nature);
+            return true;
+        }
+
+        private static bool DemandeLargeur(Editor ed, double actuelle, out double largeur)
+        {
+            largeur = actuelle;
+            PromptDoubleOptions pdo = new PromptDoubleOptions("\nNouvelle largeur [m]")
+            {
+                DefaultValue = actuelle,
+                UseDefaultValue = true,
+                AllowNegative = false,
+                AllowZero = false
+            };
+            PromptDoubleResult r = ed.GetDouble(pdo);
+            if (r.Status != PromptStatus.OK) return false;
+            largeur = r.Value;
+            return true;
+        }
+
+        /// <summary>L'état du tracé, rappelé après chaque réglage.</summary>
+        private static void Resume(Editor ed, double largeur, bool surBord, bool inverse,
+                                   bool modeArc, bool guides)
+        {
+            ed.WriteMessage($"\n  [{largeur.ToString("0.##", CultureInfo.InvariantCulture)} m · "
+                + (surBord ? (inverse ? "bord, chaussée à gauche" : "bord, chaussée à droite")
+                           : "axe")
+                + (modeArc ? " · ARC" : "")
+                + (guides ? " · guides" : "")
+                + "]");
         }
 
         [CommandMethod("VRDCONFIG")]
@@ -228,12 +461,19 @@ namespace AutoCADExtensions.Modules.VRD
         }
 
         /// <summary>
-        /// La hachure de chaussée. Rend faux si AutoCAD la refuse — un contour qui se
-        /// recoupe, par exemple, ce qu'un axe à angle vif produit facilement.
+        /// La hachure de chaussée, posée sur le CONTOUR du tronçon — bulges compris.
+        ///
+        /// C'est le gain le plus visible de la réutilisation : `AppendLoop` accepte une
+        /// collection de bulges, donc la hachure suit les ARCS au lieu de couper les
+        /// virages à la corde. L'ancien code reconstruisait un polygone à partir des seuls
+        /// sommets de l'axe, et une voie courbe se retrouvait hachurée de travers.
+        ///
+        /// Rend faux si AutoCAD la refuse — un contour qui se recoupe, par exemple.
         /// </summary>
-        private static bool Chaussee(Transaction tr, BlockTableRecord btr,
-                                     List<Point3d> pointsAxe, double largeur, string calque)
+        private static bool Chaussee(Transaction tr, BlockTableRecord btr, Chemin anneau,
+                                     string calque)
         {
+            if (anneau == null || anneau.NbPoints < 3) return false;
             try
             {
                 Hatch hachure = new Hatch();
@@ -246,22 +486,14 @@ namespace AutoCADExtensions.Modules.VRD
                 tr.AddNewlyCreatedDBObject(hachure, true);
 
                 Point2dCollection contour = new Point2dCollection();
-                for (int i = 0; i < pointsAxe.Count; i++)
-                {
-                    Vector3d n = Perpendiculaire(pointsAxe, i, largeur / 2);
-                    Point3d p = pointsAxe[i] + n;
-                    contour.Add(new Point2d(p.X, p.Y));
-                }
-                for (int i = pointsAxe.Count - 1; i >= 0; i--)
-                {
-                    Vector3d n = Perpendiculaire(pointsAxe, i, -largeur / 2);
-                    Point3d p = pointsAxe[i] + n;
-                    contour.Add(new Point2d(p.X, p.Y));
-                }
-
-                // AppendLoop exige un bulge par sommet : contour polygonal, donc tous nuls.
                 DoubleCollection bulges = new DoubleCollection();
-                for (int i = 0; i < contour.Count; i++) bulges.Add(0.0);
+                int n = anneau.NbPoints;
+                for (int i = 0; i < n; i++)
+                {
+                    contour.Add(new Point2d(anneau.Pts[2 * i], anneau.Pts[2 * i + 1]));
+                    bulges.Add(anneau.Bulges != null && i < anneau.Bulges.Length
+                               ? anneau.Bulges[i] : 0.0);
+                }
 
                 hachure.AppendLoop(HatchLoopTypes.Outermost, contour, bulges);
                 hachure.EvaluateHatch(true);
@@ -271,20 +503,6 @@ namespace AutoCADExtensions.Modules.VRD
             {
                 return false;
             }
-        }
-
-        private static Vector3d Perpendiculaire(List<Point3d> pts, int i, double decalage)
-        {
-            Vector3d dir;
-            if (i == 0) dir = (pts[1] - pts[0]).GetNormal();
-            else if (i == pts.Count - 1) dir = (pts[i] - pts[i - 1]).GetNormal();
-            else
-            {
-                Vector3d d1 = (pts[i] - pts[i - 1]).GetNormal();
-                Vector3d d2 = (pts[i + 1] - pts[i]).GetNormal();
-                dir = ((d1 + d2) / 2).GetNormal();
-            }
-            return new Vector3d(-dir.Y, dir.X, 0) * decalage;
         }
 
         /// <summary>
