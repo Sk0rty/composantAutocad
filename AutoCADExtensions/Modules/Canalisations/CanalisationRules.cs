@@ -158,6 +158,209 @@ namespace AutoCADExtensions.Modules.Canalisations
             return diametreMm.ToString("0.##", CultureInfo.InvariantCulture);
         }
 
+        // ═════════════════════════════════════════════════════════════════════════
+        // Changement de diamètre ou de matériau EN COURS DE ROUTE
+        //
+        // Le modèle de l'app : une canalisation porte des « assocs », une par portion
+        // homogène, chacune avec son matériau et son diamètre (`arod-cana-assocs.js`).
+        // Changer en cours de route, c'est ouvrir une assoc de plus.
+        //
+        // Ici chaque portion devient une POLYLIGNE à part, avec ses propres XData, sa
+        // flèche et son étiquette — c'est ainsi que le changement se lit sur le plan :
+        // par deux étiquettes qui diffèrent. Le gabarit ne contient AUCUNE annotation de
+        // changement ; voir `Changements` pour ce qu'on en fait.
+        // ═════════════════════════════════════════════════════════════════════════
+
+        /// <summary>
+        /// Un changement demandé en cours de tracé, qui prend effet à partir du segment
+        /// <see cref="SegIndex"/> et vaut pour tous les suivants.
+        /// </summary>
+        public sealed class ChangementCana
+        {
+            /// <summary>Premier segment concerné (0 = le premier du tracé).</summary>
+            public int SegIndex;
+            /// <summary>Nouveau diamètre en mm ; 0 ou négatif = inchangé.</summary>
+            public double DiametreMm;
+            /// <summary>Nouveau code matériau ; null ou vide = inchangé.</summary>
+            public string Materiau;
+        }
+
+        /// <summary>Une portion homogène : un diamètre, un matériau, une étiquette.</summary>
+        public sealed class TronconCana
+        {
+            /// <summary>Sommets en coordonnées plates (x, y, x, y…).</summary>
+            public double[] Pts;
+            /// <summary>Un bulge par segment, ou null si tout est droit.</summary>
+            public double[] Bulges;
+            public double DiametreMm;
+            public string Materiau;
+            /// <summary>Premier segment du tracé couvert.</summary>
+            public int SegDebut;
+            /// <summary>Premier segment NON couvert (borne exclue).</summary>
+            public int SegFin;
+        }
+
+        /// <summary>
+        /// Découpe le tracé en portions homogènes. Les changements sont CUMULATIFS, comme
+        /// la largeur d'un mur : chacun ne touche que ce qu'il nomme, et vaut jusqu'au
+        /// suivant. On peut donc changer le matériau seul, le diamètre seul, ou les deux.
+        ///
+        /// Un changement qui redonne les valeurs courantes n'ouvre PAS de portion : sinon
+        /// on couperait la canalisation en deux pour rien, avec deux étiquettes identiques
+        /// à l'arrivée.
+        ///
+        /// Le point de frontière appartient aux DEUX portions, donc le trait reste continu.
+        /// Rend null si le tracé est inexploitable.
+        /// </summary>
+        public static List<TronconCana> DecouperTroncons(IList<double> tracePlat,
+                                                        IList<double> bulges,
+                                                        IList<ChangementCana> changements,
+                                                        double diametreInitial,
+                                                        string materiauInitial)
+        {
+            if (tracePlat == null) return null;
+            int np = tracePlat.Count / 2;
+            int nseg = np - 1;
+            if (nseg < 1) return null;
+
+            double[] diams = new double[nseg];
+            string[] mats = new string[nseg];
+            double d = diametreInitial;
+            string m = materiauInitial == null ? "" : materiauInitial.Trim();
+
+            for (int seg = 0; seg < nseg; seg++)
+            {
+                if (changements != null)
+                {
+                    for (int i = 0; i < changements.Count; i++)
+                    {
+                        ChangementCana c = changements[i];
+                        if (c == null || c.SegIndex != seg) continue;
+                        if (c.DiametreMm > 0) d = c.DiametreMm;
+                        if (!string.IsNullOrWhiteSpace(c.Materiau)) m = c.Materiau.Trim();
+                    }
+                }
+                diams[seg] = d;
+                mats[seg] = m;
+            }
+
+            List<TronconCana> troncons = new List<TronconCana>();
+            int debut = 0;
+            for (int seg = 1; seg <= nseg; seg++)
+            {
+                bool frontiere = seg == nseg
+                              || Math.Abs(diams[seg] - diams[seg - 1]) > 1e-9
+                              || !string.Equals(mats[seg], mats[seg - 1], StringComparison.Ordinal);
+                if (!frontiere) continue;
+
+                int nptsT = seg - debut + 1;
+                double[] sous = new double[nptsT * 2];
+                for (int i = 0; i < nptsT; i++)
+                {
+                    sous[2 * i] = tracePlat[2 * (debut + i)];
+                    sous[2 * i + 1] = tracePlat[2 * (debut + i) + 1];
+                }
+
+                double[] sousBulges = null;
+                if (bulges != null)
+                {
+                    for (int i = 0; i < nptsT - 1; i++)
+                    {
+                        int idx = debut + i;
+                        double b = idx < bulges.Count ? bulges[idx] : 0;
+                        if (Math.Abs(b) < 1e-9) continue;
+                        if (sousBulges == null) sousBulges = new double[nptsT - 1];
+                        sousBulges[i] = b;
+                    }
+                }
+
+                troncons.Add(new TronconCana
+                {
+                    Pts = sous,
+                    Bulges = sousBulges,
+                    DiametreMm = diams[debut],
+                    Materiau = mats[debut],
+                    SegDebut = debut,
+                    SegFin = seg
+                });
+                debut = seg;
+            }
+            return troncons;
+        }
+
+        /// <summary>
+        /// Code d'un changement de section : `AUG` si elle augmente, `RED` si elle
+        /// diminue, null s'il n'y a pas de changement mesurable.
+        ///
+        /// Codes de l'app (`_obsFromPair` dans `arod-cana-assocs.js`). **Ils ne figurent
+        /// PAS dans le vocabulaire contrôlé AROD** — contrairement aux treize libellés de
+        /// défaut, qui en viennent. Ils sont donc repris de l'app telle quelle, et c'est
+        /// la seule autorité dont on dispose pour eux.
+        /// </summary>
+        public static string CodeChangementSection(double avant, double apres)
+        {
+            if (!(avant > 0) || !(apres > 0)) return null;
+            if (Math.Abs(apres - avant) < 1e-9) return null;
+            return apres > avant ? "AUG" : "RED";
+        }
+
+        /// <summary>
+        /// Texte d'un changement de section, ou null s'il n'y en a pas.
+        ///
+        /// L'app écrit « Réduction de section Ø160 → Ø125 ». Le `→` est U+2192, et le
+        /// gabarit ne contient AUCUN caractère au-dessus de U+00FF — accents, `Ø` et `°`
+        /// seulement. Avec une police SHX, qui ne couvre souvent que sa page de codes, il
+        /// s'afficherait en `?`. D'où « de Ø160 à Ø125 », qui dit la même chose et reste
+        /// dans le répertoire du gabarit.
+        /// </summary>
+        public static string TexteChangementSection(double avant, double apres)
+        {
+            string code = CodeChangementSection(avant, apres);
+            if (code == null) return null;
+            string libelle = code == "AUG" ? "Augmentation de section" : "Réduction de section";
+            string d = Modules.Assainissement.ColonneRules.Diam;
+            return libelle + " de " + d + FormatDiametre(avant) + " à " + d + FormatDiametre(apres);
+        }
+
+        /// <summary>
+        /// Texte d'un changement de matériau, ou null s'il n'y en a pas.
+        ///
+        /// L'app passe le matériau précédent en minuscules, pour l'enchâsser dans sa
+        /// phrase : ses noms sont des mots (« fonte », « béton »). Ici ce sont les CODES
+        /// de la charte, ceux-là mêmes que portent les étiquettes du plan (`FØ125`), et
+        /// `F` ou `PVC` en minuscules serait faux. On ne les abaisse donc pas.
+        /// </summary>
+        public static string TexteChangementMateriau(string avant, string apres)
+        {
+            string a = avant == null ? "" : avant.Trim();
+            string b = apres == null ? "" : apres.Trim();
+            if (a.Length == 0 || b.Length == 0) return null;
+            if (string.Equals(a, b, StringComparison.Ordinal)) return null;
+            return "Changement de matériau : de " + a + " à " + b;
+        }
+
+        /// <summary>
+        /// Les textes d'une frontière entre deux portions, dans l'ordre de l'app : la
+        /// section d'abord, le matériau ensuite. Liste vide s'il n'y a rien à dire.
+        ///
+        /// **Le gabarit n'annote aucun changement** — ni « réduction », ni « augmentation »,
+        /// ni « changement de matériau » n'y apparaissent. Le changement s'y lit par les
+        /// deux étiquettes qui diffèrent. L'app, elle, en fait des observations pour son
+        /// rapport. La commande PROPOSE donc de les écrire sur `A700-OBSERVATIONS`, où le
+        /// mécanisme (ligne de repère, hauteur 0,12) est lui bien vérifié dans le gabarit —
+        /// mais elle ne les impose pas.
+        /// </summary>
+        public static List<string> Changements(double diamAvant, string matAvant,
+                                               double diamApres, string matApres)
+        {
+            List<string> textes = new List<string>();
+            string s = TexteChangementSection(diamAvant, diamApres);
+            if (s != null) textes.Add(s);
+            string m = TexteChangementMateriau(matAvant, matApres);
+            if (m != null) textes.Add(m);
+            return textes;
+        }
+
         /// <summary>
         /// Où poser la flèche sur un tracé : au MILIEU DU PLUS LONG SEGMENT, et orientée
         /// selon lui. Au milieu d'un segment court, l'étiquette sort du trait et chevauche

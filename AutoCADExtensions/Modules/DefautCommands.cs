@@ -278,7 +278,7 @@ namespace AutoCADExtensions.Modules
         /// de rappel, et on le DIT : une annotation lisible vaut mieux qu'une commande
         /// qui échoue.
         /// </summary>
-        private static string PoserLigneDeRepere(Transaction tr, Database db, BlockTableRecord btr,
+        internal static string PoserLigneDeRepere(Transaction tr, Database db, BlockTableRecord btr,
                                                  Point3d ptDefaut, Point3d ptTexte, string etiquette)
         {
             try

@@ -69,35 +69,119 @@ namespace AutoCADExtensions.Modules.Canalisations
             string layerName = CanalisationRules.Calque(PipeConfig.EffluentDe(pipeType), situation);
 
             ed.WriteMessage($"\n=== Création de {PipeConfig.GetDisplayName(pipeType)} ===");
-            ed.WriteMessage($"\nÉtiquette: {CanalisationRules.Etiquette(materiau, diameter)}"
-                + $" · calque: {layerName}");
-            ed.WriteMessage("\nCliquez pour définir les points de la canalisation:");
+            ed.WriteMessage($"\nÉtiquette de départ : {CanalisationRules.Etiquette(materiau, diameter)}"
+                + $" · calque : {layerName}");
+
+            ed.WriteMessage("\n  en cours de tracé : [D]iamètre [M]atériau [U]ndo"
+                + " · Entrée pour terminer");
 
             List<Point3d> points = new List<Point3d>();
+            // Les changements EN COURS DE ROUTE, cumulatifs comme la largeur d'un mur :
+            // chacun vaut à partir du prochain segment et jusqu'au suivant.
+            List<CanalisationRules.ChangementCana> changements =
+                new List<CanalisationRules.ChangementCana>();
+            double diamCourant = diameter;
+            string matCourant = materiau;
 
             while (true)
             {
                 PromptPointOptions ppo = new PromptPointOptions(
-                    points.Count == 0
-                        ? "\nPoint de départ: "
-                        : "\nPoint suivant (Entrée pour terminer): "
-                );
+                    points.Count == 0 ? "\nPoint de départ" : "\nPoint suivant");
+                ppo.Keywords.Add("Diametre");
+                ppo.Keywords.Add("Materiau");
+                if (points.Count >= 1) ppo.Keywords.Add("Undo");
+                ppo.AllowNone = points.Count >= 2;
 
                 if (points.Count > 0)
                 {
                     ppo.UseBasePoint = true;
                     ppo.BasePoint = points[points.Count - 1];
                     ppo.UseDashedLine = true;
-                    ppo.AllowNone = true;
                 }
 
                 PromptPointResult ppr = ed.GetPoint(ppo);
 
-                if (ppr.Status == PromptStatus.None && points.Count >= 2)
-                    break;
+                if (ppr.Status == PromptStatus.None && points.Count >= 2) break;
 
-                if (ppr.Status != PromptStatus.OK)
-                    return;
+                if (ppr.Status == PromptStatus.Keyword)
+                {
+                    string k = ppr.StringResult;
+
+                    if (k == "Undo")
+                    {
+                        if (points.Count > 0)
+                        {
+                            points.RemoveAt(points.Count - 1);
+                            // Un changement qui portait sur un segment disparu n'a plus
+                            // d'objet. Celui qui attend le PROCHAIN segment, lui, reste.
+                            changements.RemoveAll(c => c.SegIndex >= points.Count);
+                            ed.WriteMessage($"\n  {points.Count} point(s) restant(s).");
+                        }
+                        continue;
+                    }
+
+                    double nouveauDiam = diamCourant;
+                    string nouveauMat = matCourant;
+
+                    if (k == "Diametre")
+                    {
+                        PromptDoubleOptions pd = new PromptDoubleOptions("\nNouveau diamètre [mm]: ")
+                        {
+                            DefaultValue = diamCourant,
+                            UseDefaultValue = true,
+                            AllowNegative = false,
+                            AllowZero = false
+                        };
+                        PromptDoubleResult rd = ed.GetDouble(pd);
+                        if (rd.Status != PromptStatus.OK) continue;
+                        nouveauDiam = rd.Value;
+                    }
+                    else if (k == "Materiau")
+                    {
+                        string m;
+                        string avant = CanalisationConfig.Materiau;
+                        CanalisationConfig.Materiau = matCourant;      // défaut de l'invite
+                        bool ok = PromptMateriau(ed, out m);
+                        CanalisationConfig.Materiau = avant;
+                        if (!ok) continue;
+                        nouveauMat = m;
+                    }
+
+                    bool bougeDiam = Math.Abs(nouveauDiam - diamCourant) > 1e-9;
+                    bool bougeMat = !string.Equals(nouveauMat, matCourant, StringComparison.Ordinal);
+                    if (!bougeDiam && !bougeMat)
+                    {
+                        ed.WriteMessage("\n  Valeur inchangée, rien à découper.");
+                        continue;
+                    }
+
+                    if (points.Count == 0)
+                    {
+                        // Avant le premier point : ce n'est pas un changement, c'est le
+                        // réglage de départ.
+                        diameter = nouveauDiam;
+                        materiau = nouveauMat;
+                        diamCourant = nouveauDiam;
+                        matCourant = nouveauMat;
+                        ed.WriteMessage($"\n  Étiquette de départ : "
+                            + CanalisationRules.Etiquette(materiau, diameter));
+                        continue;
+                    }
+
+                    changements.Add(new CanalisationRules.ChangementCana
+                    {
+                        SegIndex = points.Count - 1,
+                        DiametreMm = bougeDiam ? nouveauDiam : 0,
+                        Materiau = bougeMat ? nouveauMat : null
+                    });
+                    diamCourant = nouveauDiam;
+                    matCourant = nouveauMat;
+                    ed.WriteMessage($"\n  {CanalisationRules.Etiquette(matCourant, diamCourant)}"
+                        + " à partir du prochain segment.");
+                    continue;
+                }
+
+                if (ppr.Status != PromptStatus.OK) return;
 
                 points.Add(ppr.Value);
             }
@@ -107,6 +191,40 @@ namespace AutoCADExtensions.Modules.Canalisations
                 ed.WriteMessage("\nAu moins 2 points sont nécessaires.");
                 return;
             }
+
+            // Découpage en portions homogènes : UNE polyligne, UNE flèche et UNE étiquette
+            // par portion. C'est ainsi que le changement se lit sur le plan — par deux
+            // étiquettes qui diffèrent, comme le fait le gabarit.
+            double[] plat = new double[points.Count * 2];
+            for (int i = 0; i < points.Count; i++)
+            {
+                plat[2 * i] = points[i].X;
+                plat[2 * i + 1] = points[i].Y;
+            }
+            List<CanalisationRules.TronconCana> troncons = CanalisationRules.DecouperTroncons(
+                plat, null, changements, diameter, materiau);
+            if (troncons == null || troncons.Count == 0)
+            {
+                ed.WriteMessage("\nTracé inexploitable.");
+                return;
+            }
+
+            // Les frontières qui ont quelque chose à dire, et où le dire.
+            List<Point3d> ptsFrontiere = new List<Point3d>();
+            List<string> textesFrontiere = new List<string>();
+            for (int k = 0; k + 1 < troncons.Count; k++)
+            {
+                List<string> textes = CanalisationRules.Changements(
+                    troncons[k].DiametreMm, troncons[k].Materiau,
+                    troncons[k + 1].DiametreMm, troncons[k + 1].Materiau);
+                if (textes.Count == 0) continue;
+                string etiquette = DefautRules.Etiquette(textes);
+                if (etiquette == null) continue;
+                ptsFrontiere.Add(points[troncons[k + 1].SegDebut]);
+                textesFrontiere.Add(etiquette);
+            }
+
+            bool annoter = ptsFrontiere.Count > 0 && DemandeAnnotation(ed, ptsFrontiere.Count);
 
             // Créer la canalisation
             using (Transaction tr = db.TransactionManager.StartTransaction())
@@ -124,33 +242,80 @@ namespace AutoCADExtensions.Modules.Canalisations
                                       Autodesk.AutoCAD.Colors.Color.FromColorIndex(
                                           Autodesk.AutoCAD.Colors.ColorMethod.ByAci, 7));
 
-                    // Créer la polyligne
-                    Polyline pline = new Polyline();
-                    pline.SetDatabaseDefaults();
-
-                    for (int i = 0; i < points.Count; i++)
+                    if (annoter)
                     {
-                        pline.AddVertexAt(i, new Point2d(points[i].X, points[i].Y), 0, 0, 0);
+                        EnsureLayerExists(db, tr, CalquesArod.Observations,
+                                          Autodesk.AutoCAD.Colors.Color.FromColorIndex(
+                                              Autodesk.AutoCAD.Colors.ColorMethod.ByAci, 7));
                     }
 
-                    pline.Layer = layerName;
-                    // Largeur de CHARTE, pas une section : 0,03 dans le gabarit, quel que
-                    // soit le diamètre. `diameter / 1000` donnait 0,11 pour un DN 110.
-                    pline.ConstantWidth = CanalisationRules.LargeurTrait;
+                    // UNE polyligne par portion homogène. Son diamètre et son matériau
+                    // partent dans ses propres XData, donc OFFSETAROD et toute relecture
+                    // ultérieure voient la bonne valeur portion par portion.
+                    List<string> poses = new List<string>();
+                    for (int k = 0; k < troncons.Count; k++)
+                    {
+                        CanalisationRules.TronconCana t = troncons[k];
+                        int npt = t.Pts.Length / 2;
 
-                    btr.AppendEntity(pline);
-                    tr.AddNewlyCreatedDBObject(pline, true);
+                        Polyline pline = new Polyline();
+                        pline.SetDatabaseDefaults();
+                        for (int i = 0; i < npt; i++)
+                        {
+                            double b = t.Bulges != null && i < t.Bulges.Length ? t.Bulges[i] : 0;
+                            pline.AddVertexAt(i, new Point2d(t.Pts[2 * i], t.Pts[2 * i + 1]), b, 0, 0);
+                        }
 
-                    // XData dans la MEME transaction : l'ancienne version en ouvrait une
-                    // seconde, imbriquee, et posait les XData sur une entite pas encore
-                    // dans la base.
-                    AddPipeXData(tr, db, pline, pipeType, diameter, materiau, situation);
+                        pline.Layer = layerName;
+                        // Largeur de CHARTE, pas une section : 0,03 dans le gabarit, quel que
+                        // soit le diamètre. `diameter / 1000` donnait 0,11 pour un DN 110.
+                        pline.ConstantWidth = CanalisationRules.LargeurTrait;
 
-                    // La flèche de sens d'ecoulement, qui PORTE l'etiquette.
-                    string poseFleche = PoserFleche(tr, db, btr, points, layerName, materiau, diameter);
+                        btr.AppendEntity(pline);
+                        tr.AddNewlyCreatedDBObject(pline, true);
+
+                        // XData dans la MEME transaction : l'ancienne version en ouvrait une
+                        // seconde, imbriquee, et posait les XData sur une entite pas encore
+                        // dans la base.
+                        AddPipeXData(tr, db, pline, pipeType, t.DiametreMm, t.Materiau, situation);
+
+                        // La flèche de sens d'ecoulement, qui PORTE l'etiquette. Une par
+                        // portion : c'est elle qui montre le changement.
+                        List<Point3d> ptsT = new List<Point3d>();
+                        for (int i = 0; i < npt; i++)
+                            ptsT.Add(new Point3d(t.Pts[2 * i], t.Pts[2 * i + 1], 0));
+                        poses.Add(PoserFleche(tr, db, btr, ptsT, layerName, t.Materiau, t.DiametreMm));
+                    }
+
+                    // Les annotations de changement, si elles ont été acceptées.
+                    int nbAnnot = 0;
+                    if (annoter)
+                    {
+                        for (int k = 0; k < ptsFrontiere.Count; k++)
+                        {
+                            Point3d ptTexte = PositionTexte(ed, ptsFrontiere[k], textesFrontiere[k],
+                                                            points);
+                            // La MÊME pose que la commande DEFAUT : deux façons d'écrire
+                            // une observation A700 finiraient par différer.
+                            DefautCommands.PoserLigneDeRepere(tr, db, btr, ptsFrontiere[k],
+                                                              ptTexte, textesFrontiere[k]);
+                            nbAnnot++;
+                        }
+                    }
 
                     tr.Commit();
-                    ed.WriteMessage($"\n✓ Canalisation créée · {poseFleche}");
+                    ed.WriteMessage($"\n✓ {troncons.Count} portion(s) sur « {layerName} »");
+                    for (int k = 0; k < troncons.Count; k++)
+                    {
+                        ed.WriteMessage($"\n  {k + 1}. "
+                            + CanalisationRules.Etiquette(troncons[k].Materiau, troncons[k].DiametreMm)
+                            + " · " + poses[k]);
+                    }
+                    if (nbAnnot > 0)
+                    {
+                        ed.WriteMessage($"\n  {nbAnnot} annotation(s) de changement sur"
+                            + $" « {CalquesArod.Observations} »");
+                    }
                 }
                 catch (System.Exception ex)
                 {
@@ -404,6 +569,68 @@ namespace AutoCADExtensions.Modules.Canalisations
         /// « Autre » laisse saisir un code libre, parce que figer la liste ici reviendrait
         /// à refuser un matériau relevé sur le terrain.
         /// </summary>
+        /// <summary>
+        /// Demande s'il faut annoter les changements sur `A700-OBSERVATIONS`.
+        ///
+        /// La question est POSÉE, et pas tranchée d'office, parce que les deux réponses se
+        /// défendent : le gabarit n'annote aucun changement — il le laisse lire par les
+        /// deux étiquettes qui diffèrent — tandis que l'app en fait systématiquement une
+        /// observation, pour son rapport. Le défaut suit l'app, qui est l'autorité pour
+        /// ces trois codes puisque le vocabulaire contrôlé ne les porte pas.
+        /// </summary>
+        private static bool DemandeAnnotation(Editor ed, int nb)
+        {
+            ed.WriteMessage($"\n{nb} changement(s) à annoter. Le gabarit n'en annote aucun"
+                + " (il les laisse lire par les étiquettes) ; l'app, elle, en fait une"
+                + " observation.");
+            PromptKeywordOptions opts = new PromptKeywordOptions(
+                $"\nAnnoter sur « {CalquesArod.Observations} » [Oui/Non] <Oui>: ");
+            opts.Keywords.Add("Oui");
+            opts.Keywords.Add("Non");
+            opts.Keywords.Default = "Oui";
+            opts.AllowNone = true;
+            PromptResult res = ed.GetKeywords(opts);
+            if (res.Status == PromptStatus.None) return true;
+            return res.Status == PromptStatus.OK && res.StringResult == "Oui";
+        }
+
+        /// <summary>
+        /// Où poser le texte d'une annotation : cliqué, ou à défaut décalé
+        /// perpendiculairement au tracé.
+        ///
+        /// Le décalage par défaut vaut huit hauteurs de texte. **Ce n'est pas une valeur de
+        /// charte** — le gabarit n'annote aucun changement, il n'y a donc rien à relever :
+        /// c'est une commodité pour éviter le texte sur le trait, et un clic la remplace.
+        /// </summary>
+        private static Point3d PositionTexte(Editor ed, Point3d ptFrontiere, string etiquette,
+                                             IList<Point3d> trace)
+        {
+            string apercu = etiquette.Replace("\\P", " / ");
+            PromptPointOptions opts = new PromptPointOptions(
+                $"\nPosition du texte « {apercu} » (Entrée = automatique)")
+            {
+                UseBasePoint = true,
+                BasePoint = ptFrontiere,
+                UseDashedLine = true,
+                AllowNone = true
+            };
+            PromptPointResult res = ed.GetPoint(opts);
+            if (res.Status == PromptStatus.OK) return res.Value;
+
+            // Perpendiculaire au segment qui arrive sur la frontière.
+            double dx = 1, dy = 0;
+            for (int i = 0; i + 1 < trace.Count; i++)
+            {
+                if (trace[i + 1].DistanceTo(ptFrontiere) > 1e-9) continue;
+                double vx = trace[i + 1].X - trace[i].X, vy = trace[i + 1].Y - trace[i].Y;
+                double L = Math.Sqrt(vx * vx + vy * vy);
+                if (L > 1e-9) { dx = vx / L; dy = vy / L; }
+                break;
+            }
+            double ecart = 8 * DefautRules.HauteurTexte;
+            return new Point3d(ptFrontiere.X - dy * ecart, ptFrontiere.Y + dx * ecart, 0);
+        }
+
         private static bool PromptMateriau(Editor ed, out string materiau)
         {
             materiau = CanalisationConfig.Materiau;

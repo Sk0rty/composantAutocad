@@ -106,7 +106,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">20 commandes · 27 calques · 832 vérifications · 2026-11-28</p>
+  <p class="meta">20 commandes · 27 calques · 883 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -115,6 +115,7 @@
   <a href="#mur">Tracer un mur</a>
   <a href="#courbe">Murs courbes</a>
   <a href="#guides">Lignes de guidage</a>
+  <a href="#cana-chg">Ø / matériau en route</a>
   <a href="#offset">Offset parallèle</a>
   <a href="#defaut">Défauts</a>
   <a href="#calques">Les 27 calques</a>
@@ -132,7 +133,7 @@
   <div class="kpi">
     <div><b>20</b><span>commandes AutoCAD</span></div>
     <div><b>27</b><span>calques du gabarit</span></div>
-    <div><b>832</b><span>vérifications au banc</span></div>
+    <div><b>883</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -400,8 +401,94 @@
   </div>
 </section>
 
+<section id="cana-chg">
+  <h2><span class="n">06</span>Changer le Ø ou le matériau en cours de route</h2>
+  <p><code>CANALISATION</code> garde trois options pendant la saisie des points :</p>
+  <div class="tw"><table>
+    <thead><tr><th>Touche</th><th>Effet</th></tr></thead>
+    <tbody>
+      <tr><td><code>D</code></td><td><strong>Diamètre</strong> : nouveau Ø à partir du <strong>prochain</strong> segment</td></tr>
+      <tr><td><code>M</code></td><td><strong>Matériau</strong> : nouveau code matériau, à partir du prochain segment</td></tr>
+      <tr><td><code>U</code></td><td><strong>Undo</strong> : retire le dernier point</td></tr>
+    </tbody>
+  </table></div>
+  <p>Les changements sont <strong>cumulatifs</strong>, exactement comme la largeur d'un mur :
+  chacun ne touche que ce qu'il nomme et vaut jusqu'au suivant. On peut donc changer le
+  matériau seul, le Ø seul, ou les deux au même point.</p>
+
+  <div class="note">
+    <p><strong>Ce que ça produit.</strong> Chaque portion homogène devient <strong>une
+    polyligne à part</strong>, avec ses propres XData, <strong>sa</strong> flèche et
+    <strong>son</strong> étiquette. C'est ainsi que le changement se lit sur le plan — par deux
+    étiquettes qui diffèrent, <code>PVCØ125</code> puis <code>FØ160</code> — et c'est la seule
+    façon dont le gabarit le montre. Le point de frontière appartient aux deux portions, donc
+    le trait reste continu, et <code>OFFSETAROD</code> lit ensuite la bonne valeur portion par
+    portion.</p>
+  </div>
+
+  <p>Deux cas qui <strong>ne coupent pas</strong>, et c'est voulu :</p>
+  <ul>
+    <li><strong>redonner la valeur courante</strong> — sinon on obtiendrait deux portions, donc
+      deux étiquettes identiques ;</li>
+    <li><strong>changer avant le premier point</strong> — ce n'est pas un changement, c'est le
+      réglage de départ.</li>
+  </ul>
+
+  <h3>L'annotation du changement : proposée, pas imposée</h3>
+  <p>Le modèle de l'app (<code>arod-cana-assocs.js</code>) génère une <strong>observation</strong>
+  à chaque frontière :</p>
+  <div class="tw"><table>
+    <thead><tr><th>Code</th><th>Texte</th></tr></thead>
+    <tbody>
+      <tr><td><code>AUG</code></td><td>Augmentation de section de Ø125 à Ø160</td></tr>
+      <tr><td><code>RED</code></td><td>Réduction de section de Ø160 à Ø125</td></tr>
+      <tr><td><code>CHG</code></td><td>Changement de matériau : de PVC à F</td></tr>
+    </tbody>
+  </table></div>
+
+  <ol>
+    <li>les codes <code>AUG</code> / <code>RED</code> / <code>CHG</code> <strong>ne figurent
+      PAS dans le vocabulaire contrôlé AROD</strong> — contrairement aux treize libellés de
+      défaut, qui en viennent. L'app est donc la seule autorité dont on dispose pour eux, et
+      c'est pour cela qu'ils sont repris tels quels ;</li>
+    <li><strong>le gabarit n'annote aucun changement</strong> : ni « réduction », ni
+      « augmentation », ni « changement de matériau » n'y apparaissent une seule fois. La
+      commande <strong>pose donc la question</strong> (défaut : oui, comme l'app) au lieu de
+      trancher. Le mécanisme, lui, est vérifié : ligne de repère sur
+      <code>A700-OBSERVATIONS</code>, hauteur 0,12, et le même code de pose que
+      <code>DEFAUT</code> ;</li>
+    <li><strong>deux écarts assumés avec l'app</strong>, tous deux pour une raison vérifiable :
+      <ul>
+        <li>l'app écrit <code>Ø160 → Ø125</code>. Le <code>→</code> est U+2192, et le gabarit ne
+          contient <strong>aucun</strong> caractère au-dessus de U+00FF — accents, <code>Ø</code>
+          et <code>°</code> seulement. Avec une police SHX, qui ne couvre souvent que sa page de
+          codes, il s'afficherait en <code>?</code>. D'où « de … à … » ;</li>
+        <li>l'app passe le matériau précédent en <strong>minuscules</strong>, pour l'enchâsser
+          dans sa phrase : ses noms sont des mots (« fonte », « béton »). Ici ce sont les
+          <strong>codes</strong> de la charte, ceux-là mêmes que portent les étiquettes
+          (<code>FØ125</code>), et <code>f</code> ou <code>pvc</code> seraient faux.</li>
+      </ul>
+    </li>
+  </ol>
+
+  <p>La position du texte est <strong>cliquée</strong>, ou à défaut décalée de huit hauteurs de
+  texte perpendiculairement au tracé. Ce décalage <strong>n'est pas une valeur de charte</strong> :
+  le gabarit n'annotant aucun changement, il n'y avait rien à relever — c'est une commodité pour
+  éviter le texte sur le trait, et un clic la remplace.</p>
+
+  <div class="note danger">
+    <p><strong>L'autre lecture de « en cours de route ».</strong> Celle-ci change le Ø
+    <em>pendant</em> le tracé, donc il faut le savoir d'avance. Modifier une canalisation
+    <strong>déjà dessinée</strong> — « à 12 m, le Ø passe à 125 » — est une commande distincte,
+    qui reste à faire. Toute la mécanique est déjà là (<code>DecouperTroncons</code>,
+    <code>Changements</code>, <code>PointADistance</code>) ; il manque surtout un moyen fiable de
+    retrouver la flèche d'une portion pour la refaire, ce qui demande de la marquer en XData à la
+    pose.</p>
+  </div>
+</section>
+
 <section id="offset">
-  <h2><span class="n">06</span>OFFSETAROD — dessiner un parallèle</h2>
+  <h2><span class="n">07</span>OFFSETAROD — dessiner un parallèle</h2>
   <p>Sélectionner un élément, donner une distance (<strong>10 cm par défaut</strong>), cliquer du
   côté voulu.</p>
 
@@ -445,7 +532,7 @@
 </section>
 
 <section id="defaut">
-  <h2><span class="n">07</span>DEFAUT — annoter un défaut</h2>
+  <h2><span class="n">08</span>DEFAUT — annoter un défaut</h2>
 
   <h3>Une ligne de repère, pas un texte posé</h3>
   <p>Relevé dans le gabarit : <code>A700-OBSERVATIONS</code> porte <strong>34 MULTILEADER</strong>
@@ -489,7 +576,7 @@
 </section>
 
 <section id="calques">
-  <h2><span class="n">08</span>Les 27 calques</h2>
+  <h2><span class="n">09</span>Les 27 calques</h2>
   <p>Relevés dans la table <code>LAYER</code> du gabarit. <strong>Aucun autre nom n'est admis</strong> :
   <code>CalquesArod.Existe</code> le vérifie, et le banc rejoue toutes les combinaisons que le
   code peut produire.</p>
@@ -517,7 +604,7 @@
 </section>
 
 <section id="archi">
-  <h2><span class="n">09</span>Architecture</h2>
+  <h2><span class="n">10</span>Architecture</h2>
 <pre><code>AutoCADExtensions/
   ExtensionApplication.cs      point d'entrée (IExtensionApplication) + commande AIDE
   GlobalUsings.cs              alias Application -&gt; ApplicationServices.Core
@@ -540,7 +627,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="etat">
-  <h2><span class="n">10</span>Ce qui a été corrigé, et ce qui reste faux</h2>
+  <h2><span class="n">11</span>Ce qui a été corrigé, et ce qui reste faux</h2>
   <h3>Corrigé</h3>
   <div class="tw"><table>
     <thead><tr><th>Défaut</th><th>Ce qui se passait</th></tr></thead>
@@ -573,7 +660,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="manque">
-  <h2><span class="n">11</span>Ce que l'app fait et que l'extension ne fait pas</h2>
+  <h2><span class="n">12</span>Ce que l'app fait et que l'extension ne fait pas</h2>
   <p>Chaque ligne existe <strong>déjà</strong> dans <code>arod-ecosystem</code> : le port est du
   travail de transcription, pas de conception.</p>
   <div class="tw"><table>
@@ -583,7 +670,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       <tr><td><s><strong>Justification</strong> axe / intérieur / extérieur</s></td><td>—</td><td><span class="pill ok">fait</span> touche <code>J</code>, et <code>I</code> pour inverser</td></tr>
       <tr><td><s><strong>Murs courbes</strong></s></td><td>—</td><td><span class="pill ok">fait</span> touche <code>A</code>, arcs tangents, offset concentrique</td></tr>
       <tr><td><s><strong>Lignes de guidage</strong></s></td><td>—</td><td><span class="pill ok">fait</span> touche <code>G</code>, aperçu dynamique</td></tr>
-      <tr><td><strong>Changer Ø ou matériau en cours de route</strong></td><td><code>modules/arod-cana-multiedit.js</code> → <code>applyMultiEdit</code></td><td>découper le tronçon + XData</td></tr>
+      <tr><td><s><strong>Changer Ø ou matériau en cours de route</strong></s></td><td>—</td><td><span class="pill ok">fait</span> touches <code>D</code> et <code>M</code></td></tr>
       <tr><td><s><strong>Défauts</strong> (au clic ou à une distance donnée, plusieurs d'un coup)</s></td><td>—</td><td><span class="pill ok">fait</span> <code>DEFAUT</code></td></tr>
       <tr><td><s><strong>Offset</strong> à 10 cm d'un mur ou d'une canalisation</s></td><td>—</td><td><span class="pill ok">fait</span> <code>OFFSETAROD</code></td></tr>
     </tbody>
@@ -593,7 +680,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="agents">
-  <h2><span class="n">12</span>Agents et skills de l'écosystème</h2>
+  <h2><span class="n">13</span>Agents et skills de l'écosystème</h2>
   <p><code>arod-ecosystem</code> compte <strong>50 agents</strong> (<code>agents/*.md</code>) et
   <strong>23 skills</strong> (<code>skills/*/</code>). Ceux qui touchent au dessin :</p>
   <div class="tw"><table>
@@ -624,9 +711,9 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="tests">
-  <h2><span class="n">13</span>Le banc de test</h2>
+  <h2><span class="n">14</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>832 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>883 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -664,6 +751,12 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     <li><strong>l'offset</strong> : côté du clic (segment le plus proche, projection bornée),
       décalage en onglet, colinéaires, sommet double recopié, et <strong>l'accord des deux
       offsets</strong> du dépôt sur 40 combinaisons ;</li>
+    <li><strong>les changements en cours de route</strong> : découpage en portions homogènes,
+      frontière partagée par les deux portions, cumul de deux changements, dernier gagnant au
+      même segment, et les trois cas qui <strong>ne coupent pas</strong> (valeurs identiques,
+      changement vide, segment inexistant) ; les codes <code>AUG</code>/<code>RED</code>, les
+      textes, l'ordre section-puis-matériau, et un contrôle qu'aucun caractère ne dépasse
+      U+00FF ;</li>
     <li><strong>les défauts</strong> : les treize libellés du vocabulaire contrôlé avec leurs
       accents, les mots-clés tapables dans AutoCAD (ni espace, ni accent, tous distincts),
       l'étiquette multiligne, la sévérité hors bornes ignorée, et le <strong>métrage le long du
@@ -680,7 +773,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="ajouter">
-  <h2><span class="n">14</span>Ajouter une commande : la liste de contrôle</h2>
+  <h2><span class="n">15</span>Ajouter une commande : la liste de contrôle</h2>
   <ol>
     <li>Les <strong>décisions</strong> dans un <code>*Rules.cs</code> pur ; le <strong>dialogue et
       le dessin</strong> dans <code>*Commands.cs</code>.</li>
@@ -697,7 +790,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="suite">
-  <h2><span class="n">15</span>Ce qui vient ensuite</h2>
+  <h2><span class="n">16</span>Ce qui vient ensuite</h2>
   <ol>
     <li><strong>Refonder <code>CULOTTE</code></strong> et trancher les calques VRD : deux commandes
       produisent aujourd'hui du dessin hors charte.</li>
@@ -706,8 +799,11 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     <li><s>Défauts</s> — <strong>fait</strong>.</li>
     <li><s>Murs courbes</s> — <strong>fait</strong>.</li>
     <li><s>Lignes de guidage</s> — <strong>fait</strong>.</li>
-    <li><strong>Changer Ø ou matériau en cours de route</strong>
-      (<code>arod-cana-multiedit.js</code>) : le dernier point de ta liste encore ouvert.</li>
+    <li><s>Changer Ø ou matériau en cours de route</s> — <strong>fait</strong>.
+      <strong>Ta liste d'origine est entièrement traitée.</strong></li>
+    <li><strong>Modifier une canalisation DÉJÀ dessinée</strong> (« à 12 m, le Ø passe à 125 ») :
+      l'autre lecture de « en cours de route ». La mécanique existe ; il manque un marquage
+      XData de la flèche pour pouvoir la refaire.</li>
     <li><strong>Étendre les guides et les arcs à <code>CANALISATION</code></strong> : les deux
       mécanismes sont là, purs et testés ; il ne reste qu'à brancher la boucle de saisie des
       canalisations dessus.</li>

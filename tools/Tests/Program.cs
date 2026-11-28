@@ -23,6 +23,7 @@ namespace ArodTests
 
             TestsCalques.Tout();
             TestsCanalisation.Tout();
+            TestsCanaChangements.Tout();
             TestsColonne.Tout();
             TestsRegard.Tout();
             TestsMur.Tout();

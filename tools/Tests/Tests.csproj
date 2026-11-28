@@ -28,6 +28,7 @@
     <Compile Include="TestsRegard.cs" />
     <Compile Include="TestsCanalisation.cs" />
     <Compile Include="TestsCalques.cs" />
+    <Compile Include="TestsCanaChangements.cs" />
     <Compile Include="TestsMur.cs" />
     <Compile Include="TestsMurArc.cs" />
     <Compile Include="TestsOffset.cs" />

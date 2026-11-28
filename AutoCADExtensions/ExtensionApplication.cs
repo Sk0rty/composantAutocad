@@ -68,6 +68,9 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n");
             ed.WriteMessage("\n🚰 MODULE CANALISATIONS:");
             ed.WriteMessage("\n  CANALISATION - Créer une canalisation");
+            ed.WriteMessage("\n     en cours de trace : [D]iametre [M]ateriau [U]ndo");
+            ed.WriteMessage("\n     chaque changement ouvre une PORTION : sa polyligne,"
+                + " sa fleche, son etiquette");
             ed.WriteMessage("\n  CULOTTE      - Placer une culotte de branchement");
             ed.WriteMessage("\n  RACCORDER    - Raccorder des canalisations");
             ed.WriteMessage("\n  CANALCONFIG  - Configurer les canalisations");

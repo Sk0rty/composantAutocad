@@ -387,6 +387,72 @@ commande reste utilisable, et `MURCONFIG` règle le défaut.
 > interaction. Les **décisions** sont pures et testées, mais l'affichage et l'enchaînement
 > des invites restent à confirmer sur ton poste.
 
+## Changer le Ø ou le matériau en cours de route
+
+`CANALISATION` garde trois options pendant la saisie des points :
+
+| Touche | Effet |
+|---|---|
+| `D` | **Diamètre** : nouveau Ø à partir du **prochain** segment |
+| `M` | **Matériau** : nouveau code matériau, à partir du prochain segment |
+| `U` | **Undo** : retire le dernier point |
+
+Les changements sont **cumulatifs**, exactement comme la largeur d'un mur : chacun ne touche
+que ce qu'il nomme et vaut jusqu'au suivant. On peut donc changer le matériau seul, le Ø
+seul, ou les deux au même point.
+
+**Ce que ça produit.** Chaque portion homogène devient **une polyligne à part**, avec ses
+propres XData, **sa** flèche et **son** étiquette. C'est ainsi que le changement se lit sur
+le plan — par deux étiquettes qui diffèrent, `PVCØ125` puis `FØ160` — et c'est la seule
+façon dont le gabarit le montre. Le point de frontière appartient aux deux portions, donc le
+trait reste continu. `OFFSETAROD` lit ensuite la bonne valeur portion par portion.
+
+Deux cas qui **ne coupent pas**, et c'est voulu :
+
+- **redonner la valeur courante** — sinon on obtiendrait deux portions et donc deux
+  étiquettes identiques ;
+- **changer avant le premier point** — ce n'est pas un changement, c'est le réglage de
+  départ.
+
+### L'annotation du changement : proposée, pas imposée
+
+Le modèle de l'app (`arod-cana-assocs.js`) génère une **observation** à chaque frontière :
+
+| Code | Texte |
+|---|---|
+| `AUG` | `Augmentation de section de Ø125 à Ø160` |
+| `RED` | `Réduction de section de Ø160 à Ø125` |
+| `CHG` | `Changement de matériau : de PVC à F` |
+
+Trois choses à savoir sur ces textes :
+
+1. **les codes `AUG` / `RED` / `CHG` ne figurent PAS dans le vocabulaire contrôlé AROD** —
+   contrairement aux treize libellés de défaut, qui en viennent. L'app est donc la seule
+   autorité dont on dispose pour eux, et c'est pour cela qu'ils sont repris tels quels ;
+2. **le gabarit n'annote aucun changement** : ni « réduction », ni « augmentation », ni
+   « changement de matériau » n'y apparaissent une seule fois. La commande **pose donc la
+   question** (défaut : oui, comme l'app) au lieu de trancher. Le mécanisme, lui, est vérifié :
+   ligne de repère sur `A700-OBSERVATIONS`, hauteur 0,12, et le même code de pose que `DEFAUT` ;
+3. **deux écarts assumés avec l'app**, tous deux pour une raison vérifiable :
+   - l'app écrit `Ø160 → Ø125`. Le `→` est U+2192, et le gabarit ne contient **aucun**
+     caractère au-dessus de U+00FF — accents, `Ø` et `°` seulement. Avec une police SHX,
+     qui ne couvre souvent que sa page de codes, il s'afficherait en `?`. D'où « de … à … » ;
+   - l'app passe le matériau précédent en **minuscules**, pour l'enchâsser dans sa phrase :
+     ses noms sont des mots (« fonte », « béton »). Ici ce sont les **codes** de la charte,
+     ceux-là mêmes que portent les étiquettes (`FØ125`), et `f` ou `pvc` seraient faux.
+
+La position du texte est **cliquée**, ou à défaut décalée de huit hauteurs de texte
+perpendiculairement au tracé. Ce décalage **n'est pas une valeur de charte** : le gabarit
+n'annotant aucun changement, il n'y avait rien à relever — c'est une commodité pour éviter le
+texte sur le trait, et un clic la remplace.
+
+> **L'autre lecture de « en cours de route ».** Celle-ci change le Ø **pendant** le tracé,
+> donc il faut le savoir d'avance. Modifier une canalisation **déjà dessinée** — « à 12 m, le
+> Ø passe à 125 » — est une commande distincte, qui reste à faire. Toute la mécanique est
+> déjà là (`DecouperTroncons`, `Changements`, `PointADistance`) ; il manque surtout un moyen
+> fiable de retrouver la flèche d'une portion pour la refaire, ce qui demande de la marquer
+> en XData à la pose.
+
 ## Ce que l'app fait et que l'extension ne fait pas
 
 C'est ta liste. Chaque ligne existe **déjà** dans `arod-ecosystem` : le port est du travail
@@ -398,7 +464,7 @@ de transcription, pas de conception.
 | ~~**Justification** axe / intérieur / extérieur~~ | — | ✅ **fait** — touche `J`, et `I` pour inverser |
 | ~~**Murs courbes**~~ | — | ✅ **fait** — touche `A`, arcs tangents, offset concentrique |
 | ~~**Lignes de guidage**~~ | — | ✅ **fait** — touche `G`, aperçu dynamique |
-| **Changer Ø ou matériau en cours de route** | `modules/arod-cana-multiedit.js` → `applyMultiEdit` | découper le tronçon + XData |
+| ~~**Changer Ø ou matériau en cours de route**~~ | — | ✅ **fait** — touches `D` et `M` |
 | **Défauts** (étiquette au clic ou à une distance donnée, plusieurs d'un coup) | `modules/arod-defaut-severite.js`, `arod-obs-*` (catalogue, filtres, icônes) | commande `DEFAUT`, calque `A700-OBSERVATIONS` |
 | ~~**Offset** à 10 cm d'un mur ou d'une canalisation~~ | — | ✅ **fait** — commande `OFFSETAROD` |
 
@@ -440,7 +506,7 @@ fichier suffit ; le code ne contient aucune liste de diamètres en dur.
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**832 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**883 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -476,6 +542,11 @@ Ce qu'il couvre :
 - **l'offset** : côté du clic (segment le plus proche, projection bornée), décalage en onglet,
   colinéaires, sommet double recopié, et **l'accord des deux offsets** du dépôt sur
   40 combinaisons ;
+- **les changements en cours de route** : découpage en portions homogènes, frontière
+  partagée par les deux portions, cumul de deux changements, dernier gagnant au même
+  segment, et les trois cas qui **ne coupent pas** (valeurs identiques, changement vide,
+  segment inexistant) ; les codes `AUG`/`RED`, les textes, l'ordre section-puis-matériau,
+  et un contrôle qu'aucun caractère ne dépasse U+00FF ;
 - **les défauts** : les treize libellés du vocabulaire contrôlé avec leurs accents, les
   mots-clés tapables dans AutoCAD (ni espace, ni accent, tous distincts), l'étiquette
   multiligne, la sévérité hors bornes ignorée, et le **métrage le long du tracé** avec son
@@ -507,9 +578,12 @@ quitté la couche pure.
 4. ~~Défauts~~ — **fait**.
 5. ~~**Murs courbes**~~ — **fait**.
 6. ~~**Lignes de guidage**~~ — **fait**.
-7. **Changer Ø ou matériau en cours de route** (`arod-cana-multiedit.js`) : le dernier point
-   de ta liste encore ouvert.
-8. **Étendre les guides et les arcs à `CANALISATION`** : les deux mécanismes sont là, purs et
+7. ~~**Changer Ø ou matériau en cours de route**~~ — **fait**. **Ta liste d'origine est
+   entièrement traitée.**
+8. **Modifier une canalisation DÉJÀ dessinée** (« à 12 m, le Ø passe à 125 ») : l'autre
+   lecture de « en cours de route ». La mécanique existe ; il manque un marquage XData de la
+   flèche pour pouvoir la refaire.
+9. **Étendre les guides et les arcs à `CANALISATION`** : les deux mécanismes sont là, purs et
    testés ; il ne reste qu'à brancher la boucle de saisie des canalisations dessus.
 
 **Fosses et bassins** restent bloqués, et pour deux raisons : le gabarit n'a aucun bloc pour
