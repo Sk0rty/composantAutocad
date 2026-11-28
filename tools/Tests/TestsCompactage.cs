@@ -362,8 +362,20 @@ namespace ArodTests
                          CompactageRules.Materiel.Contains("56 EUR"), true);
             Banc.Verifie("par jour de location",
                          CompactageRules.Materiel.Contains("PAR JOUR DE LOCATION"), true);
-            Banc.Verifie("c'est la quantite qui manque, pas le prix",
-                         CompactageRules.Materiel.Contains("QUANTITE qui manque"), true);
+            Banc.Verifie("c'est la quantite -- des jours -- qui manque, pas le prix",
+                         CompactageRules.Materiel.Contains("un nombre de JOURS -- qui"
+                                                           + " manque"), true);
+            // CORRECTION assumee : ce passage a d'abord dit qu'aucune geometrie ne donne
+            // de jours. Le referentiel donne une cadence de 3 m/jour, dont DEblai tire les
+            // jours de terrassement -- seule la duree de location du compacteur reste
+            // hors sources.
+            Banc.Verifie("la correction sur les jours est assumee dans le texte",
+                         CompactageRules.Materiel.Contains("c'etait trop fort"), true);
+            Banc.Verifie("et renvoie au passage qui les calcule",
+                         CompactageRules.Materiel.Contains("COTATION DEblai"), true);
+            Banc.Verifie("en bornant ce qui reste inconnu",
+                         CompactageRules.Materiel.Contains("loue sur cette meme duree"),
+                         true);
             Banc.Verifie("et le defaut est du cote du plan, pas du referentiel",
                          CompactageRules.Materiel.Contains("du cote du PLAN"), true);
             Banc.Verifie("le forfait du bordereau est dit",

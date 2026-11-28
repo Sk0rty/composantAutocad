@@ -18,7 +18,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// <code>
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
     ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/
-    ///          REMblai/COMpactage]
+    ///          REMblai/COMpactage/DEblai]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -68,7 +68,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             PromptKeywordOptions pko = new PromptKeywordOptions(
                 "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
-                + "ENrobage/REMblai/COMpactage] <Points>: ");
+                + "ENrobage/REMblai/COMpactage/DEblai] <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
             pko.Keywords.Add("Branche");
@@ -86,6 +86,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("ENrobage");
             pko.Keywords.Add("REMblai");
             pko.Keywords.Add("COMpactage");
+            pko.Keywords.Add("DEblai");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -109,6 +110,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "ENrobage") CoterEnrobage(doc, db, ed);
             else if (mode == "REMblai") CoterRemblai(doc, db, ed);
             else if (mode == "COMpactage") CoterCompactage(doc, db, ed);
+            else if (mode == "DEblai") CoterDeblai(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -3380,6 +3382,154 @@ namespace AutoCADExtensions.Modules.Assainissement
                     ed.WriteMessage("\n  " + CompactageRules.Reserve);
                     ed.WriteMessage("\n  " + CompactageRules.HorsControle);
                     ed.WriteMessage("\n  " + CompactageRules.PourquoiAucunDessin);
+                    FilEauCommands.Avertit(ed, res);
+                    foreach (string a in calcul.Avertissements) ed.WriteMessage("\n  ⚠ " + a);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+
+        /// <summary>
+        /// Relève l'évacuation des déblais : volume en place, volume foisonné, bennes,
+        /// quantité du devis, coût indicatif et jours de terrassement. Ne dessine rien —
+        /// voir <see cref="DeblaiRules.PourquoiAucunDessin"/>.
+        ///
+        /// La largeur vient du **Tableau 11**, pas du 0,5 m typique du classeur : c'est le
+        /// référentiel lui-même qui demande de recaler son repère de pré-métré sur le
+        /// tableau. La profondeur de fouille vient de <see cref="LitDePoseRules.Fouille"/>,
+        /// prise sur sa **moyenne** entre les deux bouts comme pour le remblai — un volume
+        /// se calcule sur la hauteur moyenne, qui est exacte pour une variation linéaire.
+        /// </summary>
+        private static void CoterDeblai(Document doc, Database db, Editor ed)
+        {
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    NatureSol sol = DemandeNatureSol(ed);
+
+                    int verrous;
+                    List<OuvrageFilEau> ouvrages = res.Ouvrages(tr, out verrous);
+                    ResultatFilEau calcul = FilEauRules.Calculer(ouvrages, res.Canaux);
+
+                    BilanDeblai bilan = new BilanDeblai();
+                    Dictionary<VerdictDeblai, int> comptes =
+                        new Dictionary<VerdictDeblai, int>();
+                    List<string> lignes = new List<string>();
+                    int enterrees = 0;
+
+                    for (int i = 0; i < res.Canaux.Count && i < res.CanauxIds.Count; i++)
+                    {
+                        CanalFilEau c = res.Canaux[i];
+                        Polyline pl = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead) as Polyline;
+                        if (pl == null || pl.NumberOfVertices < 2) continue;
+
+                        PipeType t;
+                        double diametre;
+                        string materiau;
+                        Situation sit;
+                        double pente;
+                        if (!PipeCommands.LireXData(pl, out t, out diametre, out materiau,
+                                                    out sit, out pente)) continue;
+                        bilan.Examinees++;
+
+                        bool enterree = PenteRules.EstEnterree(sit);
+                        if (enterree) enterrees++;
+
+                        Profondeur pAmont, pAval;
+                        double profAmont = calcul.Profondeurs.TryGetValue(c.AmontId, out pAmont)
+                                           ? pAmont.Valeur : double.NaN;
+                        double profAval = calcul.Profondeurs.TryGetValue(c.AvalId, out pAval)
+                                          ? pAval.Valeur : double.NaN;
+
+                        // La largeur se prend sur la profondeur AVALE, le palier le plus
+                        // defavorable du Tableau 11 -- comme Tranchee, ENrobage et REMblai.
+                        double fouilleAval = LitDePoseRules.Fouille(profAval, sol);
+                        double largeur;
+                        TrancheeRules.Juger(diametre, fouilleAval, enterree, out largeur);
+
+                        // Le VOLUME, lui, se prend sur la profondeur moyenne : exacte pour
+                        // une variation lineaire, comme la hauteur de remblai.
+                        double fouilleMoy = RemblaiRules.Moyenne(
+                            LitDePoseRules.Fouille(profAmont, sol), fouilleAval);
+                        double terrasse = DeblaiRules.TerrasseM3(largeur, fouilleMoy,
+                                                                  c.Longueur);
+                        double foisonne = DeblaiRules.FoisonneM3(terrasse);
+                        int bennes = DeblaiRules.Bennes(foisonne);
+
+                        VerdictDeblai v = DeblaiRules.Juger(terrasse, enterree);
+                        int n;
+                        comptes[v] = comptes.TryGetValue(v, out n) ? n + 1 : 1;
+
+                        string ligne = DeblaiRules.Ligne(c.AmontId, terrasse, foisonne,
+                                                          bennes, v);
+                        if (ligne == null)
+                        {
+                            if (v == VerdictDeblai.SansObjet) bilan.SansObjet++;
+                            else bilan.Indeterminees++;
+                            continue;
+                        }
+                        lignes.Add(ligne);
+
+                        bilan.Relevees++;
+                        bilan.TerrasseM3 += terrasse;
+                        if (!double.IsNaN(c.Longueur) && c.Longueur > 0)
+                            bilan.LongueurM += c.Longueur;
+                    }
+
+                    // Rien n'est ecrit dans le dessin.
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + DeblaiRules.Bilan(bilan));
+
+                    VerdictDeblai[] ordre =
+                    {
+                        VerdictDeblai.Calcule, VerdictDeblai.Indeterminee,
+                        VerdictDeblai.SansObjet
+                    };
+                    foreach (VerdictDeblai v in ordre)
+                    {
+                        int n;
+                        if (!comptes.TryGetValue(v, out n) || n == 0) continue;
+                        ed.WriteMessage($"\n  {n} {DeblaiRules.NomVerdict(v)}");
+                        string txt = DeblaiRules.Explication(v);
+                        if (txt != null) ed.WriteMessage("\n      " + txt);
+                    }
+
+                    if (lignes.Count > 0)
+                    {
+                        ed.WriteMessage("\n  ── deblais a evacuer ──");
+                        foreach (string l in lignes) ed.WriteMessage("\n      " + l);
+                    }
+
+                    // Le total recompte les bennes sur le TOTAL foisonne, et non comme la
+                    // somme des bennes par troncon : une benne se partage entre troncons,
+                    // et arrondir chacun au-dessus en gonflerait le compte.
+                    string total = DeblaiRules.Total(bilan.TerrasseM3, bilan.LongueurM);
+                    if (total != null) ed.WriteMessage("\n  " + total);
+
+                    string expl = DeblaiRules.Explication(
+                        bilan.Relevees, bilan.Examinees, enterrees);
+                    if (expl != null) ed.WriteMessage("\n  " + expl);
+
+                    ed.WriteMessage("\n  " + DeblaiRules.TroisVolumes);
+                    ed.WriteMessage("\n  " + DeblaiRules.AmbiguiteBenne);
+                    ed.WriteMessage("\n  " + DeblaiRules.LargeurRetenue);
+                    ed.WriteMessage("\n  " + DeblaiRules.PasDeReemploi);
+                    ed.WriteMessage("\n  " + DeblaiRules.PrixEtReserve);
+                    ed.WriteMessage("\n  " + DeblaiRules.LesJours);
+                    ed.WriteMessage("\n  " + DeblaiRules.DivergenceBoisage);
+                    ed.WriteMessage("\n  " + DeblaiRules.HorsControle);
+                    ed.WriteMessage("\n  " + DeblaiRules.PourquoiAucunDessin);
+                    ed.WriteMessage("\n  " + LitDePoseRules.Reserve);
                     FilEauCommands.Avertit(ed, res);
                     foreach (string a in calcul.Avertissements) ed.WriteMessage("\n  ⚠ " + a);
                 }

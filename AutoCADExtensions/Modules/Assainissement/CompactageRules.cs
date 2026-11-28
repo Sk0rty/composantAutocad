@@ -86,8 +86,11 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// densification** est explicitement renvoyé au CCTP par le fascicule : il n'est pas
     /// absent des sources, il y est désigné comme ne leur appartenant pas. Et le **matériel**
     /// est bien tarifé — `prix_base.md` donne la pilonneuse à 30 EUR et la plaque vibrante à
-    /// 56 EUR, **par jour de location** —, mais c'est la **durée** qui manque, et aucune
-    /// géométrie ne la donne. Troisième manque, de troisième nature : pour le grillage le
+    /// 56 EUR, **par jour de location** —, mais c'est la **durée** qui manque. (Corrigé
+    /// depuis : le référentiel donne une cadence de terrassement de 3 m/jour, dont
+    /// <see cref="DeblaiRules.JoursTerrassement"/> tire les jours de terrassement ; reste
+    /// à savoir si le matériel de compactage est loué sur cette même durée.) Troisième
+    /// manque, de troisième nature : pour le grillage le
     /// prix était sans unité, pour l'enrobage le matériau n'était pas spécifié, ici le prix
     /// et l'unité sont nets et c'est la **quantité** qui est hors du plan. Le bordereau AROD
     /// tranche d'ailleurs la question à sa façon : le remblaiement-compactage y est au
@@ -310,8 +313,12 @@ namespace AutoCADExtensions.Modules.Assainissement
         public const string Materiel =
             "LE MATERIEL EST TARIFE, LA DUREE NON. prix_base.md donne la pilonneuse a"
             + " 30 EUR et la plaque vibrante a 56 EUR, PAR JOUR DE LOCATION : le prix et"
-            + " l'unite sont nets, c'est la QUANTITE qui manque, et aucune geometrie ne"
-            + " donne un nombre de jours. Troisieme manque, de troisieme nature : pour le"
+            + " l'unite sont nets, c'est la QUANTITE -- un nombre de JOURS -- qui manque."
+            + " A corriger ici : ce passage a d'abord dit qu'aucune geometrie ne la donne,"
+            + " et c'etait trop fort. Le referentiel donne une cadence de terrassement"
+            + " enterre de 3 m/jour, dont COTATION DEblai tire les jours de TERRASSEMENT ;"
+            + " ce qui reste hors sources, c'est de savoir si le materiel de compactage est"
+            + " loue sur cette meme duree. Troisieme manque, de troisieme nature : pour le"
             + " grillage le prix etait sans unite, pour l'enrobage le materiau n'etait pas"
             + " specifie, ici le defaut est du cote du PLAN et non du referentiel. Le"
             + " bordereau AROD tranche d'ailleurs a sa facon : le remblaiement-compactage y"

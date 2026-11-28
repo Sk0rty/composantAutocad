@@ -422,16 +422,19 @@ namespace ArodTests
             Banc.Verifie("et le renvoi a COTATION Tranchee, qui dit ou il est obligatoire",
                          RemblaiRules.Compactage.Contains("COTATION Tranchee"), true);
 
-            // Le refus de chiffrer : la reutilisation des deblais n'est pas dans les
-            // sources, donc ni prix ni volume d'evacuation.
-            Banc.Verifie("la reutilisation des deblais est dite hors sources",
-                         RemblaiRules.HorsControle.Contains("REUTILISABLES"), true);
-            Banc.Verifie("donc aucun prix",
+            // Le refus de chiffrer tient pour ce passage : la PRESCRIPTION ne dit pas si
+            // les deblais sont reutilisables, donc pas de prix ici. Mais le devis AROD, lui,
+            // tranche -- il n'assume aucun reemploi --, et c'est COTATION DEblai qui en tire
+            // le volume evacue et son prix. Le texte porte desormais les deux.
+            Banc.Verifie("la reutilisation est dite hors PRESCRIPTION",
+                         RemblaiRules.HorsControle.Contains(
+                             "La PRESCRIPTION ne dit pas"), true);
+            Banc.Verifie("donc aucun prix dans ce passage",
                          RemblaiRules.HorsControle.Contains("SANS PRIX"), true);
-            Banc.Verifie("et aucun volume d'evacuation",
-                         RemblaiRules.HorsControle.Contains("SANS volume d'evacuation"), true);
-            Banc.Verifie("la ligne de benne est citee avec sa reserve d'unite",
-                         RemblaiRules.HorsControle.Contains("telle quelle"), true);
+            Banc.Verifie("mais le devis AROD tranche, et c'est dit",
+                         RemblaiRules.HorsControle.Contains("AUCUN REEMPLOI"), true);
+            Banc.Verifie("avec renvoi au passage qui chiffre l'evacuation",
+                         RemblaiRules.HorsControle.Contains("COTATION DEblai"), true);
             // CORRECTION assumee : ce passage affirmait d'abord que l'epaisseur de couche
             // n'etait chiffree nulle part. Elle l'est -- 0,20 m au bordereau type AROD,
             // dans le devis et non dans la prescription, ce qui explique l'oubli. Le banc

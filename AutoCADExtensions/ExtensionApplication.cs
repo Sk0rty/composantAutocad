@@ -117,7 +117,7 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n  COTATION     - Coter"
                 + " [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/"
                 + "Regards/Espacement/Direction/Rupture/Couverture/Lit/Grillage/"
-                + "Tranchee/ENrobage/REMblai/COMpactage]"
+                + "Tranchee/ENrobage/REMblai/COMpactage/DEblai]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -154,6 +154,8 @@ namespace AutoCADExtensions
                 + " ne dessine rien");
             ed.WriteMessage("\n     COMpactage : nombre de COUCHES de 0,20 m (bordereau"
                 + " AROD) par zone, retraits de blindage, et ou la methode doit changer");
+            ed.WriteMessage("\n     DEblai : volume en place, FOISONNE (x1,4), bennes de"
+                + " 6 m3, quantite de devis (x1,1) et cout indicatif a 110 EUR/m3");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

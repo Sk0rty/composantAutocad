@@ -357,14 +357,15 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// Ce que le référentiel ne permet pas de dire du remblai.
         /// </summary>
         public const string HorsControle =
-            "Hors de portee. Le referentiel depouille ne dit pas si les DEBLAIS sont"
-            + " REUTILISABLES en remblai proprement dit : c'est une question de nature de"
-            + " sol et d'aptitude au compactage, renvoyee au CCTP. Le volume de remblai est"
-            + " donc donne SANS PRIX et SANS volume d'evacuation -- trancher entre materiau"
-            + " du site et materiau d'apport changerait le cout du tout au tout, et la"
-            + " seule ligne approchante de prix_base.md (« Benne Gravat 6m3 ») porte une"
-            + " unite que le fichier signale lui-meme comme reprise telle quelle du"
-            + " classeur. Le nombre de passes par couche n'est pas chiffre non plus."
+            "Hors de portee. La PRESCRIPTION ne dit pas si les DEBLAIS sont REUTILISABLES"
+            + " en remblai proprement dit : c'est une question de nature de sol et"
+            + " d'aptitude au compactage, renvoyee au CCTP. Le volume de remblai est donc"
+            + " donne ici SANS PRIX -- trancher entre materiau du site et materiau d'apport"
+            + " changerait le cout du tout au tout. A completer toutefois : ce passage"
+            + " disait aussi ne pas savoir ce qui est evacue, et le DEVIS AROD tranche, lui,"
+            + " en n'assumant AUCUN REEMPLOI (tout sort en decharge publique) ; COTATION"
+            + " DEblai en donne le volume, les bennes et un prix indicatif. Le nombre de"
+            + " passes par couche n'est pas chiffre non plus."
             + " L'EPAISSEUR de couche, elle, l'est : 0,20 m au bordereau type AROD --"
             + " corrige ici, ce passage affirmait d'abord qu'elle ne l'etait pas, et c'est"
             + " COTATION COMpactage qui en tire le nombre de couches.";

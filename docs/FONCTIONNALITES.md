@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai et du compactage** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage et de l'évacuation** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -282,6 +282,7 @@ AutoCADExtensions/
                                CouvertureRules ★, LitDePoseRules ★,
                                GrillageRules ★, TrancheeRules ★,
                                EnrobageRules ★, RemblaiRules ★, CompactageRules ★,
+                               DeblaiRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1473,7 +1474,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **quatorze** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **quinze** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1481,8 +1482,8 @@ celui des changements de pente, `Couverture`, celui de la hauteur de terre au-de
 tuyau, `Lit`, la profondeur de fouille que le lit de pose impose, `Grillage`, le relevé du
 grillage avertisseur, `Tranchee`, la largeur de tranchée et le blindage, `ENrobage`, la
 zone d'enrobage et son volume, `REMblai`, le remblai proprement dit au-dessus d'elle, et
-`COMpactage`, le nombre de couches et la méthode à préciser — les **douze** derniers
-appuyés sur le référentiel.
+`COMpactage`, le nombre de couches et la méthode à préciser, et `DEblai`, l'évacuation des
+déblais — les **treize** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -2641,15 +2642,19 @@ l'ignore.
 
 #### Ce que le référentiel ne dit pas du remblai
 
-Le référentiel dépouillé ne dit **pas si les déblais sont réutilisables** en remblai
-proprement dit : c'est une question de nature de sol et d'aptitude au compactage, renvoyée
-au CCTP. Le volume est donc donné **sans prix et sans volume d'évacuation**.
+La **prescription** ne dit **pas si les déblais sont réutilisables** en remblai proprement
+dit : c'est une question de nature de sol et d'aptitude au compactage, renvoyée au CCTP. Le
+volume est donc donné **sans prix** ici.
 
 > Trancher entre matériau du site et matériau d'apport changerait le coût **du tout au
-> tout**. Et la seule ligne approchante de `prix_base.md` — « Benne Gravat 6m3 » — porte une
-> unité que le fichier signale **lui-même** comme « reprise telle quelle du classeur ».
-> Troisième refus de chiffrer, après le grillage (prix sans unité) et l'enrobage (matériau
-> non spécifié) : les manques diffèrent, la conclusion non.
+> tout**. Troisième refus de chiffrer, après le grillage (prix sans unité) et l'enrobage
+> (matériau non spécifié).
+
+**Complété depuis.** Ce passage disait aussi ne pas savoir ce qui est **évacué**. Le
+**devis AROD**, lui, tranche : sa ligne est « Terrassement manuel en tranchée, y compris
+coltinage et **évacuation en décharge publique** — m3 » sur le volume terrassé **entier**
+majoré de 1,1. Le devis n'assume donc **aucun réemploi** — et `COTATION DEblai` en donne le
+volume, les bennes et un prix indicatif.
 
 #### Et ce passage ne dessine rien
 
@@ -2742,7 +2747,7 @@ le seuil de 0,80 m.
 | Ce qui manque | De quelle nature |
 |---|---|
 | l'**objectif de densification** | **pas absent** des sources : il y est **désigné** comme ne leur appartenant pas (renvoyé au CCTP). La nuance compte — une valeur absente pourrait être retrouvée ailleurs, une valeur renvoyée au marché ne peut pas l'être |
-| la **durée** de location du matériel | `prix_base.md` donne la pilonneuse à **30 €** et la plaque vibrante à **56 €**, **par jour de location** : le prix *et* l'unité sont nets, c'est la **quantité** qui manque, et aucune géométrie ne donne un nombre de jours |
+| la **durée** de location du matériel | `prix_base.md` donne la pilonneuse à **30 €** et la plaque vibrante à **56 €**, **par jour de location** : le prix *et* l'unité sont nets, c'est la **quantité** — un nombre de **jours** — qui manque. *Corrigé depuis* : j'avais écrit qu'aucune géométrie ne la donne, et c'était trop fort — la cadence de **3 m/jour** du référentiel donne les jours de **terrassement** (voir `DEblai`) ; reste à savoir si le compacteur est loué sur cette même durée |
 | l'**énergie**, le nombre de passes par couche, le choix du matériel | méthodes de chantier, pas des grandeurs du plan |
 
 > **Troisième manque, de troisième nature.** Pour le grillage, le prix était **sans unité** ;
@@ -2763,6 +2768,119 @@ de mise en œuvre — `Grillage`, `ENrobage`, `REMblai`, `COMpactage` — rappor
 redessinent pas ce qui est déjà sur le plan.** Tout ce que celui-ci pourrait poser l'est
 déjà : la couverture insuffisante par `COTATION Couverture`, le blindage obligatoire par
 `COTATION Tranchee`.
+
+### `DEblai` : l'évacuation, trois volumes, et un prix pour une fois
+
+```
+COTATION DEblai
+  Nature du sol [Normal/Dur] <Normal>:
+```
+
+Ce dépouillement-là donne tout : le classeur AROD chiffre le foisonnement, la benne, la
+majoration de devis, le prix d'évacuation et la cadence. Rien n'est inventé, et **deux de
+mes affirmations précédentes tombent**.
+
+#### Trois volumes, parce qu'il y a trois questions
+
+C'est le cœur du passage, et les confondre serait l'erreur à ne pas faire :
+
+| Volume | Formule | À quoi il sert | Nature du coefficient |
+|---|---|---|---|
+| **terrassé** (en place) | largeur × profondeur × longueur développée | la géométrie de la fouille | — |
+| **foisonné** | terrassé × **1,4** | ce qu'il faut **transporter** : la terre remuée gonfle | **physique** |
+| **quantité du devis** | `ROUND(terrassé × 1,1)` | ce qui est **facturé** | **commercial** |
+
+> Les employer l'un pour l'autre donnerait **27 %** d'écart sur la facture, ou 21 % sur les
+> bennes. Le banc chiffre l'écart et vérifie que les deux constantes ne sont jamais le même
+> nombre.
+
+Et l'arrondi du devis est celui d'**Excel** — au plus loin de zéro à la demie — et non
+l'arrondi **au pair** de .NET. Sur 15 m³ terrassés, le produit vaut 16,5 : Excel porte
+**17** au devis là où `Math.Round` sans option porterait **16**. Un mètre cube facturé pour
+un défaut de réglage ; un témoin au banc le prouve dans les deux sens.
+
+#### Une ambiguïté de la source, signalée et non masquée
+
+Le référentiel écrit `nb benne = ROUNDUP(vol/6,0)` en utilisant le **même symbole `vol`**
+que dans `Vol foisonné = Vol × 1,4`. Lequel des deux ?
+
+Physiquement, ce ne peut être que le **foisonné** : une benne transporte de la terre remuée,
+pas de la terre en place. C'est donc celui-là qui est retenu, et la raison est dite — mais
+sur 100 m³, l'écart est de **7 bennes**, alors le classeur `_ETUDE BASE` mérite vérification,
+d'autant que `guide_etude_base.md` signale déjà des `#REF!` et une **formule cassée** dans
+le bloc « Vol terre foisonnée ».
+
+#### La largeur : celle du Tableau 11, pas celle du classeur
+
+Le classeur saisit une largeur typique de **0,5 m**, que le Tableau 11 contredit — il donne
+Dext + 500 mm au minimum, soit 0,70 m pour un Dext 200.
+
+> Et c'est le **référentiel qui arbitre**, pas moi : son « repère pratique de pré-métré » est
+> à **recaler impérativement sur le Tableau 11** (`regles_conception.md` §4). Le volume
+> calculé ici est donc **plus grand** que celui du classeur, et c'est voulu.
+
+#### Première correction : le réemploi
+
+`REMblai` disait ne pas savoir si les déblais sont réutilisables. La **prescription** ne le
+dit toujours pas — mais le **devis AROD**, lui, tranche : sa ligne est « Terrassement manuel
+en tranchée, y compris coltinage et **évacuation en décharge publique** — m3 », et sa
+quantité est le volume terrassé **entier** majoré de 1,1.
+
+Le devis AROD n'assume donc **aucun réemploi** : tout sort, et le matériau de remblai est
+d'apport. Ce n'est pas une règle de l'art, c'est une pratique de chiffrage — mais c'en est
+une, et elle répond à la question.
+
+#### Seconde correction : les jours
+
+`COMpactage` affirmait qu'**aucune géométrie ne donne un nombre de jours**. C'était trop
+fort : le référentiel donne une **cadence de terrassement enterré de 3 m/jour**
+(`nb jours = L/3`). Les jours de **terrassement** se déduisent donc de la longueur. Ce qui
+reste hors sources, c'est de savoir si le matériel de compactage est loué sur cette même
+durée.
+
+#### Et un prix, enfin
+
+`prix_base.md` donne « Gravat (raboni) | **m3** | 110 », avec une unité nette, et le
+`SKILL.md` d'AROD en fait explicitement sa ligne d'évacuation. Après trois refus de chiffrer
+— grillage sans unité, enrobage sans matériau, compactage sans durée —, celui-ci **se
+calcule**.
+
+Avec la réserve que le référentiel y attache **lui-même** : « **Estimation seulement**, le
+chiffrage de RÉFÉRENCE reste le classeur `_ETUDE BASE` ». Et la ligne « Benne Gravat 6m3 |
+250 | 300 » n'est **pas** employée : sa colonne « Unité » porte `250`, et le fichier
+avertit qu'elle reprend telle quelle l'indication du classeur, parfois une référence de
+benne. Un prix dont on ne sait pas l'unité ne se multiplie pas.
+
+```
+  ── deblais a evacuer ──
+      R1 · 112.00 m3 en place, 156.80 m3 foisonnes · 27 bennes
+      R2 · 18.90 m3 en place, 26.46 m3 foisonnes · 5 bennes
+  130.90 m3 terrasses en place, 183.26 m3 foisonnes (x 1.4), 31 bennes de 6 m3.
+  Au devis : 144.00 m3 (terrasse x 1.1, arrondi), soit 15840.00 EUR indicatifs
+  a 110 EUR/m3. Terrassement : 38.30 jours a 3 m/jour.
+```
+
+> Le total **recompte** les bennes sur le volume foisonné **global**, et non comme la somme
+> des bennes par tronçon : une benne se partage entre tronçons, et arrondir chacun au-dessus
+> gonflerait le compte.
+
+#### Une divergence trouvée en chemin
+
+Hors du champ de ce passage, mais signalée parce qu'elle touche la **sécurité** : le
+classeur AROD déclenche le **boisage si « prof > 1,4 m »**, alors que le décret du 8/1/1965
+art. 66 — que `COTATION Tranchee` applique — impose le blindage dès **1,30 m**.
+
+> **Entre 1,30 et 1,40 m, le classeur ne déclenche donc pas ce que la réglementation
+> exige.** Le décret prime : c'est le classeur qui doit être recalé, et `COTATION Tranchee`
+> reste sur 1,30 m. Un banc vérifie que ce seuil n'a pas bougé dans le code qui l'applique.
+
+#### Ce qui reste hors de portée
+
+La **nature** du sol évacué — inerte, pollué, amiante — n'est pas dans les sources, et elle
+change la filière comme le prix. La distance à la décharge et le nombre de rotations non
+plus. Ce passage dit **combien** sort ; il ne dit pas **où** cela va.
+
+Et il ne dessine rien, cinquième de suite.
 
 ### Le `Δ` est impossible
 
@@ -2948,7 +3066,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**3366 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**3561 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -3141,6 +3259,19 @@ Ce qu'il couvre :
   retraits, la **source** des 20 cm nommée comme bordereau et **pas** comme F70-I avec son
   autorité relativisée, la correction de `REMblai` vérifiée **dans les deux sens** (l'ancien
   texte absent, le nouveau présent), et le plafond U+00FF ;
+- **l'évacuation des déblais** : le **témoin de définition unique** — le terrassé est le même
+  nombre que le déblai de `RemblaiRules` sur 27 combinaisons —, le **témoin d'arrondi** qui
+  prouve dans les deux sens que 15 m³ donnent 17 m³ au devis chez Excel et 16 avec
+  `Math.Round` nu, les **vingt-cinq** multiples exacts de 6 m³ sans benne de trop, l'écart de
+  **7 bennes** sur 100 m³ entre terrassé et foisonné qui chiffre l'enjeu de l'ambiguïté de la
+  source, les 27 % qu'une confusion des deux coefficients coûterait, la quantité du devis
+  encadrée **entre** le terrassé et le foisonné, le coût pris sur la quantité du devis et non
+  sur le foisonné, les jours **non arrondis** parce que le classeur ne les arrondit pas, le
+  volume nul jugé `Indeterminee` et non `Calcule`, la ligne qui n'invente **ni foisonné ni
+  benne** quand le volume manque, le singulier de « 1 benne », les deux **corrections**
+  vérifiées dans leur texte (le réemploi tranché par le devis, les jours déduits de la
+  cadence), la divergence de boisage **1,4 m / 1,30 m** signalée avec la preuve que
+  `TrancheeRules` n'a pas bougé, et le plafond U+00FF ;
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de
