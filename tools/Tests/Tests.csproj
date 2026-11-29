@@ -60,6 +60,7 @@
     <Compile Include="TestsRefection.cs" />
     <Compile Include="TestsChantier.cs" />
     <Compile Include="TestsRecolement.cs" />
+    <Compile Include="TestsEssais.cs" />
     <Compile Include="TestsOffset.cs" />
     <Compile Include="TestsDefaut.cs" />
     <Compile Include="TestsGuides.cs" />
@@ -100,6 +101,7 @@
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/ChantierRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/TypesDeLigneNoms.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/RecolementRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/EssaisRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/AssainissementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Canalisations/CanalisationRules.cs" />
     <Compile Include="..\..\AutoCADExtensions\Modules\Canalisations\DiametresRules.cs" />

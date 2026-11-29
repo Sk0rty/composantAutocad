@@ -407,6 +407,14 @@ namespace ArodTests
                          tp.Contains("grep naif"), true);
             Banc.Verifie("et le total",
                          tp.Contains("155 EUR/m2 pose"), true);
+            // Complete depuis : 155 EUR/m2 est un cout de REVIENT. La chaine du classeur
+            // le porte a environ 223 EUR/m2 au devis, et COTATION ESSais la donne.
+            Banc.Verifie("le prix est dit cout de revient",
+                         tp.Contains("COUT DE REVIENT"), true);
+            Banc.Verifie("le prix de devis approche est donne",
+                         tp.Contains("223 EUR/m2 au devis"), true);
+            Banc.Verifie("et le renvoi au passage qui donne la chaine",
+                         tp.Contains("COTATION ESSais"), true);
 
             string te = RefectionRules.Tarif(Finition.Enrobe);
             Banc.Verifie("l'enrobe n'a pas de ligne de fourniture, et c'est dit",

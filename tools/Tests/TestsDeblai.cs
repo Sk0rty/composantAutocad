@@ -386,6 +386,12 @@ namespace ArodTests
             Banc.Verifie("les trois refus precedents sont rappeles",
                          DeblaiRules.PrixEtReserve.Contains("trois refus de chiffrer"),
                          true);
+            // Complete depuis : le statut de ce prix -- un cout de REVIENT -- et le renvoi
+            // au passage qui donne la chaine jusqu'au prix de devis.
+            Banc.Verifie("le prix est dit cout de revient",
+                         DeblaiRules.PrixEtReserve.Contains("COUT DE REVIENT"), true);
+            Banc.Verifie("et renvoie au passage qui donne la chaine",
+                         DeblaiRules.PrixEtReserve.Contains("COTATION ESSais"), true);
 
             // La divergence trouvee en chemin, hors champ mais signalee.
             Banc.Verifie("la divergence de boisage est signalee",

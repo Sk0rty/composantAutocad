@@ -18,7 +18,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// <code>
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
     ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/
-    ///          REMblai/COMpactage/DEblai/REFection/CHantier/REColement]
+    ///          REMblai/COMpactage/DEblai/REFection/CHantier/REColement/ESSais]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -69,7 +69,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
                 + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
-                + "REColement] <Points>: ");
+                + "REColement/ESSais] <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
             pko.Keywords.Add("Branche");
@@ -91,6 +91,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("REFection");
             pko.Keywords.Add("CHantier");
             pko.Keywords.Add("REColement");
+            pko.Keywords.Add("ESSais");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -118,6 +119,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "REFection") CoterRefection(doc, db, ed);
             else if (mode == "CHantier") CoterChantier(doc, db, ed);
             else if (mode == "REColement") CoterRecolement(doc, db, ed);
+            else if (mode == "ESSais") CoterEssais(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -4049,6 +4051,106 @@ namespace AutoCADExtensions.Modules.Assainissement
                     ed.WriteMessage("\n  " + RecolementRules.PourquoiAucunDessin);
                     FilEauCommands.Avertit(ed, res);
                     foreach (string a in calcul.Avertissements) ed.WriteMessage("\n  ⚠ " + a);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+
+        /// <summary>
+        /// Relève le périmètre des essais de réception et le prix de devis des deux essais
+        /// que le référentiel tarife. Ne dessine rien — voir
+        /// <see cref="EssaisRules.PourquoiAucunDessin"/>.
+        ///
+        /// **Le protocole n'est pas dans les sources** — NF EN 1610, nommée et jamais
+        /// développée, norme payante non reproduite —, et le constat est affiché avant tout
+        /// résultat. Conséquence dite en entier : le plan ne peut même pas **compter** les
+        /// essais, puisque c'est le protocole qui fixe l'unité d'épreuve. Il donne donc le
+        /// **périmètre**, et rien de plus.
+        ///
+        /// La descente humaine est empruntée à <see cref="ChantierRules.AccesHumain"/>,
+        /// donc au barème NF EN 476 de `COTATION Regards` : éprouver un ouvrage où un agent
+        /// descend demande l'habilitation que `COTATION CHantier` nomme.
+        /// </summary>
+        private static void CoterEssais(Document doc, Database db, Editor ed)
+        {
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    // Le constat d'abord : sans protocole, pas de compte d'essais.
+                    ed.WriteMessage("\n⚠ " + EssaisRules.ProtocoleNonSpecifie);
+
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    BilanEssais bilan = new BilanEssais();
+                    bilan.Regards = res.Reperes.Count;
+
+                    for (int i = 0; i < res.Canaux.Count && i < res.CanauxIds.Count; i++)
+                    {
+                        CanalFilEau c = res.Canaux[i];
+                        Polyline pl = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead) as Polyline;
+                        if (pl == null || pl.NumberOfVertices < 2) continue;
+
+                        PipeType t;
+                        double diametre;
+                        string materiau;
+                        Situation sit;
+                        double pente;
+                        if (!PipeCommands.LireXData(pl, out t, out diametre, out materiau,
+                                                    out sit, out pente)) continue;
+                        bilan.Examinees++;
+
+                        if (!PenteRules.EstEnterree(sit)) continue;
+                        bilan.Troncons++;
+                        if (!double.IsNaN(c.Longueur) && c.Longueur > 0)
+                            bilan.LongueurM += c.Longueur;
+                    }
+
+                    // La descente humaine : meme bareme que COTATION Regards, emprunte et
+                    // non redefini.
+                    foreach (string repere in res.Reperes)
+                    {
+                        bool duSymbole;
+                        double a, b;
+                        if (!DimensionOuvrage(tr, res, repere, out a, out b, out duSymbole))
+                            continue;
+                        bool estRegard = repere.StartsWith(RegardConfig.PrefixeRepere,
+                                                           StringComparison.OrdinalIgnoreCase);
+                        if (ChantierRules.AccesHumain(
+                                RegardCoteRules.Acces(a, b, estRegard)))
+                            bilan.AccesHumain++;
+                    }
+
+                    // Rien n'est ecrit dans le dessin.
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + EssaisRules.Bilan(bilan));
+
+                    string perimetre = EssaisRules.Perimetre(bilan);
+                    if (perimetre != null) ed.WriteMessage("\n  " + perimetre);
+
+                    ed.WriteMessage("\n  ── essais tarifes au referentiel ──");
+                    foreach (EssaiSousTraite e in new[] { EssaiSousTraite.Penetrometre,
+                                                          EssaiSousTraite.Carottage })
+                    {
+                        string ligne = EssaisRules.Ligne(e);
+                        if (ligne != null) ed.WriteMessage("\n      " + ligne);
+                    }
+
+                    ed.WriteMessage("\n  " + EssaisRules.DeuxEssaisTarifes);
+                    ed.WriteMessage("\n  " + EssaisRules.ChaineAssemblage);
+                    ed.WriteMessage("\n  " + EssaisRules.LectureDesCouts);
+                    ed.WriteMessage("\n  " + EssaisRules.SequenceITVChemisage);
+                    ed.WriteMessage("\n  " + EssaisRules.MeteoTronquee);
+                    ed.WriteMessage("\n  " + EssaisRules.HorsControle);
+                    ed.WriteMessage("\n  " + EssaisRules.PourquoiAucunDessin);
+                    FilEauCommands.Avertit(ed, res);
                 }
                 catch (Autodesk.AutoCAD.Runtime.Exception ex)
                 {

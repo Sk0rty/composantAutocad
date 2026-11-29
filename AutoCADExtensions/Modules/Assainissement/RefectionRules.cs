@@ -389,7 +389,12 @@ namespace AutoCADExtensions.Modules.Assainissement
                          + " PAS deux estimations du meme poste : la structure en blocs que"
                          + " prix_base.md decrit lui-meme distingue la matiere de la"
                          + " prestation, et elles s'ADDITIONNENT. Un grep naif en aurait"
-                         + " choisi une au hasard.";
+                         + " choisi une au hasard. A completer : ces "
+                         + Seuil(PrixEuroM2(Finition.Paves)) + " EUR/m2 sont un COUT DE"
+                         + " REVIENT, pas un prix de devis -- la matiere passe par les frais"
+                         + " generaux de fourniture et la pose par ceux de sous-traitance,"
+                         + " ce qui porte le pave pose a environ 223 EUR/m2 au devis."
+                         + " COTATION ESSais donne la chaine en entier.";
                 case Finition.Enrobe:
                     return "ENROBE : " + Seuil(EnrobeEuroM2) + " EUR/m2 (bloc"
                          + " Sous-traitants, « Enrobe m2 | 31 »). Aucune ligne de"

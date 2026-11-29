@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 4068 vérifications · 2026-11-28</p>
+  <p class="meta">31 commandes · 27 calques · 4176 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>4068</b><span>vérifications au banc</span></div>
+    <div><b>4176</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -199,7 +199,7 @@
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
-      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier et du récolement</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement et des essais de réception</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>dix-huit</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>dix-neuf</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -1618,8 +1618,9 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
   d'elle, <code>COMpactage</code>, le nombre de couches et la méthode à préciser, et
   <code>DEblai</code>, l'évacuation des déblais, <code>REFection</code>, la réfection de
   surface, <code>CHantier</code>, les habilitations et l'installation de chantier, et
-  <code>REColement</code>, l'inventaire des données manquantes — les <strong>seize</strong>
-  derniers appuyés sur le référentiel.</p>
+  <code>REColement</code>, l'inventaire des données manquantes, et <code>ESSais</code>, le
+  périmètre des essais de réception — les <strong>dix-sept</strong> derniers appuyés sur le
+  référentiel.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -3570,6 +3571,121 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   fichiers, les essais de réception, l'inspection télévisée et les photos. Et ce passage ne
   dessine rien, huitième de suite — un inventaire de manques n'est pas une cote.</p>
 
+  <h3><code>ESSais</code> : pas de protocole, mais la chaîne du prix en entier</h3>
+
+<pre><code>COTATION ESSais
+  ⚠ LE PROTOCOLE DES ESSAIS DE RECEPTION N'EST PAS DANS LES SOURCES.</code></pre>
+
+  <h4>Le refus, et sa conséquence entière</h4>
+
+  <p>Les essais de réception relèvent de la <strong>NF EN 1610</strong>, que le référentiel
+  <strong>nomme</strong> deux fois — cadre normatif de <code>regles_conception.md</code> §12 et
+  de <code>regles_de_l_art.md</code> §F — et ne développe <strong>jamais</strong>. C'est une
+  <strong>norme payante</strong> : ses pressions d'épreuve, ses durées, ses hauteurs d'eau et
+  ses méthodes à l'air ne sont pas reproduites ici, et aucune valeur n'en est devinée.</p>
+
+  <div class="warn">
+    <p><strong>Et il faut dire la conséquence en entier</strong> : sans protocole, le plan ne
+    peut même pas <strong>compter</strong> les essais. C'est le protocole qui fixe l'unité
+    d'épreuve — par tronçon, par section entre regards, par ouvrage. Ce qui reste déductible,
+    c'est le <strong>périmètre</strong> : combien de tronçons, quelle longueur, combien
+    d'ouvrages, et combien d'entre eux demandent une descente. La descente est empruntée au
+    barème NF EN 476 de <code>COTATION Regards</code>, via <code>ChantierRules</code> —
+    éprouver un ouvrage où un agent descend demande l'habilitation CATEC.</p>
+  </div>
+
+  <h4>Deux essais sont tarifés — dont le contrôle de compactage</h4>
+
+  <div class="tw"><table>
+    <thead><tr><th>Essai</th><th>Prix de revient</th><th>Unité</th></tr></thead>
+    <tbody>
+      <tr><td><strong>pénétromètre</strong> <em>(contrôle de compactage)</em></td><td>1 300 €</td><td><strong>absente</strong> du fichier</td></tr>
+      <tr><td><strong>carottage</strong></td><td>732 €</td><td><strong>absente</strong> du fichier</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Le pénétromètre est <strong>précisément</strong> le contrôle de compactage que
+  <code>COTATION COMpactage</code> ne pouvait que nommer. Mais le bloc sous-traitants n'a que
+  deux colonnes — désignation et prix unitaire — et, contrairement à « Pavage m² » ou
+  « Enrobé m² », ces deux désignations ne portent <strong>pas</strong> leur unité dans leur
+  nom. Elles ne se multiplient donc pas : c'est un prix <strong>par intervention</strong>, pour
+  une intervention dont le nombre dépend du protocole absent.</p>
+
+  <h4>Mais leur prix de devis, lui, se calcule</h4>
+
+  <p>C'est l'apport du passage. <code>comprehension_devis_travaux.md</code> donne la
+  <strong>chaîne d'assemblage complète</strong> du classeur, et elle s'applique telle quelle à
+  un prix de sous-traitant :</p>
+
+<pre><code>prix de devis = ROUNDUP( revient × 1,20 × 1,05 / 0,90 , dizaine )
+                                 \_ FG ST  \_ aléas  \_ marge</code></pre>
+
+  <div class="tw"><table>
+    <thead><tr><th>Essai</th><th>Revient</th><th><strong>Au devis</strong></th></tr></thead>
+    <tbody>
+      <tr><td>pénétromètre</td><td>1 300 €</td><td><strong>1 820 €</strong></td></tr>
+      <tr><td>carottage</td><td>732 €</td><td><strong>1 030 €</strong></td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Le facteur tombe juste : <code>1,20 × 1,05 / 0,90 = 1,40</code>
+  <strong>exactement</strong>.</p>
+
+  <div class="note">
+    <p><strong>La marge est une marge sur prix de vente</strong>, appliquée en
+    <strong>division</strong> — <code>TOTAL / (1 − 0,10)</code>. Diviser par 0,90 majore de
+    <strong>11,1 %</strong>, non de 10 % : un <code>×1,10</code> sous-estimerait le prix de
+    <strong>1 %</strong>. Le banc chiffre les deux.</p>
+  </div>
+
+  <p><strong>Un désaccord dans la source, signalé plutôt que tranché en silence</strong> : le
+  référentiel écrit « arrondi à la <strong>dizaine</strong> » en clair, et
+  <code>ROUNDUP(…, −10)</code> dans la formule — alors qu'Excel arrondit à la dizaine avec
+  <code>−1</code>. C'est l'intention écrite en clair qui est suivie.</p>
+
+  <h4>Ce que cela corrige dans deux passages précédents</h4>
+
+  <p><code>COTATION DEblai</code> donne l'évacuation à <strong>110 €/m³</strong> et
+  <code>COTATION REFection</code> le pavé posé à <strong>155 €/m²</strong>. Ce sont des
+  <strong>coûts de revient</strong>, pas des prix de devis. Les deux passages le disaient
+  « indicatif » ; ils ne disaient pas <strong>de quoi</strong>.</p>
+
+  <div class="warn">
+    <p>Pour le pavé, dont la matière est une <strong>fourniture</strong> (frais généraux
+    +25 %) et la pose une <strong>sous-traitance</strong> (+20 %), la chaîne donne environ
+    <strong>223 €/m²</strong> au devis contre 155 de revient — <strong>44 % d'écart</strong>.
+    Les chiffres restent justes ; c'est leur <strong>étiquette</strong> qui manquait. Les deux
+    textes la portent désormais, et le banc vérifie l'arithmétique de l'écart.</p>
+  </div>
+
+  <h4>Une séquence d'ITV existe, mais ailleurs</h4>
+
+  <p>Le poste « Chemisage » porte <strong>trois</strong> inspections télévisées — « ITV
+  validant la technique », « ITV avant chemisage », « <strong>ITV de contrôle</strong> » — et
+  la dernière est bien une réception. Mais le chemisage est une décision de travaux issue du
+  diagnostic, pas une donnée du plan : le passage la nomme sans pouvoir la compter. Son métré
+  se fait <strong>par tir</strong>, saisi par diamètre dans <code>coutChemis</code>.</p>
+
+  <h4>Et la source est tronquée sur un point</h4>
+
+  <p>Le nota météo du chemisage interdit l'intervention par pluie et hors plage de température
+  — mais le référentiel l'écrit « T° <strong>&lt; 5 °C ou &gt; … °C</strong> », avec des
+  <strong>points de suspension à la place de la borne haute</strong>.</p>
+
+  <div class="note">
+    <p>La borne basse est donc connue, la haute ne l'est pas, et il n'y a <strong>rien à
+    deviner</strong> : c'est la fiche du produit de chemisage qui la porte. Une source tronquée
+    se signale ; elle ne se complète pas de mémoire.</p>
+  </div>
+
+  <h4>Ce qui reste hors de portée</h4>
+
+  <p>Outre le protocole : le nombre d'essais, les critères de réussite, les suites d'un essai
+  manqué, la nature du fluide d'épreuve, le matériel, et qui les réalise. Ce passage dit
+  <strong>sur quoi</strong> les essais porteront et <strong>ce qu'ils coûtent</strong> à
+  l'intervention ; il ne dit ni combien ni comment. Et il ne dessine rien, neuvième de
+  suite.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -3889,7 +4005,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                GrillageRules ★, TrancheeRules ★,
                                EnrobageRules ★, RemblaiRules ★, CompactageRules ★,
                                DeblaiRules ★, RefectionRules ★, ChantierRules ★,
-                               RecolementRules ★,
+                               RecolementRules ★, EssaisRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -4001,7 +4117,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>4068 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>4176 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -4289,7 +4405,20 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     avec le reste compté et accordé en nombre, un plan vide qui n'est <strong>pas</strong>
     « complet », un manque enregistré à <strong>zéro</strong> qui ne rend pas incomplet, un même
     repère compté deux fois mais listé une, un repère vide qui compte sans encombrer la liste,
-    le « complet » qui <strong>ne vaut pas quitus</strong>, et le plafond U+00FF.</li>
+    le « complet » qui <strong>ne vaut pas quitus</strong>, et le plafond U+00FF ;</li>
+    <li><strong>les essais de réception</strong> : le <strong>facteur de chaîne</strong> prouvé
+    égal à <strong>1,40 exactement</strong>, les deux prix de devis calculés par la chaîne du
+    classeur (1 300 → <strong>1 820</strong>, 732 → <strong>1 030</strong>), le multiple exact
+    de dix qui <strong>ne gagne pas</strong> une dizaine et le revient voisin qui monte bien à
+    la suivante, la marge en <strong>division</strong> chiffrée à 11,1 % contre le 10 % d'un
+    <code>×1,10</code> et le 1 % que la confusion coûterait, le périmètre qui <strong>n'invente
+    pas</strong> de mètres quand la longueur manque et ne mentionne CATEC que s'il y a une
+    descente, les singuliers de « 1 tronçon » et « 1 ouvrage », la réserve « le nombre d'essais
+    n'est pas déductible » vérifiée <strong>dans le texte</strong>, le désaccord d'arrondi de la
+    source signalé avec ses deux formes, la <strong>source tronquée</strong> du nota météo dite
+    sans être complétée, le témoin arithmétique du pavé à <strong>223 €/m²</strong> et de ses
+    44 % d'écart, et la preuve que les deux passages précédents <strong>gardent</strong> leurs
+    chiffres de revient — seule l'étiquette était manquante.</li>
     <li><strong>la largeur de tranchée</strong> : les <strong>quinze valeurs du Tableau
       11</strong> une par une et ses <strong>dix bornes</strong> — hautes pour le Dext, basses
       pour la profondeur —, les deux cases vides rendues en <code>NaN</code> et <strong>jamais

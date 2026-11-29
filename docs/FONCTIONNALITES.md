@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier et du récolement** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement et des essais de réception** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -284,7 +284,7 @@ AutoCADExtensions/
                                GrillageRules ★, TrancheeRules ★,
                                EnrobageRules ★, RemblaiRules ★, CompactageRules ★,
                                DeblaiRules ★, RefectionRules ★, ChantierRules ★,
-                               RecolementRules ★,
+                               RecolementRules ★, EssaisRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1476,7 +1476,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **dix-huit** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **dix-neuf** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1486,8 +1486,9 @@ grillage avertisseur, `Tranchee`, la largeur de tranchée et le blindage, `ENrob
 zone d'enrobage et son volume, `REMblai`, le remblai proprement dit au-dessus d'elle, et
 `COMpactage`, le nombre de couches et la méthode à préciser, et `DEblai`, l'évacuation des
 déblais, `REFection`, la réfection de surface, et `CHantier`, les habilitations et
-l'installation de chantier, et `REColement`, l'inventaire des données manquantes — les
-**seize** derniers appuyés sur le référentiel.
+l'installation de chantier, et `REColement`, l'inventaire des données manquantes, et
+`ESSais`, le périmètre des essais de réception — les **dix-sept** derniers appuyés sur le
+référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -3207,6 +3208,103 @@ Restent hors de portée le format de remise, l'échelle, le cartouche, la nomenc
 fichiers, les essais de réception, l'inspection télévisée et les photos. Et ce passage ne
 dessine rien, huitième de suite — un inventaire de manques n'est pas une cote.
 
+### `ESSais` : pas de protocole, mais la chaîne du prix en entier
+
+```
+COTATION ESSais
+  ⚠ LE PROTOCOLE DES ESSAIS DE RECEPTION N'EST PAS DANS LES SOURCES.
+```
+
+#### Le refus, et sa conséquence entière
+
+Les essais de réception relèvent de la **NF EN 1610**, que le référentiel **nomme** deux
+fois — cadre normatif de `regles_conception.md` §12 et de `regles_de_l_art.md` §F — et ne
+développe **jamais**. C'est une **norme payante** : ses pressions d'épreuve, ses durées, ses
+hauteurs d'eau et ses méthodes à l'air ne sont pas reproduites ici, et aucune valeur n'en
+est devinée.
+
+> **Et il faut dire la conséquence en entier** : sans protocole, le plan ne peut même pas
+> **compter** les essais. C'est le protocole qui fixe l'unité d'épreuve — par tronçon, par
+> section entre regards, par ouvrage. Ce qui reste déductible, c'est le **périmètre** :
+> combien de tronçons, quelle longueur, combien d'ouvrages, et combien d'entre eux demandent
+> une descente. La descente est empruntée au barème NF EN 476 de `COTATION Regards`, via
+> `ChantierRules` — éprouver un ouvrage où un agent descend demande l'habilitation CATEC.
+
+#### Deux essais sont tarifés — dont le contrôle de compactage
+
+| Essai | Prix de revient | Unité |
+|---|---|---|
+| **pénétromètre** *(contrôle de compactage)* | 1 300 € | **absente** du fichier |
+| **carottage** | 732 € | **absente** du fichier |
+
+Le pénétromètre est **précisément** le contrôle de compactage que `COTATION COMpactage` ne
+pouvait que nommer. Mais le bloc sous-traitants n'a que deux colonnes — désignation et prix
+unitaire — et, contrairement à « Pavage m² » ou « Enrobé m² », ces deux désignations ne
+portent **pas** leur unité dans leur nom. Elles ne se multiplient donc pas : c'est un prix
+**par intervention**, pour une intervention dont le nombre dépend du protocole absent.
+
+#### Mais leur prix de devis, lui, se calcule
+
+C'est l'apport du passage. `comprehension_devis_travaux.md` donne la **chaîne d'assemblage
+complète** du classeur, et elle s'applique telle quelle à un prix de sous-traitant :
+
+```
+prix de devis = ROUNDUP( revient × 1,20 × 1,05 / 0,90 , dizaine )
+                                 \_ FG ST  \_ aléas  \_ marge
+```
+
+| Essai | Revient | **Au devis** |
+|---|---|---|
+| pénétromètre | 1 300 € | **1 820 €** |
+| carottage | 732 € | **1 030 €** |
+
+Le facteur tombe juste : `1,20 × 1,05 / 0,90 = 1,40` **exactement**.
+
+> **La marge est une marge sur prix de vente**, appliquée en **division** — `TOTAL / (1 −
+> 0,10)`. Diviser par 0,90 majore de **11,1 %**, non de 10 % : un `×1,10` sous-estimerait le
+> prix de **1 %**. Le banc chiffre les deux.
+
+**Un désaccord dans la source, signalé plutôt que tranché en silence** : le référentiel écrit
+« arrondi à la **dizaine** » en clair, et `ROUNDUP(…, −10)` dans la formule — alors qu'Excel
+arrondit à la dizaine avec `−1`. C'est l'intention écrite en clair qui est suivie.
+
+#### Ce que cela corrige dans deux passages précédents
+
+`COTATION DEblai` donne l'évacuation à **110 €/m³** et `COTATION REFection` le pavé posé à
+**155 €/m²**. Ce sont des **coûts de revient**, pas des prix de devis. Les deux passages le
+disaient « indicatif » ; ils ne disaient pas **de quoi**.
+
+> Pour le pavé, dont la matière est une **fourniture** (frais généraux +25 %) et la pose une
+> **sous-traitance** (+20 %), la chaîne donne environ **223 €/m²** au devis contre 155 de
+> revient — **44 % d'écart**. Les chiffres restent justes ; c'est leur **étiquette** qui
+> manquait. Les deux textes la portent désormais, et le banc vérifie l'arithmétique de
+> l'écart.
+
+#### Une séquence d'ITV existe, mais ailleurs
+
+Le poste « Chemisage » porte **trois** inspections télévisées — « ITV validant la
+technique », « ITV avant chemisage », « **ITV de contrôle** » — et la dernière est bien une
+réception. Mais le chemisage est une décision de travaux issue du diagnostic, pas une donnée
+du plan : le passage la nomme sans pouvoir la compter. Son métré se fait **par tir**, saisi
+par diamètre dans `coutChemis`.
+
+#### Et la source est tronquée sur un point
+
+Le nota météo du chemisage interdit l'intervention par pluie et hors plage de température —
+mais le référentiel l'écrit « T° **< 5 °C ou > … °C** », avec des **points de suspension à
+la place de la borne haute**.
+
+> La borne basse est donc connue, la haute ne l'est pas, et il n'y a **rien à deviner** :
+> c'est la fiche du produit de chemisage qui la porte. Une source tronquée se signale ; elle
+> ne se complète pas de mémoire.
+
+#### Ce qui reste hors de portée
+
+Outre le protocole : le nombre d'essais, les critères de réussite, les suites d'un essai
+manqué, la nature du fluide d'épreuve, le matériel, et qui les réalise. Ce passage dit **sur
+quoi** les essais porteront et **ce qu'ils coûtent** à l'intervention ; il ne dit ni combien
+ni comment. Et il ne dessine rien, neuvième de suite.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -3391,7 +3489,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**4068 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**4176 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -3629,7 +3727,19 @@ Ce qu'il couvre :
   les repères **tronqués à huit** avec le reste compté et accordé en nombre, un plan vide
   qui n'est **pas** « complet », un manque enregistré à **zéro** qui ne rend pas incomplet,
   un même repère compté deux fois mais listé une, un repère vide qui compte sans encombrer
-  la liste, le « complet » qui **ne vaut pas quitus**, et le plafond U+00FF.
+  la liste, le « complet » qui **ne vaut pas quitus**, et le plafond U+00FF ;
+- **les essais de réception** : le **facteur de chaîne** prouvé égal à **1,40 exactement**,
+  les deux prix de devis calculés par la chaîne du classeur (1 300 → **1 820**, 732 →
+  **1 030**), le multiple exact de dix qui **ne gagne pas** une dizaine et le revient voisin
+  qui monte bien à la suivante, la marge en **division** chiffrée à 11,1 % contre le 10 %
+  d'un `×1,10` et le 1 % que la confusion coûterait, le périmètre qui **n'invente pas** de
+  mètres quand la longueur manque et ne mentionne CATEC que s'il y a une descente, les
+  singuliers de « 1 tronçon » et « 1 ouvrage », la réserve « le nombre d'essais n'est pas
+  déductible » vérifiée **dans le texte**, le désaccord d'arrondi de la source signalé avec
+  ses deux formes, la **source tronquée** du nota météo dite sans être complétée, le témoin
+  arithmétique du pavé à **223 €/m²** et de ses 44 % d'écart, et la preuve que les deux
+  passages précédents **gardent** leurs chiffres de revient — seule l'étiquette était
+  manquante.
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de
