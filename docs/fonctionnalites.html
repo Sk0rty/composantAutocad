@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 8161 vérifications · 2026-11-29</p>
+  <p class="meta">31 commandes · 27 calques · 8231 vérifications · 2026-11-29</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>8161</b><span>vérifications au banc</span></div>
+    <div><b>8231</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>quarante-quatre</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>quarante-cinq</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -7286,6 +7286,80 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   raison de fond : annoter un raccordement « clandestin » sur un plan inscrirait au dessin une
   qualification que le dessin ne peut pas établir, <strong>et un plan annoté circule</strong>.</p>
 
+  <h3 id="emprise"><code>EMPrise</code> : un tiers de question, et la charte ne classe pas par
+  propriété</h3>
+
+<pre><code>COTATION EMPrise
+  LE CONSTAT LE PLUS RARE DE TOUT L'INDEX : UN territoire sur 13. [...]
+  LA QUESTION A TROIS TERMES, ET UN SEUL SE LIT AU PLAN. [...]
+  Code du territoire (T1..T12, CPS, VGP) &lt;non renseigne&gt;: CPS
+  CPS pose « Reseaux publics sous emprise privee non proteges ? » sous
+    ARTICLE 65 (« RESEAUX PUBLICS SOUS EMPRISE PRIVEE »).
+  Egout tombe DANS l'emprise cadastrale.
+  2 entite(s) au fond cadastral - 1 repere(s) du public, dont 1 dans
+    l'emprise -- UN REPERE DU PUBLIC EST DANS L'EMPRISE CADASTRALE
+    PREMIERE MOITIE DE LA QUESTION ETABLIE, et la seconde ne l'est pas [...]</code></pre>
+
+  <p>Le constat <code>reseaux_publics_emprise_privee</code> est le <strong>plus rare de tout
+  l'index</strong> : <strong>un</strong> territoire sur treize. CPS, <code>ARTICLE 65</code>. Et la
+  rareté n'est pas une faiblesse du constat — elle dit qu'un réseau public passant sous une
+  parcelle privée relève ailleurs d'une <strong>servitude</strong> ou d'une convention plutôt que
+  du questionnaire.</p>
+
+  <h4>Trois termes, et un seul se lit</h4>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>Terme</th><th>Au plan ?</th></tr></thead>
+    <tbody>
+      <tr><td>« réseaux publics »</td>
+          <td><strong>non</strong> — aucun calque ne classe par propriété</td></tr>
+      <tr><td>« sous emprise privée »</td>
+          <td><strong>oui</strong> — <code>A002-CADASTRE</code> porte l'emprise</td></tr>
+      <tr><td>« non protégés »</td>
+          <td><strong>non</strong> — aucun symbole de protection</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Le terme lisible est celui que <a href="#materialisation"><code>MATerialisation</code></a>
+  avait établi : le calque cadastral existe, et le mode y calcule une appartenance — un
+  <strong>lancer de rayon</strong> sur les sommets de la polyligne, écrit dans le fichier pur parce
+  qu'un <code>Point2d</code> y ferait entrer un type Autodesk. Le banc le vérifie sur un carré, sur
+  une emprise <strong>concave</strong> en L — dont le creux doit sortir, ce qu'un simple cadre
+  englobant raterait — et sur les cas dégénérés : deux sommets, liste vide, <code>null</code>,
+  <code>NaN</code>, infini. Aucun ne rend « vrai par défaut ».</p>
+
+  <h4>La charte ne classe jamais par propriété</h4>
+
+  <div class="warn">
+    <p>C'est le fond de l'affaire, et c'est un résultat sur la charte elle-même. Ses
+    <strong>27</strong> calques classent par <strong>nature d'effluent</strong> (<code>A510</code>
+    EU, <code>A530</code> EP, <code>A550</code> unitaire), par <strong>situation</strong> (enterré,
+    élévation, supposé), par bâti, par annotation — <strong>jamais par propriété</strong>. Le banc
+    passe sur les vingt-sept et compte <strong>zéro</strong> calque portant « public » ou
+    « privé ».</p>
+  </div>
+
+  <p>Or ce constat porte précisément sur un réseau <strong>public</strong> : un réseau public
+  dessiné sur <code>A510</code> est, au dessin, indiscernable d'un réseau privé. Les seules marques
+  du public sont le repère <code>Egout</code> et le bloc <code>BPE</code> — des
+  <strong>points</strong>, pas des linéaires. On peut donc dire qu'un point du public tombe dans
+  l'emprise ; jamais qu'un <strong>tracé</strong> la traverse sur tant de mètres. Un calque de
+  propriété serait une décision de charte, et ce mode ne l'invente pas.</p>
+
+  <h4>Et « non protégés » ne s'écrira jamais</h4>
+
+  <p>Une protection — fourreau, gaine, dalle de répartition — ne figure dans aucun des quatorze
+  blocs réutilisables, exactement comme le relevage de
+  <a href="#reflux"><code>ANTirefoulement</code></a>. Le mode établit la <strong>première
+  moitié</strong> de la question et laisse la seconde à la visite. Le banc l'impose d'ailleurs par
+  construction : il passe sur les quatre noms de verdict et exige qu'<strong>aucun ne contienne le
+  mot « protégé »</strong>.</p>
+
+  <p>Et ce passage ne dessine rien, <strong>trente-cinquième</strong> de suite : il n'a qu'un tiers
+  de question à répondre, ce tiers est une appartenance — un point dans une emprise — qui ne se
+  cote pas, et annoter « sous emprise privée » laisserait croire que les deux autres tiers sont
+  établis.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -7645,6 +7719,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                DefautsBranchementRules ★, EtudeJusquAuBranchementRules ★,
                                ContrebasEgoutRules ★, AntiRefoulementRules ★,
                                NombreBranchementsRules ★, BranchementClandestinRules ★,
+                               EmprisePriveeRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -7756,7 +7831,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>8161 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>8231 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner

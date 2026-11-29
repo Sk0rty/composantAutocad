@@ -122,7 +122,7 @@ namespace AutoCADExtensions
                 + "SIPhon/SOL/AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/"
                 + "MATerialisation/RECTiligne/EQUipement/"
                 + "MODification/DEFauts/ETUde/CONtrebas/ANTirefoulement/NOMbre/"
-                + "CLAndestin]"
+                + "CLAndestin/EMPrise]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -225,6 +225,8 @@ namespace AutoCADExtensions
                 + " compte, deux seulement au plan, et la tension de BPE qui se dissout");
             ed.WriteMessage("\n     CLAndestin : le branchement clandestin -- DEUX territoires,"
                 + " et un plan ne peut designer que des CANDIDATS, jamais le verdict");
+            ed.WriteMessage("\n     EMPrise : les reseaux publics sous emprise privee -- UN seul"
+                + " territoire, et la charte ne classe JAMAIS par propriete");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

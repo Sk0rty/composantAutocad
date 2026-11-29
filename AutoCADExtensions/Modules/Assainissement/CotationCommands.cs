@@ -73,7 +73,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/"
                 + "AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/MATerialisation/"
                 + "RECTiligne/EQUipement/MODification/DEFauts/ETUde/"
-                + "CONtrebas/ANTirefoulement/NOMbre/CLAndestin]"
+                + "CONtrebas/ANTirefoulement/NOMbre/CLAndestin/EMPrise]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -134,6 +134,9 @@ namespace AutoCADExtensions.Modules.Assainissement
             // « CLAndestin » : CLA est distinct de CAN (Canalisation, CANiveau),
             // CH (CHantier), COM, CON, COU et CU. Aucune collision.
             pko.Keywords.Add("CLAndestin");
+            // « EMPrise » : EMP est distinct de EN (ENrobage), ENT (ENTretien),
+            // EQU, ESS, ETU et du E d'Espacement. Aucune collision.
+            pko.Keywords.Add("EMPrise");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -187,6 +190,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "ANTirefoulement") CoterAntiRefoulement(doc, db, ed);
             else if (mode == "NOMbre") CoterNombre(doc, db, ed);
             else if (mode == "CLAndestin") CoterClandestin(doc, db, ed);
+            else if (mode == "EMPrise") CoterEmprise(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -8145,6 +8149,132 @@ namespace AutoCADExtensions.Modules.Assainissement
 
                     ed.WriteMessage("\n"
                         + BranchementClandestinRules.PourquoiAucunDessin());
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Contrôle les **réseaux publics sous emprise privée** — le constat
+        /// `reseaux_publics_emprise_privee`, le **plus rare de tout l'index** : un seul
+        /// territoire, CPS, `ARTICLE 65`.
+        ///
+        /// La question a trois termes et **un seul se lit** : l'emprise, portée par
+        /// `A002-CADASTRE`. Le mode teste donc l'appartenance des repères du réseau
+        /// public à cette emprise — la première moitié de la question — et laisse les
+        /// deux autres tiers à ce qu'ils sont : hors du dessin. Voir
+        /// <see cref="EmprisePriveeRules.TroisTermesUnSeulLisible"/>.
+        ///
+        /// Ne dessine rien, voir <see cref="EmprisePriveeRules.PourquoiAucunDessin"/>.
+        /// </summary>
+        private static void CoterEmprise(Document doc, Database db, Editor ed)
+        {
+            ed.WriteMessage("\n" + EmprisePriveeRules.LePlusRareDeLIndex());
+            ed.WriteMessage("\n" + EmprisePriveeRules.TroisTermesUnSeulLisible());
+
+            string code = DemandeTerritoire(ed);
+            if (!EmprisePriveeRules.Pose(code))
+                ed.WriteMessage("\n« " + (string.IsNullOrEmpty(code) ? "aucun" : code)
+                    + " » ne pose pas cette question : "
+                    + EmprisePriveeRules.TerritoireUnique + " est le seul des "
+                    + EmprisePriveeRules.NbTerritoiresAuTotal + ". Le test"
+                    + " d'appartenance suit quand meme -- un reseau public sous emprise"
+                    + " privee est un fait de plan avant d'etre une question --, mais"
+                    + " AUCUN article ne sera cite.");
+            else
+                ed.WriteMessage("\n" + EmprisePriveeRules.TerritoireUnique + " pose « "
+                    + EmprisePriveeRules.LibelleUnique + " » sous "
+                    + EmprisePriveeRules.ArticleUnique + " (« "
+                    + EmprisePriveeRules.TitreUnique + " »).");
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    BilanEmprise bilan = new BilanEmprise();
+
+                    // L'emprise : les sommets des polylignes du calque cadastral, a plat.
+                    // Le calque est celui de MATerialisation, par delegation.
+                    List<double> sommets = new List<double>();
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId,
+                                                             OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+                    foreach (ObjectId id in btr)
+                    {
+                        Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                        if (ent == null) continue;
+                        if (!string.Equals(ent.Layer,
+                                           MaterialisationRules.CalqueDuFond(),
+                                           StringComparison.OrdinalIgnoreCase)) continue;
+                        bilan.FondPresent = true;
+                        bilan.EntitesDuFond++;
+                        Polyline pl = ent as Polyline;
+                        if (pl == null || sommets.Count > 0) continue;
+                        // La PREMIERE polyligne fait l'emprise. Plusieurs parcelles
+                        // demanderaient de savoir LAQUELLE est celle du dossier, et le
+                        // plan ne le dit pas -- COTATION MATerialisation l'a etabli.
+                        for (int i = 0; i < pl.NumberOfVertices; i++)
+                        {
+                            Point2d p = pl.GetPoint2dAt(i);
+                            sommets.Add(p.X);
+                            sommets.Add(p.Y);
+                        }
+                    }
+
+                    // Les reperes du reseau public, par la reconnaissance DELEGUEE.
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    for (int i = 0; i < res.Reperes.Count; i++)
+                    {
+                        string repere = res.Reperes[i];
+                        string nomBloc = null;
+                        ObjectId idSym;
+                        if (res.Symboles.TryGetValue(repere, out idSym))
+                        {
+                            BlockReference bref = tr.GetObject(idSym, OpenMode.ForRead)
+                                as BlockReference;
+                            if (bref != null) nomBloc = ReseauLecture.NomBloc(tr, bref);
+                        }
+                        if (!ContrebasEgoutRules.EstLaConduitePublique(repere, nomBloc))
+                            continue;
+                        bilan.ReperesDuPublic++;
+                        if (2 * i + 1 >= res.Positions.Count) continue;
+                        if (EmprisePriveeRules.DansLEmprise(
+                                sommets, res.Positions[2 * i], res.Positions[2 * i + 1]))
+                        {
+                            bilan.DansLEmprise++;
+                            ed.WriteMessage("\n  " + repere + " tombe DANS l'emprise"
+                                + " cadastrale.");
+                        }
+                    }
+
+                    bilan.Verdict = EmprisePriveeRules.Juger(
+                        bilan.FondPresent, bilan.EntitesDuFond, bilan.ReperesDuPublic,
+                        bilan.DansLEmprise);
+                    ed.WriteMessage("\n" + EmprisePriveeRules.Bilan(bilan));
+
+                    if (bilan.FondPresent && sommets.Count < 6)
+                        ed.WriteMessage("\n  Le calque cadastral porte des entites, mais"
+                            + " aucune polyligne de trois sommets au moins : il n'y a pas"
+                            + " de surface a tester, et le test rend FAUX -- jamais vrai"
+                            + " par defaut.");
+
+                    if (EmprisePriveeRules.EtablitLaPremiereMoitie(bilan.Verdict))
+                        ed.WriteMessage("\n  PREMIERE MOITIE DE LA QUESTION ETABLIE, et"
+                            + " la seconde ne l'est pas : le plan dit que le public est"
+                            + " sous l'emprise, il ne dira jamais s'il y est protege.");
+
+                    ed.WriteMessage("\n"
+                        + EmprisePriveeRules.LeGabaritNeDistinguePasLePublicDuPrive());
+                    ed.WriteMessage("\n"
+                        + EmprisePriveeRules.LaProtectionNaPasDeSymbole());
+                    ed.WriteMessage("\n" + EmprisePriveeRules.PourquoiAucunDessin());
 
                     tr.Commit();
                 }

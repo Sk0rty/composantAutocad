@@ -322,7 +322,8 @@ AutoCADExtensions/
                                EtudeJusquAuBranchementRules ★,
                                ContrebasEgoutRules ★, AntiRefoulementRules ★,
                                NombreBranchementsRules ★,
-                               BranchementClandestinRules ★, RaccordRules ★,
+                               BranchementClandestinRules ★, EmprisePriveeRules ★,
+                               RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
@@ -1513,7 +1514,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **quarante-quatre** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **quarante-cinq** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1538,8 +1539,9 @@ ce qui se trouve en aval de la limite, `MODification`, les traces d'une reprise,
 `DEFauts`, ce qui rend un désordre chiffrable, `ETUde`, le bord du dessin, et
 `CONtrebas`, le fil d'eau privé face à celui de l'égout, `ANTirefoulement`, la
 protection contre le reflux, `NOMbre`, le compte des branchements rapporté à l'unité du
-territoire, et `CLAndestin`, les candidats que le plan peut désigner sans jamais les qualifier
-— les **quarante-deux** derniers appuyés sur le référentiel.
+territoire, `CLAndestin`, les candidats que le plan peut désigner sans jamais les qualifier, et
+`EMPrise`, le tiers de question que la charte autorise — les **quarante-trois** derniers appuyés
+sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -6316,6 +6318,68 @@ Et ce passage ne dessine rien, **trente-quatrième** de suite — ici pour une r
 annoter un raccordement « clandestin » sur un plan inscrirait au dessin une qualification que le
 dessin ne peut pas établir, **et un plan annoté circule**.
 
+### `EMPrise` : un tiers de question, et la charte ne classe pas par propriété
+
+```
+COTATION EMPrise
+  LE CONSTAT LE PLUS RARE DE TOUT L'INDEX : UN territoire sur 13. [...]
+  LA QUESTION A TROIS TERMES, ET UN SEUL SE LIT AU PLAN. [...]
+  Code du territoire (T1..T12, CPS, VGP) <non renseigne>: CPS
+  CPS pose « Reseaux publics sous emprise privee non proteges ? » sous
+    ARTICLE 65 (« RESEAUX PUBLICS SOUS EMPRISE PRIVEE »).
+  Egout tombe DANS l'emprise cadastrale.
+  2 entite(s) au fond cadastral - 1 repere(s) du public, dont 1 dans
+    l'emprise -- UN REPERE DU PUBLIC EST DANS L'EMPRISE CADASTRALE
+    PREMIERE MOITIE DE LA QUESTION ETABLIE, et la seconde ne l'est pas [...]
+```
+
+Le constat `reseaux_publics_emprise_privee` est le **plus rare de tout l'index** : **un**
+territoire sur treize. CPS, `ARTICLE 65`. Et la rareté n'est pas une faiblesse du constat — elle
+dit qu'un réseau public passant sous une parcelle privée relève ailleurs d'une **servitude** ou
+d'une convention plutôt que du questionnaire.
+
+#### Trois termes, et un seul se lit
+
+| Terme | Au plan ? |
+|---|---|
+| « réseaux publics » | **non** — aucun calque ne classe par propriété |
+| « sous emprise privée » | **oui** — `A002-CADASTRE` porte l'emprise |
+| « non protégés » | **non** — aucun symbole de protection |
+
+Le terme lisible est celui que
+[`MATerialisation`](#materialisation--le-calque-que-je-croyais-absent) avait établi : le calque
+cadastral existe, et le mode y calcule une appartenance — un **lancer de rayon** sur les sommets
+de la polyligne, écrit dans le fichier pur parce qu'un `Point2d` y ferait entrer un type
+Autodesk. Le banc le vérifie sur un carré, sur une emprise **concave** en L — dont le creux doit
+sortir, ce qu'un simple cadre englobant raterait — et sur les cas dégénérés : deux sommets, liste
+vide, `null`, `NaN`, infini. Aucun ne rend « vrai par défaut ».
+
+#### La charte ne classe jamais par propriété
+
+C'est le fond de l'affaire, et c'est un résultat sur la charte elle-même. Ses **27** calques
+classent par **nature d'effluent** (`A510` EU, `A530` EP, `A550` unitaire), par **situation**
+(enterré, élévation, supposé), par bâti, par annotation — **jamais par propriété**. Le banc passe
+sur les vingt-sept et compte **zéro** calque portant « public » ou « privé ».
+
+Or ce constat porte précisément sur un réseau **public** : un réseau public dessiné sur `A510`
+est, au dessin, indiscernable d'un réseau privé. Les seules marques du public sont le repère
+`Egout` et le bloc `BPE` — des **points**, pas des linéaires. On peut donc dire qu'un point du
+public tombe dans l'emprise ; jamais qu'un **tracé** la traverse sur tant de mètres. Un calque de
+propriété serait une décision de charte, et ce mode ne l'invente pas.
+
+#### Et « non protégés » ne s'écrira jamais
+
+Une protection — fourreau, gaine, dalle de répartition — ne figure dans aucun des quatorze blocs
+réutilisables, exactement comme le relevage de
+[`ANTirefoulement`](#antirefoulement--cinq-questions-et-un-seul-territoire-les-pose-toutes). Le
+mode établit la **première moitié** de la question et laisse la seconde à la visite. Le banc
+l'impose d'ailleurs par construction : il passe sur les quatre noms de verdict et exige
+qu'**aucun ne contienne le mot « protégé »**.
+
+Et ce passage ne dessine rien, **trente-cinquième** de suite : il n'a qu'un tiers de question à
+répondre, ce tiers est une appartenance — un point dans une emprise — qui ne se cote pas, et
+annoter « sous emprise privée » laisserait croire que les deux autres tiers sont établis.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -6500,7 +6564,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**8161 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**8231 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
