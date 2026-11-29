@@ -6,6 +6,8 @@ using Autodesk.AutoCAD.Runtime;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using AutoCADExtensions.Modules.Assainissement;
+using AutoCADExtensions.Modules.Canalisations;
 
 namespace AutoCADExtensions.Modules
 {
@@ -40,7 +42,8 @@ namespace AutoCADExtensions.Modules
 
             // ── Où est le défaut ? ───────────────────────────────────────────────
             Point3d ptDefaut;
-            if (!DemandePosition(ed, db, out ptDefaut)) return;
+            ObjectId troncon;
+            if (!DemandePosition(ed, db, out ptDefaut, out troncon)) return;
 
             // ── Lesquels ? ───────────────────────────────────────────────────────
             List<string> defauts = DemandeDefauts(ed);
@@ -81,12 +84,40 @@ namespace AutoCADExtensions.Modules
                     BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
                         bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
 
+                    Entity porteuse;
                     string pose = PoserLigneDeRepere(tr, db, btr, ptDefaut, txtRes.Value, etiquette,
-                                                     CalquesArod.Observations);
+                                                     CalquesArod.Observations, out porteuse);
+
+                    // Le MARQUAGE : l'annotation porte le handle de son troncon, pour que
+                    // COTATION ITV sache etablir la couverture de l'inspection. Sans lui,
+                    // il faudrait deviner par proximite geometrique -- ce qui n'est pas un
+                    // critere quand deux traces se croisent.
+                    string handle = null;
+                    if (!troncon.IsNull)
+                    {
+                        Entity canal = tr.GetObject(troncon, OpenMode.ForRead) as Entity;
+                        if (canal != null)
+                        {
+                            handle = canal.Handle.ToString();
+                            AssainissementDraw.Marquer(tr, db, porteuse,
+                                AssainissementDraw.XDataAppObservation, handle);
+                        }
+                    }
 
                     tr.Commit();
                     ed.WriteMessage($"\n✓ {pose} sur « {CalquesArod.Observations} » · "
                         + etiquette.Replace("\\P", " / "));
+                    if (handle != null)
+                    {
+                        ed.WriteMessage("\n  Marquee sur la canalisation " + handle
+                            + " : COTATION ITV comptera ce troncon comme inspecte.");
+                    }
+                    else
+                    {
+                        ed.WriteMessage("\n  ⚠ Non marquee, faute de canalisation designee :"
+                            + " COTATION ITV ne pourra pas rattacher cette observation a un"
+                            + " troncon.");
+                    }
                 }
                 catch (Autodesk.AutoCAD.Runtime.Exception ex)
                 {
@@ -103,9 +134,11 @@ namespace AutoCADExtensions.Modules
         /// <summary>
         /// Au clic, ou au métrage le long d'une canalisation sélectionnée.
         /// </summary>
-        private static bool DemandePosition(Editor ed, Database db, out Point3d pt)
+        private static bool DemandePosition(Editor ed, Database db, out Point3d pt,
+                                            out ObjectId troncon)
         {
             pt = Point3d.Origin;
+            troncon = ObjectId.Null;
 
             PromptKeywordOptions mode = new PromptKeywordOptions("\nPosition du défaut");
             mode.Keywords.Add("Point");
@@ -123,20 +156,26 @@ namespace AutoCADExtensions.Modules
                 PromptPointResult pr = ed.GetPoint(new PromptPointOptions("\nPoint du défaut"));
                 if (pr.Status != PromptStatus.OK) return false;
                 pt = pr.Value;
+
+                // Au clic, le tronçon n'est pas connu : il est DEMANDÉ, et Entrée passe.
+                // Un relevé rapide reste rapide — une touche —, mais l'annotation peut
+                // être marquée, ce qui rend la couverture d'inspection contrôlable.
+                troncon = DemandeTroncon(ed, db,
+                    "\nCanalisation concernée [Entrée = ne pas marquer]", false);
                 return true;
             }
 
-            PromptEntityOptions peo = new PromptEntityOptions(
-                "\nSélectionne la canalisation sur laquelle relever le métrage");
-            peo.SetRejectMessage("\nIl faut une polyligne.");
-            peo.AddAllowedClass(typeof(Polyline), false);
-            PromptEntityResult per = ed.GetEntity(peo);
-            if (per.Status != PromptStatus.OK) return false;
+            // Le tronçon est déjà désigné ici : au métrage, le marquage est GRATUIT.
+            // Il suffisait de ne plus jeter la sélection.
+            ObjectId choisi = DemandeTroncon(ed, db,
+                "\nSélectionne la canalisation sur laquelle relever le métrage", true);
+            if (choisi.IsNull) return false;
+            troncon = choisi;
 
             List<double> axe = new List<double>();
             using (Transaction tr = db.TransactionManager.StartTransaction())
             {
-                Polyline pl = tr.GetObject(per.ObjectId, OpenMode.ForRead) as Polyline;
+                Polyline pl = tr.GetObject(choisi, OpenMode.ForRead) as Polyline;
                 if (pl == null) { tr.Commit(); return false; }
                 for (int i = 0; i < pl.NumberOfVertices; i++)
                 {
@@ -178,6 +217,55 @@ namespace AutoCADExtensions.Modules
             }
             pt = new Point3d(x, y, 0);
             return true;
+        }
+
+        /// <summary>
+        /// Demande une canalisation, et **vérifie que c'en est une**.
+        ///
+        /// L'invite d'AutoCAD ne sait filtrer que sur la classe : un mur est une polyligne
+        /// comme une canalisation. La seule marque fiable est la **donnée** que
+        /// <c>CANALMODIF</c> enregistre, et c'est elle qui est lue. Marquer une annotation
+        /// du handle d'un mur serait pire que de ne pas la marquer : la couverture
+        /// d'inspection compterait un tronçon qui n'existe pas.
+        ///
+        /// Quand <paramref name="obligatoire"/> est faux, Entrée rend
+        /// <see cref="ObjectId.Null"/> sans rien dire — c'est un refus légitime, pas une
+        /// erreur.
+        /// </summary>
+        private static ObjectId DemandeTroncon(Editor ed, Database db, string invite,
+                                               bool obligatoire)
+        {
+            PromptEntityOptions peo = new PromptEntityOptions(invite);
+            peo.SetRejectMessage("\nIl faut une polyligne.");
+            peo.AddAllowedClass(typeof(Polyline), false);
+            peo.AllowNone = !obligatoire;
+
+            PromptEntityResult per = ed.GetEntity(peo);
+            if (per.Status != PromptStatus.OK) return ObjectId.Null;
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                Polyline pl = tr.GetObject(per.ObjectId, OpenMode.ForRead) as Polyline;
+                if (pl == null) { tr.Commit(); return ObjectId.Null; }
+
+                PipeType t;
+                double diametre;
+                string materiau;
+                Situation sit;
+                double pente;
+                bool estCanal = PipeCommands.LireXData(pl, out t, out diametre,
+                                                       out materiau, out sit, out pente);
+                tr.Commit();
+
+                if (!estCanal)
+                {
+                    ed.WriteMessage("\n  ⚠ Cette polyligne ne porte pas de donnee de"
+                        + " canalisation : CANALMODIF ne l'a pas enregistree. L'annotation"
+                        + " ne sera pas marquee.");
+                    return obligatoire ? per.ObjectId : ObjectId.Null;
+                }
+            }
+            return per.ObjectId;
         }
 
         /// <summary>

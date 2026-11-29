@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 4343 vérifications · 2026-11-28</p>
+  <p class="meta">31 commandes · 27 calques · 4370 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>4343</b><span>vérifications au banc</span></div>
+    <div><b>4370</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -3743,27 +3743,35 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
     l'analyste a écrit.</p>
   </div>
 
-  <h4>Ce que ce passage ne peut pas faire, et pourquoi</h4>
+  <h4>La couverture, tronçon par tronçon</h4>
 
-  <p>La <strong>couverture par tronçon</strong> n'est pas contrôlable. <code>DEFAUT</code> pose
-  ses annotations mais ne les <strong>marque pas</strong> : aucune XData ne relie une
-  observation au tronçon qu'elle concerne.</p>
+  <p><code>DEFAUT</code> <strong>marque</strong> désormais chaque annotation du
+  <strong>handle</strong> de la canalisation concernée, et c'est ce qui rend la couverture
+  calculable. Les tronçons muets sont <strong>listés</strong>, pas seulement comptés — pour que
+  l'analyste confirme qu'ils ont été vus.</p>
+
+  <p><strong>Deux cas restent non marqués, et ce ne sont pas des erreurs</strong> : les
+  annotations posées <em>avant</em> ce marquage, et celles où l'opérateur a passé la
+  désignation.</p>
 
   <div class="warn">
-    <p>Deviner par <strong>proximité géométrique</strong> serait une invention — une observation
-    posée entre deux tracés appartiendrait au plus proche, ce qui n'est pas un critère. Le
-    mécanisme de marquage existe pourtant déjà (<code>AssainissementDraw.Marquer</code>, employé
-    par <strong>toutes</strong> les cotes) : marquer les annotations de <code>DEFAUT</code> du
-    handle de leur tronçon rendrait la couverture contrôlable, et c'est <strong>quelques
-    lignes</strong>.</p>
+    <p>Elles rendent la couverture <strong>incomplète et non fausse</strong> : un tronçon compté
+    muet peut porter une observation non marquée. Le passage le signale <strong>à chaque
+    fois</strong>, parce qu'un inventaire incomplet lu comme complet est pire que pas
+    d'inventaire — et le banc vérifie qu'<strong>une seule</strong> annotation non marquée
+    suffit à déclencher l'avertissement.</p>
+    <p>Aucun rattrapage automatique n'est possible : il faut reposer l'annotation ou la marquer
+    à la main. Deviner par <strong>proximité géométrique</strong> reste ce que c'était — une
+    observation posée entre deux tracés appartiendrait au plus proche, ce qui n'est pas un
+    critère.</p>
   </div>
 
   <h4>La réserve capitale</h4>
 
   <p>Un tronçon <strong>sans observation</strong> est soit <strong>sain</strong>, soit
   <strong>non inspecté</strong>, et <em>le plan ne sait pas lequel</em>. L'absence d'observation
-  n'est pas un constat de conformité — et elle l'est d'autant moins que la couverture par
-  tronçon n'est pas contrôlable ici.</p>
+  n'est pas un constat de conformité, et <strong>le marquage n'y change rien</strong> : il dit
+  quels tronçons <em>portent</em> une observation, pas lesquels ont été <em>inspectés</em>.</p>
 
   <div class="note">
     <p>Le dessin ne porte pas la trace du <strong>passage de la caméra</strong> : seulement
@@ -3802,6 +3810,9 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
       2 lignes hors vocabulaire sur 11 · « tuyau casse », « RAS »
   4 observation(s) portent une severite, 3 une famille. Les deux sont
   FACULTATIVES et SAISIES : leur absence n'est pas un defaut du plan.
+  ⚠ COUVERTURE : 5 troncon(s) sur 7 portent une observation marquee ;
+  2 troncons sans observation (R3, R6). ATTENTION, INCOMPLETE : 1 annotation
+  n'est pas marquee, donc un troncon compte comme muet peut en porter une.
   PERIMETRE DE L'ITV : 7 troncons enterres sur 62.00 m developpes. C'est ce
   qui alimente le poste 2.2 « Inspection televisee » du devis d'inspection.</code></pre>
 
@@ -4040,6 +4051,32 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   libre — le gabarit lui-même en contient (« colerette fissurée », « dégradation totale du
   revêtement »).</p>
 
+  <h3>Le marquage : l'annotation sait de quel tronçon elle parle</h3>
+
+  <p>Chaque annotation porte dans ses XData le <strong>handle</strong> de la canalisation
+  concernée. C'est ce qui rend la couverture d'inspection calculable par
+  <code>COTATION ITV</code>.</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Mode</th><th>Coût du marquage</th></tr></thead>
+    <tbody>
+      <tr><td><code>Metrage</code></td><td><strong>gratuit</strong> — le tronçon est déjà désigné pour relever la distance ; il suffisait de ne plus jeter la sélection</td></tr>
+      <tr><td><code>Point</code></td><td>une <strong>touche</strong> — le tronçon est demandé, et <code>Entrée</code> passe</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="warn">
+    <p><strong>La polyligne est vérifiée, pas seulement son type.</strong> L'invite d'AutoCAD ne
+    sait filtrer que sur la classe : un mur est une polyligne comme une canalisation. La seule
+    marque fiable est la <strong>donnée</strong> que <code>CANALMODIF</code> enregistre, et c'est
+    elle qui est lue — marquer une annotation du handle d'un mur serait <strong>pire</strong> que
+    de ne pas la marquer, car la couverture compterait un tronçon qui n'existe pas. Quand la
+    polyligne n'en porte pas, la commande le dit et n'invente rien.</p>
+  </div>
+
+  <p>La commande annonce ce qu'elle a fait, dans les deux cas : <code>Marquée sur la
+  canalisation 1A4</code>, ou <code>⚠ Non marquée, faute de canalisation désignée</code>.</p>
+
   <h3>Deux champs demandés, jamais déduits</h3>
   <div class="note">
     <p><strong>La sévérité</strong> 1–5 (EN 13508-2) : le catalogue qui associe une note à chaque
@@ -4243,7 +4280,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>4343 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>4370 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -4555,8 +4592,16 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     <code>casse (3/4)</code>), ce que <code>DEFAUT</code> pose vérifié <strong>entièrement
     conforme</strong> et sa sévérité relue, la découpe <code>\P</code> / retours / lignes vides,
     les six lignes fautives citées avant comptage avec les accords de nombre, le périmètre sans
-    mètres inventés, et le constat que la couverture par tronçon n'est <strong>pas</strong>
-    contrôlable avec sa cause, son refus de deviner et son remède.</li>
+    mètres inventés ;</li>
+    <li><strong>le marquage des observations</strong> : la couverture <strong>fiable</strong>
+    quand tout est marqué et <strong>incomplète</strong> dès qu'<strong>une seule</strong>
+    annotation ne l'est pas, les tronçons muets <strong>nommés</strong> et non seulement comptés,
+    les six premiers cités avant comptage du reste, les accords de nombre sur les muets comme sur
+    les non marquées, un compte incohérent (plus de couverts que de tronçons) qui
+    <strong>n'annonce aucun muet négatif</strong>, le texte d'héritage qui dit les deux cas non
+    marqués <strong>comme non fautifs</strong> et ne promet <strong>aucun</strong> rattrapage
+    automatique, et la réserve capitale maintenue — « porter une observation » n'est pas « avoir
+    été inspecté ».</li>
     <li><strong>la largeur de tranchée</strong> : les <strong>quinze valeurs du Tableau
       11</strong> une par une et ses <strong>dix bornes</strong> — hautes pour le Dext, basses
       pour la profondeur —, les deux cases vides rendues en <code>NaN</code> et <strong>jamais

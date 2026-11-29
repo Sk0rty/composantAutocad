@@ -23,6 +23,14 @@ namespace AutoCADExtensions.Modules.Assainissement
         public int AvecSeverite;
         /// <summary>Observations portant une famille.</summary>
         public int AvecFamille;
+        /// <summary>Annotations portant la marque de leur tronçon.</summary>
+        public int Marquees;
+        /// <summary>Annotations sans marque : antérieures au marquage, ou posées sans tronçon.</summary>
+        public int NonMarquees;
+        /// <summary>Tronçons portant au moins une observation marquée.</summary>
+        public int TronconsAvecObs;
+        /// <summary>Les tronçons sans observation marquée, par leur repère amont.</summary>
+        public List<string> Muets = new List<string>();
     }
 
     /// <summary>
@@ -54,11 +62,17 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// 2. **Le périmètre** : combien de tronçons enterrés, sur quelle longueur — ce qui
     ///    alimente le poste 2.2 du devis d'inspection.
     ///
-    /// **Ce qu'il ne peut PAS faire, et pourquoi.** La couverture *par tronçon* n'est pas
-    /// contrôlable : `DEFAUT` ne **marque** pas ses annotations, donc aucune XData ne relie
-    /// une observation au tronçon qu'elle concerne. Deviner par proximité géométrique
-    /// serait une invention. Le mécanisme de marquage existe pourtant déjà — voir
-    /// <see cref="LienObservationTronconAbsent"/>.
+    /// 3. **La couverture**, tronçon par tronçon, depuis le **marquage** que `DEFAUT`
+    ///    inscrit désormais dans chaque annotation : le handle de la canalisation
+    ///    concernée. Au métrage il est gratuit — le tronçon est déjà désigné pour relever
+    ///    la distance ; au clic il est demandé, et Entrée passe.
+    ///
+    /// **Et la couverture n'est fiable que si tout est marqué.** Les annotations posées
+    /// avant ce marquage, et celles où l'opérateur a passé la désignation, rendent le
+    /// résultat **incomplet** — pas faux : un tronçon compté muet peut porter une
+    /// observation non marquée. Le passage le dit à chaque fois, parce qu'un inventaire
+    /// incomplet lu comme complet est pire que pas d'inventaire. Voir
+    /// <see cref="MarquageEtHeritage"/>.
     ///
     /// **Et la réserve capitale, qui est tout le sens de ce passage :** un tronçon sans
     /// observation est soit **sain**, soit **non inspecté**, et *le plan ne sait pas
@@ -199,16 +213,78 @@ namespace AutoCADExtensions.Modules.Assainissement
         }
 
         /// <summary>
+        /// La couverture est-elle **fiable** ? Seulement quand toutes les annotations
+        /// portent la marque de leur tronçon.
+        ///
+        /// Une seule annotation non marquée suffit à la rendre incomplète : le tronçon
+        /// qu'elle concerne serait compté muet alors qu'il porte une observation. Le
+        /// résultat n'est donc pas faux, il est **incomplet** — et il faut le dire, parce
+        /// qu'un inventaire incomplet lu comme complet est pire que pas d'inventaire.
+        /// </summary>
+        public static bool CouvertureFiable(BilanItv b)
+        {
+            return b != null && b.NonMarquees == 0;
+        }
+
+        /// <summary>
+        /// La couverture de l'inspection, tronçon par tronçon. Null quand il n'y a pas de
+        /// tronçon à couvrir.
+        /// </summary>
+        public static string Couverture(BilanItv b)
+        {
+            if (b == null || b.Troncons <= 0) return null;
+
+            int muets = b.Troncons - b.TronconsAvecObs;
+            if (muets < 0) muets = 0;
+
+            string t = "COUVERTURE : " + b.TronconsAvecObs.ToString(
+                           CultureInfo.InvariantCulture)
+                     + " troncon(s) sur " + b.Troncons.ToString(CultureInfo.InvariantCulture)
+                     + " portent une observation marquee";
+
+            if (muets > 0)
+            {
+                t += " ; " + Compte(muets, "troncon sans observation",
+                                    "troncons sans observation");
+                if (b.Muets != null && b.Muets.Count > 0)
+                {
+                    int montre = b.Muets.Count > MaxVues ? MaxVues : b.Muets.Count;
+                    List<string> cites = new List<string>();
+                    for (int i = 0; i < montre; i++) cites.Add(b.Muets[i]);
+                    t += " (" + string.Join(", ", cites.ToArray());
+                    if (b.Muets.Count > montre)
+                    {
+                        t += " et " + (b.Muets.Count - montre).ToString(
+                            CultureInfo.InvariantCulture) + " autre"
+                           + (b.Muets.Count - montre > 1 ? "s" : "");
+                    }
+                    t += ")";
+                }
+            }
+            t += ".";
+
+            if (!CouvertureFiable(b))
+            {
+                t += " ATTENTION, INCOMPLETE : "
+                   + Compte(b.NonMarquees, "annotation n'est pas marquee",
+                            "annotations ne sont pas marquees")
+                   + ", donc un troncon compte comme muet peut en porter une. Voir plus"
+                   + " bas.";
+            }
+            return t;
+        }
+
+        /// <summary>
         /// La réserve capitale : l'absence d'observation n'est pas un constat de
         /// conformité.
         /// </summary>
         public const string AbsenceNestPasConformite =
             "RESERVE CAPITALE : un troncon SANS OBSERVATION est soit SAIN, soit NON"
             + " INSPECTE, et le plan NE SAIT PAS LEQUEL. L'absence d'observation n'est donc"
-            + " pas un constat de conformite, et elle l'est d'autant moins que la"
-            + " couverture par troncon n'est pas controlable ici -- voir plus bas. Le dessin"
-            + " ne porte pas la trace du passage de la camera : seulement celle de ce"
-            + " qu'elle a trouve. C'est au dossier d'inspection de dire ce qui a ete vu.";
+            + " pas un constat de conformite, et le marquage n'y change rien : il dit"
+            + " QUELS troncons portent une observation, pas lesquels ont ete INSPECTES. Le"
+            + " dessin ne porte pas la trace du passage de la camera : seulement celle de"
+            + " ce qu'elle a trouve. C'est au dossier d'inspection de dire ce qui a ete vu.";
 
         /// <summary>Le vocabulaire est aligné, et pourquoi cela compte.</summary>
         public const string VocabulaireAligne =
@@ -267,18 +343,19 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// Le constat qui limite la couverture : une observation ne dit pas quel tronçon
         /// elle concerne.
         /// </summary>
-        public const string LienObservationTronconAbsent =
-            "LA COUVERTURE PAR TRONCON N'EST PAS CONTROLABLE, et il faut dire pourquoi. La"
-            + " commande DEFAUT pose ses annotations sur le calque des observations mais ne"
-            + " les MARQUE PAS : aucune XData ne relie une observation au troncon qu'elle"
-            + " concerne. Ce passage sait donc dire COMBIEN d'observations le plan porte et"
-            + " si elles sont dicibles, pas LESQUELS des troncons en portent. Deviner par"
-            + " proximite geometrique serait une invention -- une observation posee entre"
-            + " deux traces appartiendrait au plus proche, ce qui n'est pas un critere."
-            + " Le mecanisme de marquage existe pourtant deja (AssainissementDraw.Marquer,"
-            + " employe par toutes les cotes) : marquer les annotations de DEFAUT du handle"
-            + " de leur troncon rendrait la couverture controlable, et c'est quelques"
-            + " lignes. A faire dire.";
+        public const string MarquageEtHeritage =
+            "LE MARQUAGE EXISTE DESORMAIS : DEFAUT inscrit dans chaque annotation le HANDLE"
+            + " de la canalisation qu'elle concerne, et c'est ce qui rend la couverture"
+            + " ci-dessus calculable. Au METRAGE le marquage est gratuit -- le troncon est"
+            + " deja designe pour relever la distance ; au CLIC il est demande, et Entree"
+            + " passe. DEUX CAS RESTENT NON MARQUES, et ils ne sont pas des erreurs : les"
+            + " annotations posees AVANT ce marquage, et celles ou l'operateur a passe la"
+            + " designation. Elles rendent la couverture INCOMPLETE et non fausse : un"
+            + " troncon compte comme muet peut porter une observation non marquee. Pour les"
+            + " rattraper, il faut reposer l'annotation ou la marquer a la main -- aucun"
+            + " rattrapage automatique n'est possible, car deviner par proximite"
+            + " geometrique reste ce que c'etait : une observation posee entre deux traces"
+            + " appartiendrait au plus proche, ce qui n'est pas un critere.";
 
         /// <summary>La limite de lecture d'un MTEXT, dite plutôt que subie.</summary>
         public const string LimiteDeLecture =

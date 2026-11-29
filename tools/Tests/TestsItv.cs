@@ -45,6 +45,7 @@ namespace ArodTests
             LaSeverite();
             LeVocabulaire();
             LesFautives();
+            LaCouverture();
             LePerimetre();
             LesBilans();
             CeQuiEstDit();
@@ -271,6 +272,93 @@ namespace ArodTests
                              .Contains("et 1 autre"), true);
         }
 
+        private static void LaCouverture()
+        {
+            Banc.Groupe("ITV : la couverture, et sa fiabilite");
+
+            // Tout marque : la couverture est fiable.
+            BilanItv net = new BilanItv
+            {
+                Troncons = 7, TronconsAvecObs = 7, Marquees = 9, NonMarquees = 0
+            };
+            Banc.Verifie("tout marque : couverture fiable",
+                         ItvRules.CouvertureFiable(net), true);
+            string c = ItvRules.Couverture(net);
+            Banc.Verifie("elle donne la proportion", c.Contains("7 troncon(s) sur 7"), true);
+            Banc.Verifie("sans troncon muet a signaler",
+                         c.Contains("sans observation"), false);
+            Banc.Verifie("et sans avertissement",
+                         c.Contains("INCOMPLETE"), false);
+
+            // Des troncons muets, mais tout marque : le constat est FIABLE.
+            BilanItv muets = new BilanItv
+            {
+                Troncons = 7, TronconsAvecObs = 5, Marquees = 6, NonMarquees = 0,
+                Muets = new List<string> { "R3", "R6" }
+            };
+            Banc.Verifie("des muets mais tout marque : toujours fiable",
+                         ItvRules.CouvertureFiable(muets), true);
+            string cm = ItvRules.Couverture(muets);
+            Banc.Verifie("les muets sont comptes",
+                         cm.Contains("2 troncons sans observation"), true);
+            Banc.Verifie("et NOMMES, pas seulement comptes",
+                         cm.Contains("(R3, R6)"), true);
+            Banc.Verifie("sans avertissement d'incompletude",
+                         cm.Contains("INCOMPLETE"), false);
+
+            // UNE SEULE annotation non marquee suffit a rendre le constat incomplet.
+            BilanItv heritage = new BilanItv
+            {
+                Troncons = 7, TronconsAvecObs = 5, Marquees = 6, NonMarquees = 1,
+                Muets = new List<string> { "R3", "R6" }
+            };
+            Banc.Verifie("une seule non marquee : plus fiable",
+                         ItvRules.CouvertureFiable(heritage), false);
+            string ch = ItvRules.Couverture(heritage);
+            Banc.Verifie("l'incompletude est signalee",
+                         ch.Contains("ATTENTION, INCOMPLETE"), true);
+            Banc.Verifie("au singulier pour une seule",
+                         ch.Contains("1 annotation n'est pas marquee"), true);
+            Banc.Verifie("le risque est dit : un muet peut en porter une",
+                         ch.Contains("peut en porter une"), true);
+            Banc.Verifie("le pluriel pour plusieurs",
+                         ItvRules.Couverture(new BilanItv
+                         { Troncons = 3, TronconsAvecObs = 1, NonMarquees = 4 })
+                             .Contains("4 annotations ne sont pas marquees"), true);
+
+            // Au-dela de six muets, le reste est compte.
+            List<string> beaucoup = new List<string>();
+            for (int i = 1; i <= 9; i++) beaucoup.Add("R" + i);
+            string cl = ItvRules.Couverture(new BilanItv
+            {
+                Troncons = 12, TronconsAvecObs = 3, NonMarquees = 0, Muets = beaucoup
+            });
+            Banc.Verifie("les six premiers muets sont nommes",
+                         cl.Contains("R6"), true);
+            Banc.Verifie("le septieme ne l'est pas", cl.Contains("R7"), false);
+            Banc.Verifie("et le reste est compte", cl.Contains("et 3 autres"), true);
+
+            // Un muet au singulier.
+            Banc.Verifie("un seul muet : singulier",
+                         ItvRules.Couverture(new BilanItv
+                         {
+                             Troncons = 2, TronconsAvecObs = 1, NonMarquees = 0,
+                             Muets = new List<string> { "R2" }
+                         }).Contains("1 troncon sans observation"), true);
+
+            // Garde-fou : un compte incoherent ne doit pas produire un negatif.
+            Banc.Verifie("plus de couverts que de troncons : aucun muet annonce",
+                         ItvRules.Couverture(new BilanItv
+                         { Troncons = 2, TronconsAvecObs = 5, NonMarquees = 0 })
+                             .Contains("sans observation"), false);
+
+            Banc.Verifie("aucun troncon -> null",
+                         ItvRules.Couverture(new BilanItv()), null);
+            Banc.Verifie("bilan nul -> null", ItvRules.Couverture(null), null);
+            Banc.Verifie("bilan nul : pas fiable non plus",
+                         ItvRules.CouvertureFiable(null), false);
+        }
+
         private static void LePerimetre()
         {
             Banc.Groupe("ITV : le perimetre");
@@ -351,25 +439,31 @@ namespace ArodTests
                          a.Contains("NE SAIT PAS LEQUEL"), true);
             Banc.Verifie("l'absence n'est pas un constat de conformite",
                          a.Contains("pas un constat de conformite"), true);
-            Banc.Verifie("et que la couverture par troncon n'y aide pas",
-                         a.Contains("pas controlable ici"), true);
+            Banc.Verifie("et que le marquage n'y change rien",
+                         a.Contains("le marquage n'y change rien"), true);
+            Banc.Verifie("portent une observation n'est pas ont ete inspectes",
+                         a.Contains("pas lesquels ont ete INSPECTES"), true);
             Banc.Verifie("c'est au dossier de dire ce qui a ete vu",
                          a.Contains("dossier d'inspection"), true);
 
-            // LE CONSTAT QUI LIMITE : DEFAUT ne marque pas ses annotations, donc on ne
-            // sait pas quel troncon chacune concerne. Dit, avec la raison et le remede.
-            string li = ItvRules.LienObservationTronconAbsent;
-            Banc.Verifie("l'impossibilite est annoncee",
-                         li.StartsWith("LA COUVERTURE PAR TRONCON N'EST PAS CONTROLABLE"),
-                         true);
-            Banc.Verifie("la cause est nommee : DEFAUT ne marque pas",
-                         li.Contains("ne les MARQUE PAS"), true);
-            Banc.Verifie("le refus de deviner par proximite est motive",
+            // LE MARQUAGE, et les deux cas qui restent non marques.
+            string li = ItvRules.MarquageEtHeritage;
+            Banc.Verifie("le marquage est annonce comme existant",
+                         li.StartsWith("LE MARQUAGE EXISTE DESORMAIS"), true);
+            Banc.Verifie("ce qui est inscrit est nomme", li.Contains("HANDLE"), true);
+            Banc.Verifie("le metrage est dit gratuit", li.Contains("gratuit"), true);
+            Banc.Verifie("le clic est dit demande, Entree passant",
+                         li.Contains("Entree passe"), true);
+            Banc.Verifie("les deux cas non marques sont nommes",
+                         li.Contains("DEUX CAS RESTENT NON MARQUES"), true);
+            Banc.Verifie("et dits non fautifs",
+                         li.Contains("ne sont pas des erreurs"), true);
+            Banc.Verifie("la couverture est dite INCOMPLETE et non fausse",
+                         li.Contains("INCOMPLETE et non fausse"), true);
+            Banc.Verifie("aucun rattrapage automatique n'est promis",
+                         li.Contains("aucun rattrapage automatique"), true);
+            Banc.Verifie("et le refus de deviner par proximite est maintenu",
                          li.Contains("n'est pas un critere"), true);
-            Banc.Verifie("le mecanisme existant est nomme",
-                         li.Contains("AssainissementDraw.Marquer"), true);
-            Banc.Verifie("et le remede est chiffre en effort",
-                         li.Contains("quelques lignes"), true);
 
             // L'alignement, et pourquoi il compte.
             Banc.Verifie("l'alignement est annonce",
@@ -445,8 +539,13 @@ namespace ArodTests
                 ItvRules.AbsenceNestPasConformite, ItvRules.VocabulaireAligne,
                 ItvRules.CorrespondanceFamilleAbsente, ItvRules.SeveriteJamaisDeduite,
                 ItvRules.CodesEn13508SansTable, ItvRules.ReferenceCassee,
-                ItvRules.LimiteDeLecture, ItvRules.LienObservationTronconAbsent,
+                ItvRules.LimiteDeLecture, ItvRules.MarquageEtHeritage,
                 ItvRules.HorsControle,
+                ItvRules.Couverture(new BilanItv
+                {
+                    Troncons = 7, TronconsAvecObs = 5, NonMarquees = 2,
+                    Muets = new List<string> { "R3", "R6" }
+                }),
                 ItvRules.PourquoiAucunDessin,
                 ItvRules.Perimetre(new BilanItv { Troncons = 7, LongueurM = 62.0 }),
                 ItvRules.Bilan(new BilanItv

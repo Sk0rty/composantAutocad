@@ -4173,9 +4173,11 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// chaque ligne au vocabulaire contrôlé. Une ligne qui n'y est pas sera sur le plan
         /// et **absente du rapport** : c'est tout l'objet du contrôle.
         ///
-        /// La **couverture par tronçon** n'est pas contrôlée, et la raison est affichée :
-        /// `DEFAUT` ne marque pas ses annotations, donc rien ne relie une observation à son
-        /// tronçon — voir <see cref="ItvRules.LienObservationTronconAbsent"/>.
+        /// La **couverture par tronçon** est établie depuis le **marquage** que `DEFAUT`
+        /// inscrit dans chaque annotation — le handle de la canalisation concernée. Elle
+        /// n'est **fiable que si tout est marqué** : une annotation héritée d'avant le
+        /// marquage ferait compter son tronçon comme muet. Le passage le signale à chaque
+        /// fois — voir <see cref="ItvRules.MarquageEtHeritage"/>.
         /// </summary>
         private static void CoterItv(Document doc, Database db, Editor ed)
         {
@@ -4188,29 +4190,11 @@ namespace AutoCADExtensions.Modules.Assainissement
 
                     BilanItv bilan = new BilanItv();
 
-                    for (int i = 0; i < res.Canaux.Count && i < res.CanauxIds.Count; i++)
-                    {
-                        CanalFilEau c = res.Canaux[i];
-                        Polyline pl = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead) as Polyline;
-                        if (pl == null || pl.NumberOfVertices < 2) continue;
-
-                        PipeType t;
-                        double diametre;
-                        string materiau;
-                        Situation sit;
-                        double pente;
-                        if (!PipeCommands.LireXData(pl, out t, out diametre, out materiau,
-                                                    out sit, out pente)) continue;
-                        if (!PenteRules.EstEnterree(sit)) continue;
-
-                        bilan.Troncons++;
-                        if (!double.IsNaN(c.Longueur) && c.Longueur > 0)
-                            bilan.LongueurM += c.Longueur;
-                    }
-
                     // Les observations : tout texte du calque du gabarit. On lit le texte
                     // BRUT d'un MTEXT -- codes de mise en forme exclus, voir
                     // ItvRules.LimiteDeLecture.
+                    HashSet<string> marques = new HashSet<string>(StringComparer.Ordinal);
+
                     BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
                     BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
                         bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
@@ -4257,6 +4241,42 @@ namespace AutoCADExtensions.Modules.Assainissement
                         }
                         if (severite) bilan.AvecSeverite++;
                         if (famille) bilan.AvecFamille++;
+
+                        // LE MARQUAGE que DEFAUT pose desormais : le handle du troncon.
+                        string marque = AssainissementDraw.LireMarque(
+                            ent, AssainissementDraw.XDataAppObservation);
+                        if (string.IsNullOrWhiteSpace(marque)) bilan.NonMarquees++;
+                        else
+                        {
+                            bilan.Marquees++;
+                            marques.Add(marque.Trim());
+                        }
+                    }
+
+                    // La couverture : un troncon est couvert si son handle est marque par
+                    // au moins une annotation. Les troncons muets sont LISTES, pas comptes,
+                    // pour que l'analyste confirme qu'ils ont ete vus.
+                    for (int i = 0; i < res.Canaux.Count && i < res.CanauxIds.Count; i++)
+                    {
+                        CanalFilEau c = res.Canaux[i];
+                        Polyline pl = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead) as Polyline;
+                        if (pl == null || pl.NumberOfVertices < 2) continue;
+
+                        PipeType t;
+                        double diametre;
+                        string materiau;
+                        Situation sit;
+                        double pente;
+                        if (!PipeCommands.LireXData(pl, out t, out diametre, out materiau,
+                                                    out sit, out pente)) continue;
+                        if (!PenteRules.EstEnterree(sit)) continue;
+
+                        bilan.Troncons++;
+                        if (!double.IsNaN(c.Longueur) && c.Longueur > 0)
+                            bilan.LongueurM += c.Longueur;
+
+                        if (marques.Contains(pl.Handle.ToString())) bilan.TronconsAvecObs++;
+                        else if (bilan.Muets.Count < 12) bilan.Muets.Add(c.AmontId);
                     }
 
                     // Rien n'est ecrit dans le dessin.
@@ -4276,12 +4296,19 @@ namespace AutoCADExtensions.Modules.Assainissement
                     string facultatifs = ItvRules.Facultatifs(bilan);
                     if (facultatifs != null) ed.WriteMessage("\n  " + facultatifs);
 
+                    string couverture = ItvRules.Couverture(bilan);
+                    if (couverture != null)
+                    {
+                        ed.WriteMessage((ItvRules.CouvertureFiable(bilan)
+                                         ? "\n  " : "\n  ⚠ ") + couverture);
+                    }
+
                     string perimetre = ItvRules.Perimetre(bilan);
                     if (perimetre != null) ed.WriteMessage("\n  " + perimetre);
 
                     ed.WriteMessage("\n  " + ItvRules.VocabulaireAligne);
                     ed.WriteMessage("\n  ⚠ " + ItvRules.AbsenceNestPasConformite);
-                    ed.WriteMessage("\n  " + ItvRules.LienObservationTronconAbsent);
+                    ed.WriteMessage("\n  " + ItvRules.MarquageEtHeritage);
                     ed.WriteMessage("\n  " + ItvRules.CorrespondanceFamilleAbsente);
                     ed.WriteMessage("\n  " + ItvRules.SeveriteJamaisDeduite);
                     ed.WriteMessage("\n  " + ItvRules.CodesEn13508SansTable);

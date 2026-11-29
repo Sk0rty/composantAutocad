@@ -205,6 +205,26 @@ libellés extraits des menus déroulants des trames Word de référence. `Autre`
 libellé libre — le gabarit lui-même en contient (« colerette fissurée », « dégradation totale du
 revêtement »).
 
+### Le marquage : l'annotation sait de quel tronçon elle parle
+
+Chaque annotation porte dans ses XData le **handle** de la canalisation concernée. C'est ce
+qui rend la couverture d'inspection calculable par `COTATION ITV`.
+
+| Mode | Coût du marquage |
+|---|---|
+| `Metrage` | **gratuit** — le tronçon est déjà désigné pour relever la distance ; il suffisait de ne plus jeter la sélection |
+| `Point` | une **touche** — le tronçon est demandé, et `Entrée` passe |
+
+> **La polyligne est vérifiée, pas seulement son type.** L'invite d'AutoCAD ne sait filtrer
+> que sur la classe : un mur est une polyligne comme une canalisation. La seule marque fiable
+> est la **donnée** que `CANALMODIF` enregistre, et c'est elle qui est lue — marquer une
+> annotation du handle d'un mur serait **pire** que de ne pas la marquer, car la couverture
+> compterait un tronçon qui n'existe pas. Quand la polyligne n'en porte pas, la commande le
+> dit et n'invente rien.
+
+La commande annonce ce qu'elle a fait, dans les deux cas : `Marquée sur la canalisation 1A4`,
+ou `⚠ Non marquée, faute de canalisation désignée`.
+
 ### Deux champs demandés, jamais déduits
 
 - **la sévérité** 1–5 (EN 13508-2) : le catalogue qui associe une note à chaque défaut vit dans
@@ -3351,22 +3371,30 @@ calque des observations. Chaque ligne est donc confrontée au lexique, sévérit
 > que `DEFAUT` écrit (`(3/5)`) : `casse (amont)` garde sa parenthèse, parce que l'effacer
 > masquerait ce que l'analyste a écrit.
 
-#### Ce que ce passage ne peut pas faire, et pourquoi
+#### La couverture, tronçon par tronçon
 
-La **couverture par tronçon** n'est pas contrôlable. `DEFAUT` pose ses annotations mais ne
-les **marque pas** : aucune XData ne relie une observation au tronçon qu'elle concerne.
+`DEFAUT` **marque** désormais chaque annotation du **handle** de la canalisation concernée, et
+c'est ce qui rend la couverture calculable. Les tronçons muets sont **listés**, pas seulement
+comptés — pour que l'analyste confirme qu'ils ont été vus.
 
-> Deviner par **proximité géométrique** serait une invention — une observation posée entre
-> deux tracés appartiendrait au plus proche, ce qui n'est pas un critère. Le mécanisme de
-> marquage existe pourtant déjà (`AssainissementDraw.Marquer`, employé par **toutes** les
-> cotes) : marquer les annotations de `DEFAUT` du handle de leur tronçon rendrait la
-> couverture contrôlable, et c'est **quelques lignes**.
+**Deux cas restent non marqués, et ce ne sont pas des erreurs** : les annotations posées
+*avant* ce marquage, et celles où l'opérateur a passé la désignation.
+
+> Elles rendent la couverture **incomplète et non fausse** : un tronçon compté muet peut
+> porter une observation non marquée. Le passage le signale **à chaque fois**, parce qu'un
+> inventaire incomplet lu comme complet est pire que pas d'inventaire — et le banc vérifie
+> qu'**une seule** annotation non marquée suffit à déclencher l'avertissement.
+>
+> Aucun rattrapage automatique n'est possible : il faut reposer l'annotation ou la marquer à
+> la main. Deviner par **proximité géométrique** reste ce que c'était — une observation posée
+> entre deux tracés appartiendrait au plus proche, ce qui n'est pas un critère.
 
 #### La réserve capitale
 
 Un tronçon **sans observation** est soit **sain**, soit **non inspecté**, et *le plan ne sait
-pas lequel*. L'absence d'observation n'est pas un constat de conformité — et elle l'est
-d'autant moins que la couverture par tronçon n'est pas contrôlable ici.
+pas lequel*. L'absence d'observation n'est pas un constat de conformité, et **le marquage n'y
+change rien** : il dit quels tronçons *portent* une observation, pas lesquels ont été
+*inspectés*.
 
 > Le dessin ne porte pas la trace du **passage de la caméra** : seulement celle de ce qu'elle
 > a trouvé. C'est au dossier d'inspection de dire ce qui a été vu.
@@ -3398,6 +3426,9 @@ EN 13508-2 », à `data/lexique_defauts_en13508.md`.
       2 lignes hors vocabulaire sur 11 · « tuyau casse », « RAS »
   4 observation(s) portent une severite, 3 une famille. Les deux sont
   FACULTATIVES et SAISIES : leur absence n'est pas un defaut du plan.
+  ⚠ COUVERTURE : 5 troncon(s) sur 7 portent une observation marquee ;
+  2 troncons sans observation (R3, R6). ATTENTION, INCOMPLETE : 1 annotation
+  n'est pas marquee, donc un troncon compte comme muet peut en porter une.
   PERIMETRE DE L'ITV : 7 troncons enterres sur 62.00 m developpes. C'est ce
   qui alimente le poste 2.2 « Inspection televisee » du devis d'inspection.
 ```
@@ -3592,7 +3623,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**4343 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**4370 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -3852,8 +3883,14 @@ Ce qu'il couvre :
   conservée** (`casse (amont)`, `casse (3/4)`), ce que `DEFAUT` pose vérifié **entièrement
   conforme** et sa sévérité relue, la découpe `\P` / retours / lignes vides, les six lignes
   fautives citées avant comptage avec les accords de nombre, le périmètre sans mètres
-  inventés, et le constat que la couverture par tronçon n'est **pas** contrôlable avec sa
-  cause, son refus de deviner et son remède.
+  inventés ;
+- **le marquage des observations** : la couverture **fiable** quand tout est marqué et
+  **incomplète** dès qu'**une seule** annotation ne l'est pas, les tronçons muets **nommés**
+  et non seulement comptés, les six premiers cités avant comptage du reste, les accords de
+  nombre sur les muets comme sur les non marquées, un compte incohérent (plus de couverts que
+  de tronçons) qui **n'annonce aucun muet négatif**, le texte d'héritage qui dit les deux cas
+  non marqués **comme non fautifs** et ne promet **aucun** rattrapage automatique, et la
+  réserve capitale maintenue — « porter une observation » n'est pas « avoir été inspecté ».
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de

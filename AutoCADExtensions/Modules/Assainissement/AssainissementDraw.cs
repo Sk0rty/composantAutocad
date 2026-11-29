@@ -86,6 +86,18 @@ namespace AutoCADExtensions.Modules.Assainissement
         internal const string XDataAppCoteTranchee = "AUTOCADEXT_COTE_TRANCHEE";
 
         /// <summary>
+        /// Marque d'une **observation** : le handle de la canalisation que l'annotation
+        /// concerne.
+        ///
+        /// Distinct de toutes les marques de cote : une observation n'est pas une mesure,
+        /// et ce qu'elle porte n'est pas un repère d'ouvrage mais le **handle** d'un
+        /// tronçon — c'est le tronçon qui est inspecté, pas le regard. Posée par
+        /// <c>DEFAUT</c>, relue par <c>COTATION ITV</c> pour établir la couverture de
+        /// l'inspection.
+        /// </summary>
+        internal const string XDataAppObservation = "AUTOCADEXT_OBSERVATION";
+
+        /// <summary>
         /// Écrit le REPÈRE de l'ouvrage dans les XData de son symbole.
         ///
         /// Le repère est l'identité d'un ouvrage dans le réseau, mais il n'était porté que
