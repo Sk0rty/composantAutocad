@@ -121,7 +121,7 @@ namespace AutoCADExtensions
                 + "CHantier/REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/"
                 + "SIPhon/SOL/AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/"
                 + "MATerialisation/RECTiligne/EQUipement/"
-                + "MODification/DEFauts]"
+                + "MODification/DEFauts/ETUde]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -214,6 +214,8 @@ namespace AutoCADExtensions
                 + " HUIT types de raccordement, et le plus suspect est le defaut de l'app");
             ed.WriteMessage("\n     DEFauts : les defauts sur le branchement -- la FRONTIERE"
                 + " decide si un desordre est chiffrable, et les cles Qxxx ne sont pas portables");
+            ed.WriteMessage("\n     ETUde : l'etude jusqu'au branchement -- une question que le"
+                + " modele T1 n'a PAS, posee par trois territoires en trois orthographes");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

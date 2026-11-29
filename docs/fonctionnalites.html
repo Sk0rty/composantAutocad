@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 7354 vérifications · 2026-11-29</p>
+  <p class="meta">31 commandes · 27 calques · 7492 vérifications · 2026-11-29</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>7354</b><span>vérifications au banc</span></div>
+    <div><b>7492</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -199,7 +199,7 @@
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
-      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement, du dispositif de raccordement de la matérialisation de la limite, du tracé du branchement, de l'équipement privatif de la modification de la partie publique et des défauts sur le branchement</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement, du dispositif de raccordement de la matérialisation de la limite, du tracé du branchement, de l'équipement privatif de la modification de la partie publique des défauts sur le branchement et de l'étude jusqu'au branchement</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>trente-neuf</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>quarante</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -1631,8 +1631,8 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
   rien ne définit, <code>MATerialisation</code>, la frontière elle-même, et
   <code>RECTiligne</code>, le tracé du branchement, <code>EQUipement</code>, ce qui se trouve
   en aval de la limite, <code>MODification</code>, les traces d'une reprise, et
-  <code>DEFauts</code>, ce qui rend un désordre chiffrable — les <strong>trente-sept</strong>
-  derniers appuyés sur le référentiel.</p>
+  <code>DEFauts</code>, ce qui rend un désordre chiffrable, et <code>ETUde</code>, le bord du
+  dessin — les <strong>trente-huit</strong> derniers appuyés sur le référentiel.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -6728,6 +6728,132 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   <code>DEFAUT</code>, et le seul résultat qu'il produise est un <strong>classement</strong> — qui
   se lit en console, pas sur un plan.</p>
 
+  <h3 id="etude"><code>ETUde</code> : une question que le modèle T1 ne contient pas</h3>
+
+<pre><code>COTATION ETUde
+  UNE QUESTION SUR LE PERIMETRE, PAS SUR UN OUVRAGE. [...]
+    SEPT MOTS, TROIS ORTHOGRAPHES. [...]
+    ET LE LIBELLE DE T10 PORTE UN CARACTERE QUE LE GABARIT NE SAIT PAS RENDRE.
+  Code du territoire (T1..T12, CPS, VGP) &lt;non renseigne&gt;: T10
+  &#10003; 1 boite(s) - 1 repere(s) d'egout - 1 canalisation(s) vers l'egout, sur
+    9 ouvrage(s) - le DESSIN va jusqu'a l'egout - T10 pose la question,
+    &lt;Etude jusqu'au branchement ?&gt; ecrit sans accent et avec
+    l'apostrophe COURBE U+2019 (ARTICLE 9.1)</code></pre>
+
+  <h4>Une question sur le périmètre, pas sur un ouvrage</h4>
+
+  <p>« Étude jusqu'au branchement ? » ne porte sur aucun ouvrage : elle demande si l'investigation
+  <strong>est allée jusque-là</strong>. C'est la première question de cette série qui interroge
+  <strong>l'étude elle-même</strong> — et la première qui <strong>n'existe pas dans le modèle
+  canonique T1</strong>. À sa place, T1 pose « Branchement non accessible en tout temps ? ».</p>
+
+  <p>C'est la démonstration de ce que <a href="#defauts"><code>DEFauts</code></a> venait d'établir :
+  les territoires ont leurs propres questions, et <strong>le modèle T1 n'est pas leur somme</strong>.
+  Trois territoires la posent, et aucun des trois n'est T1 — trois plus les dix autres font bien les
+  treize de l'index, et le banc le vérifie.</p>
+
+  <h4>Sept mots, trois orthographes</h4>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>Territoire</th><th>Libellé, verbatim</th><th>Article</th></tr></thead>
+    <tbody>
+      <tr><td><strong>T2</strong></td>
+          <td><code>Etude jusqu'au branchement ?</code> — sans accent, apostrophe droite</td>
+          <td>ARTICLE 21</td></tr>
+      <tr><td><strong>T10</strong></td>
+          <td><code>Etude jusqu’au branchement ?</code> — sans accent, apostrophe <strong>courbe
+          U+2019</strong></td><td>ARTICLE 9.1</td></tr>
+      <tr><td><strong>VGP</strong></td>
+          <td><code>Étude jusqu'au branchement ?</code> — <strong>É accentué</strong>, apostrophe
+          droite</td><td>ARTICLE 9</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Le banc prouve les deux choses à la fois : les trois libellés <strong>diffèrent</strong>
+  caractère pour caractère, et ils <strong>disent la même chose</strong> une fois normalisés
+  (minuscules, accents dépliés, apostrophe courbe ramenée à la droite). C'est la
+  <strong>quatrième</strong> divergence d'orthographe relevée dans la série — après les quatre mots
+  de la boîte, les deux longueurs du dispositif et les deux libellés de la modification — et la plus
+  nette, parce qu'ici <strong>rien ne change que l'orthographe</strong>.</p>
+
+  <h4>Et le libellé de T10 porte un caractère que le gabarit ne sait pas rendre</h4>
+
+  <div class="warn">
+    <p>Son apostrophe est l'<strong>apostrophe courbe U+2019</strong>, pas la droite : elle est
+    <strong>au-dessus du plafond U+00FF</strong> que tout le dépôt respecte et que le banc vérifie
+    sur chaque texte produit.</p>
+  </div>
+
+  <p>Deux mauvaises issues se présentaient : l'imprimer tel quel, et <strong>violer la
+  règle</strong> ; le réécrire avec une apostrophe droite, et <strong>falsifier un relevé</strong>.
+  Aucune n'est prise. Le libellé est gardé <strong>verbatim dans la donnée</strong> — là où le banc
+  confronte les trois — et <strong>décrit</strong> dans le texte produit : « sans accent et avec
+  l'apostrophe courbe U+2019 ». Ce qui dit mieux ce qui diffère que le caractère lui-même. Le banc
+  vérifie qu'<strong>aucun</strong> texte produit ne porte ces deux caractères, et le champ porte
+  une note pour qu'on ne les « corrige » pas.</p>
+
+  <p>C'est le même plafond qui avait imposé <code>dH</code> au lieu de <code>ΔH</code> et le tiret
+  ASCII au lieu du vrai signe moins. La différence est qu'ici le caractère vient du
+  <strong>référentiel</strong>, non de l'app.</p>
+
+  <h4>Quatre autorités, et la réponse n'est pas dans le plan</h4>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>Où</th><th>Quoi</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td><strong>section I</strong> — Objet de la demande</td>
+          <td>l'étendue <strong>commandée</strong> de l'ITV</td>
+          <td>le <strong>devis</strong>, poste 2.2</td></tr>
+      <tr><td><strong>section II</strong> — Positionnement</td>
+          <td>le parcours et le <strong>branchement à l'égout</strong></td>
+          <td>rédaction + connaissance du site</td></tr>
+      <tr><td><strong>section V</strong> — Conclusions</td>
+          <td><strong>interdit</strong> d'y décrire le parcours ou l'arrivée à l'égout</td>
+          <td><code>conclusions_style.md</code></td></tr>
+      <tr><td><strong>le plan</strong></td><td>jusqu'où le <strong>dessin</strong> va</td>
+          <td>ce mode, et rien de plus</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Les deux interdits de style sont textuels, et ils visent précisément cette question :</p>
+
+  <blockquote>
+    <p>« <strong>Ne décris pas le parcours</strong> ni où le réseau commence dans les conclusions
+    (ça va en II. Positionnement) : pas de […] « jusqu'au branchement à l'égout sous la rue… » »</p>
+    <p>« <strong>Pas de phrase</strong> « L'inspection s'est poursuivie jusqu'à l'arrivée à l'égout,
+    confirmant le raccordement… » »</p>
+  </blockquote>
+
+  <p>Ce n'est donc <strong>pas</strong> interdit de le dire : c'est interdit de le dire
+  <strong>là</strong>. La réponse va en section II, où <code>sections_rapport_sources.md</code> place
+  « le parcours du réseau, le branchement à l'égout » ; et l'étendue commandée vient du devis, par
+  la section I.</p>
+
+  <h4>Et le dessin n'est pas l'étude</h4>
+
+  <p>Le mode lit jusqu'où le <strong>trait</strong> va, en réutilisant deux reconnaisseurs déjà
+  écrits — <code>LimiteProprieteRules.EstLimite</code> pour la boîte,
+  <a href="#rectiligne"><code>BranchementRectiligneRules.EstEgout</code></a> pour l'égout. Trois
+  états, et chacun porte sa réserve :</p>
+
+  <ul>
+    <li><strong>jusqu'à l'égout</strong> — mais un plan peut porter l'égout parce que le fond
+      cadastral le donne, ou parce que le rédacteur l'a ajouté, sans que la caméra y soit allée ;</li>
+    <li><strong>jusqu'à la limite</strong> — le cas <strong>le plus courant</strong>, et il ne répond
+      pas : un plan s'arrête souvent à la limite parce que c'est là que s'arrête la responsabilité du
+      propriétaire, non parce que l'étude s'y serait arrêtée ;</li>
+    <li><strong>en deçà</strong> — et <a href="#limite"><code>LIMite</code></a> a déjà dit que
+      l'absence de boîte <strong>au plan</strong> n'est pas une absence de boîte sur le terrain.</li>
+  </ul>
+
+  <p>Le verdict porte sur le <strong>trait</strong>, la question porte sur l'<strong>intervention</strong>.
+  L'écart est <strong>nommé, pas comblé</strong> : le combler demanderait de savoir ce qui a été
+  commandé, et ça n'est pas sur le plan.</p>
+
+  <p>Et ce passage ne dessine rien, <strong>trentième</strong> de suite, pour une raison qui lui est
+  propre : il mesure le <strong>bord</strong> du dessin, il serait absurde qu'il le déplace — et on
+  n'annote pas une étendue d'intervention sur un plan d'ouvrages.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -7084,7 +7210,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                BoiteBranchementRules ★, DispositifRaccordementRules ★,
                                MaterialisationRules ★, BranchementRectiligneRules ★,
                                EquipementPrivatifRules ★, ModificationPubliqueRules ★,
-                               DefautsBranchementRules ★,
+                               DefautsBranchementRules ★, EtudeJusquAuBranchementRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -7196,7 +7322,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>7354 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>7492 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner

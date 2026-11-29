@@ -81,6 +81,7 @@
     <Compile Include="TestsEquipement.cs" />
     <Compile Include="TestsModification.cs" />
     <Compile Include="TestsDefauts.cs" />
+    <Compile Include="TestsEtude.cs" />
     <Compile Include="TestsOffset.cs" />
     <Compile Include="TestsDefaut.cs" />
     <Compile Include="TestsGuides.cs" />
@@ -144,6 +145,7 @@
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/EquipementPrivatifRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/ModificationPubliqueRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/DefautsBranchementRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/EtudeJusquAuBranchementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/AssainissementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Canalisations/CanalisationRules.cs" />
     <Compile Include="..\..\AutoCADExtensions\Modules\Canalisations\DiametresRules.cs" />

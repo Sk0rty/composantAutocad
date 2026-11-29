@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement, du dispositif de raccordement de la matérialisation de la limite, du tracé du branchement, de l'équipement privatif de la modification de la partie publique et des défauts sur le branchement** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement, du dispositif de raccordement de la matérialisation de la limite, du tracé du branchement, de l'équipement privatif de la modification de la partie publique des défauts sur le branchement et de l'étude jusqu'au branchement** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -318,7 +318,8 @@ AutoCADExtensions/
                                BranchementRectiligneRules ★,
                                EquipementPrivatifRules ★,
                                ModificationPubliqueRules ★,
-                               DefautsBranchementRules ★, RaccordRules ★,
+                               DefautsBranchementRules ★,
+                               EtudeJusquAuBranchementRules ★, RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
@@ -1509,7 +1510,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **trente-neuf** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **quarante** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1531,8 +1532,8 @@ visite en pied de chute, `BOIte`, la boîte de branchement sous le nom de son
 territoire, `DISpositif`, l'ouvrage apparié que rien ne définit, `MATerialisation`,
 la frontière elle-même, `RECTiligne`, le tracé du branchement, `EQUipement`,
 ce qui se trouve en aval de la limite, `MODification`, les traces d'une reprise, et
-`DEFauts`, ce qui rend un désordre chiffrable — les **trente-sept** derniers appuyés sur le
-référentiel.
+`DEFauts`, ce qui rend un désordre chiffrable, et `ETUde`, le bord du dessin — les
+**trente-huit** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -5830,6 +5831,106 @@ Et ce passage ne dessine rien, **vingt-neuvième** de suite, pour la même raiso
 les annotations existent **déjà**, posées par `DEFAUT`, et le seul résultat qu'il produise est un
 **classement** — qui se lit en console, pas sur un plan.
 
+### `ETUde` : une question que le modèle T1 ne contient pas
+
+```
+COTATION ETUde
+  UNE QUESTION SUR LE PERIMETRE, PAS SUR UN OUVRAGE. [...]
+    SEPT MOTS, TROIS ORTHOGRAPHES. [...]
+    ET LE LIBELLE DE T10 PORTE UN CARACTERE QUE LE GABARIT NE SAIT PAS RENDRE.
+  Code du territoire (T1..T12, CPS, VGP) <non renseigne>: T10
+  ✓ 1 boite(s) · 1 repere(s) d'egout · 1 canalisation(s) vers l'egout, sur
+    9 ouvrage(s) · le DESSIN va jusqu'a l'egout · T10 pose la question,
+    « Etude jusqu'au branchement ? » ecrit sans accent et avec
+    l'apostrophe COURBE U+2019 (ARTICLE 9.1)
+```
+
+#### Une question sur le périmètre, pas sur un ouvrage
+
+« Étude jusqu'au branchement ? » ne porte sur aucun ouvrage : elle demande si l'investigation
+**est allée jusque-là**. C'est la première question de cette série qui interroge **l'étude
+elle-même** — et la première qui **n'existe pas dans le modèle canonique T1**. À sa place, T1 pose
+« Branchement non accessible en tout temps ? ».
+
+C'est la démonstration de ce que [`DEFauts`](#defauts--la-frontière-décide-si-un-désordre-est-chiffrable)
+venait d'établir : les territoires ont leurs propres questions, et **le modèle T1 n'est pas leur
+somme**. Trois territoires la posent, et aucun des trois n'est T1 — trois plus les dix autres font
+bien les treize de l'index, et le banc le vérifie.
+
+#### Sept mots, trois orthographes
+
+| Territoire | Libellé, verbatim | Article |
+|---|---|---|
+| **T2** | `Etude jusqu'au branchement ?` — sans accent, apostrophe droite | ARTICLE 21 |
+| **T10** | `Etude jusqu’au branchement ?` — sans accent, apostrophe **courbe U+2019** | ARTICLE 9.1 |
+| **VGP** | `Étude jusqu'au branchement ?` — **É accentué**, apostrophe droite | ARTICLE 9 |
+
+Le banc prouve les deux choses à la fois : les trois libellés **diffèrent** caractère pour
+caractère, et ils **disent la même chose** une fois normalisés (minuscules, accents dépliés,
+apostrophe courbe ramenée à la droite). C'est la **quatrième** divergence d'orthographe relevée dans
+la série — après les quatre mots de la boîte, les deux longueurs du dispositif et les deux libellés
+de la modification — et la plus nette, parce qu'ici **rien ne change que l'orthographe**.
+
+#### Et le libellé de T10 porte un caractère que le gabarit ne sait pas rendre
+
+Son apostrophe est l'**apostrophe courbe U+2019**, pas la droite : elle est **au-dessus du plafond
+U+00FF** que tout le dépôt respecte et que le banc vérifie sur chaque texte produit. Deux mauvaises
+issues se présentaient :
+
+- l'imprimer tel quel, et **violer la règle** ;
+- le réécrire avec une apostrophe droite, et **falsifier un relevé**.
+
+Aucune n'est prise. Le libellé est gardé **verbatim dans la donnée** — là où le banc confronte les
+trois — et **décrit** dans le texte produit : « sans accent et avec l'apostrophe courbe U+2019 ».
+Ce qui dit mieux ce qui diffère que le caractère lui-même. Le banc vérifie que **aucun** texte
+produit ne porte ces deux caractères, et le champ porte une note pour qu'on ne les « corrige » pas.
+
+C'est le même plafond qui avait imposé `dH` au lieu de `ΔH` et le tiret ASCII au lieu du vrai signe
+moins. La différence est qu'ici le caractère vient du **référentiel**, non de l'app.
+
+#### Quatre autorités, et la réponse n'est pas dans le plan
+
+| Où | Quoi | Source |
+|---|---|---|
+| **section I** — Objet de la demande | l'étendue **commandée** de l'ITV | le **devis**, poste 2.2 |
+| **section II** — Positionnement | le parcours et le **branchement à l'égout** | rédaction + connaissance du site |
+| **section V** — Conclusions | **interdit** d'y décrire le parcours ou l'arrivée à l'égout | `conclusions_style.md` |
+| **le plan** | jusqu'où le **dessin** va | ce mode, et rien de plus |
+
+Les deux interdits de style sont textuels, et ils visent précisément cette question :
+
+> « **Ne décris pas le parcours** ni où le réseau commence dans les conclusions (ça va en
+> II. Positionnement) : pas de […] « jusqu'au branchement à l'égout sous la rue… » »
+
+> « **Pas de phrase** « L'inspection s'est poursuivie jusqu'à l'arrivée à l'égout, confirmant le
+> raccordement… » »
+
+Ce n'est donc **pas** interdit de le dire : c'est interdit de le dire **là**. La réponse va en
+section II, où `sections_rapport_sources.md` place « le parcours du réseau, le branchement à
+l'égout » ; et l'étendue commandée vient du devis, par la section I.
+
+#### Et le dessin n'est pas l'étude
+
+Le mode lit jusqu'où le **trait** va, en réutilisant deux reconnaisseurs déjà écrits —
+`LimiteProprieteRules.EstLimite` pour la boîte,
+[`BranchementRectiligneRules.EstEgout`](#rectiligne--le-premier-qui-se-mesure-et-deux-autorités-pour-deux-objets)
+pour l'égout. Trois états, et chacun porte sa réserve :
+
+- **jusqu'à l'égout** — mais un plan peut porter l'égout parce que le fond cadastral le donne, ou
+  parce que le rédacteur l'a ajouté, sans que la caméra y soit allée ;
+- **jusqu'à la limite** — le cas **le plus courant**, et il ne répond pas : un plan s'arrête souvent
+  à la limite parce que c'est là que s'arrête la responsabilité du propriétaire, non parce que
+  l'étude s'y serait arrêtée ;
+- **en deçà** — et [`LIMite`](#limite--la-limite-nest-pas-dessinée-le-regard-oui) a déjà dit que
+  l'absence de boîte **au plan** n'est pas une absence de boîte sur le terrain.
+
+Le verdict porte sur le **trait**, la question porte sur l'**intervention**. L'écart est **nommé,
+pas comblé** : le combler demanderait de savoir ce qui a été commandé, et ça n'est pas sur le plan.
+
+Et ce passage ne dessine rien, **trentième** de suite, pour une raison qui lui est propre : il
+mesure le **bord** du dessin, il serait absurde qu'il le déplace — et on n'annote pas une étendue
+d'intervention sur un plan d'ouvrages.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -6014,7 +6115,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**7354 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**7492 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -6499,6 +6600,14 @@ Ce qu'il couvre :
   relus un par un** sans retomber sur indéterminé, le verdict qui s'arrête à « non situés » avec son
   refus chiffré, l'absence de regard annoncée **à part** comme étant la frontière elle-même, et la
   correction apportée à `MODification` vérifiée **dans son texte** ;
+- **l'étude jusqu'au branchement** : les **quatorze codes de territoire** passés à la question pour
+  prouver que seuls trois la posent et que **T1 n'en est pas**, trois plus dix prouvés faire les
+  treize de l'index, les **trois libellés confrontés caractère pour caractère** — prouvés tous
+  différents **et** prouvés dire la même chose une fois normalisés —, l'apostrophe de T10 prouvée
+  **exactement U+2019** et les deux autres prouvées **sous** le plafond, les descriptions prouvées
+  **sous** le plafond là où le libellé le dépasse, la boîte prouvée **primer** le repère d'égout non
+  raccordé, les comptes négatifs qui rendent « non contrôlable » plutôt que « en deçà », et chacun
+  des **onze textes produits** passé au plafond un par un ;
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de

@@ -72,7 +72,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
                 + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/"
                 + "AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/MATerialisation/"
-                + "RECTiligne/EQUipement/MODification/DEFauts]"
+                + "RECTiligne/EQUipement/MODification/DEFauts/ETUde]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -120,6 +120,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             // « DEF » et « DEblai » coexistent : DEblai garde « DE », et il faut taper
             // DEF en entier pour ce mode. Meme situation que RECT contre REC.
             pko.Keywords.Add("DEFauts");
+            pko.Keywords.Add("ETUde");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -168,6 +169,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "EQUipement") CoterEquipement(doc, db, ed);
             else if (mode == "MODification") CoterModification(doc, db, ed);
             else if (mode == "DEFauts") CoterDefauts(doc, db, ed);
+            else if (mode == "ETUde") CoterEtude(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -7441,6 +7443,105 @@ namespace AutoCADExtensions.Modules.Assainissement
                     ed.WriteMessage("\n" + DefautsBranchementRules.HorsControle);
                     ed.WriteMessage("\n"
                         + DefautsBranchementRules.PourquoiAucunDessin);
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Contrôle l'**étude jusqu'au branchement** — la question que **trois** territoires
+        /// posent et que le modèle canonique T1 ne contient pas. Ne dessine rien, voir
+        /// <see cref="EtudeJusquAuBranchementRules.PourquoiAucunDessin"/>.
+        ///
+        /// Il mesure jusqu'où le **dessin** va, en réutilisant les deux reconnaisseurs déjà
+        /// écrits — la boîte par `LimiteProprieteRules`, l'égout par
+        /// `BranchementRectiligneRules` — et nomme l'écart : le dessin n'est pas l'étude.
+        /// </summary>
+        private static void CoterEtude(Document doc, Database db, Editor ed)
+        {
+            // La nature de la question d'abord, et ce qu'elle prouve.
+            ed.WriteMessage("\n"
+                + EtudeJusquAuBranchementRules.UneQuestionSurLePerimetre());
+            ed.WriteMessage("\n  "
+                + EtudeJusquAuBranchementRules.SeptMotsTroisOrthographes());
+            ed.WriteMessage("\n  "
+                + EtudeJusquAuBranchementRules.LApostropheDeT10DepasseLePlafond);
+
+            string territoire = DemandeTerritoire(ed);
+            TerritoireEtude t = EtudeJusquAuBranchementRules.Trouver(territoire);
+            if (t == null && !string.IsNullOrEmpty(territoire))
+            {
+                ed.WriteMessage("\n« " + territoire + " » ne pose pas cette question :"
+                    + " seuls " + EtudeJusquAuBranchementRules.CombienLaPosent()
+                    + " territoires la posent, et T1 n'en est pas. Le releve suit quand"
+                    + " meme, parce que le bord du dessin se mesure de toute facon.");
+            }
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    BilanEtude bilan = new BilanEtude();
+                    bilan.Ouvrages = res.Reperes.Count;
+                    bilan.Territoire = territoire;
+
+                    List<string> egouts = new List<string>();
+                    foreach (string repere in res.Reperes)
+                    {
+                        string nomBloc = null;
+                        ObjectId idSym;
+                        if (res.Symboles.TryGetValue(repere, out idSym))
+                        {
+                            BlockReference bref = tr.GetObject(idSym, OpenMode.ForRead)
+                                as BlockReference;
+                            if (bref != null) nomBloc = ReseauLecture.NomBloc(tr, bref);
+                        }
+                        if (BranchementRectiligneRules.EstEgout(repere, nomBloc))
+                        {
+                            bilan.Egouts++;
+                            egouts.Add(repere);
+                        }
+                        else if (LimiteProprieteRules.EstLimite(repere, nomBloc))
+                        {
+                            bilan.Limites++;
+                        }
+                    }
+
+                    foreach (CanalFilEau c in res.Canaux)
+                    {
+                        if (c == null) continue;
+                        if (egouts.Contains(c.AvalId) || egouts.Contains(c.AmontId))
+                            bilan.CanauxVersEgout++;
+                    }
+
+                    ed.WriteMessage("\n" + EtudeJusquAuBranchementRules.Bilan(bilan));
+
+                    ExtensionDuDessin e = EtudeJusquAuBranchementRules.Juger(
+                        bilan.Limites, bilan.Egouts, bilan.CanauxVersEgout);
+                    ed.WriteMessage("\n  " + EtudeJusquAuBranchementRules.Explication(e));
+
+                    VerdictEtude v = EtudeJusquAuBranchementRules.Juger(territoire, e);
+                    ed.WriteMessage("\nLa question : "
+                        + EtudeJusquAuBranchementRules.NomVerdict(v));
+
+                    // Les quatre autorites, et l'ecart central.
+                    ed.WriteMessage("\n"
+                        + EtudeJusquAuBranchementRules
+                              .QuatreAutoritesEtDeuxInterdits());
+                    ed.WriteMessage("\n"
+                        + EtudeJusquAuBranchementRules.LeDessinNestPasLEtude);
+                    ed.WriteMessage("\n" + EtudeJusquAuBranchementRules.HorsControle);
+                    ed.WriteMessage("\n"
+                        + EtudeJusquAuBranchementRules.PourquoiAucunDessin);
 
                     tr.Commit();
                 }
