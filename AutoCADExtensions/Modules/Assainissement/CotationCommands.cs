@@ -73,7 +73,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/"
                 + "AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/MATerialisation/"
                 + "RECTiligne/EQUipement/MODification/DEFauts/ETUde/"
-                + "CONtrebas]"
+                + "CONtrebas/ANTirefoulement]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -126,6 +126,9 @@ namespace AutoCADExtensions.Modules.Assainissement
             // de COU (Couverture), COM (COMpactage), CAN (CANiveau), CH (CHantier)
             // et CU (CUrage). Aucune collision dans l'invite.
             pko.Keywords.Add("CONtrebas");
+            // « ANTirefoulement » : l'abreviation ANT ne collide avec aucun autre
+            // mode -- AValoir est AV, et rien d'autre ne commence par AN.
+            pko.Keywords.Add("ANTirefoulement");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -176,6 +179,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "DEFauts") CoterDefauts(doc, db, ed);
             else if (mode == "ETUde") CoterEtude(doc, db, ed);
             else if (mode == "CONtrebas") CoterContrebas(doc, db, ed);
+            else if (mode == "ANTirefoulement") CoterAntiRefoulement(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -7764,6 +7768,144 @@ namespace AutoCADExtensions.Modules.Assainissement
                      + " anti-refoulement qui y repond -- le plan ne porte aucun symbole"
                      + " pour ce dispositif, donc le constat se fait sur site."
                    : " : aucun niveau negatif, la question ne se pose pas par l'etage."));
+        }
+
+        /// <summary>
+        /// Contrôle la **protection contre le reflux** — le constat
+        /// `anti_refoulement_contrebas`, que les **treize** territoires posent, en
+        /// **cinq** questions distinctes dont aucun ne pose toutes sauf VGP.
+        ///
+        /// Le mode ne répond pas à la place du règlement : il dresse le **tableau** de ce
+        /// que le territoire demande et de ce que le plan peut en dire, famille par
+        /// famille. Deux des cinq n'ont aucun symbole au gabarit, une est déjà répondue
+        /// par `COTATION SOL`, et les deux autres se lisent sur ce qui est **déjà** posé
+        /// — les niveaux par `ETAGE`, les fuites par `DEFAUT`.
+        ///
+        /// Ne dessine rien, voir
+        /// <see cref="AntiRefoulementRules.PourquoiAucunDessin"/>.
+        /// </summary>
+        private static void CoterAntiRefoulement(Document doc, Database db, Editor ed)
+        {
+            ed.WriteMessage("\n" + AntiRefoulementRules.OnzeTitresConvergent());
+
+            string code = DemandeTerritoire(ed);
+            TerritoireReflux t = AntiRefoulementRules.Territoire(code);
+            if (t == null)
+            {
+                ed.WriteMessage("\n« " + (string.IsNullOrEmpty(code) ? "aucun" : code)
+                    + " » n'est pas au releve de ce constat : les "
+                    + AntiRefoulementRules.NbTerritoiresAuTotal
+                    + " territoires de l'index le posent tous, et T3 n'y est pas -- son"
+                    + " onglet est un brouillon. Le releve du dessin suit quand meme,"
+                    + " mais SANS dire quelles questions sont posees : elles varient"
+                    + " d'un territoire a l'autre, et c'est tout le sujet.");
+            }
+            else
+            {
+                ed.WriteMessage("\n" + t.Code + " pose la question sous " + t.Article
+                    + " (« " + t.Titre + " ») et y met "
+                    + t.Questions.Count + " des 5 questions de la famille.");
+                if (!t.Questions.Contains(QuestionDuReflux.Dispositif))
+                    ed.WriteMessage("\n"
+                        + AntiRefoulementRules.T1NePosePasLaQuestionDeSonTitre());
+                if (t.Questions.Contains(QuestionDuReflux.EtancheiteInterieure))
+                    ed.WriteMessage("\n"
+                        + AntiRefoulementRules.LeConstatVingtSeptEstVide());
+            }
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    BilanReflux bilan = new BilanReflux { Territoire = t };
+
+                    // 1. Les niveaux declares : le DECLENCHEUR du dispositif.
+                    List<Etage> etages = EtageStore.Lire(tr, db);
+                    bilan.NiveauxDeclares = etages.Count;
+                    foreach (Etage e in EtageRules.Trier(etages))
+                    {
+                        if (ContrebasEgoutRules.JugerParLEtage(e.Nom)
+                            == VerdictVoirie.SousLaVoirie) bilan.NiveauxSousLaVoirie++;
+                    }
+
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId,
+                                                             OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+
+                    foreach (ObjectId id in btr)
+                    {
+                        Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                        if (ent == null) continue;
+
+                        // 2. Les ouvrages de sol, par la reconnaissance de SOL.
+                        BlockReference bref = ent as BlockReference;
+                        if (bref != null)
+                        {
+                            if (SiphonSolRules.EstOuvrageDeSol(
+                                    ReseauLecture.NomBloc(tr, bref)))
+                                bilan.OuvragesDeSol++;
+                            continue;
+                        }
+
+                        // 3. Les annotations de fuite, sur le calque des observations.
+                        if (!string.Equals(ent.Layer, CalquesArod.Observations,
+                                           StringComparison.OrdinalIgnoreCase)) continue;
+
+                        string texte = null;
+                        MText mt = ent as MText;
+                        if (mt != null) texte = mt.Text;
+                        else
+                        {
+                            DBText dt = ent as DBText;
+                            if (dt != null) texte = dt.TextString;
+                            else
+                            {
+                                MLeader ml = ent as MLeader;
+                                if (ml != null && ml.MText != null) texte = ml.MText.Text;
+                            }
+                        }
+                        if (string.IsNullOrWhiteSpace(texte)) continue;
+                        if (ModificationPubliqueRules.EstLibelleDeBranchement(texte))
+                            continue;
+                        if (texte.IndexOf("fuit", StringComparison.OrdinalIgnoreCase) >= 0
+                            || texte.IndexOf("etanch", StringComparison.OrdinalIgnoreCase) >= 0
+                            || texte.IndexOf("infiltrat", StringComparison.OrdinalIgnoreCase) >= 0)
+                            bilan.AnnotationsDeFuite++;
+                    }
+
+                    ed.WriteMessage("\n" + AntiRefoulementRules.Bilan(bilan));
+
+                    // Le tableau : une ligne par famille.
+                    foreach (QuestionDuReflux q in AntiRefoulementRules.LesCinq())
+                    {
+                        ReponseDuPlan r = AntiRefoulementRules.Repondre(t, q, bilan);
+                        ed.WriteMessage("\n  " + AntiRefoulementRules.NomQuestion(q)
+                            + " -- " + AntiRefoulementRules.NomReponse(r)
+                            + " [" + AntiRefoulementRules.CombienPosent(q)
+                            + "/" + AntiRefoulementRules.NbTerritoiresAuTotal
+                            + " territoires]");
+                    }
+
+                    if (bilan.NiveauxSousLaVoirie > 0)
+                        ed.WriteMessage("\n  " + bilan.NiveauxSousLaVoirie
+                            + " niveau(x) sous la voirie : le declencheur de la question"
+                            + " du dispositif est LA. Ce qui y repond -- le clapet ou le"
+                            + " relevage -- n'a pas de symbole au gabarit.");
+
+                    ed.WriteMessage("\n" + AntiRefoulementRules.DeuxFamillesHorsDuPlan());
+                    ed.WriteMessage("\n"
+                        + AntiRefoulementRules.TroisReconnaissancesDeleguees());
+                    ed.WriteMessage("\n" + AntiRefoulementRules.PourquoiAucunDessin());
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
         }
 
         private static void CoterPiedDeChute(Document doc, Database db, Editor ed)

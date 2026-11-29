@@ -121,7 +121,7 @@ namespace AutoCADExtensions
                 + "CHantier/REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/"
                 + "SIPhon/SOL/AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/"
                 + "MATerialisation/RECTiligne/EQUipement/"
-                + "MODification/DEFauts/ETUde/CONtrebas]"
+                + "MODification/DEFauts/ETUde/CONtrebas/ANTirefoulement]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -218,6 +218,8 @@ namespace AutoCADExtensions
                 + " modele T1 n'a PAS, posee par trois territoires en trois orthographes");
             ed.WriteMessage("\n     CONtrebas : l'EU en contrebas de l'egout -- les TREIZE la"
                 + " posent, sous SIX intitules d'article, et deux ne mesurent pas la meme chose");
+            ed.WriteMessage("\n     ANTirefoulement : la protection contre le reflux -- CINQ"
+                + " questions, un seul territoire les pose toutes, et T1 pas celle de son titre");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

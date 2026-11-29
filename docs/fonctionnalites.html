@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 7734 vérifications · 2026-11-29</p>
+  <p class="meta">31 commandes · 27 calques · 7929 vérifications · 2026-11-29</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>7734</b><span>vérifications au banc</span></div>
+    <div><b>7929</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>quarante et un</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>quarante-deux</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -7039,6 +7039,104 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   résultat propre est une <strong>comparaison</strong>, qui n'a pas de place sur un plan
   d'ouvrages.</p>
 
+  <h3 id="reflux"><code>ANTirefoulement</code> : cinq questions, et un seul territoire les pose
+  toutes</h3>
+
+<pre><code>COTATION ANTirefoulement
+  ONZE TITRES SUR 13 DISENT LA MEME CHOSE, ET C'EST L'INVERSE DU CONTREBAS. [...]
+  Code du territoire (T1..T12, CPS, VGP) &lt;non renseigne&gt;: T1
+  T1 pose la question sous ARTICLE 33 (« INSTALLATIONS SITUEES A UN NIVEAU
+    INFERIEUR A CELUI DU RESEAU ») et y met 3 des 5 questions de la famille.
+  T1 NE POSE PAS LA QUESTION DE SON PROPRE TITRE. [...]
+  2 niveau(x) declare(s), dont 1 sous la voirie - 1 ouvrage(s) de sol -
+    0 annotation(s) de fuite (T1, ARTICLE 33)
+    absence de dispositif anti-refoulement sous la chaussee -- non posee par
+      ce territoire [12/13 territoires]
+    presence d'un relevage pour les EU (Q022) -- AUCUN SYMBOLE AU GABARIT --
+      constat sur site [12/13 territoires]</code></pre>
+
+  <p>Le constat <code>anti_refoulement_contrebas</code> n'est pas une question mais
+  <strong>cinq</strong>, et les treize territoires n'en prennent pas le même sous-ensemble :</p>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>Famille</th><th>Clé</th><th>Territoires</th></tr></thead>
+    <tbody>
+      <tr><td>Absence de dispositif anti-refoulement sous la chaussée</td><td>—</td>
+          <td><strong>12</strong> — tous sauf <strong>T1</strong></td></tr>
+      <tr><td>Présence d'un relevage pour les EU</td><td><code>Q022</code></td>
+          <td><strong>12</strong> — tous sauf T10</td></tr>
+      <tr><td>Siphon ou appareil sanitaire en sous-sol</td><td><code>Q036</code></td>
+          <td><strong>12</strong> — tous sauf CPS</td></tr>
+      <tr><td>Joint, té ou regard non étanche</td><td><code>Q037</code></td>
+          <td><strong>12</strong> — tous sauf CPS</td></tr>
+      <tr><td>Défaut d'étanchéité des canalisations intérieures</td><td>—</td>
+          <td><strong>2</strong> — CPS et VGP</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Aucune famille n'est posée par les treize, et <strong>un seul territoire pose les cinq :
+  VGP</strong>. Le banc recompte tout cela depuis la table.</p>
+
+  <h4>T1 ne pose pas la question de son propre titre</h4>
+
+  <div class="warn">
+    <p>L'<code>ARTICLE 33</code> de T1 est titré « INSTALLATIONS SITUEES A UN NIVEAU INFERIEUR A
+    CELUI DU RESEAU » — le sujet même du dispositif anti-refoulement. Et T1 est le <strong>seul des
+    treize</strong> à ne pas demander si ce dispositif est là. Les douze autres le demandent, dix
+    mot pour mot.</p>
+  </div>
+
+  <p>C'est la <strong>deuxième fois</strong>, après <a href="#etude"><code>ETUde</code></a>, que le
+  modèle canonique n'est pas le sur-ensemble des territoires. Transposer depuis T1 seul ferait
+  manquer cette question à douze territoires sur treize.</p>
+
+  <h4>La cinquième question est celle d'un constat vide</h4>
+
+  <p>« Défaut d'étanchéité des canalisations intérieures ? » est posée par CPS et VGP. Or l'index
+  porte un constat <code>etancheite_canalisations_interieures</code> avec <strong>zéro</strong>
+  territoire et <strong>zéro</strong> question. Le constat n'est pas absent du corpus : il est
+  <strong>mal classé</strong>, sa question étant rangée ici. C'est le trou de classement que le
+  relevé des 33 constats avait signalé, confirmé sur pièce — à corriger côté référentiel, ce mode ne
+  peut que le dire.</p>
+
+  <h4>Onze titres convergent, à l'inverse du contrebas</h4>
+
+  <p>Là où <a href="#contrebas"><code>CONtrebas</code></a> trouvait <strong>six</strong> intitulés
+  d'article pour une question, celui-ci n'a que <strong>deux exceptions</strong> : onze des treize
+  titres portent le mot « REFLUX » — « ÉTANCHÉITÉ ET PROTECTION CONTRE LE REFLUX », avec ou sans
+  « DES INSTALLATIONS » et « DES EAUX ». Les deux exceptions sont T1, dont le titre nomme le niveau
+  inférieur au réseau, et T5, dont l'<code>ART 2.5</code> est un générique « CARACTÉRISTIQUES
+  TECHNIQUES ». Quand les titres convergent, le numéro d'article reste le seul inconnu — et il va de
+  <code>ART 2.5</code> à <code>ARTICLE 56</code>.</p>
+
+  <h4>Deux familles ne se lisent pas, et pour deux raisons différentes</h4>
+
+  <p>Le <strong>relevage</strong> n'a aucun symbole au gabarit : ses quatorze blocs réutilisables
+  sont des regards, des tés, des siphons, un départ de chute, un dauphin EP, une colonne, un BPE,
+  une flèche, un marqueur de défaut, une échelle et un nord — pas un poste de relevage, pas un
+  clapet. Sa présence se constate <strong>sur site</strong>, et le dire au plan demanderait d'abord
+  un symbole, qui est une décision de charte, pas une invention de ce passage.</p>
+
+  <p>L'<strong>étanchéité</strong>, elle, n'est pas un objet mais un <strong>résultat</strong> :
+  elle se prouve par un essai — NF EN 1610, dont <a href="#essais"><code>ESSais</code></a> dit déjà
+  que le protocole n'est pas aux sources. Un plan peut montrer qu'un ouvrage <strong>fuit</strong>,
+  quand l'annotation est posée ; il ne peut jamais montrer qu'il est étanche.</p>
+
+  <h4>Trois lectures, aucune réécrite</h4>
+
+  <p>Le déclencheur du dispositif se lit à l'<strong>étage</strong>, par
+  <code>ContrebasEgoutRules.JugerParLEtage</code>, qui délègue lui-même à
+  <code>EtageRules.NiveauDepuisNom</code>. Les <strong>ouvrages de sol</strong> se reconnaissent par
+  <code>SiphonSolRules.EstOuvrageDeSol</code>, et la liste des douze territoires qui interrogent le
+  sous-sol est celle que <a href="#sol"><code>SOL</code></a> avait déjà écrite, réemployée telle
+  quelle — le banc vérifie que ce sont les <strong>mêmes codes dans le même ordre</strong>. Les
+  <strong>fuites</strong> se lisent par le mot-clé de <code>TeVisiteRules</code>,
+  <code>TeFuyard</code>, celui-là même que <a href="#defauts"><code>DEFauts</code></a> emploie.</p>
+
+  <p>Et ce passage ne dessine rien, <strong>trente-deuxième</strong> de suite : on ne dessine pas ce
+  dont on n'a pas le symbole, et son seul résultat propre est un <strong>tableau</strong> de ce que
+  le territoire demande face à ce que le plan peut en dire.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -7396,7 +7494,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                MaterialisationRules ★, BranchementRectiligneRules ★,
                                EquipementPrivatifRules ★, ModificationPubliqueRules ★,
                                DefautsBranchementRules ★, EtudeJusquAuBranchementRules ★,
-                               ContrebasEgoutRules ★,
+                               ContrebasEgoutRules ★, AntiRefoulementRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -7508,7 +7606,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>7734 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>7929 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner

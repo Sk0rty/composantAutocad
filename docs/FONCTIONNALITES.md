@@ -320,7 +320,8 @@ AutoCADExtensions/
                                ModificationPubliqueRules ★,
                                DefautsBranchementRules ★,
                                EtudeJusquAuBranchementRules ★,
-                               ContrebasEgoutRules ★, RaccordRules ★,
+                               ContrebasEgoutRules ★, AntiRefoulementRules ★,
+                               RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
@@ -1511,7 +1512,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **quarante et un** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **quarante-deux** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1534,8 +1535,8 @@ territoire, `DISpositif`, l'ouvrage apparié que rien ne définit, `MATerialisat
 la frontière elle-même, `RECTiligne`, le tracé du branchement, `EQUipement`,
 ce qui se trouve en aval de la limite, `MODification`, les traces d'une reprise, et
 `DEFauts`, ce qui rend un désordre chiffrable, `ETUde`, le bord du dessin, et
-`CONtrebas`, le fil d'eau privé face à celui de l'égout — les
-**trente-neuf** derniers appuyés sur le référentiel.
+`CONtrebas`, le fil d'eau privé face à celui de l'égout, et `ANTirefoulement`, la
+protection contre le reflux — les **quarante** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -6092,6 +6093,92 @@ Et ce passage ne dessine rien, **trente et unième** de suite : les deux profond
 compare sont déjà cotées par `COTATION Profondeurs`, et son seul résultat propre est une
 **comparaison**, qui n'a pas de place sur un plan d'ouvrages.
 
+### `ANTirefoulement` : cinq questions, et un seul territoire les pose toutes
+
+```
+COTATION ANTirefoulement
+  ONZE TITRES SUR 13 DISENT LA MEME CHOSE, ET C'EST L'INVERSE DU CONTREBAS. [...]
+  Code du territoire (T1..T12, CPS, VGP) <non renseigne>: T1
+  T1 pose la question sous ARTICLE 33 (« INSTALLATIONS SITUEES A UN NIVEAU
+    INFERIEUR A CELUI DU RESEAU ») et y met 3 des 5 questions de la famille.
+  T1 NE POSE PAS LA QUESTION DE SON PROPRE TITRE. [...]
+  2 niveau(x) declare(s), dont 1 sous la voirie - 1 ouvrage(s) de sol -
+    0 annotation(s) de fuite (T1, ARTICLE 33)
+    absence de dispositif anti-refoulement sous la chaussee -- non posee par
+      ce territoire [12/13 territoires]
+    presence d'un relevage pour les EU (Q022) -- AUCUN SYMBOLE AU GABARIT --
+      constat sur site [12/13 territoires]
+```
+
+Le constat `anti_refoulement_contrebas` n'est pas une question mais **cinq**, et les treize
+territoires n'en prennent pas le même sous-ensemble :
+
+| Famille | Clé | Territoires |
+|---|---|---|
+| Absence de dispositif anti-refoulement sous la chaussée | — | **12** — tous sauf **T1** |
+| Présence d'un relevage pour les EU | `Q022` | **12** — tous sauf T10 |
+| Siphon ou appareil sanitaire en sous-sol | `Q036` | **12** — tous sauf CPS |
+| Joint, té ou regard non étanche | `Q037` | **12** — tous sauf CPS |
+| Défaut d'étanchéité des canalisations intérieures | — | **2** — CPS et VGP |
+
+Aucune famille n'est posée par les treize, et **un seul territoire pose les cinq : VGP**. Le
+banc recompte tout cela depuis la table.
+
+#### T1 ne pose pas la question de son propre titre
+
+L'`ARTICLE 33` de T1 est titré « INSTALLATIONS SITUEES A UN NIVEAU INFERIEUR A CELUI DU
+RESEAU » — le sujet même du dispositif anti-refoulement. Et T1 est le **seul des treize** à ne
+pas demander si ce dispositif est là. Les douze autres le demandent, dix mot pour mot.
+
+C'est la **deuxième fois**, après [`ETUde`](#etude--une-question-que-le-modèle-t1-ne-contient-pas),
+que le modèle canonique n'est pas le sur-ensemble des territoires. Transposer depuis T1 seul
+ferait manquer cette question à douze territoires sur treize.
+
+#### La cinquième question est celle d'un constat vide
+
+« Défaut d'étanchéité des canalisations intérieures ? » est posée par CPS et VGP. Or l'index
+porte un constat `etancheite_canalisations_interieures` avec **zéro** territoire et **zéro**
+question. Le constat n'est pas absent du corpus : il est **mal classé**, sa question étant
+rangée ici. C'est le trou de classement que le relevé des 33 constats avait signalé, confirmé
+sur pièce — à corriger côté référentiel, ce mode ne peut que le dire.
+
+#### Onze titres convergent, à l'inverse du contrebas
+
+Là où [`CONtrebas`](#contrebas--une-question-six-intitules-darticle) trouvait **six** intitulés
+d'article pour une question, celui-ci n'a que **deux exceptions** : onze des treize titres
+portent le mot « REFLUX » — « ÉTANCHÉITÉ ET PROTECTION CONTRE LE REFLUX », avec ou sans « DES
+INSTALLATIONS » et « DES EAUX ». Les deux exceptions sont T1, dont le titre nomme le niveau
+inférieur au réseau, et T5, dont l'`ART 2.5` est un générique « CARACTÉRISTIQUES TECHNIQUES ».
+Quand les titres convergent, le numéro d'article reste le seul inconnu — et il va de `ART 2.5`
+à `ARTICLE 56`.
+
+#### Deux familles ne se lisent pas, et pour deux raisons différentes
+
+Le **relevage** n'a aucun symbole au gabarit : ses quatorze blocs réutilisables sont des
+regards, des tés, des siphons, un départ de chute, un dauphin EP, une colonne, un BPE, une
+flèche, un marqueur de défaut, une échelle et un nord — pas un poste de relevage, pas un
+clapet. Sa présence se constate **sur site**, et le dire au plan demanderait d'abord un
+symbole, qui est une décision de charte, pas une invention de ce passage.
+
+L'**étanchéité**, elle, n'est pas un objet mais un **résultat** : elle se prouve par un essai
+— NF EN 1610, dont [`ESSais`](#essais--pas-de-protocole-mais-la-chaîne-du-prix-en-entier) dit
+déjà que le protocole n'est pas aux sources. Un plan peut montrer qu'un ouvrage **fuit**, quand
+l'annotation est posée ; il ne peut jamais montrer qu'il est étanche.
+
+#### Trois lectures, aucune réécrite
+
+Le déclencheur du dispositif se lit à l'**étage**, par `ContrebasEgoutRules.JugerParLEtage`,
+qui délègue lui-même à `EtageRules.NiveauDepuisNom`. Les **ouvrages de sol** se reconnaissent
+par `SiphonSolRules.EstOuvrageDeSol`, et la liste des douze territoires qui interrogent le
+sous-sol est celle que [`SOL`](#sol--la-maison-nen-prescrit-rien-les-territoires-si) avait déjà écrite,
+réemployée telle quelle — le banc vérifie que ce sont les **mêmes codes dans le même ordre**.
+Les **fuites** se lisent par le mot-clé de `TeVisiteRules`, `TeFuyard`, celui-là même que
+[`DEFauts`](#defauts--la-frontière-décide-si-un-désordre-est-chiffrable) emploie.
+
+Et ce passage ne dessine rien, **trente-deuxième** de suite : on ne dessine pas ce dont on n'a
+pas le symbole, et son seul résultat propre est un **tableau** de ce que le territoire demande
+face à ce que le plan peut en dire.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -6276,7 +6363,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**7734 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**7929 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
