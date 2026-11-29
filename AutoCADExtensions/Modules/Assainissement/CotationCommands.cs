@@ -74,7 +74,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/MATerialisation/"
                 + "RECTiligne/EQUipement/MODification/DEFauts/ETUde/"
                 + "CONtrebas/ANTirefoulement/NOMbre/CLAndestin/EMPrise/"
-                + "SYMbole/PREtraitement]"
+                + "SYMbole/PREtraitement/BROyeur]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -144,6 +144,9 @@ namespace AutoCADExtensions.Modules.Assainissement
             // « PREtraitement » : PRE est distinct du P de Points, Pentes et
             // Profondeurs, et du PI de PIed. Aucune collision.
             pko.Keywords.Add("PREtraitement");
+            // « BROyeur » : BRO est distinct du B de Branche, du BPE et du BOI de
+            // BOIte. Aucune collision.
+            pko.Keywords.Add("BROyeur");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -200,6 +203,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "EMPrise") CoterEmprise(doc, db, ed);
             else if (mode == "SYMbole") PoserSymbole(doc, db, ed);
             else if (mode == "PREtraitement") CoterPretraitement(doc, db, ed);
+            else if (mode == "BROyeur") CoterBroyeur(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -8514,6 +8518,80 @@ namespace AutoCADExtensions.Modules.Assainissement
                     ed.WriteMessage("\n" + PreTraitementRules.CeQueLeSymboleNeDitPas());
                     ed.WriteMessage("\n" + SymbolesConstatsRules.AucunPrixAuClasseur());
                     ed.WriteMessage("\n" + PreTraitementRules.PourquoiAucunDessin());
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Contrôle le **dispositif de broyage** — le constat `broyeurs`, six territoires
+        /// sur treize, et **deux objets** sous un seul constat : le broyeur d'évier et le
+        /// broyeur sanitaire que VGP range sous « TOILETTES ».
+        ///
+        /// Sous les quatre territoires qui ne l'interdisent que dans un immeuble
+        /// **neuf**, le mode constate la présence et s'arrête là : l'âge du bâtiment
+        /// n'est pas au plan. Voir
+        /// <see cref="BroyeurRules.LAgeDuBatimentNEstPasAuPlan"/>.
+        /// </summary>
+        private static void CoterBroyeur(Document doc, Database db, Editor ed)
+        {
+            ed.WriteMessage("\n" + BroyeurRules.UnConstatDeuxObjets());
+
+            string code = DemandeTerritoire(ed);
+            TerritoireBroyage t = BroyeurRules.Territoire(code);
+            if (t == null)
+                ed.WriteMessage("\n" + BroyeurRules.SeptNePosentPas());
+            else
+                ed.WriteMessage("\n" + t.Code + " pose « " + t.Libelle + " » sous "
+                    + t.Article + " (« " + t.Titre + " »), sur "
+                    + BroyeurRules.NomForme(t.Forme) + ".");
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    BilanBroyage bilan = new BilanBroyage { Territoire = t };
+
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId,
+                                                             OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+                    foreach (ObjectId id in btr)
+                    {
+                        BlockReference bref = tr.GetObject(id, OpenMode.ForRead)
+                            as BlockReference;
+                        if (bref == null) continue;
+                        switch (SymbolesConstatsRules.Objet(
+                                    ReseauLecture.NomBloc(tr, bref)))
+                        {
+                            case ObjetDeConstat.BroyeurEvier:
+                                bilan.BroyeursEvier++; break;
+                            case ObjetDeConstat.SanibroyeurWc:
+                                bilan.SanibroyeursWc++; break;
+                        }
+                    }
+
+                    bilan.Verdict = BroyeurRules.Juger(
+                        t, bilan.BroyeursEvier, bilan.SanibroyeursWc);
+                    ed.WriteMessage("\n" + BroyeurRules.Bilan(bilan));
+
+                    if (bilan.Verdict == VerdictBroyage.PresenceMaisAgeInconnu)
+                        ed.WriteMessage("\n"
+                            + BroyeurRules.LAgeDuBatimentNEstPasAuPlan());
+                    else if (bilan.Verdict == VerdictBroyage.AucunAuPlan)
+                        ed.WriteMessage("\n  Aucun broyeur au plan, et ce n'est pas une"
+                            + " absence sur le terrain : ces deux symboles viennent"
+                            + " d'entrer a la charte, et un plan anterieur n'en porte"
+                            + " pas. COTATION SYMbole les pose.");
+
+                    ed.WriteMessage("\n" + BroyeurRules.CinqTitresPourSix());
+                    ed.WriteMessage("\n" + BroyeurRules.PourquoiAucunDessin());
 
                     tr.Commit();
                 }

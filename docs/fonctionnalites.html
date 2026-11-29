@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 8863 vérifications · 2026-11-29</p>
+  <p class="meta">31 commandes · 27 calques · 8956 vérifications · 2026-11-29</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>8863</b><span>vérifications au banc</span></div>
+    <div><b>8956</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>quarante-sept</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>quarante-huit</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -7543,6 +7543,56 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   celui-ci qui compte. La séparation est volontaire — mélanger les deux ferait qu'un contrôle
   créerait ce qu'il est censé constater.</p>
 
+  <h3 id="broyeur"><code>BROyeur</code> : un constat, deux objets, et un critère hors du
+  plan</h3>
+
+<pre><code>COTATION BROyeur
+  UN CONSTAT, DEUX OBJETS, ET LE RELEVE LE DIT DANS LES TITRES. [...]
+  Code du territoire (T1..T12, CPS, VGP) &lt;non renseigne&gt;: VGP
+  VGP pose « Dispositif de broyage interdit dans immeuble neuf ? » sous
+    ARTICLE 33 (« TOILETTES - DISPOSITIF DE BROYAGE »), sur l'interdiction
+    en IMMEUBLE NEUF.
+  0 broyeur(s) d'evier - 1 sanibroyeur(s) WC -- PRESENCE CONSTATEE, mais
+    l'age du batiment n'est pas au plan (VGP, ARTICLE 33, [...])</code></pre>
+
+  <p>Le constat <code>broyeurs</code> : <strong>six</strong> territoires sur treize — et
+  <strong>T1 n'en est pas</strong>, une troisième fois après <a href="#etude"><code>ETUde</code></a>
+  et <a href="#reflux"><code>ANTirefoulement</code></a>.</p>
+
+  <h4>Un constat, deux objets</h4>
+
+  <p>T2, T4 et T12 écrivent « broyeurs d'éviers » — l'appareil sous l'évier. <strong>VGP range le
+  sien sous « TOILETTES - DISPOSITIF DE BROYAGE »</strong> : c'est le broyeur sanitaire, un autre
+  appareil, un autre local, un autre effluent. T10 et CPS emploient le générique « dispositif de
+  broyage », qui couvre les deux.</p>
+
+  <p>D'où <strong>deux</strong> symboles à la charte et non un : <code>Broyeur evier</code> et
+  <code>Sanibroyeur WC</code>. Un plan qui ne porterait que le premier ne répondrait pas à la
+  question de VGP.</p>
+
+  <h4>L'interdiction dépend de l'âge du bâtiment</h4>
+
+  <div class="warn">
+    <p><strong>Quatre des six</strong> ne l'interdisent <strong>que</strong> dans un immeuble
+    <strong>neuf</strong> — T4 « (interdit en neuf) », T10 « dans un immeuble neuf ? », CPS et VGP
+    « interdit dans immeuble neuf ? ». T2 et T12 interrogent la simple présence.</p>
+  </div>
+
+  <p>Or un dessin ne porte ni date de construction, ni numéro de permis, ni millésime : le gabarit
+  n'a aucun attribut pour cela, et <a href="#tampon"><code>TAMpon</code></a> avait déjà montré que
+  même la cote d'un tampon n'est dans aucun des douze attributs connus. Sous une question
+  conditionnée au neuf, le mode constate donc la <strong>présence</strong> et s'arrête là. Le banc
+  l'impose par construction : <strong>aucun</strong> des trois noms de verdict ne contient le mot
+  « interdit ».</p>
+
+  <h4>Cinq titres pour six territoires</h4>
+
+  <p>« BROYEURS D'ÉVIERS » (T2), « BROYEURS D'ÉVIER » au singulier (T4), « DISPOSITIF DE BROYAGE »
+  (T10 et T12), « DISPOSITIFS DE BROYAGE » au pluriel (CPS), « TOILETTES - DISPOSITIF DE BROYAGE »
+  (VGP). Seuls T10 et T12 partagent le même titre — <strong>et ils ne posent pourtant pas la même
+  question</strong>, T10 conditionnant au neuf et T12 non. Le titre ne prédit donc pas le libellé,
+  et le banc le vérifie sur cette paire.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -7903,7 +7953,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                ContrebasEgoutRules ★, AntiRefoulementRules ★,
                                NombreBranchementsRules ★, BranchementClandestinRules ★,
                                EmprisePriveeRules ★, SymbolesConstatsRules ★,
-                               PreTraitementRules ★,
+                               PreTraitementRules ★, BroyeurRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -8015,7 +8065,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>8863 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>8956 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner

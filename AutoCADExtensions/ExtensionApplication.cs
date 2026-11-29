@@ -123,7 +123,7 @@ namespace AutoCADExtensions
                 + "MATerialisation/RECTiligne/EQUipement/"
                 + "MODification/DEFauts/ETUde/CONtrebas/ANTirefoulement/NOMbre/"
                 + "CLAndestin/EMPrise/SYMbole/"
-                + "PREtraitement]"
+                + "PREtraitement/BROyeur]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -234,6 +234,8 @@ namespace AutoCADExtensions
                 + " premiere pose, et la decision de charte est dite a chaque fois");
             ed.WriteMessage("\n     PREtraitement : graisses, hydrocarbures et entretien --"
                 + " TROIS constats en un, parce que CPS les range sous un seul article");
+            ed.WriteMessage("\n     BROyeur : le dispositif de broyage -- DEUX objets sous un"
+                + " constat, et l'interdiction depend de l'age du batiment, hors du plan");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

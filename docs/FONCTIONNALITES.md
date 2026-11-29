@@ -324,6 +324,7 @@ AutoCADExtensions/
                                NombreBranchementsRules ★,
                                BranchementClandestinRules ★, EmprisePriveeRules ★,
                                SymbolesConstatsRules ★, PreTraitementRules ★,
+                               BroyeurRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1515,7 +1516,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **quarante-sept** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **quarante-huit** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1543,7 +1544,8 @@ protection contre le reflux, `NOMbre`, le compte des branchements rapporté à l
 territoire, `CLAndestin`, les candidats que le plan peut désigner sans jamais les qualifier, et
 `EMPrise`, le tiers de question que la charte autorise, et `SYMbole`, qui pose les neuf symboles
 que la charte n'avait pas, et `PREtraitement`, les trois constats que CPS range sous un seul
-article — les **quarante-cinq** derniers appuyés sur le référentiel.
+article, et `BROyeur`, les deux objets d'un seul constat — les **quarante-six** derniers appuyés
+sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -6534,6 +6536,53 @@ empêchait de commencer.
 Et ce passage ne dessine rien : c'est `SYMbole` qui pose, celui-ci qui compte. La séparation est
 volontaire — mélanger les deux ferait qu'un contrôle créerait ce qu'il est censé constater.
 
+### `BROyeur` : un constat, deux objets, et un critère hors du plan
+
+```
+COTATION BROyeur
+  UN CONSTAT, DEUX OBJETS, ET LE RELEVE LE DIT DANS LES TITRES. [...]
+  Code du territoire (T1..T12, CPS, VGP) <non renseigne>: VGP
+  VGP pose « Dispositif de broyage interdit dans immeuble neuf ? » sous
+    ARTICLE 33 (« TOILETTES - DISPOSITIF DE BROYAGE »), sur l'interdiction
+    en IMMEUBLE NEUF.
+  0 broyeur(s) d'evier - 1 sanibroyeur(s) WC -- PRESENCE CONSTATEE, mais
+    l'age du batiment n'est pas au plan (VGP, ARTICLE 33, [...])
+```
+
+Le constat `broyeurs` : **six** territoires sur treize — et **T1 n'en est pas**, une troisième
+fois après [`ETUde`](#etude--une-question-que-le-modèle-t1-ne-contient-pas) et
+[`ANTirefoulement`](#antirefoulement--cinq-questions-et-un-seul-territoire-les-pose-toutes).
+
+#### Un constat, deux objets
+
+T2, T4 et T12 écrivent « broyeurs d'éviers » — l'appareil sous l'évier. **VGP range le sien sous
+« TOILETTES - DISPOSITIF DE BROYAGE »** : c'est le broyeur sanitaire, un autre appareil, un autre
+local, un autre effluent. T10 et CPS emploient le générique « dispositif de broyage », qui couvre
+les deux.
+
+D'où **deux** symboles à la charte et non un : `Broyeur evier` et `Sanibroyeur WC`. Un plan qui
+ne porterait que le premier ne répondrait pas à la question de VGP.
+
+#### L'interdiction dépend de l'âge du bâtiment
+
+**Quatre des six** ne l'interdisent **que** dans un immeuble **neuf** — T4 « (interdit en neuf) »,
+T10 « dans un immeuble neuf ? », CPS et VGP « interdit dans immeuble neuf ? ». T2 et T12
+interrogent la simple présence.
+
+Or un dessin ne porte ni date de construction, ni numéro de permis, ni millésime : le gabarit n'a
+aucun attribut pour cela, et [`TAMpon`](#tampon--lorigine-de-toutes-les-profondeurs-et-sa-cote-nest-nulle-part) avait déjà
+montré que même la cote d'un tampon n'est dans aucun des douze attributs connus. Sous une
+question conditionnée au neuf, le mode constate donc la **présence** et s'arrête là. Le banc
+l'impose par construction : **aucun** des trois noms de verdict ne contient le mot « interdit ».
+
+#### Cinq titres pour six territoires
+
+« BROYEURS D'ÉVIERS » (T2), « BROYEURS D'ÉVIER » au singulier (T4), « DISPOSITIF DE BROYAGE »
+(T10 et T12), « DISPOSITIFS DE BROYAGE » au pluriel (CPS), « TOILETTES - DISPOSITIF DE BROYAGE »
+(VGP). Seuls T10 et T12 partagent le même titre — **et ils ne posent pourtant pas la même
+question**, T10 conditionnant au neuf et T12 non. Le titre ne prédit donc pas le libellé, et le
+banc le vérifie sur cette paire.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -6718,7 +6767,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**8863 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**8956 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
