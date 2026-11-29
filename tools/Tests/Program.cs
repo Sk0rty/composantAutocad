@@ -62,6 +62,7 @@ namespace ArodTests
             TestsEntretien.Tout();
             TestsLimite.Tout();
             TestsRegardBranchement.Tout();
+            TestsTeVisite.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();

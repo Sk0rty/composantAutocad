@@ -10,13 +10,13 @@ namespace AutoCADExtensions.Modules.Assainissement
     public static class SiphonConfig
     {
         /// <summary>Bloc du siphon de sol.</summary>
-        public const string BlockSol = "Siphon de sol";
+        public const string BlockSol = BlocsPiecesNoms.SiphonSol;
 
         /// <summary>Bloc du siphon té.</summary>
-        public const string BlockTe = "Siphon Té";
+        public const string BlockTe = BlocsPiecesNoms.SiphonTe;
 
         /// <summary>Préfixe du repère (vocabulaire contrôlé AROD : « Siphon de sol SPH »).</summary>
-        public const string PrefixeRepere = "SPH";
+        public const string PrefixeRepere = BlocsPiecesNoms.SiphonPrefixeRepere;
 
         internal static readonly OuvragePonctuelSpec Spec = new OuvragePonctuelSpec
         {

@@ -118,7 +118,7 @@ namespace AutoCADExtensions
                 + " [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/"
                 + "Regards/Espacement/Direction/Rupture/Couverture/Lit/Grillage/"
                 + "Tranchee/ENrobage/REMblai/COMpactage/DEblai/REFection/"
-                + "CHantier/REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE]"
+                + "CHantier/REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -177,6 +177,9 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n     BPE : le regard de BRANCHEMENT -- meme ouvrage, quatre"
                 + " noms ; compte attendu selon le reseau PUBLIC, et separativite EU/EP"
                 + " lue au regard");
+            ed.WriteMessage("\n     TE : la piece au pied de chaque descente -- un TE en"
+                + " EU/EV, un SIPHON DE PARCOURS en EP ; la forme, elle, est hors"
+                + " sources");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

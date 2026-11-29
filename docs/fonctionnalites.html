@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 4980 vérifications · 2026-11-28</p>
+  <p class="meta">31 commandes · 27 calques · 5191 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>4980</b><span>vérifications au banc</span></div>
+    <div><b>5191</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -199,7 +199,7 @@
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
-      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété et du regard de branchement</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement et du té de visite</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>vingt-quatre</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>vingt-cinq</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -1622,8 +1622,8 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
   périmètre des essais de réception, <code>ITV</code>, le vocabulaire des observations, et
   <code>CUrage</code>, l'auto-curage et l'hydrocurage, <code>ENTretien</code>, le
   classement par besoin d'entretien, <code>LIMite</code>, le regard de limite de propriété, et
-  <code>BPE</code>, le regard de branchement — les <strong>vingt-deux</strong> derniers appuyés
-  sur le référentiel.</p>
+  <code>BPE</code>, le regard de branchement, et <code>TE</code>, la pièce au pied de chaque
+  descente — les <strong>vingt-trois</strong> derniers appuyés sur le référentiel.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -4375,6 +4375,200 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   <code>COTATION Regards</code>. Ce qui manquait n'était pas un trait, c'était la
   <strong>confrontation</strong>.</p>
 
+  <h3 id="te"><code>TE</code> : deux pièces pour deux natures, et la forme hors sources</h3>
+
+<pre><code>COTATION TE
+  ⚠ LA SOURCE REFUSE ELLE-MEME D'EN DIRE LA FORME. [...]
+  Tolerance de rapprochement (m) &lt;aucune&gt;: 0.5
+  ✓ 6 descente(s), 4 piece(s) de pied dont 3 te(s) et 2 siphon(s) de parcours.</code></pre>
+
+  <h4>Le refus vient de la source, et il est cité mot pour mot</h4>
+
+  <p><code>regles_conception.md</code> tient une liste intitulée « <strong>Points à compléter /
+  confirmer (ne pas combler en inventant)</strong> », et son point 2 est exactement
+  celui-ci :</p>
+
+  <blockquote>
+    <p>« <strong>Té de visite</strong> et siphon de parcours : <strong>forme, garde d'eau,
+    obligation exacte</strong> → règlement EPT + DTU 60. »</p>
+  </blockquote>
+
+  <p>Ce passage s'y tient : il ne contrôle <strong>ni</strong> la forme, <strong>ni</strong> la
+  garde d'eau, <strong>ni</strong> le caractère obligatoire au-delà de ce qui est écrit. La
+  bibliothèque de pièces donne bien une plage de fabrication — « tés de visite
+  (<strong>DN 40–300</strong>) » — mais une plage de catalogue n'est pas une prescription, et
+  elle n'est pas prise pour telle.</p>
+
+  <h4>Deux pièces, deux natures — et c'est une dichotomie, pas un détail</h4>
+
+  <p><code>regles_conception.md</code> §6.1 prescrit <strong>deux</strong> pièces de pied,
+  différentes :</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Au pied d'une</th><th>Pièce prescrite</th></tr></thead>
+    <tbody>
+      <tr><td>colonne de chute <strong>EU/EV</strong></td><td><strong>té (ou tampon) de visite/curage</strong>, pour l'accès au curage</td></tr>
+      <tr><td>descente <strong>EP</strong></td><td><strong>siphon de parcours</strong> (siphon disconnecteur), avant raccordement</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Le gabarit porte un bloc qui satisfait les deux : <strong><code>Siphon Té</code></strong>,
+  que sa légende nomme « siphon de parcours <strong>avec té de visite</strong> ». Une colonne
+  <strong>unitaire</strong> n'est nommée par aucune des deux prescriptions : rien ne lui est
+  donc attendu, et rien ne lui est inventé.</p>
+
+  <div class="note">
+    <p><strong>Une pièce de la mauvaise famille est signalée, pas condamnée.</strong> Un té au
+    pied d'une descente EP n'est pas la pièce que le §6.1 prescrit là. Le constat-type « Siphon
+    de parcours / de cour / de sol » porte « absence de siphon » et « siphon de descente EP »
+    parmi ses déclencheurs, avec ses articles par territoire (T2 art. 40, T4 art. 46, T10
+    art. 46, CPS art. 63, VGP art. 36). Mais le §6.1 dit « té <strong>ou tampon</strong> de
+    visite/curage » pour l'EU et laisse la forme au règlement : juger l'inverse demanderait le
+    texte du territoire.</p>
+    <p>À noter : le té a une <strong>question canonique</strong> (Q035) <em>et</em> un
+    constat-type ; le siphon de parcours a un constat-type mais <strong>aucune
+    question</strong>.</p>
+  </div>
+
+  <h4>Le défaut du questionnaire est « Oui », et ce n'est pas rien</h4>
+
+  <p><strong>Q035 — « Absence de té de visite en pied de chute des colonnes ? »</strong>,
+  article T1 34/49, que le classeur T3/T5 fait correspondre à l'<strong>ART. 49 « Colonnes de
+  chute d'eaux usées »</strong> — a pour valeur par défaut <strong>Oui</strong>. Le
+  questionnaire de la maison <strong>présume le té absent</strong>. C'est l'inverse de presque
+  tous les autres défauts, « Non ». <strong>Q037</strong> — « Joint, té ou regard non
+  étanche ? » — a le même défaut « Oui ».</p>
+
+  <p>Ces défauts ne sont pas des constats et ne sont pas pris pour tels ici. Mais ils disent où
+  se portent les attentes de la maison, et un pied sans pièce n'est donc pas une surprise.</p>
+
+  <div class="note">
+    <p>Q035 n'a <strong>ni parent ni exclusivité</strong> : contrairement aux cinq questions du
+    regard de limite, dont <a href="#bpe"><code>BPE</code></a> a montré qu'elles dépendent de
+    <code>Q004=Oui</code>, celle du té est active <strong>sans condition</strong>. À noter : sa
+    section s'intitule « Réseau en élévation / eaux pluviales », alors que l'article auquel elle
+    renvoie parle des colonnes d'eaux <strong>usées</strong>. Le décalage est dit, pas corrigé —
+    c'est la table de la maison.</p>
+  </div>
+
+  <h4>L'étanchéité est sur deux registres, et le té est le seul ouvrage dans ce cas</h4>
+
+  <div class="tw"><table>
+    <thead><tr><th>Registre</th><th>Ce qui s'écrit</th><th>Atteignable ?</th></tr></thead>
+    <tbody>
+      <tr><td><strong>tronçon</strong></td><td>« <strong>té de visite fuyard</strong> » — l'un des treize libellés contrôlés, et le <strong>seul des treize</strong> qui nomme une pièce</td><td>oui, et le passage les compte</td></tr>
+      <tr><td><strong>regard</strong></td><td>code <strong><code>OB05</code> « absence té de visite étanche »</strong>, famille <code>OB</code> (obstruction) de l'attribut <code>OBS</code></td><td><strong>non</strong></td></tr>
+    </tbody>
+  </table></div>
+
+  <p><code>OBS</code> appartient au bloc <strong><code>AROD_REGARD</code> du LISP</strong>, qui
+  n'est pas dans le gabarit : sur un plan tracé avec le gabarit, <code>OB05</code> est
+  <strong>inatteignable</strong>. Le passage dit pourquoi il ne peut pas le compter. Le corpus
+  ne donne d'ailleurs la famille <code>OB</code> qu'<strong>une seule fois</strong>, sans liste
+  complète.</p>
+
+  <h4>« En pied de » n'est pas une distance</h4>
+
+  <p>Le corpus n'en donne aucune. Le « 80 m » de <code>regles_conception.md</code> §6.2 est
+  l'espacement de deux <strong>regards de visite</strong>, pas un rayon de pied de colonne —
+  <code>COTATION ENTretien</code> avait déjà eu à désamorcer ce chiffre.</p>
+
+  <p>Une colonne est verticale : en plan, elle et sa pièce de pied sont au <strong>même
+  endroit</strong>. Le passage mesure donc la distance à la pièce la plus proche <strong>de la
+  bonne famille</strong> et la <strong>rapporte</strong> ; la tolérance, elle, est
+  <strong>demandée</strong>, sans défaut.</p>
+
+  <div class="warn">
+    <p><strong>Sans tolérance, aucune absence n'est déclarée</strong> : seule la distance est
+    dite, et c'est l'opérateur qui juge. Avec une tolérance, une pièce au-delà vaut absence —
+    mais la distance reste dite, pour qu'on voie de combien.</p>
+  </div>
+
+  <h4>Une asymétrie de lecture, déjà documentée dans le dépôt</h4>
+
+  <div class="tw"><table>
+    <thead><tr><th>Ouvrage</th><th>Où est sa nature</th></tr></thead>
+    <tbody>
+      <tr><td>le <strong>té</strong></td><td>sur son <strong>calque</strong> — <code>TeConfig</code> porte un calque <code>null</code> : « un té de visite suit la canalisation à laquelle il appartient »</td></tr>
+      <tr><td>le <strong>siphon</strong></td><td><strong>nulle part</strong> — il est sur le calque des ouvrages (<code>SiphonConfig</code> : « contrairement au té… »)</td></tr>
+      <tr><td>la <strong>colonne</strong></td><td>dans le <strong>texte</strong> de son étiquette (<code>EU\PFØ100</code>) : elle ne porte <strong>aucune XData</strong></td></tr>
+      <tr><td>le <strong>dauphin</strong></td><td>dans son <strong>bloc</strong> (<code>C04</code>, ou <code>EP Dauphin</code>) : une descente EP par construction, et la seule dont la nature se lise sans étiquette</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Trois ouvrages, trois façons de savoir — ou de ne pas savoir. <code>EPM</code> compte comme
+  EP : le pont <code>arod-unified</code> le pose explicitement, et le vocabulaire des légendes
+  porte « Té de visite EP » et « Té de visite EPM » côte à côte.</p>
+
+  <div class="warn">
+    <p><strong>La moitié EP de la prescription n'est posée par aucune commande.</strong> Le bloc
+    <code>sphParcours</code> est bien dans le gabarit, mais le README du module le range parmi
+    les « autres blocs du gabarit sans commande ». <code>SIPHON</code> pose
+    <code>Siphon de sol</code> et <code>Siphon Té</code>, pas le siphon de parcours nu. Il est
+    <strong>lu</strong> ici, puisque c'est lui que le §6.1 prescrit — mais un plan tracé avec
+    l'extension ne peut satisfaire cette moitié qu'avec le <code>Siphon Té</code>. Dit plutôt
+    que corrigé en passant : ajouter une variante à <code>SIPHON</code> sort de ce qui était
+    demandé.</p>
+  </div>
+
+  <h4>Le prix : trois fontes pour un seul code de plan</h4>
+
+  <p><code>prix_base.md</code> tarife le té <strong>par matériau et par diamètre</strong>, sur
+  six familles. Mais le plan n'écrit qu'un code matériau, et <strong><code>F</code> vaut pour
+  les trois fontes de bâtiment</strong> :</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Famille</th><th>Té Ø100</th></tr></thead>
+    <tbody>
+      <tr><td>SME (fonte)</td><td>72,798 €</td></tr>
+      <tr><td>SMU (fonte)</td><td>81,356 €</td></tr>
+      <tr><td>SMU+ (fonte)</td><td>118,47 €</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Soit un écart de <strong>63 %</strong>. Le passage rend donc <strong>les trois</strong> et
+  n'en choisit <strong>aucun</strong>. Et <code>POLO / KAL XS</code> n'est atteignable par
+  <strong>aucun</strong> code de plan : il n'y a pas de code POLO dans
+  <code>CanalisationRules.Materiaux</code>.</p>
+
+  <p><strong>Des cellules sont vides, et rien n'est interpolé.</strong> En PVC CR8, le té n'est
+  tarifé qu'en 110 et 125 : les cellules 160, 200, 250 et 315 sont <strong>vides</strong> au
+  classeur — et 160 est justement le diamètre de branchement. En POLO / KAL XS, la ligne 200 est
+  vide en entier. En SME, le tarif s'arrête à 150 alors que la bibliothèque annonce des tés
+  jusqu'au DN 300. Une cellule vide rend <code>NaN</code>, jamais une moyenne entre voisins.</p>
+
+  <div class="note">
+    <p>À l'inverse, la règle de plausibilité que <code>guide_etude_base.md</code> pose pour ces
+    colonnes — « <strong>aucune inversion</strong> : le prix croît avec le Ø » — est
+    <strong>vérifiée sur les six colonnes de té</strong>, et le banc la rejoue. Un pas détonne
+    sans être une inversion : en PP CR10, le té passe de 81,4 € en Ø160 à
+    <strong>527,802 €</strong> en Ø200, soit ×6,5 quand ses voisins font ×2. C'est noté, pas
+    conclu.</p>
+  </div>
+
+  <p>Le prix de devis est <strong>délégué</strong> à
+  <code>RegardBranchementRules.PrixDevisEuro</code> : un té est une <strong>pièce</strong> au
+  même titre qu'un regard, donc la même chaîne de fourniture (×1,53125) et le même
+  <code>ROUNDUP</code> à la dizaine. Un té SMU Ø100 à 81,356 € de revient fait
+  <strong>130 €</strong> au devis.</p>
+
+  <h4>Ce qui reste hors contrôle</h4>
+
+  <p>Six choses : la <strong>forme</strong> et la <strong>garde d'eau</strong> — la source les
+  range elle-même dans « ne pas combler en inventant » ; l'<strong>étanchéité</strong>, qui se
+  constate à l'ITV ou à l'essai, et <code>COTATION ESSais</code> a dit que le protocole
+  NF EN 1610 n'est pas dans les sources ; le code <strong><code>OB05</code></strong>,
+  inatteignable sur un plan du gabarit ; la <strong>ventilation</strong> de colonne, que le
+  constat-type « Colonnes de chute EU / ventilation » nomme mais qui n'a ni bloc ni calque ; les
+  <strong>tableaux de diamètres</strong> du DTU 60.11 P2, qui sont en <strong>images</strong>
+  dans le PDF — et <code>regles_conception.md</code> le dit ; et <strong>laquelle des trois
+  fontes</strong> est posée.</p>
+
+  <p>Et ce passage ne dessine rien, <strong>quinzième</strong> de suite : le té est déjà posé
+  par la commande <code>TE</code>, la colonne par <code>COLONNE</code>. Ce qui manquait n'était
+  pas un trait, c'était le <strong>rapprochement</strong> — chaque descente face à la pièce que
+  sa nature appelle.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -4723,7 +4917,8 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                RecolementRules ★, EssaisRules ★, ItvRules ★,
                                CurageRules ★, EntretienRules ★,
                                LimiteProprieteRules ★,
-                               RegardBranchementRules ★,
+                               RegardBranchementRules ★, TeVisiteRules ★,
+                               BlocsPiecesNoms ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -4835,7 +5030,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>4980 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>5191 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -5216,7 +5411,25 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     prend <strong>pas</strong> les 700 € du <code>F1000</code> rond, le facteur de fourniture
     <strong>1,53125</strong> recalculé depuis <code>EssaisRules</code> et prouvé supérieur à
     celui d'un sous-traitant, le <code>ROUNDUP</code> qui ne majore pas un brut pile sur la
-    dizaine, et le plafond U+00FF.</li>
+    dizaine, et le plafond U+00FF ;</li>
+    <li><strong>le té de visite</strong> : la reconnaissance qui passe <strong>par les
+    constantes</strong> du gabarit et non par des chaînes retapées, le <strong>siphon té compté
+    dans les deux familles</strong> et le siphon de <strong>sol</strong> dans aucune, la
+    résolution des colonnes <strong>par préfixe</strong> avec un suffixe inventé qui passe quand
+    même, les sept calques dont les <strong>deux « supposé » qui ne donnent pas de
+    nature</strong> — ils disent que le tracé est supposé —, <code>EPM</code> lu comme EP
+    <strong>par son préfixe le plus long</strong>, un 3-4-5 pour la distance et un
+    <code>NaN</code> qui propage, la <strong>pièce de la bonne famille préférée à la plus proche
+    tout court</strong>, le pile-à-la-tolérance qui passe, la tolérance négative ignorée, la
+    descente sans nature qui <strong>ne reçoit aucun verdict</strong> mais dont la pièce la plus
+    proche est dite quand même, les <strong>quatre cellules vides du PVC CR8</strong> et la
+    ligne POLO 200 vide en entier, l'absence d'interpolation entre 100 et 125,
+    <code>POLO / KAL XS</code> prouvé <strong>inatteignable depuis les neuf codes de
+    plan</strong>, les <strong>trois prix de fonte prouvés différents</strong> pour le seul code
+    <code>F</code>, la règle « aucune inversion » de la maison <strong>rejouée sur les six
+    colonnes</strong>, le pas PP CR10 à <strong>×6,5</strong> mesuré contre ses voisins à moins
+    de ×2, le devis <strong>délégué</strong> et prouvé identique à celui du regard, et le
+    plafond U+00FF.</li>
     <li><strong>la largeur de tranchée</strong> : les <strong>quinze valeurs du Tableau
       11</strong> une par une et ses <strong>dix bornes</strong> — hautes pour le Dext, basses
       pour la profondeur —, les deux cases vides rendues en <code>NaN</code> et <strong>jamais

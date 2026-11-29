@@ -10,13 +10,13 @@ namespace AutoCADExtensions.Modules.Assainissement
     public static class TeConfig
     {
         /// <summary>Bloc du té de visite.</summary>
-        public const string BlockVisite = "Té de visite";
+        public const string BlockVisite = BlocsPiecesNoms.TeVisite;
 
         /// <summary>Bloc du té pied de chute.</summary>
-        public const string BlockPiedDeChute = "Té pied de chute";
+        public const string BlockPiedDeChute = BlocsPiecesNoms.TePiedDeChute;
 
         /// <summary>Préfixe du repère (vocabulaire contrôlé AROD : « Té de visite T »).</summary>
-        public const string PrefixeRepere = "T";
+        public const string PrefixeRepere = BlocsPiecesNoms.TePrefixeRepere;
 
         internal static readonly OuvragePonctuelSpec Spec = new OuvragePonctuelSpec
         {

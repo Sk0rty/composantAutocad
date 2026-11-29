@@ -19,7 +19,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
     ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/
     ///          REMblai/COMpactage/DEblai/REFection/CHantier/REColement/ESSais/
-    ///          ITV/CUrage/ENTretien/LIMite/BPE]
+    ///          ITV/CUrage/ENTretien/LIMite/BPE/TE]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -70,7 +70,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
                 + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
-                + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE]"
+                + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -99,6 +99,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("ENTretien");
             pko.Keywords.Add("LIMite");
             pko.Keywords.Add("BPE");
+            pko.Keywords.Add("TE");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -132,6 +133,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "ENTretien") CoterEntretien(doc, db, ed);
             else if (mode == "LIMite") CoterLimite(doc, db, ed);
             else if (mode == "BPE") CoterBpe(doc, db, ed);
+            else if (mode == "TE") CoterTe(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -5058,6 +5060,260 @@ namespace AutoCADExtensions.Modules.Assainissement
                     ed.WriteMessage("\n  " + RegardBranchementRules.HorsControle);
                     ed.WriteMessage("\n  " + RegardBranchementRules.PourquoiAucunDessin);
                     FilEauCommands.Avertit(ed, res);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+
+        /// <summary>
+        /// Demande la tolérance de rapprochement, en mètres. **Aucun défaut n'est proposé**,
+        /// et c'est le point : « en pied de » n'est pas une distance, et le corpus n'en
+        /// donne aucune. Un refus ou un zéro rend NaN, et aucune absence n'est alors
+        /// déclarée — seules les distances sont rapportées.
+        /// </summary>
+        private static double DemandeToleranceM(Editor ed)
+        {
+            ed.WriteMessage("\n" + TeVisiteRules.EnPiedDeNestPasUneDistance);
+
+            PromptDoubleOptions pdo = new PromptDoubleOptions(
+                "\nTolerance de rapprochement (m) <aucune>: ");
+            pdo.AllowNone = true;
+            pdo.AllowNegative = false;
+            pdo.AllowZero = true;
+
+            PromptDoubleResult r = ed.GetDouble(pdo);
+            if (r.Status != PromptStatus.OK) return double.NaN;
+            return r.Value > 0 ? r.Value : double.NaN;
+        }
+
+        /// <summary>
+        /// Contrôle le **té de visite** : la pièce que le référentiel attend au pied de
+        /// chaque descente. Ne dessine rien, voir
+        /// <see cref="TeVisiteRules.PourquoiAucunDessin"/>.
+        ///
+        /// Le refus vient de la source : `regles_conception.md` range la **forme** et la
+        /// **garde d'eau** du té dans sa liste « ne pas combler en inventant ». Ce qui reste
+        /// se contrôle — et c'est une **dichotomie** : un té au pied d'une colonne EU/EV, un
+        /// **siphon de parcours** au pied d'une descente EP.
+        /// </summary>
+        private static void CoterTe(Document doc, Database db, Editor ed)
+        {
+            // Le refus d'abord, et il est cite mot pour mot.
+            ed.WriteMessage("\n⚠ " + TeVisiteRules.LaSourceInterditDeDeviner);
+            ed.WriteMessage("\n  " + TeVisiteRules.DeuxPiecesDeuxNatures);
+
+            double tolerance = DemandeToleranceM(ed);
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    BilanTe bilan = new BilanTe();
+                    bilan.ToleranceM = tolerance;
+
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId,
+                                                             OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+
+                    // Les etiquettes de colonne, pour y lire la nature : la colonne ne
+                    // porte AUCUNE XData, et son effluent n'est que dans son texte.
+                    List<Point3d> posTextes = new List<Point3d>();
+                    List<string> textes = new List<string>();
+
+                    List<BlockReference> descentes = new List<BlockReference>();
+                    string libelleFuyard = DefautRules.LibelleDe(
+                        TeVisiteRules.MotCleFuyard);
+
+                    foreach (ObjectId id in btr)
+                    {
+                        Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                        if (ent == null) continue;
+
+                        BlockReference bref = ent as BlockReference;
+                        if (bref != null)
+                        {
+                            string nom = ReseauLecture.NomBloc(tr, bref);
+                            if (TeVisiteRules.EstDescente(nom))
+                            {
+                                descentes.Add(bref);
+                                continue;
+                            }
+                            bool estTe = TeVisiteRules.EstTe(nom);
+                            bool estSiphon = TeVisiteRules.EstSiphonDeParcours(nom);
+                            if (!estTe && !estSiphon) continue;
+
+                            Piece p = new Piece();
+                            p.NomBloc = nom;
+                            p.X = bref.Position.X;
+                            p.Y = bref.Position.Y;
+                            p.EstTe = estTe;
+                            p.EstSiphon = estSiphon;
+                            // La nature du TE se lit sur son calque -- pas celle du
+                            // siphon, qui est sur le calque des ouvrages.
+                            PipeType nat;
+                            if (TeVisiteRules.NatureDuCalque(bref.Layer, out nat))
+                            {
+                                p.Nature = nat;
+                                p.NatureLue = true;
+                            }
+                            bilan.Pieces.Add(p);
+                            continue;
+                        }
+
+                        // Les textes : etiquettes de colonne, et observations de defaut.
+                        string texte = null;
+                        Point3d pos = Point3d.Origin;
+                        MText mt = ent as MText;
+                        if (mt != null) { texte = mt.Text; pos = mt.Location; }
+                        else
+                        {
+                            DBText dt = ent as DBText;
+                            if (dt != null) { texte = dt.TextString; pos = dt.Position; }
+                            else
+                            {
+                                MLeader ml = ent as MLeader;
+                                if (ml != null && ml.MText != null)
+                                {
+                                    texte = ml.MText.Text;
+                                    pos = ml.MText.Location;
+                                }
+                            }
+                        }
+                        if (string.IsNullOrWhiteSpace(texte)) continue;
+
+                        // Les « te de visite fuyard » du vocabulaire controle.
+                        if (libelleFuyard != null
+                            && string.Equals(ent.Layer, CalquesArod.Observations,
+                                             StringComparison.OrdinalIgnoreCase))
+                        {
+                            foreach (string ligne in ItvRules.Lignes(texte))
+                            {
+                                if (string.Equals(ItvRules.SansSeverite(ligne).Trim(),
+                                                  libelleFuyard,
+                                                  StringComparison.OrdinalIgnoreCase))
+                                {
+                                    bilan.FuyardsReleves++;
+                                    break;
+                                }
+                            }
+                            continue;
+                        }
+
+                        posTextes.Add(pos);
+                        textes.Add(texte);
+                    }
+
+                    // Chaque descente, avec sa nature : du BLOC pour un dauphin, du TEXTE
+                    // de l'etiquette la plus proche sinon. Rien n'est devine.
+                    foreach (BlockReference bref in descentes)
+                    {
+                        string nom = ReseauLecture.NomBloc(tr, bref);
+                        Descente d = new Descente();
+                        d.NomBloc = nom;
+                        d.X = bref.Position.X;
+                        d.Y = bref.Position.Y;
+
+                        if (TeVisiteRules.EstDauphin(nom))
+                        {
+                            d.Nature = PipeType.EauxPluviales;
+                            d.NatureLue = true;
+                            d.OrigineNature = "bloc";
+                        }
+                        else
+                        {
+                            int meilleur = -1;
+                            double meilleure = double.MaxValue;
+                            for (int i = 0; i < textes.Count; i++)
+                            {
+                                PipeType nat;
+                                if (!TeVisiteRules.NatureDeLEtiquette(textes[i], out nat))
+                                    continue;
+                                double dist = TeVisiteRules.Distance(
+                                    d.X, d.Y, posTextes[i].X, posTextes[i].Y);
+                                if (dist >= meilleure) continue;
+                                meilleure = dist;
+                                meilleur = i;
+                            }
+                            if (meilleur >= 0)
+                            {
+                                PipeType nat;
+                                TeVisiteRules.NatureDeLEtiquette(textes[meilleur],
+                                                                 out nat);
+                                d.Nature = nat;
+                                d.NatureLue = true;
+                                d.OrigineNature = "etiquette";
+                            }
+                        }
+                        bilan.Descentes.Add(d);
+                    }
+
+                    foreach (Descente d in bilan.Descentes)
+                    {
+                        bilan.Appariements.Add(
+                            TeVisiteRules.Apparier(d, bilan.Pieces, tolerance));
+                    }
+
+                    // Rien n'est ecrit dans le dessin.
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + TeVisiteRules.Bilan(bilan));
+                    if (double.IsNaN(tolerance))
+                        ed.WriteMessage("\n  Aucune tolerance donnee : les distances sont"
+                            + " dites, aucune absence n'est declaree sur la distance.");
+                    else
+                        ed.WriteMessage("\n  Tolerance retenue : "
+                            + tolerance.ToString("0.###",
+                                System.Globalization.CultureInfo.InvariantCulture)
+                            + " m -- saisie de l'operateur, non prescrite.");
+
+                    // Pied par pied.
+                    foreach (Appariement a in bilan.Appariements)
+                    {
+                        string l = TeVisiteRules.Libelle(a);
+                        if (l == null) continue;
+                        string marque = a.Verdict == VerdictPied.Trouvee ? "  " : "  ⚠ ";
+                        ed.WriteMessage("\n" + marque + l);
+                        if (a.Descente != null && a.Descente.NatureLue
+                            && a.Descente.OrigineNature != null)
+                            ed.WriteMessage("\n      nature lue sur le "
+                                + a.Descente.OrigineNature + ", piece attendue : "
+                                + TeVisiteRules.NomPiece(a.Attendue));
+                    }
+
+                    Dictionary<VerdictPied, int> comptes = TeVisiteRules.Comptes(bilan);
+                    foreach (VerdictPied v in Enum.GetValues(typeof(VerdictPied)))
+                    {
+                        int n;
+                        if (!comptes.TryGetValue(v, out n) || n == 0) continue;
+                        ed.WriteMessage("\n  " + n + " "
+                            + TeVisiteRules.NomVerdict(v));
+                    }
+
+                    if (comptes[VerdictPied.MauvaiseFamille] > 0)
+                        ed.WriteMessage("\n  "
+                            + TeVisiteRules.MauvaiseFamilleNestPasFaute);
+
+                    // L'etancheite, sur ses deux registres.
+                    if (bilan.FuyardsReleves > 0 && libelleFuyard != null)
+                        ed.WriteMessage("\n  ⚠ " + bilan.FuyardsReleves
+                            + " observation(s) « " + libelleFuyard + " » relevee(s).");
+                    ed.WriteMessage("\n  " + TeVisiteRules.DeuxRegistresDEtancheite);
+
+                    ed.WriteMessage("\n  " + TeVisiteRules.LeDefautEstOui);
+                    ed.WriteMessage("\n  " + TeVisiteRules.Q035SansParent);
+                    ed.WriteMessage("\n  " + TeVisiteRules.AsymetrieDeLecture);
+                    ed.WriteMessage("\n  " + TeVisiteRules.SiphonSansCommande);
+                    ed.WriteMessage("\n  " + TeVisiteRules.TroisFontesUnSeulCode);
+                    ed.WriteMessage("\n  "
+                        + TeVisiteRules.CellulesVidesEtPlausibilite);
+                    ed.WriteMessage("\n  " + TeVisiteRules.HorsControle);
+                    ed.WriteMessage("\n  " + TeVisiteRules.PourquoiAucunDessin);
                 }
                 catch (Autodesk.AutoCAD.Runtime.Exception ex)
                 {
