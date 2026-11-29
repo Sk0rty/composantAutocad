@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute et de la boîte de branchement** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement et du dispositif de raccordement** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -312,7 +312,8 @@ AutoCADExtensions/
                                SiphonSolRules ★, GrilleAvaloirRules ★,
                                CaniveauRules ★, RegardVisiteRules ★,
                                TamponRules ★, PiedDeChuteRules ★,
-                               BoiteBranchementRules ★, RaccordRules ★,
+                               BoiteBranchementRules ★,
+                               DispositifRaccordementRules ★, RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
@@ -1503,7 +1504,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **trente-trois** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **trente-quatre** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1521,8 +1522,9 @@ le regard de branchement, `TE`, la pièce au pied de chaque descente, `SIPhon`, 
 EP, `SOL`, le siphon de sol et la grille, `AValoir`, la grille avaloir pour
 elle-même, `CANiveau`, la grille caniveau, `VISite`, la cunette et le rôle
 des regards, `TAMpon`, l'origine des profondeurs, `PIed`, le té de
-visite en pied de chute, et `BOIte`, la boîte de branchement sous le nom de son
-territoire — les **trente et un** derniers appuyés sur le référentiel.
+visite en pied de chute, `BOIte`, la boîte de branchement sous le nom de son
+territoire, et `DISpositif`, l'ouvrage apparié que rien ne définit — les **trente-deux**
+derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -5119,6 +5121,132 @@ Et ce passage ne dessine rien, **vingt-troisième** de suite : un mot n'est pas 
 terme va dans le rapport et le plan porte déjà l'ouvrage. Sa seule trace durable est dans le
 code — le recogniseur reconnaît maintenant les sept noms.
 
+### `DISpositif` : la seule question que tout le monde pose, sur l'ouvrage que rien ne définit
+
+```
+COTATION DISpositif
+  LE RESULTAT DU DEPOUILLEMENT EST CONTRE-INTUITIF. L'ABSENCE DU DISPOSITIF
+  est la seule question du constat-type regard_limite_propriete que les 13
+  territoires de l'index posent TOUS. [...]
+  Code du territoire (T1..T12, CPS, VGP) <non renseigne>: T10
+  T10 demande l'absence sous « dispositif de limite de propriete ».
+    T10 EST LE SEUL TERRITOIRE SANS AUCUNE QUESTION D'ETANCHEITE [...]
+  ✓ 1 boite(s) sur 9 ouvrage(s) · non-etancheite NON demandee
+```
+
+#### Le dépouillement donne l'inverse de ce qu'on attendrait
+
+L'**absence du dispositif** est la seule question du constat-type `regard_limite_propriete`
+que les **treize** territoires de l'index posent **tous** :
+
+| Question | Territoires |
+|---|---|
+| « Absence de dispositif de limite de propriété ? » | T1, T2, T10 |
+| « Absence de dispositif de raccordement au réseau public ? » | T4, T5, T6, T7, T8, T9, T11, T12, CPS, VGP |
+| « Dispositif de limite de propriété non étanche ? » | T1, T2 |
+| « Dispositif de raccordement non étanche ? » | T4, T5, T6, T7, T8, T9, T11, T12, CPS, VGP |
+| « Absence de matérialisation de la limite public privée ? » | **T1 seul** |
+
+Soit **13** pour l'absence du dispositif, **12** pour sa non-étanchéité, **12** pour celle de
+l'ouvrage, **1** pour la matérialisation. L'ouvrage que rien ne définit est celui dont tout le
+monde demande l'absence.
+
+#### Et rien ne dit ce que c'est
+
+Le mot « dispositif » n'apparaît **pas une seule fois** dans les cinq fichiers de
+`skills/arod-prescriptions` — `regles_conception.md`, `regles_de_l_art.md`, les deux
+dimensionnements DTU 60.11, `dimensionnement_collecteurs.md`. Aucun bloc au gabarit, aucun repère
+métier, aucune entrée dans `bibliotheque_produits.json`, aucun symbole au palettier.
+
+> Attention à l'homonyme : le seul « dispositif » qui ait un arbre de codes de défauts dans tout
+> le référentiel est le **dispositif de descente** d'un regard — échelons, crosse, crinoline,
+> seize codes dans `canalyse_codes_defauts.json`. Il n'a rien à voir avec celui-ci.
+
+Ce qui existe, c'est **un mot dans une liste déroulante**. `vocabulaire_controle_arod.json` tient
+les 34 listes des menus Word des trames de référence — « les valeurs standardisées que l'analyste
+choisit », dont tous les skills doivent piocher plutôt que générer du texte libre — et
+« dispositif » y figure **exactement une fois**, comme l'une des **deux** valeurs d'une liste
+propre à T10 : `« regard » / « dispositif »`.
+
+Le dispositif est donc un **terme que l'analyste choisit** quand ce qui matérialise la limite
+n'est pas un regard. Pas un ouvrage avec une définition, une géométrie et un prix. C'est
+rétrospectivement la justification du choix fait par
+[`BOIte`](#boite--sept-noms-pour-un-ouvrage-et-le-code-nen-connaissait-quun) de le tenir **hors**
+du reconnaisseur : on ne reconnaît pas sur un plan ce qui n'a pas de forme.
+
+#### Cinq conséquences de ce vide
+
+- **le défaut n'a pas de nom.** Le vocabulaire contrôlé tient **treize** défauts standardisés,
+  communs aux trois trames, et c'est eux qui alimentent le tableau III et les conclusions. Un
+  seul appartient à cette famille : « absence de regard de limite de propriété ». Il n'y a
+  **rien** pour le dispositif. Un « Oui » à la question que les treize territoires posent tous
+  n'a donc **aucun libellé standardisé** pour devenir une ligne de rapport — l'analyste n'a que
+  le texte libre, que le vocabulaire contrôlé interdit, ou le nom du **regard**, qui n'est pas ce
+  qu'il a constaté ;
+- **le devis escalade au regard.** Le seul poste de la famille est `CoutRLP`, dont
+  `bordereau_type.md` donne la désignation exacte : « Création de regard de visite normalisé de
+  **limite de propriété** », unité `u`, composé d'une mini-tranchée, d'un regard, de ml PP, des
+  raccordements et d'un test d'étanchéité au forfait. Réparer un dispositif absent se chiffre
+  comme la création d'un **regard** : le devis saute le barreau du milieu, parce qu'il n'existe
+  pas ;
+- **et ce poste a une référence de prix morte.** `bordereau_type.md` renvoie son prix à
+  « l'entrée `regard … limite de propriété` de la feuille `Prix base` », et cette entrée
+  **n'existe pas** — `prix_base.md` ne tarife que cinq regards : 30x30 → 99 €, 40x40 → 100 €,
+  60x60 → 220 €, 70x70 → 480 €, F1000 → 700 €. Seconde fois qu'il faut le dire ;
+- **la taxonomie le classe mais ne le laisse pas taper.** `taxonomie_constats.py` — le moteur
+  partagé par le générateur d'index et le résolveur d'article — donne au constat
+  `regard_limite_propriete` **huit** motifs de question, dont `["dispositif","raccordement"]` et
+  `["dispositif","limite","propriete"]` : les deux questions du dispositif tombent bien dans le
+  **même** constat que celles de l'ouvrage, ce qui confirme qu'il n'y en a qu'un. Mais sa liste
+  `synonymes` — « les termes que l'utilisateur peut taper en `--constat` » — en compte **sept**,
+  et « dispositif de raccordement au réseau public » n'y est **pas**, quand « dispositif de
+  limite » y est. L'index se construit juste, et une recherche par le nom que **dix** territoires
+  sur treize emploient ne résout pas ;
+- **le troisième barreau n'existe que chez T1.** Q019, « absence de matérialisation de la limite
+  public/privé », est posée par **un** territoire sur treize. Ailleurs l'échelle n'a que deux
+  barreaux.
+
+#### Deux corrections apportées à `BOIte`
+
+Ce dépouillement a attrapé deux inexactitudes dans le mode précédent :
+
+1. **les deux longueurs du même nom.** La question d'absence dit « dispositif de raccordement
+   **au réseau public** ? » et celle de non-étanchéité dit « dispositif de raccordement non
+   étanche ? », sans la queue — les dix territoires concernés font les deux. `BOIte` posait ses
+   quatre questions avec le nom long des deux côtés ; il lit maintenant le libellé exact de
+   chaque question, un par territoire ;
+2. **plus grave : T10 ne pose aucune question d'étanchéité** dans ce constat, ni sur l'ouvrage ni
+   sur le dispositif. Les douze territoires qui demandent la non-étanchéité du dispositif sont
+   **exactement** les douze qui demandent celle de l'ouvrage, et le banc le vérifie membre pour
+   membre. T10 les remplace par quatre questions de fonctionnement : séparation EU/EP dans le
+   RLP, RLP couplé au té de dégorgement accessible, RLP entretenu, raccordement hors partie
+   basse. `BOIte` posait les deux questions à tout le monde ; il les **saute** désormais quand le
+   territoire ne les pose pas.
+
+Deux de ces quatre questions de T10 sont d'ailleurs déjà tranchées ailleurs : la séparation EU/EP
+par [`BPE`](#bpe--le-regard-de-branchement-et-une-correction), et le té de dégorgement par
+[`PIed`](#pied--onze-territoires-contre-une-bizarrerie-que-javais-cru-voir), qui avait établi
+qu'aucun bloc ne le distingue d'un té de visite.
+
+#### Le seul recoupement possible, et pourquoi il n'en existe pas d'autre
+
+L'ouvrage et le dispositif sont des **alternatives**, pas un emboîtement : la liste déroulante de
+T10 les oppose, et Q017/Q018 sont déclarables indépendamment. Les voir tous les deux présents, ou
+tous les deux absents, ne prouve donc **rien**. La matérialisation, elle, est **impliquée** par
+les deux — un regard matérialise la limite, c'est ce qu'il est.
+
+D'où le seul recoupement que l'échelle autorise : un barreau du haut présent alors que la
+matérialisation est déclarée **absente**. Et le formulaire **ne l'interdit pas** — Q019 ne porte
+que Q008 en exclusivité. Ce mode le **signale** donc au lieu de le refuser : refuser serait
+ajouter une règle que le référentiel n'écrit pas, et toute la différence entre contrôler et
+inventer tient là. Hors de T1, la question n'étant pas posée, le verdict est « rien à
+recouper » — et il le dit plutôt que de le deviner.
+
+Et ce passage ne dessine rien, **vingt-quatrième** de suite, mais pour une raison plus forte que
+les précédentes : les vingt-trois d'avant ne dessinaient rien parce que leur objet était un
+contrôle et non une cote ; celui-ci ne dessine rien parce que son objet **n'a ni bloc, ni calque,
+ni géométrie, ni définition**. Le seul résultat qu'il produit est un constat sur le référentiel.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -5303,7 +5431,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**6424 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**6577 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -5723,6 +5851,19 @@ Ce qu'il couvre :
   identique** sur trois revients avec `NaN` qui reste `NaN`, le compte 14 − 13 = 1 **recalculé
   dans le texte** de T3, et les deux renvois croisés chez `RegardBranchementRules` vérifiés
   **depuis ce côté** ;
+- **le dispositif de raccordement** : les **trois comptes du dépouillement recomptés depuis la
+  liste** — 13 pour l'absence, 12 pour la non-étanchéité, 1 pour la matérialisation — avec la
+  preuve que l'absence est **strictement** la plus universelle des trois, les **treize
+  territoires confrontés un par un à ceux de `BoiteBranchementRules`** pour que les deux
+  dépouillements du même constat ne puissent pas diverger, les **deux longueurs du même nom**
+  prouvées différentes chez les dix du « raccordement » **et identiques** chez T1 et T2, T10
+  prouvé **seul** sans question d'étanchéité par un comptage et non par une affirmation, les
+  **quatre combinaisons ouvrage × dispositif** qui ne jugent **rien** sans la matérialisation —
+  c'est la preuve que ce sont des alternatives —, les trois contradictions signalées et les trois
+  cohérences admises chez T1, le barreau atteint sur les cinq cas, le prix prouvé **identique** à
+  celui du regard **et** à celui de la boîte avec `NaN` qui reste `NaN`, le bilan qui dit « non
+  étanchéité NON demandée » pour T10 et n'invente rien hors index, et les deux corrections
+  apportées à `BOIte` vérifiées **dans son texte** ;
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de

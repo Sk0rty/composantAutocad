@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 6424 vérifications · 2026-11-29</p>
+  <p class="meta">31 commandes · 27 calques · 6577 vérifications · 2026-11-29</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>6424</b><span>vérifications au banc</span></div>
+    <div><b>6577</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -199,7 +199,7 @@
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
-      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute et de la boîte de branchement</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement et du dispositif de raccordement</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>trente-trois</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>trente-quatre</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -1626,9 +1626,9 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
   descente, <code>SIPhon</code>, sa moitié EP, <code>SOL</code>, le siphon de sol et la
   grille, <code>AValoir</code>, la grille avaloir pour elle-même, <code>CANiveau</code>, la grille caniveau, <code>VISite</code>, la cunette et le
   rôle des regards, <code>TAMpon</code>, l'origine des profondeurs, et
-  <code>PIed</code>, le té de visite en pied de chute, et <code>BOIte</code>, la boîte de
-  branchement sous le nom de son territoire — les <strong>trente et un</strong> derniers
-  appuyés sur le référentiel.</p>
+  <code>PIed</code>, le té de visite en pied de chute, <code>BOIte</code>, la boîte de
+  branchement sous le nom de son territoire, et <code>DISpositif</code>, l'ouvrage apparié que
+  rien ne définit — les <strong>trente-deux</strong> derniers appuyés sur le référentiel.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -5854,6 +5854,159 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   une cote, le bon terme va dans le rapport et le plan porte déjà l'ouvrage. Sa seule trace durable
   est dans le code — le recogniseur reconnaît maintenant les sept noms.</p>
 
+  <h3 id="dispositif"><code>DISpositif</code> : la seule question que tout le monde pose, sur
+  l'ouvrage que rien ne définit</h3>
+
+<pre><code>COTATION DISpositif
+  LE RESULTAT DU DEPOUILLEMENT EST CONTRE-INTUITIF. L'ABSENCE DU DISPOSITIF
+  est la seule question du constat-type regard_limite_propriete que les 13
+  territoires de l'index posent TOUS. [...]
+  Code du territoire (T1..T12, CPS, VGP) &lt;non renseigne&gt;: T10
+  T10 demande l'absence sous &lt;dispositif de limite de propriete&gt;.
+    T10 EST LE SEUL TERRITOIRE SANS AUCUNE QUESTION D'ETANCHEITE [...]
+  &#10003; 1 boite(s) sur 9 ouvrage(s) - non-etancheite NON demandee</code></pre>
+
+  <h4>Le dépouillement donne l'inverse de ce qu'on attendrait</h4>
+
+  <p>L'<strong>absence du dispositif</strong> est la seule question du constat-type
+  <code>regard_limite_propriete</code> que les <strong>treize</strong> territoires de l'index
+  posent <strong>tous</strong> :</p>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>Question</th><th>Territoires</th></tr></thead>
+    <tbody>
+      <tr><td>« Absence de dispositif de limite de propriété ? »</td><td>T1, T2, T10</td></tr>
+      <tr><td>« Absence de dispositif de raccordement au réseau public ? »</td>
+          <td>T4, T5, T6, T7, T8, T9, T11, T12, CPS, VGP</td></tr>
+      <tr><td>« Dispositif de limite de propriété non étanche ? »</td><td>T1, T2</td></tr>
+      <tr><td>« Dispositif de raccordement non étanche ? »</td>
+          <td>T4, T5, T6, T7, T8, T9, T11, T12, CPS, VGP</td></tr>
+      <tr><td>« Absence de matérialisation de la limite public privée ? »</td>
+          <td><strong>T1 seul</strong></td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Soit <strong>13</strong> pour l'absence du dispositif, <strong>12</strong> pour sa
+  non-étanchéité, <strong>12</strong> pour celle de l'ouvrage, <strong>1</strong> pour la
+  matérialisation. L'ouvrage que rien ne définit est celui dont tout le monde demande
+  l'absence.</p>
+
+  <h4>Et rien ne dit ce que c'est</h4>
+
+  <p>Le mot « dispositif » n'apparaît <strong>pas une seule fois</strong> dans les cinq fichiers
+  de <code>skills/arod-prescriptions</code> — <code>regles_conception.md</code>,
+  <code>regles_de_l_art.md</code>, les deux dimensionnements DTU 60.11,
+  <code>dimensionnement_collecteurs.md</code>. Aucun bloc au gabarit, aucun repère métier, aucune
+  entrée dans <code>bibliotheque_produits.json</code>, aucun symbole au palettier.</p>
+
+  <div class="warn">
+    <p>Attention à l'homonyme : le seul « dispositif » qui ait un arbre de codes de défauts dans
+    tout le référentiel est le <strong>dispositif de descente</strong> d'un regard — échelons,
+    crosse, crinoline, seize codes dans <code>canalyse_codes_defauts.json</code>. Il n'a rien à
+    voir avec celui-ci.</p>
+  </div>
+
+  <p>Ce qui existe, c'est <strong>un mot dans une liste déroulante</strong>.
+  <code>vocabulaire_controle_arod.json</code> tient les 34 listes des menus Word des trames de
+  référence — « les valeurs standardisées que l'analyste choisit », dont tous les skills doivent
+  piocher plutôt que générer du texte libre — et « dispositif » y figure <strong>exactement une
+  fois</strong>, comme l'une des <strong>deux</strong> valeurs d'une liste propre à T10 :
+  <code>« regard » / « dispositif »</code>.</p>
+
+  <p>Le dispositif est donc un <strong>terme que l'analyste choisit</strong> quand ce qui
+  matérialise la limite n'est pas un regard. Pas un ouvrage avec une définition, une géométrie et
+  un prix. C'est rétrospectivement la justification du choix fait par
+  <a href="#boite"><code>BOIte</code></a> de le tenir <strong>hors</strong> du reconnaisseur : on
+  ne reconnaît pas sur un plan ce qui n'a pas de forme.</p>
+
+  <h4>Cinq conséquences de ce vide</h4>
+
+  <ul>
+    <li><strong>le défaut n'a pas de nom.</strong> Le vocabulaire contrôlé tient
+      <strong>treize</strong> défauts standardisés, communs aux trois trames, et c'est eux qui
+      alimentent le tableau III et les conclusions. Un seul appartient à cette famille :
+      « absence de regard de limite de propriété ». Il n'y a <strong>rien</strong> pour le
+      dispositif. Un « Oui » à la question que les treize territoires posent tous n'a donc
+      <strong>aucun libellé standardisé</strong> pour devenir une ligne de rapport — l'analyste
+      n'a que le texte libre, que le vocabulaire contrôlé interdit, ou le nom du
+      <strong>regard</strong>, qui n'est pas ce qu'il a constaté ;</li>
+    <li><strong>le devis escalade au regard.</strong> Le seul poste de la famille est
+      <code>CoutRLP</code>, dont <code>bordereau_type.md</code> donne la désignation exacte :
+      « Création de regard de visite normalisé de <strong>limite de propriété</strong> », unité
+      <code>u</code>, composé d'une mini-tranchée, d'un regard, de ml PP, des raccordements et
+      d'un test d'étanchéité au forfait. Réparer un dispositif absent se chiffre comme la
+      création d'un <strong>regard</strong> : le devis saute le barreau du milieu, parce qu'il
+      n'existe pas ;</li>
+    <li><strong>et ce poste a une référence de prix morte.</strong>
+      <code>bordereau_type.md</code> renvoie son prix à « l'entrée <code>regard … limite de
+      propriété</code> de la feuille <code>Prix base</code> », et cette entrée <strong>n'existe
+      pas</strong> — <code>prix_base.md</code> ne tarife que cinq regards : 30x30 → 99 €,
+      40x40 → 100 €, 60x60 → 220 €, 70x70 → 480 €, F1000 → 700 €. Seconde fois qu'il faut le
+      dire ;</li>
+    <li><strong>la taxonomie le classe mais ne le laisse pas taper.</strong>
+      <code>taxonomie_constats.py</code> — le moteur partagé par le générateur d'index et le
+      résolveur d'article — donne au constat <code>regard_limite_propriete</code>
+      <strong>huit</strong> motifs de question, dont <code>["dispositif","raccordement"]</code> et
+      <code>["dispositif","limite","propriete"]</code> : les deux questions du dispositif tombent
+      bien dans le <strong>même</strong> constat que celles de l'ouvrage, ce qui confirme qu'il
+      n'y en a qu'un. Mais sa liste <code>synonymes</code> — « les termes que l'utilisateur peut
+      taper en <code>--constat</code> » — en compte <strong>sept</strong>, et « dispositif de
+      raccordement au réseau public » n'y est <strong>pas</strong>, quand « dispositif de
+      limite » y est. L'index se construit juste, et une recherche par le nom que
+      <strong>dix</strong> territoires sur treize emploient ne résout pas ;</li>
+    <li><strong>le troisième barreau n'existe que chez T1.</strong> Q019, « absence de
+      matérialisation de la limite public/privé », est posée par <strong>un</strong> territoire
+      sur treize. Ailleurs l'échelle n'a que deux barreaux.</li>
+  </ul>
+
+  <h4>Deux corrections apportées à <code>BOIte</code></h4>
+
+  <p>Ce dépouillement a attrapé deux inexactitudes dans le mode précédent :</p>
+
+  <ol>
+    <li><strong>les deux longueurs du même nom.</strong> La question d'absence dit « dispositif
+      de raccordement <strong>au réseau public</strong> ? » et celle de non-étanchéité dit
+      « dispositif de raccordement non étanche ? », sans la queue — les dix territoires concernés
+      font les deux. <code>BOIte</code> posait ses quatre questions avec le nom long des deux
+      côtés ; il lit maintenant le libellé exact de chaque question, un par territoire ;</li>
+    <li><strong>plus grave : T10 ne pose aucune question d'étanchéité</strong> dans ce constat,
+      ni sur l'ouvrage ni sur le dispositif. Les douze territoires qui demandent la
+      non-étanchéité du dispositif sont <strong>exactement</strong> les douze qui demandent celle
+      de l'ouvrage, et le banc le vérifie membre pour membre. T10 les remplace par quatre
+      questions de fonctionnement : séparation EU/EP dans le RLP, RLP couplé au té de dégorgement
+      accessible, RLP entretenu, raccordement hors partie basse. <code>BOIte</code> posait les
+      deux questions à tout le monde ; il les <strong>saute</strong> désormais quand le
+      territoire ne les pose pas.</li>
+  </ol>
+
+  <p>Deux de ces quatre questions de T10 sont d'ailleurs déjà tranchées ailleurs : la séparation
+  EU/EP par <a href="#bpe"><code>BPE</code></a>, et le té de dégorgement par
+  <a href="#pied"><code>PIed</code></a>, qui avait établi qu'aucun bloc ne le distingue d'un té
+  de visite.</p>
+
+  <h4>Le seul recoupement possible, et pourquoi il n'en existe pas d'autre</h4>
+
+  <p>L'ouvrage et le dispositif sont des <strong>alternatives</strong>, pas un emboîtement : la
+  liste déroulante de T10 les oppose, et Q017/Q018 sont déclarables indépendamment. Les voir tous
+  les deux présents, ou tous les deux absents, ne prouve donc <strong>rien</strong>. La
+  matérialisation, elle, est <strong>impliquée</strong> par les deux — un regard matérialise la
+  limite, c'est ce qu'il est.</p>
+
+  <div class="note">
+    <p>D'où le seul recoupement que l'échelle autorise : un barreau du haut présent alors que la
+    matérialisation est déclarée <strong>absente</strong>. Et le formulaire <strong>ne l'interdit
+    pas</strong> — Q019 ne porte que Q008 en exclusivité. Ce mode le <strong>signale</strong>
+    donc au lieu de le refuser : refuser serait ajouter une règle que le référentiel n'écrit pas,
+    et toute la différence entre contrôler et inventer tient là. Hors de T1, la question n'étant
+    pas posée, le verdict est « rien à recouper » — et il le dit plutôt que de le deviner.</p>
+  </div>
+
+  <p>Et ce passage ne dessine rien, <strong>vingt-quatrième</strong> de suite, mais pour une
+  raison plus forte que les précédentes : les vingt-trois d'avant ne dessinaient rien parce que
+  leur objet était un contrôle et non une cote ; celui-ci ne dessine rien parce que son objet
+  <strong>n'a ni bloc, ni calque, ni géométrie, ni définition</strong>. Le seul résultat qu'il
+  produit est un constat sur le référentiel.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -6207,7 +6360,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                SiphonSolRules ★, GrilleAvaloirRules ★,
                                CaniveauRules ★, RegardVisiteRules ★,
                                TamponRules ★, PiedDeChuteRules ★,
-                               BoiteBranchementRules ★,
+                               BoiteBranchementRules ★, DispositifRaccordementRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -6319,7 +6472,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>6424 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>6577 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner

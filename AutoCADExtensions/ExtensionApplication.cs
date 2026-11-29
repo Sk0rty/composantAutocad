@@ -119,7 +119,7 @@ namespace AutoCADExtensions
                 + "Regards/Espacement/Direction/Rupture/Couverture/Lit/Grillage/"
                 + "Tranchee/ENrobage/REMblai/COMpactage/DEblai/REFection/"
                 + "CHantier/REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/"
-                + "SIPhon/SOL/AValoir/CANiveau/VISite/TAMpon/PIed/BOIte]"
+                + "SIPhon/SOL/AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -200,6 +200,8 @@ namespace AutoCADExtensions
                 + " territoires sur l'EP (corrige TE), et le DN mini 100 mm de la colonne");
             ed.WriteMessage("\n     BOIte : la boite de branchement -- le MOT de T7 et T12"
                 + " pour l'ouvrage de LIMite et BPE ; a elargi le recogniseur a SEPT noms");
+            ed.WriteMessage("\n     DISpositif : le dispositif de raccordement -- la seule"
+                + " question que les TREIZE territoires posent, et rien ne dit ce que c'est");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

@@ -706,6 +706,22 @@ namespace AutoCADExtensions.Modules.Assainissement
             + " branchement mixte (EU+EP) ? » : celles-la, COTATION BPE les tranche deja"
             + " par la separativite des canaux qui arrivent.";
 
+        /// <summary>
+        /// Les deux inexactitudes de ce mode que `COTATION DISpositif` a corrigées.
+        /// </summary>
+        public const string CorrigeParDispositif =
+            "CORRIGE PAR COTATION DISpositif, SUR DEUX POINTS. (1) Ce mode posait ses"
+            + " quatre questions avec le nom LONG du dispositif des deux cotes, alors que"
+            + " le referentiel change de longueur selon la question : « absence de"
+            + " dispositif de raccordement AU RESEAU PUBLIC ? » mais « dispositif de"
+            + " raccordement non etanche ? ». Les libelles exacts sont desormais lus chez"
+            + " DispositifRaccordementRules, un par territoire. (2) Plus grave : ce mode"
+            + " posait les deux questions d'etancheite a TOUS les territoires, or T10 n'en"
+            + " pose AUCUNE dans ce constat -- ni sur l'ouvrage ni sur le dispositif. Il"
+            + " les remplace par quatre questions de fonctionnement. Les deux questions"
+            + " sont maintenant SAUTEES quand le territoire ne les pose pas, au lieu"
+            + " d'etre posees a vide.";
+
         /// <summary>Ce que ce mode ne contrôle pas, et ou c'est controle.</summary>
         public const string HorsControle =
             "HORS CONTROLE ICI, ET CE N'EST PAS UN MANQUE : la quantite attendue contre le"

@@ -71,7 +71,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
                 + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
                 + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/"
-                + "AValoir/CANiveau/VISite/TAMpon/PIed/BOIte]"
+                + "AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -109,6 +109,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("TAMpon");
             pko.Keywords.Add("PIed");
             pko.Keywords.Add("BOIte");
+            pko.Keywords.Add("DISpositif");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -151,6 +152,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "TAMpon") CoterTampon(doc, db, ed);
             else if (mode == "PIed") CoterPiedDeChute(doc, db, ed);
             else if (mode == "BOIte") CoterBoite(doc, db, ed);
+            else if (mode == "DISpositif") CoterDispositif(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -6643,13 +6645,37 @@ namespace AutoCADExtensions.Modules.Assainissement
 
                     // La grille : quatre questions, et l'echelle du territoire.
                     ed.WriteMessage("\n" + BoiteBranchementRules.LaGrilleEstAsymetrique);
+                    ed.WriteMessage("\n  " + BoiteBranchementRules.CorrigeParDispositif);
                     string mot = t == null ? "l'ouvrage"
                                            : BoiteBranchementRules.NomDuMot(t.Mot);
-                    string disp = t == null ? "le dispositif apparie" : t.MotDuDispositif;
+                    // Les libelles EXACTS, un par territoire : le nom du dispositif change
+                    // de longueur selon la question. Corrige par COTATION DISpositif.
+                    string dispAbs =
+                        DispositifRaccordementRules.NomPourLAbsence(territoire)
+                        ?? "le dispositif apparie";
+                    string dispFuite =
+                        DispositifRaccordementRules.NomPourLaFuite(territoire);
+
                     bool absO = DemandeOuiNon(ed, "Absence de " + mot + " ?");
-                    bool absD = DemandeOuiNon(ed, "Absence de " + disp + " ?");
-                    bool fuitO = DemandeOuiNon(ed, mot + " non etanche ?");
-                    bool fuitD = DemandeOuiNon(ed, disp + " non etanche ?");
+                    bool absD = DemandeOuiNon(ed, "Absence de " + dispAbs + " ?");
+
+                    // T10 ne pose AUCUNE question d'etancheite dans ce constat : on ne la
+                    // pose pas a vide. Hors index, on les pose -- rien ne dit de ne pas.
+                    bool etancheiteDemandee = t == null
+                        || DispositifRaccordementRules.DemandeUneEtancheite(territoire);
+                    bool fuitO = false, fuitD = false;
+                    if (etancheiteDemandee)
+                    {
+                        fuitO = DemandeOuiNon(ed, mot + " non etanche ?");
+                        fuitD = DemandeOuiNon(ed,
+                            (dispFuite ?? dispAbs) + " non etanche ?");
+                    }
+                    else
+                    {
+                        ed.WriteMessage("\n  " + t.Code + " ne pose AUCUNE question"
+                            + " d'etancheite dans ce constat : les deux sont sautees."
+                            + " COTATION DISpositif dit ce qu'il pose a la place.");
+                    }
 
                     EchelleExclusivite echelle =
                         BoiteBranchementRules.EchelleDuTerritoire(territoire);
@@ -6683,6 +6709,142 @@ namespace AutoCADExtensions.Modules.Assainissement
                         + BoiteBranchementRules.LaPartieBasseExigeUneCote);
                     ed.WriteMessage("\n" + BoiteBranchementRules.HorsControle);
                     ed.WriteMessage("\n" + BoiteBranchementRules.PourquoiAucunDessin);
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Contrôle le **dispositif de raccordement au réseau public** — l'ouvrage apparié
+        /// de la boîte de branchement. Ne dessine rien, voir
+        /// <see cref="DispositifRaccordementRules.PourquoiAucunDessin"/>.
+        ///
+        /// Ce passage établit que le dispositif **n'est pas un ouvrage contrôlable** : son
+        /// absence est la seule question que les treize territoires posent tous, et rien
+        /// dans le référentiel ne dit ce qu'il est. Il nomme les cinq conséquences de ce
+        /// vide et juge le seul recoupement que l'échelle autorise — chez T1 seul.
+        /// </summary>
+        private static void CoterDispositif(Document doc, Database db, Editor ed)
+        {
+            // Le depouillement d'abord : c'est lui qui surprend.
+            ed.WriteMessage("\n" + DispositifRaccordementRules.LeSeulControleUniversel());
+            ed.WriteMessage("\n  " + DispositifRaccordementRules.RienNeDefinitCeQueCEst());
+            ed.WriteMessage("\n  "
+                + DispositifRaccordementRules.UnMotDansUneListeDeroulante());
+
+            string territoire = DemandeTerritoire(ed);
+            TerritoireDispositif t = DispositifRaccordementRules.Trouver(territoire);
+
+            if (t == null)
+            {
+                if (!string.IsNullOrEmpty(territoire))
+                {
+                    ed.WriteMessage("\n« " + territoire + " » n'est pas dans l'index des"
+                        + " constats.");
+                    ed.WriteMessage("\n  " + BoiteBranchementRules.T3EstDansUnBrouillon());
+                }
+                else
+                {
+                    ed.WriteMessage("\nTerritoire non renseigne : ni le libelle exact des"
+                        + " questions, ni l'echelle ne peuvent etre confrontes.");
+                }
+            }
+            else
+            {
+                ed.WriteMessage("\n" + t.Code + " demande l'absence sous « "
+                    + t.NomPourLAbsence + " ».");
+                if (string.IsNullOrEmpty(t.NomPourLaFuite))
+                {
+                    ed.WriteMessage("\n  "
+                        + DispositifRaccordementRules.T10NeDemandePasLEtancheite());
+                }
+                else
+                {
+                    ed.WriteMessage("\n  Et la non-etancheite sous « " + t.NomPourLaFuite
+                        + " » -- noter la longueur, qui n'est pas la meme.");
+                }
+                ed.WriteMessage("\n  "
+                    + DispositifRaccordementRules.LaMaterialisationEstPropreAT1());
+            }
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    BilanDispositif bilan = new BilanDispositif();
+                    bilan.Ouvrages = res.Reperes.Count;
+                    bilan.Territoire = territoire;
+
+                    // Le compte des BOITES, par le recogniseur elargi de COTATION BOIte :
+                    // c'est le seul barreau de l'echelle que le plan porte.
+                    foreach (string repere in res.Reperes)
+                    {
+                        string nomBloc = null;
+                        ObjectId id;
+                        if (res.Symboles.TryGetValue(repere, out id))
+                        {
+                            BlockReference bref = tr.GetObject(id, OpenMode.ForRead)
+                                as BlockReference;
+                            if (bref != null) nomBloc = ReseauLecture.NomBloc(tr, bref);
+                        }
+                        if (LimiteProprieteRules.EstLimite(repere, nomBloc)) bilan.Boites++;
+                    }
+
+                    // L'ouvrage, lui, est LU sur le plan ; le dispositif ne peut qu'etre
+                    // DEMANDE, puisqu'il n'a ni bloc ni forme.
+                    bool ouvragePresent = bilan.Boites > 0;
+                    ed.WriteMessage("\nOuvrage lu sur le plan : "
+                        + (ouvragePresent ? "oui, " + bilan.Boites + " boite(s)"
+                                          : "aucune boite reconnue"));
+
+                    bool dispositifPresent = DemandeOuiNon(ed,
+                        "Un " + (t == null ? "dispositif"
+                                           : t.NomPourLAbsence) + " est-il present ?");
+
+                    bool matDemandee = t != null
+                        && DispositifRaccordementRules.DemandeLaMaterialisation(t.Code);
+                    bool matPresente = false;
+                    if (matDemandee)
+                    {
+                        matPresente = DemandeOuiNon(ed,
+                            "La limite privee/publique est-elle materialisee ?");
+                    }
+
+                    bilan.Degre = DispositifRaccordementRules.DegreAtteint(
+                        ouvragePresent, dispositifPresent, matPresente);
+                    ed.WriteMessage("\n" + DispositifRaccordementRules.Bilan(bilan));
+
+                    VerdictEchelle ve = DispositifRaccordementRules.JugerEchelle(
+                        ouvragePresent, dispositifPresent, matDemandee, matPresente);
+                    ed.WriteMessage("\nEchelle : "
+                        + DispositifRaccordementRules.NomVerdictEchelle(ve));
+                    ed.WriteMessage("\n  " + DispositifRaccordementRules.Explication(ve));
+                    if (ve == VerdictEchelle.ContradictionNonInterdite)
+                    {
+                        ed.WriteMessage("\n  "
+                            + DispositifRaccordementRules.LaContradictionNestPasInterdite);
+                    }
+
+                    // Les consequences du vide, et la frontiere avec les autres modes.
+                    ed.WriteMessage("\n" + DispositifRaccordementRules.LeDefautNaPasDeNom);
+                    ed.WriteMessage("\n"
+                        + DispositifRaccordementRules.LeDevisEscaladeAuRegard);
+                    ed.WriteMessage("\n"
+                        + DispositifRaccordementRules.LaTaxonomieLeRangeSansLeNommer);
+                    ed.WriteMessage("\n"
+                        + DispositifRaccordementRules.DeuxLongueursPourUnNom);
+                    ed.WriteMessage("\n" + DispositifRaccordementRules.HorsControle);
+                    ed.WriteMessage("\n"
+                        + DispositifRaccordementRules.PourquoiAucunDessin);
 
                     tr.Commit();
                 }

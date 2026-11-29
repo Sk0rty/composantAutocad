@@ -71,6 +71,7 @@ namespace ArodTests
             TestsTampon.Tout();
             TestsPiedDeChute.Tout();
             TestsBoiteBranchement.Tout();
+            TestsDispositifRaccordement.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();
