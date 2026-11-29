@@ -19,7 +19,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
     ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/
     ///          REMblai/COMpactage/DEblai/REFection/CHantier/REColement/ESSais/
-    ///          ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/AValoir/CANiveau/VISite/TAMpon]
+    ///          ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/AValoir/CANiveau/VISite/TAMpon/PIed]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -71,7 +71,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
                 + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
                 + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/"
-                + "AValoir/CANiveau/VISite/TAMpon]"
+                + "AValoir/CANiveau/VISite/TAMpon/PIed]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -107,6 +107,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("CANiveau");
             pko.Keywords.Add("VISite");
             pko.Keywords.Add("TAMpon");
+            pko.Keywords.Add("PIed");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -147,6 +148,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "CANiveau") CoterCaniveau(doc, db, ed);
             else if (mode == "VISite") CoterVisite(doc, db, ed);
             else if (mode == "TAMpon") CoterTampon(doc, db, ed);
+            else if (mode == "PIed") CoterPiedDeChute(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -6486,6 +6488,206 @@ namespace AutoCADExtensions.Modules.Assainissement
                     ed.WriteMessage("\n  " + TamponRules.HorsControle);
                     ed.WriteMessage("\n  " + TamponRules.PourquoiAucunDessin);
                     FilEauCommands.Avertit(ed, res);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+
+        /// <summary>
+        /// Contrôle le **té de visite en pied de chute**. Ne dessine rien, voir
+        /// <see cref="PiedDeChuteRules.PourquoiAucunDessin"/>.
+        ///
+        /// Ce passage **corrige** `COTATION TE` : le « décalage » que celui-là signalait
+        /// n'existe pas — **onze** territoires posent la question sur les colonnes **EP**.
+        /// Et il ajoute un contrôle **complet**, le DN mini de 100 mm de la colonne, que
+        /// deux autorités indépendantes chiffrent et que l'étiquette porte.
+        /// </summary>
+        private static void CoterPiedDeChute(Document doc, Database db, Editor ed)
+        {
+            // La correction d'abord : c'est l'apport principal.
+            ed.WriteMessage("\n⚠ " + PiedDeChuteRules.LeDecalageNexistePas());
+            ed.WriteMessage("\n  " + PiedDeChuteRules.DeuxAutoritesUnSeulBloc);
+
+            double tolerance = DemandeToleranceM(ed);
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    BilanPiedDeChute bilan = new BilanPiedDeChute();
+                    bilan.ToleranceM = tolerance;
+
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId,
+                                                             OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+
+                    List<Point3d> posTextes = new List<Point3d>();
+                    List<string> textes = new List<string>();
+                    List<BlockReference> descentes = new List<BlockReference>();
+                    List<Point3d> posPieces = new List<Point3d>();
+                    List<string> nomsPieces = new List<string>();
+
+                    foreach (ObjectId id in btr)
+                    {
+                        Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                        if (ent == null) continue;
+
+                        BlockReference bref = ent as BlockReference;
+                        if (bref != null)
+                        {
+                            string nom = ReseauLecture.NomBloc(tr, bref);
+                            if (TeVisiteRules.EstDescente(nom))
+                            {
+                                descentes.Add(bref);
+                                continue;
+                            }
+                            if (!PiedDeChuteRules.EstDispositifDeVisite(nom)) continue;
+                            posPieces.Add(bref.Position);
+                            nomsPieces.Add(nom);
+                            continue;
+                        }
+
+                        string texte = null;
+                        Point3d pos = Point3d.Origin;
+                        MText mt = ent as MText;
+                        if (mt != null) { texte = mt.Text; pos = mt.Location; }
+                        else
+                        {
+                            DBText dt = ent as DBText;
+                            if (dt != null) { texte = dt.TextString; pos = dt.Position; }
+                            else
+                            {
+                                MLeader ml = ent as MLeader;
+                                if (ml != null && ml.MText != null)
+                                {
+                                    texte = ml.MText.Text;
+                                    pos = ml.MText.Location;
+                                }
+                            }
+                        }
+                        if (string.IsNullOrWhiteSpace(texte)) continue;
+                        if (string.Equals(ent.Layer, CalquesArod.Observations,
+                                          StringComparison.OrdinalIgnoreCase)) continue;
+                        posTextes.Add(pos);
+                        textes.Add(texte);
+                    }
+
+                    double seuil = double.IsNaN(tolerance) ? 1e-6 : tolerance;
+                    foreach (BlockReference bref in descentes)
+                    {
+                        string nom = ReseauLecture.NomBloc(tr, bref);
+                        ColonneDeChute c = new ColonneDeChute();
+                        c.NomBloc = nom;
+                        c.X = bref.Position.X;
+                        c.Y = bref.Position.Y;
+
+                        if (TeVisiteRules.EstDauphin(nom))
+                        {
+                            c.Nature = PipeType.EauxPluviales;
+                            c.NatureLue = true;
+                        }
+
+                        // L'etiquette la plus proche : la nature quand le bloc ne la dit
+                        // pas, et dans tous les cas le materiau et le DIAMETRE.
+                        int meilleur = -1;
+                        double meilleure = double.MaxValue;
+                        for (int i = 0; i < textes.Count; i++)
+                        {
+                            double dist = TeVisiteRules.Distance(
+                                c.X, c.Y, posTextes[i].X, posTextes[i].Y);
+                            if (dist >= meilleure) continue;
+                            meilleure = dist;
+                            meilleur = i;
+                        }
+                        if (meilleur >= 0)
+                        {
+                            string etq = textes[meilleur];
+                            if (!c.NatureLue)
+                            {
+                                PipeType nat;
+                                if (TeVisiteRules.NatureDeLEtiquette(etq, out nat))
+                                {
+                                    c.Nature = nat;
+                                    c.NatureLue = true;
+                                }
+                            }
+                            string code; double diam;
+                            if (SiphonParcoursRules.MateriauEtDiametre(etq, out code,
+                                                                       out diam))
+                            {
+                                c.CodeMateriau = code;
+                                c.DiametreMm = diam;
+                            }
+                        }
+
+                        for (int i = 0; i < posPieces.Count; i++)
+                        {
+                            double dist = TeVisiteRules.Distance(
+                                c.X, c.Y, posPieces[i].X, posPieces[i].Y);
+                            if (double.IsNaN(dist) || dist > seuil + 1e-9) continue;
+                            c.Pieces.Add(nomsPieces[i]);
+                        }
+
+                        bilan.Colonnes.Add(c);
+                    }
+
+                    // Rien n'est ecrit dans le dessin.
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + PiedDeChuteRules.Bilan(bilan));
+                    if (double.IsNaN(tolerance))
+                        ed.WriteMessage("\n  Aucune tolerance donnee : seules les pieces"
+                            + " EXACTEMENT au pied ont ete retenues.");
+
+                    foreach (ColonneDeChute c in bilan.Colonnes)
+                    {
+                        string l = PiedDeChuteRules.Libelle(c);
+                        if (l == null) continue;
+                        VerdictColonne vc = PiedDeChuteRules.JugerColonne(c.DiametreMm);
+                        bool rien = c.Pieces.Count > 0
+                                 && vc != VerdictColonne.SousLeDnMini;
+                        ed.WriteMessage("\n" + (rien ? "  " : "  ⚠ ") + l);
+
+                        string att = PiedDeChuteRules.Attendu(c.Nature, c.NatureLue);
+                        if (att != null) ed.WriteMessage("\n      " + att);
+
+                        string ec = PiedDeChuteRules.ExplicationColonne(vc, c.DiametreMm);
+                        if (ec != null) ed.WriteMessage("\n      ⚠ " + ec);
+
+                        // Dire laquelle des pieces est le te PIED DE CHUTE proprement dit.
+                        foreach (string p in c.Pieces)
+                        {
+                            ed.WriteMessage("\n      " + p
+                                + (PiedDeChuteRules.EstTePiedDeChute(p)
+                                    ? " -- le te PIED DE CHUTE proprement dit"
+                                    : " -- satisfait la demande, sans porter ce nom"));
+                        }
+                    }
+
+                    ed.WriteMessage("\n  ── le te de visite, par territoire ──");
+                    foreach (string e in PiedDeChuteRules.TerritoiresTeDeVisite)
+                        ed.WriteMessage("\n      " + e);
+                    ed.WriteMessage("\n  ── le « dispositif » de visite, plus large ──");
+                    foreach (string e in PiedDeChuteRules.TerritoiresDispositif)
+                        ed.WriteMessage("\n      " + e);
+                    ed.WriteMessage("\n  " + PiedDeChuteRules.CinqNomsUnConstat);
+                    ed.WriteMessage("\n  " + PiedDeChuteRules.LExceptionT10);
+
+                    ed.WriteMessage("\n  ── la colonne EU elle-meme, par territoire ──");
+                    foreach (string e in PiedDeChuteRules.TerritoiresColonneEu)
+                        ed.WriteMessage("\n      " + e);
+                    ed.WriteMessage("\n  "
+                        + PiedDeChuteRules.LeDiametreEstUnControleComplet);
+
+                    ed.WriteMessage("\n  " + PiedDeChuteRules.DeuxBlocsDistingues);
+                    ed.WriteMessage("\n  " + PiedDeChuteRules.HorsControle);
+                    ed.WriteMessage("\n  " + PiedDeChuteRules.PourquoiAucunDessin);
                 }
                 catch (Autodesk.AutoCAD.Runtime.Exception ex)
                 {

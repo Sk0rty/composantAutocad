@@ -69,6 +69,7 @@ namespace ArodTests
             TestsCaniveau.Tout();
             TestsRegardVisite.Tout();
             TestsTampon.Tout();
+            TestsPiedDeChute.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();

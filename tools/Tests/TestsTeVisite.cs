@@ -600,8 +600,14 @@ namespace ArodTests
                          q.Contains("NI PARENT NI EXCLUSIVITE"), true);
             Banc.Verifie("par contraste avec le RLP",
                          q.Contains("COTATION BPE"), true);
-            Banc.Verifie("et le decalage de section est signale",
-                         q.Contains("eaux USEES"), true);
+            // CORRIGE par COTATION PIed : le « decalage » signale ici n'existait pas.
+            // Le banc tient desormais la correction.
+            Banc.Verifie("le pretendu decalage de section est corrige",
+                         q.Contains("IL N'Y A PAS DE DECALAGE"), true);
+            Banc.Verifie("le passage qui corrige est nomme",
+                         q.Contains("COTATION PIed"), true);
+            Banc.Verifie("et les onze territoires sont la raison",
+                         q.Contains("ONZE territoires"), true);
 
             string e = TeVisiteRules.DeuxRegistresDEtancheite;
             Banc.Verifie("les deux registres sont dits",

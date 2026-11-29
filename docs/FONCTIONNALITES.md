@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards et du tampon** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon et du pied de chute** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -311,7 +311,7 @@ AutoCADExtensions/
                                BlocsPiecesNoms ★, SiphonParcoursRules ★,
                                SiphonSolRules ★, GrilleAvaloirRules ★,
                                CaniveauRules ★, RegardVisiteRules ★,
-                               TamponRules ★,
+                               TamponRules ★, PiedDeChuteRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1503,7 +1503,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **trente-et-un** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **trente-deux** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1520,8 +1520,8 @@ classement par besoin d'entretien, et `LIMite`, le regard de limite de propriét
 le regard de branchement, `TE`, la pièce au pied de chaque descente, `SIPhon`, sa moitié
 EP, `SOL`, le siphon de sol et la grille, `AValoir`, la grille avaloir pour
 elle-même, `CANiveau`, la grille caniveau, `VISite`, la cunette et le rôle
-des regards, et `TAMpon`, l'origine des profondeurs — les **vingt-neuf** derniers appuyés sur le
-référentiel.
+des regards, `TAMpon`, l'origine des profondeurs, et `PIed`, le té de
+visite en pied de chute — les **trente** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -3963,9 +3963,14 @@ portent les attentes de la maison, et un pied sans pièce n'est donc pas une sur
 
 > Q035 n'a **ni parent ni exclusivité** : contrairement aux cinq questions du regard de limite,
 > dont `COTATION BPE` a montré qu'elles dépendent de `Q004=Oui`, celle du té est active **sans
-> condition**. À noter : sa section s'intitule « Réseau en élévation / eaux pluviales », alors
-> que l'article auquel elle renvoie parle des colonnes d'eaux **usées**. Le décalage est dit,
-> pas corrigé — c'est la table de la maison.
+> condition**.
+>
+> **Corrigé par [`PIed`](#pied--onze-territoires-contre-une-bizarrerie-que-javais-cru-voir)** :
+> j'avais signalé ici comme un décalage que sa section s'intitule « Réseau en élévation / eaux
+> pluviales » alors que l'article auquel elle renvoie parle des colonnes d'eaux usées. **Il n'y a
+> pas de décalage** — le constat-type `te_visite_pied_chute` couvre **onze** territoires et tous
+> les onze posent la question sur les colonnes **EP**. La section est cohérente ; c'était ma
+> lecture qui ne l'était pas.
 
 #### L'étanchéité est sur deux registres, et le té est le seul ouvrage dans ce cas
 
@@ -4837,6 +4842,121 @@ regard est déjà posé par `REGARD` et coté par `COTATION Regards`. Ce que ce 
 donc pas une cote de plus : c'est le **diagnostic d'un manque**, et le fait que ce manque
 explique deux limites déjà signalées ailleurs.
 
+### `PIed` : onze territoires contre une bizarrerie que j'avais cru voir
+
+```
+COTATION PIed
+  ⚠ CORRECTION DE COTATION TE : LE DECALAGE N'EXISTE PAS. [...]
+  Tolerance de rapprochement (m) <aucune>: 0.3
+  ✓ 5 colonne(s) de chute, 2 sans piece au pied, 1 te(s) PIED DE CHUTE
+    proprement dit(s), 1 sous le DN mini.
+```
+
+#### La correction, d'abord
+
+`COTATION TE` avait lu la prescription dans `regles_conception.md` §6.1 — « té (ou tampon) de
+visite/curage en pied de chaque colonne de chute **EU/EV** » — et en avait tiré la dichotomie
+**té pour l'EU, siphon de parcours pour l'EP**. Il avait aussi signalé comme une bizarrerie que
+Q035 siège dans la section « Réseau en élévation / **eaux pluviales** » alors que son article
+parle des colonnes d'eaux usées, et avait conclu : « le décalage est dit, pas corrigé ».
+
+**Le décalage n'existe pas, et c'était une erreur de lecture.** Le constat-type
+`te_visite_pied_chute` couvre **onze** territoires, et **tous les onze** posent la question sur
+les colonnes **EP** :
+
+| Formulation | Territoires | Articles |
+|---|---|---|
+| « Absence d'un **té de visite** en pied de chute des colonnes **EP** ? » | **six** | T1 art. 34, T2 art. 44, T7 art. 50, T8 art. 44, T9 art. 47, T10 art. 49 |
+| « Absence de **dispositif de visite** en pied de chute **EP** ? » | **cinq** | T4 art. 49, T5 art. 2.5, T6 art. 42, T11 art. 11.1, T12 art. 48 |
+
+Et **cinq** de ces articles s'intitulent « **descentes de gouttières** » — des gouttières, donc
+de l'EP. La section du questionnaire est **cohérente** ; c'est ma lecture qui ne l'était pas. La
+correction est portée dans `TeVisiteRules` lui-même, et le banc la tient.
+
+#### Deux autorités, et elles ne s'excluent pas
+
+Au pied d'une **descente EP**, deux choses sont dues, pas une :
+
+- un **siphon de parcours**, par la règle de la maison (`regles_conception.md` §6.1) ;
+- un **té ou dispositif de visite**, par **onze** règlements de territoire.
+
+La dichotomie de `TE` décrivait fidèlement le §6.1 — mais le §6.1 n'est pas la seule autorité.
+
+> **Et c'est ce qui explique le gabarit.** Il porte le bloc `Siphon Té`, que sa légende nomme
+> « siphon de parcours **avec té de visite** ». `TE` et `SIPhon` l'avaient tous deux relevé comme
+> une commodité ; on sait maintenant **pourquoi** il existe — c'est la seule pièce qui satisfait
+> les deux autorités d'un coup.
+
+#### Cinq noms, un seul constat
+
+`constat_article_index.md` déclare les synonymes du constat : « té de visite », « té de visite en
+pied de chute », « **dispositif** de visite en pied de chute », « **té de dégorgement** », « pied
+de chute ». Cinq formulations pour un constat — donc le té de dégorgement n'est pas une autre
+pièce, **c'est un autre mot**.
+
+Et « dispositif » est plus large qu'un té, ce qui rejoint exactement le « té **ou tampon** de
+visite/curage » du §6.1 : **cinq** territoires sur onze emploient ce mot plus large, et un tampon
+de visite leur suffirait.
+
+#### T10 est le seul à poser une seconde question, et elle porte sur l'EU
+
+> « Pas de **té de dégorgement** en pied de chute colonne **EU** ? »
+
+Le mot se retrouve deux fois ailleurs, et les deux fois il compte. Une question de territoire
+couple « absence de regard de limite de propriété **et** absence de té de dégorgement
+**accessible** ? » — donc l'accessibilité est en jeu, pas seulement la présence. Et le
+vocabulaire contrôlé porte une condition réglementaire entière : en voie séparative, les EP
+peuvent transiter « dans un tuyau **fermé hermétiquement** et **muni d'un té de dégorgement** », à
+condition qu'il s'agisse d'un **bien ancien**.
+
+> Le té de dégorgement est donc la pièce qui rend acceptable un EP fermé. Le gabarit, lui, n'a
+> **aucun** bloc de dégorgement : ni `TE` ni ce passage ne peuvent le distinguer d'un té de
+> visite.
+
+#### Les deux blocs que `TE` confondait
+
+Le gabarit a `Té de visite` (2 LWPOLYLINE) **et** `Té pied de chute` (3 LINE + 1 CIRCLE), et
+`TeVisiteRules.EstTe` les accepte indifféremment, avec le `Siphon Té`.
+
+Pour contrôler la **présence** d'un dispositif au pied, c'est juste : les trois satisfont la
+demande, et les cinq territoires qui disent « dispositif » sont encore plus larges. Mais pour
+**dire ce qui est posé**, c'est insuffisant — l'un des deux porte le nom même de la prescription.
+Ce passage les compte donc séparément, **sans rien changer à la reconnaissance** : elle reste
+déléguée, et c'est le **rendu** qui distingue.
+
+#### Et un contrôle vraiment nouveau, celui-là complet
+
+Deux autorités **indépendantes** donnent le même nombre :
+
+| Source | Ce qu'elle dit |
+|---|---|
+| `regles_conception.md` §8 | « **Colonne de chute EV : DN mini 100 mm** » (DTU 60.11 P2 §5.4, p. 14) |
+| constat `colonnes_chute_eu` | « Colonne de chute EU non conforme (**diamètre < 100 mm**, non verticale) ? » — CPS art. 57/58, VGP art. 35 |
+| constat `descentes_gouttieres` | reprend « diamètre < 100 mm » pour **T4** art. 47 |
+
+Le diamètre, lui, est dans l'étiquette de la colonne, et `SiphonParcoursRules.MateriauEtDiametre`
+sait déjà la lire. **Ce n'est donc pas une demi-mesure comme la borne de cunette** : le plan porte
+la valeur *et* la règle est chiffrée. Un diamètre illisible rend « non contrôlable » — jamais un
+défaut.
+
+#### Ce qui reste hors contrôle
+
+Six choses : le **té de dégorgement**, sans bloc au gabarit donc indistinguable d'un té de
+visite ; la **verticalité** de la colonne, que CPS et VGP interrogent et qu'un plan réduit à un
+point ; la **ventilation**, que trois territoires interrogent et que `dimensionnement_eu_dtu60-11.md`
+détaille — « prolongée en ventilation dans son diamètre jusqu'à l'air libre » — sans bloc ni
+calque ; le « **di constant** sur toute la hauteur » du même fichier, le plan ne portant qu'une
+étiquette par colonne donc un seul diamètre ; le **nombre d'appareils** raccordés, dont le §8 fait
+dépendre le DN au-delà de onze ; et l'**accessibilité** du dispositif, que la question du té de
+dégorgement exige explicitement.
+
+Et ce passage ne dessine rien, **vingt-deuxième** de suite, et il n'écrit presque aucune règle
+nouvelle : la reconnaissance du dispositif est déléguée à `TeVisiteRules`, la lecture de
+l'étiquette à `SiphonParcoursRules`, la nature à `TeVisiteRules` encore. Ce qu'il apporte est
+ailleurs : **une correction** — onze territoires contre une bizarrerie que j'avais cru voir —,
+**une explication** — pourquoi le gabarit porte un bloc qui est à la fois siphon et té — et **un
+contrôle complet**, le DN mini de la colonne, que deux autorités chiffrent et que le plan porte.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -5021,7 +5141,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**6047 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**6175 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -5415,7 +5535,16 @@ Ce qu'il couvre :
   prioritaire sur lui, la part de cotes en **`NaN` et non en zéro** quand il n'y a aucun regard,
   le constat central **présent dans le bilan même vide**, la virgule française **rejouée** sur
   `25,5` qui ne devient pas `2550`, le prix **délégué** et prouvé identique à celui du regard de
-  branchement, et le plafond U+00FF.
+  branchement, et le plafond U+00FF ;
+- **le pied de chute** : les **onze territoires comptés depuis les deux listes** — six « té »,
+  cinq « dispositif » — et les **cinq articles « descentes de gouttières »** comptés comme preuve
+  que la section EP est cohérente, le `Té pied de chute` **distingué** du té de visite et du
+  siphon té alors que les trois satisfont la demande, la délégation à `TeVisiteRules` **prouvée
+  identique** sur les trois blocs, le `sphParcours` nu et le siphon de sol **écartés**, le DN mini
+  prouvé **pile au seuil conforme** à 100 et sous le seuil à 90, un diamètre `NaN`, nul ou négatif
+  rendu « non contrôlable » et **jamais** un défaut, l'étiquette `FØ100` **relue et jugée** d'un
+  bout à l'autre, les lectures EP et EU **prouvées différentes**, l'absence de nature qui
+  n'attend **rien**, et la correction **vérifiée en place chez `TeVisiteRules`** ;
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de

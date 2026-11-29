@@ -119,7 +119,7 @@ namespace AutoCADExtensions
                 + "Regards/Espacement/Direction/Rupture/Couverture/Lit/Grillage/"
                 + "Tranchee/ENrobage/REMblai/COMpactage/DEblai/REFection/"
                 + "CHantier/REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/"
-                + "SIPhon/SOL/AValoir/CANiveau/VISite/TAMpon]"
+                + "SIPhon/SOL/AValoir/CANiveau/VISite/TAMpon/PIed]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -196,6 +196,8 @@ namespace AutoCADExtensions
                 + " regle du S6.2 que rien ne lisait, et le ROLE de chaque regard");
             ed.WriteMessage("\n     TAMpon : le tampon -- origine de toute profondeur, et sa"
                 + " cote n'est dans AUCUN des douze attributs connus");
+            ed.WriteMessage("\n     PIed : le te de visite en pied de chute -- ONZE"
+                + " territoires sur l'EP (corrige TE), et le DN mini 100 mm de la colonne");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

@@ -700,10 +700,13 @@ namespace AutoCADExtensions.Modules.Assainissement
             "Q035 N'A NI PARENT NI EXCLUSIVITE. Contrairement aux cinq questions du regard"
             + " de limite, dont COTATION BPE a montre qu'elles dependent de Q004=Oui, celle"
             + " du te est active SANS CONDITION : elle est en section IV du questionnaire,"
-            + " dont la table n'a meme pas de colonne de parent. A noter : cette section"
-            + " s'intitule « Reseau en elevation / eaux pluviales », alors que l'article"
-            + " auquel Q035 renvoie parle des colonnes d'eaux USEES. Le decalage est dit,"
-            + " pas corrige : c'est la table de la maison.";
+            + " dont la table n'a meme pas de colonne de parent. CORRIGE PAR COTATION PIed :"
+            + " ce passage avait signale comme un decalage que cette section s'intitule"
+            + " « Reseau en elevation / eaux pluviales » alors que l'article de Q035 parle"
+            + " des colonnes d'eaux usees. IL N'Y A PAS DE DECALAGE -- le constat-type"
+            + " te_visite_pied_chute couvre ONZE territoires et tous les onze posent la"
+            + " question sur les colonnes EP. La section est coherente ; c'etait ma lecture"
+            + " qui ne l'etait pas.";
 
         /// <summary>
         /// L'étanchéité sur deux registres, dont un inatteignable.
