@@ -63,6 +63,7 @@
     <Compile Include="TestsEssais.cs" />
     <Compile Include="TestsItv.cs" />
     <Compile Include="TestsCurage.cs" />
+    <Compile Include="TestsEntretien.cs" />
     <Compile Include="TestsOffset.cs" />
     <Compile Include="TestsDefaut.cs" />
     <Compile Include="TestsGuides.cs" />
@@ -106,6 +107,7 @@
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/EssaisRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/ItvRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/CurageRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/EntretienRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/AssainissementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Canalisations/CanalisationRules.cs" />
     <Compile Include="..\..\AutoCADExtensions\Modules\Canalisations\DiametresRules.cs" />

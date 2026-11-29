@@ -447,6 +447,11 @@ namespace ArodTests
             Banc.Verifie("ce que le passage dit et ne dit pas",
                          CurageRules.HorsControle.Contains("combien de jours de cureuse"),
                          true);
+            // Complete depuis : la frequence reste absente, mais l'ORDRE se deduit.
+            Banc.Verifie("la frequence est dite absente des sources",
+                         CurageRules.HorsControle.Contains("FREQUENCE"), true);
+            Banc.Verifie("et le passage qui en tire l'ordre est nomme",
+                         CurageRules.HorsControle.Contains("COTATION ENTretien"), true);
             Banc.Verifie("le passage dit qu'il ne dessine rien",
                          CurageRules.PourquoiAucunDessin.Contains("ne DESSINE rien"), true);
             Banc.Verifie("et renvoie a COTATION Pentes",

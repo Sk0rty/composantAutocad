@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 4536 vérifications · 2026-11-28</p>
+  <p class="meta">31 commandes · 27 calques · 4654 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>4536</b><span>vérifications au banc</span></div>
+    <div><b>4654</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -199,7 +199,7 @@
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
-      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV et du curage</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage et de l'ordre d'entretien</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>vingt et un</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>vingt-deux</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -1620,8 +1620,9 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
   surface, <code>CHantier</code>, les habilitations et l'installation de chantier, et
   <code>REColement</code>, l'inventaire des données manquantes, <code>ESSais</code>, le
   périmètre des essais de réception, <code>ITV</code>, le vocabulaire des observations, et
-  <code>CUrage</code>, l'auto-curage et l'hydrocurage — les <strong>dix-neuf</strong> derniers
-  appuyés sur le référentiel.</p>
+  <code>CUrage</code>, l'auto-curage et l'hydrocurage, et <code>ENTretien</code>, le
+  classement par besoin d'entretien — les <strong>vingt</strong> derniers appuyés sur le
+  référentiel.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -3957,6 +3958,119 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   une pente trop faible — est <strong>déjà posée</strong> par <code>COTATION Pentes</code>.
   Celui-ci dit ce que cette pente <strong>produit</strong>.</p>
 
+  <h3><code>ENTretien</code> : la fréquence n'existe pas, l'ordre oui</h3>
+
+<pre><code>COTATION ENTretien
+  ⚠ LA FREQUENCE D'ENTRETIEN N'EST PAS DANS LES SOURCES.</code></pre>
+
+  <h4>Le dépouillement est exhaustif, et il est négatif</h4>
+
+  <p>Cherchées : « tous les N », « N fois par an », « N mois », « annuellement »,
+  « périodique ». Le référentiel <strong>entier</strong> ne porte que <strong>trois</strong>
+  quantités de temps, et aucune n'est une période d'entretien :</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Quantité trouvée</th><th>Ce que c'est</th></tr></thead>
+    <tbody>
+      <tr><td><strong>3 mois</strong></td><td>la validité d'un devis</td></tr>
+      <tr><td><strong>6 mois</strong></td><td>la durée de stockage d'un liner de chemisage, sous 25 °C</td></tr>
+      <tr><td>« <strong>tous les 80 m</strong> »</td><td>l'espacement des regards — une <strong>distance</strong>, pas une fréquence</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="warn">
+    <p>La troisième est le piège : c'est le <strong>seul</strong> « tous les » du corpus, et il
+    ne parle pas de temps. Aucune périodicité n'est donc inventée ici.</p>
+  </div>
+
+  <h4>Ce qui est là, c'est l'obligation</h4>
+
+  <p>Et elle est documentée avec soin : <code>constat_article_index.md</code> donne l'article
+  d'entretien <strong>territoire par territoire</strong> — treize territoires plus CPS et VGP —
+  avec son titre (« SURVEILLANCE, ENTRETIEN, RÉPARATIONS », « OBLIGATION D'ENTRETIEN DES
+  OUVRAGES TECHNIQUES »…).</p>
+
+  <p>Mais l'article dépend de la <strong>commune</strong>, donc du territoire, qui est une
+  donnée du <strong>dossier</strong> et non du dessin. Ce passage nomme l'obligation et dit où
+  trouver l'article ; il ne le choisit pas.</p>
+
+  <h4>Et les installations les plus concernées ne sont pas sur le plan</h4>
+
+  <p>Le <strong>bac à graisse</strong> et le <strong>séparateur à hydrocarbures</strong> ont
+  leur propre article d'entretien dans chaque règlement — et <strong>aucun symbole dans le
+  gabarit</strong>. L'extension ne peut donc pas les détecter, et ce n'est pas un oubli de
+  code : c'est le gabarit qui n'en porte pas.</p>
+
+  <div class="note">
+    <p><strong>Un faux ami de plus, au passage.</strong> La seule occurrence de
+    « Separateur » dans l'extension est <code>BranchementRules.Separateur</code>, qui vaut un
+    <strong>tiret</strong> — c'est le séparateur d'un libellé. Après les « cônes » de réduction
+    de canalisation, il fallait le vérifier avant de conclure.</p>
+  </div>
+
+  <h4>Alors le plan dit l'ordre, pas la période</h4>
+
+  <p>Un tronçon sous la vitesse d'auto-curage déposera, et <strong>redéposera après chaque
+  curage</strong> : son entretien sera plus fréquent, quelle que soit la périodicité que le
+  marché finira par fixer. Le classement est donc <strong>dérivé</strong> de
+  <code>COTATION CUrage</code> et des dépôts <strong>constatés</strong> à l'ITV.</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Priorité</th><th>Déclenchée par</th></tr></thead>
+    <tbody>
+      <tr><td><strong>soutenu</strong></td><td>pente nulle, contre-pente, ou vitesse sous le plancher de 0,50 m/s</td></tr>
+      <tr><td><strong>renforcé</strong></td><td>vitesse sous le seuil d'auto-curage, <strong>ou</strong> dépôt déjà constaté</td></tr>
+      <tr><td><strong>courant</strong></td><td>l'écoulement s'auto-cure et rien n'a été relevé</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="note">
+    <p><strong>Le constat pèse, mais ne fait pas baisser.</strong> Un dépôt vu sur un tronçon
+    <em>conforme</em> le fait monter à <strong>renforcé</strong> — le dépôt y est quand même,
+    c'est alors un apport extérieur et non un défaut de pente. Mais un tronçon déjà
+    <strong>soutenu</strong> le reste : le banc vérifie les deux sens. Et l'<strong>abrasion</strong>
+    ne monte pas : au-delà de 4 m/s l'écoulement nettoie, le problème est ailleurs.</p>
+  </div>
+
+  <p><strong>Le propos, en une phrase : le plan ne dit pas tous les combien, il dit lesquels
+  d'abord.</strong></p>
+
+  <h4>Une concordance, trouvée en dépouillant</h4>
+
+  <p>Le fichier d'auto-curage restitue le guide <strong>CEREMA 2014</strong> — source
+  <strong>indépendante</strong> de celles qui ont servi aux passages précédents — et il donne
+  les <strong>mêmes nombres</strong> que trois contrôles déjà en place :</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Valeur</th><th>Déjà appliquée par</th><th>CEREMA 2014</th></tr></thead>
+    <tbody>
+      <tr><td>regards tous les <strong>80 m</strong> maxi, <strong>50 m</strong> standard</td><td><code>COTATION Espacement</code></td><td>p. 15-16</td></tr>
+      <tr><td>pente mini <strong>0,2 %</strong> en EU, <strong>0,3 %</strong> en EP/unitaire</td><td><code>COTATION Pentes</code></td><td>p. 15 et 16, d'après INT 77-284</td></tr>
+      <tr><td>un regard à <strong>chaque changement de pente ou de direction</strong></td><td><code>COTATION Direction</code>, <code>COTATION Rupture</code></td><td>p. 15-16</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="note">
+    <p>Une concordance n'est pas une preuve, mais deux sources qui ne se sont pas copiées et
+    qui tombent sur les mêmes nombres, <strong>cela se dit</strong>. Le banc en fait des
+    témoins. Le même fichier note en revanche « pente mini par diamètre :
+    <strong>non trouvé</strong> » sous forme de table — il n'y a donc pas de barème fin à
+    espérer.</p>
+  </div>
+
+  <h4>Ce qui reste hors de portée</h4>
+
+  <p>La périodicité elle-même, bien sûr. Mais aussi le <strong>coût</strong> d'un entretien
+  récurrent — il faudrait une périodicité pour le multiplier —, le contrat d'exploitation, et
+  <strong>qui entretient quoi</strong> entre le propriétaire et le territoire : la limite de
+  propriété le décide et le règlement l'écrit.</p>
+
+  <p>Ce passage <strong>classe</strong> les tronçons par besoin d'entretien ; il ne planifie
+  rien. Et il ne dessine rien, douzième de suite — pour une raison plus nette que d'habitude :
+  un classement d'entretien n'est pas une donnée du plan de récolement, il vit dans le rapport
+  et dans le contrat. Les causes qu'il invoque, elles, sont déjà dessinées : la pente par
+  <code>COTATION Pentes</code>, les dépôts par <code>DEFAUT</code>.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -4303,7 +4417,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                EnrobageRules ★, RemblaiRules ★, CompactageRules ★,
                                DeblaiRules ★, RefectionRules ★, ChantierRules ★,
                                RecolementRules ★, EssaisRules ★, ItvRules ★,
-                               CurageRules ★,
+                               CurageRules ★, EntretienRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -4415,7 +4529,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>4536 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>4654 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -4751,7 +4865,20 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     à curer dite <strong>incomplète</strong> dès qu'une observation n'est pas marquée — même
     quand elle est vide —, les 2 940 € de devis <strong>calculés</strong> par la chaîne de
     <code>EssaisRules</code>, le texte des trois unités qui <strong>lit</strong> ses quatre
-    chiffres au lieu de les recopier, et le plafond U+00FF.</li>
+    chiffres au lieu de les recopier, et le plafond U+00FF ;</li>
+    <li><strong>l'ordre d'entretien</strong> : les <strong>trois témoins de concordance</strong>
+    — 80/50 m, 0,2 %/0,3 % et le regard à chaque changement — qui prouvent que le guide CEREMA
+    tombe sur les mêmes nombres que trois contrôles déjà en place, la conversion <code>m/m</code>
+    → <code>%</code> refaite à la main, le dépôt constaté qui <strong>fait monter</strong> un
+    tronçon conforme mais <strong>ne fait pas baisser</strong> un tronçon soutenu, l'abrasion qui
+    <strong>ne monte pas</strong> parce que l'écoulement nettoie, un dépôt sur un tronçon de
+    géométrie inconnue qui classe quand même (le dépôt <strong>est</strong> un fait), l'ordre des
+    priorités vérifié comparable, le soutenu affiché <strong>avant</strong> le renforcé, les
+    lignes muettes pour l'entretien courant, les six tronçons nommés avant comptage, le
+    classement dit <strong>incomplet</strong> dès qu'une observation de dépôt n'est pas marquée —
+    avec le risque dit dans le bon sens, « classé trop bas » —, et l'inventaire de preuve du
+    refus : les <strong>trois seules</strong> quantités de temps du corpus, dont le « tous les
+    80 m » désamorcé comme distance.</li>
     <li><strong>la largeur de tranchée</strong> : les <strong>quinze valeurs du Tableau
       11</strong> une par une et ses <strong>dix bornes</strong> — hautes pour le Dext, basses
       pour la profondeur —, les deux cases vides rendues en <code>NaN</code> et <strong>jamais

@@ -19,7 +19,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
     ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/
     ///          REMblai/COMpactage/DEblai/REFection/CHantier/REColement/ESSais/
-    ///          ITV/CUrage]
+    ///          ITV/CUrage/ENTretien]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -70,7 +70,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
                 + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
-                + "REColement/ESSais/ITV/CUrage] <Points>: ");
+                + "REColement/ESSais/ITV/CUrage/ENTretien] <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
             pko.Keywords.Add("Branche");
@@ -95,6 +95,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("ESSais");
             pko.Keywords.Add("ITV");
             pko.Keywords.Add("CUrage");
+            pko.Keywords.Add("ENTretien");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -125,6 +126,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "ESSais") CoterEssais(doc, db, ed);
             else if (mode == "ITV") CoterItv(doc, db, ed);
             else if (mode == "CUrage") CoterCurage(doc, db, ed);
+            else if (mode == "ENTretien") CoterEntretien(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -4478,6 +4480,163 @@ namespace AutoCADExtensions.Modules.Assainissement
                     ed.WriteMessage("\n  " + CurageRules.TroisUnites());
                     ed.WriteMessage("\n  " + CurageRules.HorsControle);
                     ed.WriteMessage("\n  " + CurageRules.PourquoiAucunDessin);
+                    FilEauCommands.Avertit(ed, res);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+
+        /// <summary>
+        /// Classe les tronçons par besoin d'entretien. Ne dessine rien — voir
+        /// <see cref="EntretienRules.PourquoiAucunDessin"/>.
+        ///
+        /// **La fréquence n'est pas dans les sources** et le passage l'annonce avant tout
+        /// résultat. Ce qu'il donne est un **ordre** : le classement est dérivé de
+        /// <see cref="CurageRules.Juger"/> — un tronçon qui ne s'auto-cure pas redéposera
+        /// après chaque curage — et des dépôts **constatés** à l'ITV, lus par le marquage
+        /// que `DEFAUT` pose.
+        /// </summary>
+        private static void CoterEntretien(Document doc, Database db, Editor ed)
+        {
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    // Le refus d'abord : avant tout classement, ce que les sources ne
+                    // donnent pas.
+                    ed.WriteMessage("\n⚠ " + EntretienRules.FrequenceNonSpecifiee);
+
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    Dictionary<string, double> reelles = PentesReelles(tr, db);
+
+                    // Les depots CONSTATES, et leur troncon. Meme lecture que COTATION
+                    // CUrage : la regle de decision et le marquage sont partages.
+                    HashSet<string> depots = new HashSet<string>(StringComparer.Ordinal);
+                    int nonMarquees = 0;
+
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+
+                    foreach (ObjectId id in btr)
+                    {
+                        Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                        if (ent == null) continue;
+                        if (!string.Equals(ent.Layer, CalquesArod.Observations,
+                                           StringComparison.OrdinalIgnoreCase)) continue;
+
+                        string texte = null;
+                        MText mt = ent as MText;
+                        if (mt != null) texte = mt.Text;
+                        else
+                        {
+                            DBText dt = ent as DBText;
+                            if (dt != null) texte = dt.TextString;
+                            else
+                            {
+                                MLeader ml = ent as MLeader;
+                                if (ml != null && ml.MText != null) texte = ml.MText.Text;
+                            }
+                        }
+                        if (string.IsNullOrWhiteSpace(texte)) continue;
+
+                        bool depot = false;
+                        foreach (string ligne in ItvRules.Lignes(texte))
+                        {
+                            if (CurageRules.AppelleCurage(ligne)) { depot = true; break; }
+                        }
+                        if (!depot) continue;
+
+                        string marque = AssainissementDraw.LireMarque(
+                            ent, AssainissementDraw.XDataAppObservation);
+                        if (string.IsNullOrWhiteSpace(marque)) nonMarquees++;
+                        else depots.Add(marque.Trim());
+                    }
+
+                    BilanEntretien bilan = new BilanEntretien();
+                    bilan.ObservationsNonMarquees = nonMarquees;
+                    List<string> lignes = new List<string>();
+
+                    for (int i = 0; i < res.Canaux.Count && i < res.CanauxIds.Count; i++)
+                    {
+                        CanalFilEau c = res.Canaux[i];
+                        Polyline pl = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead) as Polyline;
+                        if (pl == null || pl.NumberOfVertices < 2) continue;
+
+                        PipeType t;
+                        double diametre;
+                        string materiau;
+                        Situation sit;
+                        double penteDeclaree;
+                        if (!PipeCommands.LireXData(pl, out t, out diametre, out materiau,
+                                                    out sit, out penteDeclaree)) continue;
+                        bilan.Examinees++;
+
+                        string handle = pl.Handle.ToString();
+                        double pente;
+                        if (!reelles.TryGetValue(handle, out pente)) pente = penteDeclaree;
+
+                        bool depot = depots.Contains(handle);
+                        VerdictAutoCurage auto = CurageRules.Juger(diametre, pente, t);
+                        PrioriteEntretien p = EntretienRules.Priorite(auto, depot);
+
+                        int n;
+                        bilan.Priorites[p] = bilan.Priorites.TryGetValue(p, out n)
+                            ? n + 1 : 1;
+                        if (p != PrioriteEntretien.Indeterminee) bilan.Classees++;
+
+                        if (p == PrioriteEntretien.Soutenue
+                            && bilan.Soutenus.Count < 12) bilan.Soutenus.Add(c.AmontId);
+                        else if (p == PrioriteEntretien.Renforcee
+                                 && bilan.Renforces.Count < 12)
+                            bilan.Renforces.Add(c.AmontId);
+
+                        string ligne = EntretienRules.Ligne(c.AmontId, p,
+                            CurageRules.VitessePleineSectionMs(diametre, pente), depot);
+                        if (ligne != null) lignes.Add(ligne);
+                    }
+
+                    // Rien n'est ecrit dans le dessin.
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + EntretienRules.Bilan(bilan));
+
+                    PrioriteEntretien[] ordre =
+                    {
+                        PrioriteEntretien.Soutenue, PrioriteEntretien.Renforcee,
+                        PrioriteEntretien.Courante, PrioriteEntretien.Indeterminee
+                    };
+                    foreach (PrioriteEntretien p in ordre)
+                    {
+                        int n;
+                        if (!bilan.Priorites.TryGetValue(p, out n) || n == 0) continue;
+                        ed.WriteMessage($"\n  {n} {EntretienRules.NomPriorite(p)}");
+                        string txt = EntretienRules.Explication(p);
+                        if (txt != null) ed.WriteMessage("\n      " + txt);
+                    }
+
+                    if (lignes.Count > 0)
+                    {
+                        ed.WriteMessage("\n  ── au-dela de l'entretien courant ──");
+                        foreach (string l in lignes) ed.WriteMessage("\n      " + l);
+                    }
+
+                    string classement = EntretienRules.Classement(bilan);
+                    if (classement != null) ed.WriteMessage("\n  " + classement);
+
+                    ed.WriteMessage("\n  " + EntretienRules.LOrdrePasLaPeriode);
+                    ed.WriteMessage("\n  " + EntretienRules.ObligationParTerritoire);
+                    ed.WriteMessage("\n  " + EntretienRules.PretraitementAbsentDuPlan);
+                    ed.WriteMessage("\n  " + EntretienRules.Concordance());
+                    ed.WriteMessage("\n  " + EntretienRules.HorsControle);
+                    ed.WriteMessage("\n  " + EntretienRules.PourquoiAucunDessin);
                     FilEauCommands.Avertit(ed, res);
                 }
                 catch (Autodesk.AutoCAD.Runtime.Exception ex)

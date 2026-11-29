@@ -405,7 +405,9 @@ namespace AutoCADExtensions.Modules.Assainissement
             + " le plan ne porte pas. Le taux de remplissage, la capacite, la frequence de"
             + " curage d'entretien, la cadence de curage, le materiel, et l'etat du curage"
             + " prealable. Ce passage dit OU le depot va se former et OU il a ete constate ;"
-            + " il ne dit pas combien de jours de cureuse cela fait.";
+            + " il ne dit pas combien de jours de cureuse cela fait. La FREQUENCE"
+            + " d'entretien n'est dans aucune source non plus -- mais COTATION ENTretien en"
+            + " tire l'ORDRE : quels troncons entretenir d'abord.";
 
         /// <summary>Pourquoi ce passage ne dessine rien.</summary>
         public const string PourquoiAucunDessin =
