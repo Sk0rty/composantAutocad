@@ -19,7 +19,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
     ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/
     ///          REMblai/COMpactage/DEblai/REFection/CHantier/REColement/ESSais/
-    ///          ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/AValoir/CANiveau/VISite]
+    ///          ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/AValoir/CANiveau/VISite/TAMpon]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -71,7 +71,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
                 + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
                 + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/"
-                + "AValoir/CANiveau/VISite]"
+                + "AValoir/CANiveau/VISite/TAMpon]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -106,6 +106,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("AValoir");
             pko.Keywords.Add("CANiveau");
             pko.Keywords.Add("VISite");
+            pko.Keywords.Add("TAMpon");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -145,6 +146,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "AValoir") CoterAvaloir(doc, db, ed);
             else if (mode == "CANiveau") CoterCaniveau(doc, db, ed);
             else if (mode == "VISite") CoterVisite(doc, db, ed);
+            else if (mode == "TAMpon") CoterTampon(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -6350,6 +6352,139 @@ namespace AutoCADExtensions.Modules.Assainissement
                     ed.WriteMessage("\n  " + RegardVisiteRules.LaFormeEstCarree);
                     ed.WriteMessage("\n  " + RegardVisiteRules.HorsControle);
                     ed.WriteMessage("\n  " + RegardVisiteRules.PourquoiAucunDessin);
+                    FilEauCommands.Avertit(ed, res);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+
+        /// <summary>
+        /// Contrôle le **tampon**. Ne dessine rien, voir
+        /// <see cref="TamponRules.PourquoiAucunDessin"/>.
+        ///
+        /// Le constat central est une **absence** : le référentiel fait du tampon l'origine
+        /// de toute profondeur et dit que sa cote se lit dans l'étiquette des regards,
+        /// alors qu'**aucun des douze attributs connus** — trois au gabarit, neuf au
+        /// LISP — ne la porte. Et c'est la cause des deux limites que `COTATION SOL` et
+        /// `COTATION CANiveau` ont rencontrées.
+        ///
+        /// Ce qui se compte, c'est la moitié lisible de la question : combien de regards
+        /// portent une cote écrite, et combien portent le « - » du gabarit.
+        /// </summary>
+        private static void CoterTampon(Document doc, Database db, Editor ed)
+        {
+            ed.WriteMessage("\n⚠ " + TamponRules.LaCoteQuiNestNullePart);
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    BilanTampon bilan = new BilanTampon();
+
+                    foreach (string repere in res.Reperes)
+                    {
+                        // Les grilles, siphons et caniveaux ont leurs propres passages.
+                        string nomBloc = null;
+                        ObjectId sid;
+                        if (res.Symboles.TryGetValue(repere, out sid))
+                        {
+                            BlockReference bs = tr.GetObject(sid, OpenMode.ForRead)
+                                as BlockReference;
+                            if (bs != null) nomBloc = ReseauLecture.NomBloc(tr, bs);
+                        }
+                        if (SiphonSolRules.EstOuvrageDeSol(nomBloc)
+                            || TeVisiteRules.EstSiphonDeParcours(nomBloc)
+                            || CaniveauRules.EstCaniveau(nomBloc)) continue;
+
+                        bilan.Regards++;
+
+                        ObjectId etq;
+                        bool trouvee = res.Etiquettes.TryGetValue(repere, out etq);
+                        string valeur = null;
+                        if (trouvee)
+                        {
+                            BlockReference be = tr.GetObject(etq, OpenMode.ForRead)
+                                as BlockReference;
+                            valeur = ReseauLecture.LireAttribut(tr, be,
+                                RegardConfig.TagFilEau);
+                        }
+
+                        switch (TamponRules.Lire(valeur, trouvee))
+                        {
+                            case CoteLue.FilEauEcrit:
+                                bilan.AvecFilEau++;
+                                break;
+                            case CoteLue.FilEauInconnu:
+                                bilan.FilEauInconnu++;
+                                bilan.ReperesSansCote.Add(repere);
+                                break;
+                            default:
+                                bilan.SansEtiquette++;
+                                bilan.ReperesSansCote.Add(repere);
+                                break;
+                        }
+                    }
+
+                    // Rien n'est ecrit dans le dessin.
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + TamponRules.Bilan(bilan));
+
+                    // Les douze attributs, passes au crible : c'est la preuve du constat.
+                    ed.WriteMessage("\n  ── les attributs cherches, et ce qu'ils portent ──");
+                    ed.WriteMessage("\n      etiquette du gabarit (txtRegard) : "
+                        + string.Join(", ", new List<string>(
+                            TamponRules.AttributsDuGabarit).ToArray()));
+                    ed.WriteMessage("\n      bloc AROD_REGARD du LISP : "
+                        + string.Join(", ", new List<string>(
+                            TamponRules.AttributsDuLisp).ToArray()));
+                    int tampons = 0;
+                    foreach (string t in TamponRules.AttributsDuGabarit)
+                        if (TamponRules.EstAttributDeTampon(t)) tampons++;
+                    foreach (string t in TamponRules.AttributsDuLisp)
+                        if (TamponRules.EstAttributDeTampon(t)) tampons++;
+                    ed.WriteMessage("\n      attribut(s) de tampon trouve(s) : " + tampons
+                        + " sur " + (TamponRules.AttributsDuGabarit.Count
+                                     + TamponRules.AttributsDuLisp.Count) + ".");
+
+                    if (bilan.ReperesSansCote.Count > 0)
+                    {
+                        ed.WriteMessage("\n  ⚠ Sans cote de fil d'eau : "
+                            + string.Join(", ", bilan.ReperesSansCote.ToArray()));
+                        ed.WriteMessage("\n      Lance FILEAU pour les caler.");
+                    }
+
+                    ed.WriteMessage("\n  " + TamponRules.UneDonneeDeuxLimites);
+                    ed.WriteMessage("\n  "
+                        + TamponRules.LeReferentielDependDuChantier);
+                    ed.WriteMessage("\n  " + TamponRules.TroisRegistresUnDesaccord);
+
+                    ed.WriteMessage("\n  ── les deux variantes du bordereau ──");
+                    foreach (string e in TamponRules.VariantesDuBordereau)
+                        ed.WriteMessage("\n      " + e);
+                    ed.WriteMessage("\n  " + TamponRules.DeuxVariantesUnSeulPrix());
+                    double devis = RegardBranchementRules.PrixDevisEuro(
+                        TamponRules.TamponEuro());
+                    if (!double.IsNaN(devis))
+                        ed.WriteMessage("\n      Un tampon a sceller seul : "
+                            + TamponRules.TamponEuro().ToString("0.##",
+                                System.Globalization.CultureInfo.InvariantCulture)
+                            + " EUR de revient, soit "
+                            + devis.ToString("0",
+                                System.Globalization.CultureInfo.InvariantCulture)
+                            + " EUR au devis.");
+
+                    ed.WriteMessage("\n  " + TamponRules.LaVirguleEstDejaTraitee);
+                    ed.WriteMessage("\n  " + TamponRules.HorsControle);
+                    ed.WriteMessage("\n  " + TamponRules.PourquoiAucunDessin);
                     FilEauCommands.Avertit(ed, res);
                 }
                 catch (Autodesk.AutoCAD.Runtime.Exception ex)

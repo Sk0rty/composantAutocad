@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau et de la cunette des regards** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards et du tampon** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -311,6 +311,7 @@ AutoCADExtensions/
                                BlocsPiecesNoms ★, SiphonParcoursRules ★,
                                SiphonSolRules ★, GrilleAvaloirRules ★,
                                CaniveauRules ★, RegardVisiteRules ★,
+                               TamponRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1502,7 +1503,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **trente** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **trente-et-un** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1518,8 +1519,9 @@ vocabulaire des observations, et `CUrage`, l'auto-curage et l'hydrocurage, et `E
 classement par besoin d'entretien, et `LIMite`, le regard de limite de propriété, et `BPE`,
 le regard de branchement, `TE`, la pièce au pied de chaque descente, `SIPhon`, sa moitié
 EP, `SOL`, le siphon de sol et la grille, `AValoir`, la grille avaloir pour
-elle-même, `CANiveau`, la grille caniveau, et `VISite`, la cunette et le rôle
-des regards — les **vingt-huit** derniers appuyés sur le référentiel.
+elle-même, `CANiveau`, la grille caniveau, `VISite`, la cunette et le rôle
+des regards, et `TAMpon`, l'origine des profondeurs — les **vingt-neuf** derniers appuyés sur le
+référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -4717,6 +4719,124 @@ n'était donc ni un trait ni une cote : c'était la **troisième** règle du §6
 cunette, que les deux autres avaient éclipsée — et le **rôle** de chaque regard dans le réseau,
 que le plan sait dire depuis toujours et que personne ne lui demandait.
 
+### `TAMpon` : l'origine de toutes les profondeurs, et sa cote n'est nulle part
+
+```
+COTATION TAMpon
+  ⚠ LE TAMPON EST L'ORIGINE DU MODELE DE PROFONDEUR, ET SA COTE N'EST NULLE PART. [...]
+  ✓ 12 regard(s), 9 avec un fil d'eau ecrit, 3 au « - » (75 % cotes).
+    AUCUN ne porte de cote de TAMPON : aucun attribut n'existe pour elle.
+      attribut(s) de tampon trouve(s) : 0 sur 12.
+```
+
+#### Le fait central
+
+`regles_conception.md` §1 écrit la profondeur ainsi :
+
+> « La **profondeur mini en chaque point** = (cote terrain / **tampon** au point) − (cote fil
+> d'eau calculée au point) »
+
+Le tampon est donc **l'origine** dont toute profondeur se compte. Et le même fichier ajoute,
+repris mot pour mot dans `arod-prescriptions/SKILL.md` : « les cotes (fil d'eau, **tampon**,
+profondeur) **se lisent dans les étiquettes des regards sur le plan** ».
+
+**Or aucune étiquette ne la porte.**
+
+| Porteur | Attributs | Tampon ? |
+|---|---|---|
+| étiquette du gabarit, `txtRegard` | `NOM`, `DIMENSIONREGARD`, `FILEAUREGARD` — **trois** | **non** |
+| bloc `AROD_REGARD` **du LISP** | `NOM`, `FORME`, `LEXT`, `lEXT`, `LINT`, `lINT`, `FE`, `PROF`, `OBS` — **neuf** | **non** |
+
+Le référentiel nomme une cote que **rien ne porte**. Le passage la cherche **attribut par
+attribut** — douze en tout — pour pouvoir le dire plutôt que le supposer, et le banc rejoue les
+douze.
+
+#### Une seule donnée absente, deux contrôles bornés
+
+C'est ici que la cause se trouve, et c'est l'apport de ce passage.
+
+| Passage | Ce qu'il n'a pas pu faire | Ce qu'il en disait |
+|---|---|---|
+| `SOL` | trancher « le fil d'eau est inférieur au **niveau de la chaussée** » — **douze** territoires le demandent | « l'extension travaille en profondeur, pas en altitude » |
+| `CANiveau` | mesurer le refoulement que `conclusions_style.md` décrit par « l'altitude d'arrivée n'étant pas assez élevée » | « le verdict est un **signal**, pas une mesure » |
+
+Les deux fois, la raison annoncée était la même. **La cause, elle, est le tampon** : l'origine
+des altitudes, c'est lui, et sa cote manque. Ce qui rendrait les deux contrôles exacts n'est donc
+pas du code — c'est **un attribut de plus** sur l'étiquette de regard, du côté du **gabarit**.
+
+#### Et même avec une cote, on ne saurait pas dans quel repère elle est
+
+`logique_metier_plan_arod.md` le dit sans détour :
+
+> « le **référentiel** (NGF vs profondeur relative au **tampon**) **dépend du chantier** : `FE`
+> suggère une cote absolue, `PROF` une profondeur relative ; **les deux sont exclusifs dans
+> l'outil**. À confirmer au cas par cas. »
+
+Le tampon est donc **deux fois** en cause : il est l'origine du repère relatif, et c'est son
+absence qui empêche de passer de l'un à l'autre.
+
+Ce que le passage **compte**, c'est la moitié lisible de la question : combien de regards portent
+une cote écrite, et combien portent le « - » du gabarit. Avec aucun regard, la part est rendue en
+`NaN` et non en zéro — un zéro passerait pour un constat.
+
+#### Trois registres ne s'accordent pas sur le tampon manquant
+
+| Registre | Ce qu'il dit du tampon absent |
+|---|---|
+| `arod-conventions` | le tampon est un **non-défaut** : « élément de repérage, **à ne pas compter comme anomalie** », avec le coude, le té de visite et le regard de visite |
+| vocabulaire contrôlé (13 libellés) | **aucun** libellé de tampon — `DEFAUT` ne peut donc pas en poser un |
+| observations de **regard** | famille `TC`, « **TC01 absent** » — donc un défaut, mais par l'attribut `OBS` du bloc LISP, inatteignable |
+
+**Et la maison a déjà vu le problème.** `calibration_rapports_reels.md` constate que son outil
+**ajoute** « Regard sans tampon » au tableau III, « **que le réel ne reporte pas** », le range
+parmi les « écarts mineurs assumés », et pose en clair la décision à prendre : « décider si
+« Regard sans tampon » doit figurer dans le tableau III ».
+
+> **Cette décision appartient à la maison, pas à ce passage.** Il la rapporte, avec ses trois
+> registres et sa source, et s'arrête là.
+
+#### Deux variantes au bordereau, un seul tampon au tarif
+
+`BPE` l'avait déjà dit pour le regard de limite : le **tampon hermétique agréé** que §6.1 exige
+n'est **pas** au tarif. Ce passage complète l'inventaire.
+
+| Source | Ce qu'elle porte |
+|---|---|
+| `bordereau_type.md` | « regard de visite normalisé à **tampon fonte** » **et** « **à carreler** » — deux variantes |
+| `comprehension_devis_travaux.md` | métré à l'unité, « nb de regards (en dur) » |
+| `prix_base.md` | **un seul** tampon : « Tampon a sceller » à **73,17 €**, sans dire ni fonte, ni à carreler, ni hermétique |
+| lignes de regard de `prix_base.md` | « Plq trot » — une plaque de trottoir |
+
+Le prix employé est celui-là, **délégué** à `RegardBranchementRules.TamponAScellerEuro` — une
+seule déclaration pour les deux passages — et étiqueté pour ce qu'il est.
+
+#### Un piège de lecture, déjà désamorcé
+
+`logique_metier_plan_arod.md` avertit : « virgule française en saisie/attribut (`0,44`),
+convertie en point pour le calcul. **Ne jamais lire `25,5` comme `2550`.** » C'est exactement
+l'erreur qui ferait d'une cote de 0,44 m une cote de 44 m.
+
+Le dépôt le traite déjà — `RegardCoteRules` et `RegardRules` convertissent la virgule avant de
+lire — et ce passage le **rejoue au banc** plutôt que d'ajouter une seconde conversion : deux
+façons de lire le même nombre dans le même module finissent par diverger.
+
+#### Ce qui reste hors contrôle
+
+Six choses : la **cote du tampon**, qui est le constat central ; le **repère** de la cote lue —
+NGF ou relatif —, « à confirmer au cas par cas » ; la **présence** du tampon, qui se constate sur
+site et sur laquelle les trois registres ne s'accordent même pas ; l'**étanchéité** et
+l'**agrément** du modèle, que §6.1 exige et que rien ne tarife ; la **classe** du tampon (B125,
+C250, D400), absente de toute source dépouillée comme pour la grille de caniveau ; et le
+**descellement** et le **tampon enterré** — ce dernier a pourtant un code, `DV03` « regard
+enterré », mais dans la famille `divers` des observations de regard, donc inatteignable.
+
+Et ce passage ne dessine rien, **vingt-et-unième** de suite — et pour une fois ce n'est pas faute
+d'avoir quelque chose à **poser**, c'est faute d'avoir quelque chose à **lire**. Le tampon n'a ni
+bloc, ni calque, ni attribut : il n'est présent au plan que comme le dessus du regard, et le
+regard est déjà posé par `REGARD` et coté par `COTATION Regards`. Ce que ce passage apporte n'est
+donc pas une cote de plus : c'est le **diagnostic d'un manque**, et le fait que ce manque
+explique deux limites déjà signalées ailleurs.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -4901,7 +5021,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**5937 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**6047 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -5286,7 +5406,16 @@ Ce qu'il couvre :
   départs qui l'emporte** même sans arrivée, les comptes négatifs ramenés à zéro, les **deux
   lectures du terminus prouvées différentes** selon qu'il est un RLP ou non, les **dix familles
   comptées et les deux orphelines nommées** — `tv` et `dauphin` —, les huit codes prouvés **tous
-  distincts**, l'`OB05` du té prouvé appartenir à la famille `OB`, et le plafond U+00FF.
+  distincts**, l'`OB05` du té prouvé appartenir à la famille `OB`, et le plafond U+00FF ;
+- **le tampon** : les **douze attributs connus passés un par un** — trois au gabarit, neuf au
+  LISP — et prouvés **tous sans tampon**, le reconnaisseur prouvé **non aveugle** sur `TAMPON`,
+  `COTETAMPON`, `CTAMPON`, `TAMPONREGARD`, `TN` et `CT` mais fermé sur `FE` et `PROF`, le `FE` et
+  le `PROF` prouvés **présents au LISP et absents du gabarit**, le « - » du gabarit compté comme
+  **inconnu et non comme une valeur**, l'absence d'étiquette **distinguée** du « - » et
+  prioritaire sur lui, la part de cotes en **`NaN` et non en zéro** quand il n'y a aucun regard,
+  le constat central **présent dans le bilan même vide**, la virgule française **rejouée** sur
+  `25,5` qui ne devient pas `2550`, le prix **délégué** et prouvé identique à celui du regard de
+  branchement, et le plafond U+00FF.
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de

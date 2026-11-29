@@ -72,6 +72,7 @@
     <Compile Include="TestsGrilleAvaloir.cs" />
     <Compile Include="TestsCaniveau.cs" />
     <Compile Include="TestsRegardVisite.cs" />
+    <Compile Include="TestsTampon.cs" />
     <Compile Include="TestsOffset.cs" />
     <Compile Include="TestsDefaut.cs" />
     <Compile Include="TestsGuides.cs" />
@@ -126,6 +127,7 @@
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/GrilleAvaloirRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/CaniveauRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/RegardVisiteRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/TamponRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/AssainissementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Canalisations/CanalisationRules.cs" />
     <Compile Include="..\..\AutoCADExtensions\Modules\Canalisations\DiametresRules.cs" />

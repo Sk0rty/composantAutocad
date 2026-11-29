@@ -119,7 +119,7 @@ namespace AutoCADExtensions
                 + "Regards/Espacement/Direction/Rupture/Couverture/Lit/Grillage/"
                 + "Tranchee/ENrobage/REMblai/COMpactage/DEblai/REFection/"
                 + "CHantier/REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/"
-                + "SIPhon/SOL/AValoir/CANiveau/VISite]"
+                + "SIPhon/SOL/AValoir/CANiveau/VISite/TAMpon]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -194,6 +194,8 @@ namespace AutoCADExtensions
                 + " (85 EUR/ml), et le refoulement que la maison a elle-meme decrit");
             ed.WriteMessage("\n     VISite : le regard de visite -- la CUNETTE, troisieme"
                 + " regle du S6.2 que rien ne lisait, et le ROLE de chaque regard");
+            ed.WriteMessage("\n     TAMpon : le tampon -- origine de toute profondeur, et sa"
+                + " cote n'est dans AUCUN des douze attributs connus");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

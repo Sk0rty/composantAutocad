@@ -28,17 +28,17 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// texte statique — chaque attribut porte donc tout son contenu, « Fe : » compris.
         /// Hauteur des attributs : 0,2.
         /// </summary>
-        public const string BlockEtiquette = "txtRegard";
+        public const string BlockEtiquette = BlocsPiecesNoms.RegardEtiquette;
 
         /// <summary>Tag du repère (valeur par défaut du gabarit : « R1 »).</summary>
-        public const string TagNom = "NOM";
+        public const string TagNom = BlocsPiecesNoms.RegardTagNom;
         /// <summary>Tag des dimensions (valeur par défaut du gabarit : vide).</summary>
-        public const string TagDimension = "DIMENSIONREGARD";
+        public const string TagDimension = BlocsPiecesNoms.RegardTagDimension;
         /// <summary>Tag du fil d'eau (valeur par défaut du gabarit : « - »).</summary>
-        public const string TagFilEau = "FILEAUREGARD";
+        public const string TagFilEau = BlocsPiecesNoms.RegardTagFilEau;
 
         /// <summary>Ce qu'écrit le gabarit quand le fil d'eau n'est pas connu.</summary>
-        public const string FilEauInconnu = "-";
+        public const string FilEauInconnu = BlocsPiecesNoms.RegardFilEauInconnu;
 
         /// <summary>Préfixe du repère des regards (vocabulaire contrôlé AROD : R01, R1…).</summary>
         public const string PrefixeRepere = "R";

@@ -69,6 +69,25 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// </summary>
         public const string Caniveau = "G00caniveau";
 
+        /// <summary>Bloc de l'étiquette de regard, aux trois attributs du gabarit.</summary>
+        public const string RegardEtiquette = "txtRegard";
+
+        /// <summary>Tag du repère sur l'étiquette de regard.</summary>
+        public const string RegardTagNom = "NOM";
+
+        /// <summary>Tag des dimensions sur l'étiquette de regard.</summary>
+        public const string RegardTagDimension = "DIMENSIONREGARD";
+
+        /// <summary>
+        /// Tag du fil d'eau sur l'étiquette de regard. **C'est la seule cote que
+        /// l'étiquette porte** : il n'y a d'attribut ni pour le tampon ni pour la
+        /// profondeur.
+        /// </summary>
+        public const string RegardTagFilEau = "FILEAUREGARD";
+
+        /// <summary>La valeur que le gabarit écrit pour un fil d'eau inconnu.</summary>
+        public const string RegardFilEauInconnu = "-";
+
         /// <summary>
         /// Préfixe de repère de la grille caniveau. **Le même `C` désigne aussi une
         /// colonne** à l'import Canalyse — ambiguïté connue et tracée.
