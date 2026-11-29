@@ -657,7 +657,13 @@ namespace AutoCADExtensions.Modules.Assainissement
             + " domaine prive/public ». Et regles_conception.md S6.1 appelle le RLP"
             + " « regard de facade ». Le plan, lui, le porte sous le bloc BPE."
             + " La reconnaissance est donc DELEGUEE a celle de COTATION LIMite, qui"
-            + " elle-meme delegue a CoupeRules.EstLimiteProp : une seule definition.";
+            + " elle-meme delegue a CoupeRules.EstLimiteProp : une seule definition."
+            + " COMPLETE PAR COTATION BOIte : ce passage NOMMAIT les quatre noms, mais le"
+            + " delegue n'en reconnaissait qu'UN. « boite de branchement », « regard de"
+            + " branchement » et « regard de facade » -- les trois que cette phrase cite --"
+            + " laissaient la boite non comptee, donc le compte juge ici etait faux. Le"
+            + " recogniseur en connait maintenant sept, et BoiteBranchementRules.LeRecogniseur"
+            + "EnIgnoraitSix dit lesquels.";
 
         /// <summary>
         /// La précondition Q004=Oui, que `COTATION LIMite` ne posait pas.

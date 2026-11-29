@@ -74,6 +74,7 @@
     <Compile Include="TestsRegardVisite.cs" />
     <Compile Include="TestsTampon.cs" />
     <Compile Include="TestsPiedDeChute.cs" />
+    <Compile Include="TestsBoiteBranchement.cs" />
     <Compile Include="TestsOffset.cs" />
     <Compile Include="TestsDefaut.cs" />
     <Compile Include="TestsGuides.cs" />
@@ -130,6 +131,7 @@
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/RegardVisiteRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/TamponRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/PiedDeChuteRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/BoiteBranchementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/AssainissementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Canalisations/CanalisationRules.cs" />
     <Compile Include="..\..\AutoCADExtensions\Modules\Canalisations\DiametresRules.cs" />

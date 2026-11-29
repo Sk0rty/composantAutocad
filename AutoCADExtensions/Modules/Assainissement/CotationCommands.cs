@@ -71,7 +71,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
                 + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
                 + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/"
-                + "AValoir/CANiveau/VISite/TAMpon/PIed]"
+                + "AValoir/CANiveau/VISite/TAMpon/PIed/BOIte]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -108,6 +108,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("VISite");
             pko.Keywords.Add("TAMpon");
             pko.Keywords.Add("PIed");
+            pko.Keywords.Add("BOIte");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -149,6 +150,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "VISite") CoterVisite(doc, db, ed);
             else if (mode == "TAMpon") CoterTampon(doc, db, ed);
             else if (mode == "PIed") CoterPiedDeChute(doc, db, ed);
+            else if (mode == "BOIte") CoterBoite(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -6507,6 +6509,191 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// Et il ajoute un contrôle **complet**, le DN mini de 100 mm de la colonne, que
         /// deux autorités indépendantes chiffrent et que l'étiquette porte.
         /// </summary>
+        /// <summary>
+        /// Demande le **code du territoire**, parce que c'est lui qui donne le MOT. Aucun
+        /// défaut : le territoire n'est pas sur le plan, et en inventer un ferait écrire
+        /// le vocabulaire d'un autre règlement.
+        /// </summary>
+        private static string DemandeTerritoire(Editor ed)
+        {
+            ed.WriteMessage("\nTERRITOIRE -- c'est lui qui donne le MOT de cet ouvrage."
+                + " Les " + BoiteBranchementRules.NbDansLIndex() + " territoires de"
+                + " l'index en emploient quatre, et « boite de branchement » est celui de "
+                + string.Join(", ", BoiteBranchementRules.QuiDisent(
+                      MotDuTerritoire.BoiteBranchement).ToArray()) + ".");
+
+            PromptStringOptions pso = new PromptStringOptions(
+                "\nCode du territoire (T1..T12, CPS, VGP) <non renseigne>: ");
+            pso.AllowSpaces = false;
+            PromptResult r = ed.GetString(pso);
+            if (r.Status != PromptStatus.OK) return null;
+            string c = (r.StringResult ?? string.Empty).Trim();
+            return c.Length == 0 ? null : c;
+        }
+
+        /// <summary>
+        /// Demande une des quatre réponses de la grille. Trois états, pas deux : Oui, Non,
+        /// et **rien** — et « rien » n'est pas « Non », c'est « non renseigne ».
+        /// </summary>
+        private static bool DemandeOuiNon(Editor ed, string question)
+        {
+            PromptKeywordOptions pko = new PromptKeywordOptions(
+                "\n" + question + " [Oui/Non] <Non>: ");
+            pko.Keywords.Add("Oui");
+            pko.Keywords.Add("Non");
+            pko.Keywords.Default = "Non";
+            pko.AllowNone = true;
+            PromptResult r = ed.GetKeywords(pko);
+            if (r.Status != PromptStatus.OK) return false;
+            return string.Equals(r.StringResult, "Oui", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// Contrôle la **boîte de branchement** — le mot de T7 et T12 pour l'ouvrage que
+        /// `COTATION LIMite` et `COTATION BPE` traitent déjà. Ne dessine rien, voir
+        /// <see cref="BoiteBranchementRules.PourquoiAucunDessin"/>.
+        ///
+        /// Ce passage ne refait aucun contrôle de `LIMite` ni de `BPE` : il apporte **le
+        /// mot du territoire**, la **cohérence des quatre réponses** sous les deux échelles
+        /// d'exclusivité du référentiel, et ce que l'absence de boîte fait à **l'essai à
+        /// l'eau**. Sa trace durable est ailleurs : il a élargi le recogniseur partagé aux
+        /// six noms qui lui échappaient.
+        /// </summary>
+        private static void CoterBoite(Document doc, Database db, Editor ed)
+        {
+            // Le fond d'abord : ce n'est pas un ouvrage de plus, et le recogniseur vient
+            // d'etre corrige.
+            ed.WriteMessage("\n" + BoiteBranchementRules.SeptNomsUnOuvrage());
+            ed.WriteMessage("\n  " + BoiteBranchementRules.LeRecogniseurEnIgnoraitSix());
+
+            string territoire = DemandeTerritoire(ed);
+            TerritoireBoite t = BoiteBranchementRules.Trouver(territoire);
+
+            if (t == null)
+            {
+                if (!string.IsNullOrEmpty(territoire))
+                {
+                    ed.WriteMessage("\n« " + territoire + " » n'est pas dans l'index des"
+                        + " constats.");
+                    ed.WriteMessage("\n  " + BoiteBranchementRules.T3EstDansUnBrouillon());
+                }
+                else
+                {
+                    ed.WriteMessage("\nTerritoire non renseigne : le MOT ne peut pas etre"
+                        + " confronte, et c'est le seul controle que ce mode ajoute.");
+                }
+            }
+            else
+            {
+                ed.WriteMessage("\n" + t.Code + " -- " + t.Ept);
+                ed.WriteMessage("\n  Le mot de ce reglement : « "
+                    + BoiteBranchementRules.NomDuMot(t.Mot) + " ».");
+                ed.WriteMessage("\n  L'ouvrage apparie : « " + t.MotDuDispositif + " ».");
+                ed.WriteMessage("\n  " + t.Article + " -- " + t.Titre);
+                ed.WriteMessage("\n  " + t.NbQuestions + " question(s) dans ce constat ;"
+                    + " echelle d'exclusivite : "
+                    + BoiteBranchementRules.EchelleDuTerritoire(t.Code) + ".");
+            }
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    BilanBoite bilan = new BilanBoite();
+                    bilan.Ouvrages = res.Reperes.Count;
+                    bilan.Territoire = territoire;
+
+                    // La reconnaissance est celle de LIMite -- desormais elargie aux sept
+                    // noms. Les deux voies, repere et nom de bloc, comme dans CoterBpe.
+                    foreach (string repere in res.Reperes)
+                    {
+                        string nomBloc = null;
+                        ObjectId id;
+                        if (res.Symboles.TryGetValue(repere, out id))
+                        {
+                            BlockReference bref = tr.GetObject(id, OpenMode.ForRead)
+                                as BlockReference;
+                            if (bref != null) nomBloc = ReseauLecture.NomBloc(tr, bref);
+                        }
+                        if (LimiteProprieteRules.EstLimite(repere, nomBloc))
+                            bilan.Boites.Add(repere);
+                    }
+
+                    ed.WriteMessage("\n" + BoiteBranchementRules.Bilan(bilan));
+
+                    // Le MOT, confronte a celui du territoire -- sur le repere et sur le
+                    // nom de bloc de chaque boite lue.
+                    if (t != null && bilan.Boites.Count > 0)
+                    {
+                        foreach (string b in bilan.Boites)
+                        {
+                            VerdictMot v = BoiteBranchementRules.JugerMot(t.Code, b);
+                            if (v == VerdictMot.MauvaisMot)
+                            {
+                                ed.WriteMessage("\n  « " + b + " » emploie le mot d'un"
+                                    + " AUTRE reglement : "
+                                    + t.Code + " dit « "
+                                    + BoiteBranchementRules.NomDuMot(t.Mot) + " ».");
+                            }
+                        }
+                    }
+
+                    // La grille : quatre questions, et l'echelle du territoire.
+                    ed.WriteMessage("\n" + BoiteBranchementRules.LaGrilleEstAsymetrique);
+                    string mot = t == null ? "l'ouvrage"
+                                           : BoiteBranchementRules.NomDuMot(t.Mot);
+                    string disp = t == null ? "le dispositif apparie" : t.MotDuDispositif;
+                    bool absO = DemandeOuiNon(ed, "Absence de " + mot + " ?");
+                    bool absD = DemandeOuiNon(ed, "Absence de " + disp + " ?");
+                    bool fuitO = DemandeOuiNon(ed, mot + " non etanche ?");
+                    bool fuitD = DemandeOuiNon(ed, disp + " non etanche ?");
+
+                    EchelleExclusivite echelle =
+                        BoiteBranchementRules.EchelleDuTerritoire(territoire);
+                    VerdictGrille vg = BoiteBranchementRules.JugerGrille(
+                        absO, absD, fuitO, fuitD, echelle);
+                    ed.WriteMessage("\nGrille : "
+                        + BoiteBranchementRules.NomVerdictGrille(vg));
+                    ed.WriteMessage("\n  "
+                        + BoiteBranchementRules.Explication(vg, echelle));
+
+                    // L'essai a l'eau : ce que l'absence de boite lui fait.
+                    bool accesConnu = DemandeOuiNon(ed,
+                        "L'acces a la boite est-il renseigne ?");
+                    bool accessible = accesConnu
+                        && DemandeOuiNon(ed, "La boite est-elle accessible ?");
+                    FaisabiliteEssai fe = BoiteBranchementRules.Faisabilite(
+                        absO ? 0 : bilan.Boites.Count, accesConnu, accessible);
+                    ed.WriteMessage("\nEssai a l'eau : "
+                        + BoiteBranchementRules.NomFaisabilite(fe));
+                    if (fe == FaisabiliteEssai.NonRealisableFauteDOuvrage)
+                    {
+                        ed.WriteMessage("\n  Motif a ecrire : "
+                            + BoiteBranchementRules.MotifNonRealisable);
+                    }
+                    ed.WriteMessage("\n  " + BoiteBranchementRules.LEssaiSansSeuil);
+
+                    // Les trois constats de fond, et la frontiere avec les autres modes.
+                    ed.WriteMessage("\n" + BoiteBranchementRules.PourquoiPasEgout);
+                    ed.WriteMessage("\n" + BoiteBranchementRules.CinqSymbolesUneGeometrie);
+                    ed.WriteMessage("\n"
+                        + BoiteBranchementRules.LaPartieBasseExigeUneCote);
+                    ed.WriteMessage("\n" + BoiteBranchementRules.HorsControle);
+                    ed.WriteMessage("\n" + BoiteBranchementRules.PourquoiAucunDessin);
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
+        }
+
         private static void CoterPiedDeChute(Document doc, Database db, Editor ed)
         {
             // La correction d'abord : c'est l'apport principal.

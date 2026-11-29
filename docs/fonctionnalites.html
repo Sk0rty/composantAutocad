@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 6175 vérifications · 2026-11-28</p>
+  <p class="meta">31 commandes · 27 calques · 6424 vérifications · 2026-11-29</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>6175</b><span>vérifications au banc</span></div>
+    <div><b>6424</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -199,7 +199,7 @@
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
-      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon et du pied de chute</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute et de la boîte de branchement</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>trente-deux</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>trente-trois</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -1626,7 +1626,8 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
   descente, <code>SIPhon</code>, sa moitié EP, <code>SOL</code>, le siphon de sol et la
   grille, <code>AValoir</code>, la grille avaloir pour elle-même, <code>CANiveau</code>, la grille caniveau, <code>VISite</code>, la cunette et le
   rôle des regards, <code>TAMpon</code>, l'origine des profondeurs, et
-  <code>PIed</code>, le té de visite en pied de chute — les <strong>trente</strong> derniers
+  <code>PIed</code>, le té de visite en pied de chute, et <code>BOIte</code>, la boîte de
+  branchement sous le nom de son territoire — les <strong>trente et un</strong> derniers
   appuyés sur le référentiel.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
@@ -3578,7 +3579,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   fichiers, les essais de réception, l'inspection télévisée et les photos. Et ce passage ne
   dessine rien, huitième de suite — un inventaire de manques n'est pas une cote.</p>
 
-  <h3><code>ESSais</code> : pas de protocole, mais la chaîne du prix en entier</h3>
+  <h3 id="essais"><code>ESSais</code> : pas de protocole, mais la chaîne du prix en entier</h3>
 
 <pre><code>COTATION ESSais
   ⚠ LE PROTOCOLE DES ESSAIS DE RECEPTION N'EST PAS DANS LES SOURCES.</code></pre>
@@ -4076,7 +4077,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   et dans le contrat. Les causes qu'il invoque, elles, sont déjà dessinées : la pente par
   <code>COTATION Pentes</code>, les dépôts par <code>DEFAUT</code>.</p>
 
-  <h3><code>LIMite</code> : la limite n'est pas dessinée, le regard oui</h3>
+  <h3 id="limite"><code>LIMite</code> : la limite n'est pas dessinée, le regard oui</h3>
 
 <pre><code>COTATION LIMite
   ⚠ LA LIMITE DE PROPRIETE N'EST PAS DESSINEE.</code></pre>
@@ -5655,6 +5656,204 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   <strong>un contrôle complet</strong>, le DN mini de la colonne, que deux autorités chiffrent et
   que le plan porte.</p>
 
+  <h3 id="boite"><code>BOIte</code> : sept noms pour un ouvrage, et le code n'en connaissait
+  qu'un</h3>
+
+<pre><code>COTATION BOIte
+  SEPT NOMS POUR UN SEUL OUVRAGE. &lt;boite de branchement&gt; n'est pas un
+  ouvrage de plus : c'est le mot de 2 territoires -- T7, T12 -- pour celui
+  que COTATION LIMite et COTATION BPE traitent deja. [...]
+  Code du territoire (T1..T12, CPS, VGP) &lt;non renseigne&gt;: T7
+  T7 -- Paris Terres d'Envol
+    Le mot de ce reglement : &lt;boite de branchement&gt;.
+    L'ouvrage apparie : &lt;dispositif de raccordement au reseau public&gt;.
+    ARTICLE 41 -- DESCRIPTION ET PROPRIETE DU BRANCHEMENT
+  &#10003; 1 boite(s) de branchement sur 9 ouvrage(s) : Brchmt</code></pre>
+
+  <h4>Le même ouvrage, sous le nom que son territoire lui donne</h4>
+
+  <p>« Boîte de branchement » n'est pas un ouvrage de plus.
+  <code>constat_article_index.md</code> le range noir sur blanc parmi les synonymes du
+  constat-type <code>regard_limite_propriete</code> : « regard de limite de propriété, regard de
+  limite, rlp, <strong>boîte de branchement</strong>, regard de branchement, regard de façade,
+  dispositif de limite ». La quantité, la séparativité, le diamètre et le prix sont dans
+  <a href="#bpe"><code>BPE</code></a> ; la présence et la position en aval dans
+  <a href="#limite"><code>LIMite</code></a>. Il n'y avait <strong>rien à recontrôler</strong>.</p>
+
+  <p>Ce qui manquait, c'est <strong>le mot</strong>. Les treize territoires de l'index en
+  emploient quatre, selon leur règlement local :</p>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>Mot du règlement</th><th>Territoires</th><th>Dispositif apparié</th></tr></thead>
+    <tbody>
+      <tr><td>« regard de limite de propriété »</td><td><strong>trois</strong> — T1, T2, T10</td>
+          <td>dispositif de limite de propriété</td></tr>
+      <tr><td>« regard de branchement »</td>
+          <td><strong>sept</strong> — T4, T5, T8, T9, T11, CPS, VGP</td>
+          <td>dispositif de raccordement au réseau public</td></tr>
+      <tr><td>« regard de façade »</td><td><strong>un</strong> — T6</td>
+          <td>dispositif de raccordement au réseau public</td></tr>
+      <tr><td>« boîte de branchement »</td><td><strong>deux</strong> — T7, T12</td>
+          <td>dispositif de raccordement au réseau public</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Et ce n'est pas cosmétique : <code>marque_arod.json</code> tient une section
+  <code>vocabulaire_a_respecter_dans_le_corps</code> dont les exemples critiques sont de cette
+  nature exacte — « « regard de visite » (et non « regard d'inspection » ) ». Écrire « regard de
+  limite de propriété » dans un rapport T7 est la même faute.</p>
+
+  <h4>La correction, qui est l'apport réel de ce mode</h4>
+
+  <p>Le recogniseur partagé <code>CoupeRules.EstLimiteProp</code> — celui de <code>COUPE</code>,
+  de <a href="#limite"><code>LIMite</code></a> et de <a href="#bpe"><code>BPE</code></a> — ne
+  connaissait <strong>qu'un</strong> des sept noms de cet ouvrage. Il ignorait :</p>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>Nom ignoré</th><th>Autorité</th><th>Portée</th></tr></thead>
+    <tbody>
+      <tr><td>« boîte de branchement »</td>
+          <td><code>constat_article_index.json</code>, et le libellé du palettier</td>
+          <td>T7, T12</td></tr>
+      <tr><td>« regard de branchement »</td><td>idem</td>
+          <td>T4, T5, T8, T9, T11, CPS, VGP</td></tr>
+      <tr><td>« regard de façade »</td><td>idem</td><td>T6</td></tr>
+      <tr><td>« regard de limite »</td><td>la ligne de synonymes du constat</td><td>tous</td></tr>
+      <tr><td>repère métier <code>Brchmt</code></td>
+          <td><code>logique_metier_plan_arod.md</code> §2.4, &#10003; <strong>VÉRIFIÉ</strong></td>
+          <td>le plan</td></tr>
+      <tr><td>étiquette MTEXT « B.P.E. »</td>
+          <td>idem — <code>^BPE</code> la ratait à cause des points</td><td>le gabarit</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="warn">
+    <p><strong>Ce que ça coûtait n'est pas cosmétique.</strong> Un plan T7 dont la boîte porte le
+    mot de son règlement n'était <strong>pas comptée</strong> : <code>LIMite</code> la déclarait
+    absente, et <code>BPE</code> jugeait un compte faux contre le réseau public. Le plus gênant est
+    que <code>COTATION BPE</code> <strong>nommait déjà</strong> trois de ces noms dans son propre
+    texte <code>QuatreNomsUnOuvrage</code>, puis déléguait à un recogniseur qui ne les honorait
+    pas. Le banc en porte les sept témoins, plus dix-huit témoins de non-régression —
+    <code>Regard</code>, <code>boite</code>, <code>limite</code>, <code>facade</code> seuls ne
+    suffisent toujours pas.</p>
+  </div>
+
+  <p>Un <strong>faux positif antérieur</strong> est tombé au passage : le motif historique
+  <code>limite de propriété</code> attrapait « dispositif de limite de propriété » et comptait donc
+  le <strong>dispositif apparié</strong> comme une boîte, gonflant le compte. Il est écarté par le
+  seul test sûr — un nom qui <strong>commence</strong> par « dispositif » désigne le dispositif —,
+  et « regard de limite de propriété avec dispositif » reste bien une boîte.</p>
+
+  <p><strong><code>Égout</code> n'est pas entré, et c'est un choix.</strong> Le même §2.4 donne au
+  BPE « repère métier <code>Brchmt</code> / <code>Égout</code> », donc les deux. Mais
+  <code>Égout</code> figure aussi dans la liste générale des repères, à côté de <code>Amont</code>
+  et <code>Aval</code> : c'est le marqueur de <strong>fin de parcours</strong>. Le reconnaître
+  ferait compter une boîte à chaque branche qui atteint l'égout — et ce compte est précisément ce
+  que <code>LIMite</code> et <code>BPE</code> jugent. Un faux positif y coûte plus cher qu'un faux
+  négatif.</p>
+
+  <h4>Les quatre questions, et deux échelles d'exclusivité qui divergent</h4>
+
+  <p>Chacun des treize territoires pose les mêmes quatre questions : absence de l'ouvrage, absence
+  du dispositif, ouvrage non étanche, dispositif non étanche. Mais les deux seules sources qui
+  documentent leurs <strong>exclusivités</strong> ne disent pas la même chose, et il faut le dire
+  plutôt que choisir en silence :</p>
+
+  <ul>
+    <li><code>questions_canoniques.md</code> (modèle T1) : Q017 « absence de regard » porte
+      <code>excl = Q008,Q015,Q016</code>, et Q018 « absence de dispositif » la même chose. Une
+      absence exclut donc les <strong>deux</strong> non-étanchéités, et Q015/Q016 s'excluent entre
+      elles ;</li>
+    <li>l'en-tête de <code>dossiers_complets_T12.js</code> : « Q010 et Q012 s'excluent (absence de
+      boîte de branchement contre boîte non étanche), <strong>Q011 et Q013 de même côté</strong>
+      dispositif de raccordement ». L'exclusivité ne joue qu'<strong>à l'intérieur de chaque
+      côté</strong>.</li>
+  </ul>
+
+  <p>La différence est réelle. Sous l'échelle canonique, « il n'y a pas de boîte, et le dispositif
+  qui la remplace n'est pas étanche » est <strong>indéclarable</strong> ; sous celle de T12, elle
+  se déclare. Les deux échelles sont donc implémentées et <strong>nommées</strong>, et c'est le
+  territoire qui choisit — T12 la sienne, les douze autres la canonique. Pour ces douze, c'est une
+  <strong>présomption</strong> et le code le dit : <code>questions_canoniques.md</code> prescrit de
+  garder la colonne M en transposant, mais leurs onglets ne sont pas documentés ici.</p>
+
+  <p>Une chose est commune aux deux : les deux <strong>absences</strong> peuvent coexister — Q017
+  et Q018 ne se portent pas en exclusivité, et c'est le cas où il n'y a plus rien en limite.</p>
+
+  <h4>Le territoire qui manque à l'index n'est pas un trou, c'est un brouillon</h4>
+
+  <p>L'index couvre <strong>treize</strong> territoires sur les <strong>quatorze</strong> que
+  <code>intercommunalites.json</code> nomme (« le code AROD (T1..T12, CPS, VGP) »). Il manque
+  <strong>T3</strong>, Grand Paris Seine Ouest, et l'avertissement de l'index est catégorique :
+  « un territoire absent d'un constat = non couvert ». Un rapport T3 n'aurait donc pas d'article à
+  citer.</p>
+
+  <div class="note">
+    <p>Or l'article existe et il est relevé. <code>maj_classeur_T3_T5.md</code>, daté du
+    21/05/2026, mappe Q015–Q019 — les cinq questions de cet ouvrage — sur <strong>ART. 6
+    GPSO</strong>, « Définition et patrimonialité du branchement », avec les mêmes clés que T1.
+    Mais cet onglet porte un bandeau « <strong>BROUILLON À VALIDER</strong> » dans une <em>copie de
+    travail</em> du classeur, l'original étant vérifié non modifié (SHA256 inchangé), et la
+    dernière action à faire y est écrite : « Une fois validé, fusionner les onglets T3 et T5
+    corrigés dans le classeur maître original ». L'index dérive du maître : voilà pourquoi il ne
+    voit pas T3. Le mode le cite <strong>comme brouillon</strong>, jamais comme article acquis.</p>
+  </div>
+
+  <h4>L'essai à l'eau a un point d'appui, et ce point est la boîte</h4>
+
+  <p>Le lien n'est pas déduit. <code>scenarios.js</code> porte un scénario T2 dont la
+  <strong>seule</strong> réponse réglementaire est Q017 = Oui (absence de regard de limite de
+  propriété), et dont l'essai à l'eau porte <code>eauConclusion: 'Test non réalisable.'</code> avec
+  pour motif « l'installation d'un regard de visite en limite de propriété <strong>permettant la
+  mise en charge du réseau</strong> ». Et <code>dossiers_complets_T2.js</code> donne l'autre cas :
+  la boîte est là mais hors d'atteinte, conclusion <code>non_concluant</code>, motif
+  <code>acces</code>, commentaire « La mise en charge n'a pu être maintenue : le regard de
+  branchement n'est pas accessible depuis la partie privative. »</p>
+
+  <p>Donc la boîte n'est pas seulement un ouvrage à contrôler, c'est <strong>l'instrument</strong>
+  du contrôle d'étanchéité. Le mode en tire les trois états : la mise en charge a son point
+  d'appui, « Test non réalisable » faute d'ouvrage, essai non concluant faute d'accès.</p>
+
+  <p>Ce qu'il ne dit pas, c'est si l'essai <strong>conclut</strong>.
+  <code>conclusions_style.md</code> mesure en <strong>déperdition</strong> et donne les deux
+  verdicts dans la même phrase — « environ 15 cm de déperdition en 10 minutes (réseau non
+  étanche) » et « très faible déperdition (réseau étanche) » — sans aucune frontière entre les
+  deux. Rien n'en est deviné, pour la raison que <a href="#essais"><code>ESSais</code></a> avait
+  déjà posée : le protocole relève de la NF EN 1610, que le référentiel nomme deux fois, ne
+  développe jamais, et qui est payante.</p>
+
+  <h4>Cinq entrées du palettier, une seule géométrie</h4>
+
+  <p><code>arod-symboles-trame.js</code> offre « Boite de branchement Ø75 », « Ø100 », « Ø125 »,
+  « Ø150 » dans <code>ouvrages_par_diametre</code>, plus « Boite de branchement (BPE) » dans les
+  symboles isolés. Les cinq portent le <strong>même</strong> <code>blockName</code> « BPE », la
+  même bbox 1,10 × 2,00 m et — vérifié caractère par caractère — le <strong>même</strong>
+  <code>svgPath</code>. Le diamètre du libellé n'est pas celui de la boîte : c'est la case de
+  diamètre de <strong>canalisation</strong> dans laquelle le symbole est offert. Les quatre
+  « Regard Ø75 » à « Ø150 » des mêmes cases sont dans le même cas, tous sur le bloc
+  « Regard 30x30 ».</p>
+
+  <p>À ne pas lire comme une gamme : il n'y a pas de boîte Ø75, et une boîte Ø75 serait d'ailleurs
+  sous le minimum de 160 mm que <code>BPE</code> fait respecter en EU.</p>
+
+  <h4>Ce qui reste hors contrôle</h4>
+
+  <p>T10 pose, parmi ses <strong>sept</strong> questions, « Raccordement sur les boîtes de
+  branchement <strong>hors partie basse</strong> ? ». Un raccordement doit arriver en partie basse
+  de la boîte, ce qui se juge sur un fil d'eau d'arrivée contre un fil d'eau de fond — exactement
+  la cote que <a href="#tampon"><code>TAMpon</code></a> a établi n'être dans <strong>aucun</strong>
+  attribut de bloc. Troisième conséquence de cette seule cote manquante, après les limites déjà
+  dites de <a href="#sol"><code>SOL</code></a> et de
+  <a href="#caniveau"><code>CANiveau</code></a>.</p>
+
+  <p>En revanche T10 « Absence de séparation EU/EP dans le RLP ? » et T12 « Boîte de branchement
+  mixte (EU+EP) ? » sont déjà tranchées par <code>BPE</code>, par la séparativité des canaux qui
+  arrivent.</p>
+
+  <p>Et ce passage ne dessine rien, <strong>vingt-troisième</strong> de suite : un mot n'est pas
+  une cote, le bon terme va dans le rapport et le plan porte déjà l'ouvrage. Sa seule trace durable
+  est dans le code — le recogniseur reconnaît maintenant les sept noms.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -6008,6 +6207,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                SiphonSolRules ★, GrilleAvaloirRules ★,
                                CaniveauRules ★, RegardVisiteRules ★,
                                TamponRules ★, PiedDeChuteRules ★,
+                               BoiteBranchementRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -6119,7 +6319,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>6175 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>6424 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -6813,7 +7013,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 
 <footer>
   Extension AutoCAD AROD · document jumeau de <code>docs/FONCTIONNALITES.md</code> ·
-  mis à jour le 2026-11-28
+  mis à jour le 2026-11-29
 </footer>
 
 </div>

@@ -114,10 +114,19 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// **Chaque chaîne est passée comme type ET comme nom**, et ce n'est pas une
         /// précaution gratuite : ce recogniseur traite les deux différemment. Le **type**
         /// est comparé à une liste exacte (`RLP`, `BPE`, `limiteProp`, `regard-lp`…), le
-        /// **nom** à des motifs (« limite de propriété », ou un nom qui commence par
-        /// `BPE`). Un repère littéralement nommé `RLP` n'est donc reconnu que par la voie
-        /// du **type**, et un bloc `BPE` par les deux. Ne passer les chaînes que comme
-        /// noms — ce que fait `COUPE` — laisse filer le premier cas.
+        /// **nom** à des motifs. Un repère littéralement nommé `RLP` n'est donc reconnu que
+        /// par la voie du **type**, et un bloc `BPE` par les deux. Ne passer les chaînes que
+        /// comme noms — ce que fait `COUPE` — laisse filer le premier cas.
+        ///
+        /// **Élargi par `COTATION BOIte`.** Ce passage disait que les motifs de nom étaient
+        /// « limite de propriété » ou un nom commençant par `BPE` : c'était vrai, et c'était
+        /// le défaut. Cet ouvrage a **sept** désignations dans le référentiel — les quatre
+        /// mots que les treize territoires emploient selon leur règlement, le synonyme court
+        /// « regard de limite », le repère métier `Brchmt` et l'étiquette MTEXT « B.P.E. » —
+        /// et six échappaient. Conséquence directe sur CE fichier : un plan T7, T12, T6 ou
+        /// l'un des sept territoires qui disent « regard de branchement » voyait sa boîte
+        /// **non comptée**, donc <see cref="Juger"/> rendait `Absent`. La liste complète et
+        /// le choix d'écarter `Égout` sont dans <see cref="BoiteBranchementRules"/>.
         /// </summary>
         public static bool EstLimite(string repere, string nomBloc)
         {

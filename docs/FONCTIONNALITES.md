@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon et du pied de chute** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute et de la boîte de branchement** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -312,7 +312,7 @@ AutoCADExtensions/
                                SiphonSolRules ★, GrilleAvaloirRules ★,
                                CaniveauRules ★, RegardVisiteRules ★,
                                TamponRules ★, PiedDeChuteRules ★,
-                               RaccordRules ★,
+                               BoiteBranchementRules ★, RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
@@ -1503,7 +1503,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **trente-deux** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **trente-trois** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1520,8 +1520,9 @@ classement par besoin d'entretien, et `LIMite`, le regard de limite de propriét
 le regard de branchement, `TE`, la pièce au pied de chaque descente, `SIPhon`, sa moitié
 EP, `SOL`, le siphon de sol et la grille, `AValoir`, la grille avaloir pour
 elle-même, `CANiveau`, la grille caniveau, `VISite`, la cunette et le rôle
-des regards, `TAMpon`, l'origine des profondeurs, et `PIed`, le té de
-visite en pied de chute — les **trente** derniers appuyés sur le référentiel.
+des regards, `TAMpon`, l'origine des profondeurs, `PIed`, le té de
+visite en pied de chute, et `BOIte`, la boîte de branchement sous le nom de son
+territoire — les **trente et un** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -4957,6 +4958,167 @@ ailleurs : **une correction** — onze territoires contre une bizarrerie que j'a
 **une explication** — pourquoi le gabarit porte un bloc qui est à la fois siphon et té — et **un
 contrôle complet**, le DN mini de la colonne, que deux autorités chiffrent et que le plan porte.
 
+### `BOIte` : sept noms pour un ouvrage, et le code n'en connaissait qu'un
+
+```
+COTATION BOIte
+  SEPT NOMS POUR UN SEUL OUVRAGE. « Boite de branchement » n'est pas un
+  ouvrage de plus : c'est le mot de 2 territoires -- T7, T12 -- pour celui
+  que COTATION LIMite et COTATION BPE traitent deja. [...]
+  Code du territoire (T1..T12, CPS, VGP) <non renseigne>: T7
+  T7 -- Paris Terres d'Envol
+    Le mot de ce reglement : « boite de branchement ».
+    L'ouvrage apparie : « dispositif de raccordement au reseau public ».
+    ARTICLE 41 -- DESCRIPTION ET PROPRIETE DU BRANCHEMENT
+  ✓ 1 boite(s) de branchement sur 9 ouvrage(s) : Brchmt
+```
+
+#### Le même ouvrage, sous le nom que son territoire lui donne
+
+« Boîte de branchement » n'est pas un ouvrage de plus. `constat_article_index.md` le range
+noir sur blanc parmi les synonymes du constat-type `regard_limite_propriete` : « regard de
+limite de propriété, regard de limite, rlp, **boîte de branchement**, regard de branchement,
+regard de façade, dispositif de limite ». La quantité, la séparativité, le diamètre et le prix
+sont dans [`BPE`](#bpe--le-regard-de-branchement-et-une-correction) ; la présence et la position en aval dans
+[`LIMite`](#limite--la-limite-nest-pas-dessinée-le-regard-oui). Il n'y avait **rien à recontrôler**.
+
+Ce qui manquait, c'est **le mot**. Les treize territoires de l'index en emploient quatre, selon
+leur règlement local :
+
+| Mot du règlement | Territoires | Dispositif apparié |
+|---|---|---|
+| « regard de limite de propriété » | **trois** — T1, T2, T10 | dispositif de limite de propriété |
+| « regard de branchement » | **sept** — T4, T5, T8, T9, T11, CPS, VGP | dispositif de raccordement au réseau public |
+| « regard de façade » | **un** — T6 | dispositif de raccordement au réseau public |
+| « boîte de branchement » | **deux** — T7, T12 | dispositif de raccordement au réseau public |
+
+Et ce n'est pas cosmétique : `marque_arod.json` tient une section
+`vocabulaire_a_respecter_dans_le_corps` dont les exemples critiques sont de cette nature exacte
+— « « regard de visite » (et non « regard d'inspection » ) ». Écrire « regard de limite de
+propriété » dans un rapport T7 est la même faute.
+
+#### La correction, qui est l'apport réel de ce mode
+
+Le recogniseur partagé `CoupeRules.EstLimiteProp` — celui de `COUPE`, de `LIMite` et de `BPE` —
+ne connaissait **qu'un** des sept noms de cet ouvrage. Il ignorait :
+
+| Nom ignoré | Autorité | Portée |
+|---|---|---|
+| « boîte de branchement » | `constat_article_index.json`, et le libellé du palettier | T7, T12 |
+| « regard de branchement » | idem | T4, T5, T8, T9, T11, CPS, VGP |
+| « regard de façade » | idem | T6 |
+| « regard de limite » | la ligne de synonymes du constat | tous |
+| repère métier `Brchmt` | `logique_metier_plan_arod.md` §2.4, ✅ **VÉRIFIÉ** | le plan |
+| étiquette MTEXT « B.P.E. » | idem — `^BPE` la ratait à cause des points | le gabarit |
+
+**Ce que ça coûtait n'est pas cosmétique.** Un plan T7 dont la boîte porte le mot de son
+règlement n'était **pas comptée** : `LIMite` la déclarait absente, et `BPE` jugeait un compte
+faux contre le réseau public. Le plus gênant est que `COTATION BPE` **nommait déjà** trois de
+ces noms dans son propre texte `QuatreNomsUnOuvrage`, puis déléguait à un recogniseur qui ne les
+honorait pas. Le banc en porte les sept témoins, plus dix-huit témoins de non-régression —
+`Regard`, `boite`, `limite`, `facade` seuls ne suffisent toujours pas.
+
+Un **faux positif antérieur** est tombé au passage : le motif historique `limite de propriété`
+attrapait « dispositif de limite de propriété » et comptait donc le **dispositif apparié**
+comme une boîte, gonflant le compte. Il est écarté par le seul test sûr — un nom qui
+**commence** par « dispositif » désigne le dispositif —, et « regard de limite de propriété
+avec dispositif » reste bien une boîte.
+
+**`Égout` n'est pas entré, et c'est un choix.** Le même §2.4 donne au BPE « repère métier
+`Brchmt` / `Égout` », donc les deux. Mais `Égout` figure aussi dans la liste générale des
+repères, à côté de `Amont` et `Aval` : c'est le marqueur de **fin de parcours**. Le reconnaître
+ferait compter une boîte à chaque branche qui atteint l'égout — et ce compte est précisément ce
+que `LIMite` et `BPE` jugent. Un faux positif y coûte plus cher qu'un faux négatif.
+
+#### Les quatre questions, et deux échelles d'exclusivité qui divergent
+
+Chacun des treize territoires pose les mêmes quatre questions : absence de l'ouvrage, absence du
+dispositif, ouvrage non étanche, dispositif non étanche. Mais les deux seules sources qui
+documentent leurs **exclusivités** ne disent pas la même chose, et il faut le dire plutôt que
+choisir en silence :
+
+- `questions_canoniques.md` (modèle T1) : Q017 « absence de regard » porte `excl = Q008,Q015,Q016`,
+  et Q018 « absence de dispositif » la même chose. Une absence exclut donc les **deux**
+  non-étanchéités, et Q015/Q016 s'excluent entre elles ;
+- l'en-tête de `dossiers_complets_T12.js` : « Q010 et Q012 s'excluent (absence de boîte de
+  branchement contre boîte non étanche), **Q011 et Q013 de même côté** dispositif de
+  raccordement ». L'exclusivité ne joue qu'**à l'intérieur de chaque côté**.
+
+La différence est réelle. Sous l'échelle canonique, « il n'y a pas de boîte, et le dispositif
+qui la remplace n'est pas étanche » est **indéclarable** ; sous celle de T12, elle se déclare.
+Les deux échelles sont donc implémentées et **nommées**, et c'est le territoire qui choisit —
+T12 la sienne, les douze autres la canonique. Pour ces douze, c'est une **présomption** et le
+code le dit : `questions_canoniques.md` prescrit de garder la colonne M en transposant, mais
+leurs onglets ne sont pas documentés ici.
+
+Une chose est commune aux deux : les deux **absences** peuvent coexister — Q017 et Q018 ne se
+portent pas en exclusivité, et c'est le cas où il n'y a plus rien en limite.
+
+#### Le territoire qui manque à l'index n'est pas un trou, c'est un brouillon
+
+L'index couvre **treize** territoires sur les **quatorze** que `intercommunalites.json` nomme
+(« le code AROD (T1..T12, CPS, VGP) »). Il manque **T3**, Grand Paris Seine Ouest, et
+l'avertissement de l'index est catégorique : « un territoire absent d'un constat = non
+couvert ». Un rapport T3 n'aurait donc pas d'article à citer.
+
+Or l'article existe et il est relevé. `maj_classeur_T3_T5.md`, daté du 21/05/2026, mappe
+Q015–Q019 — les cinq questions de cet ouvrage — sur **ART. 6 GPSO**, « Définition et
+patrimonialité du branchement », avec les mêmes clés que T1. Mais cet onglet porte un bandeau
+« **BROUILLON À VALIDER** » dans une *copie de travail* du classeur, l'original étant vérifié
+non modifié (SHA256 inchangé), et la dernière action à faire y est écrite : « Une fois validé,
+fusionner les onglets T3 et T5 corrigés dans le classeur maître original ». L'index dérive du
+maître : voilà pourquoi il ne voit pas T3. Le mode le cite **comme brouillon**, jamais comme
+article acquis.
+
+#### L'essai à l'eau a un point d'appui, et ce point est la boîte
+
+Le lien n'est pas déduit. `scenarios.js` porte un scénario T2 dont la **seule** réponse
+réglementaire est Q017 = Oui (absence de regard de limite de propriété), et dont l'essai à
+l'eau porte `eauConclusion: 'Test non réalisable.'` avec pour motif « l'installation d'un
+regard de visite en limite de propriété **permettant la mise en charge du réseau** ». Et
+`dossiers_complets_T2.js` donne l'autre cas : la boîte est là mais hors d'atteinte, conclusion
+`non_concluant`, motif `acces`, commentaire « La mise en charge n'a pu être maintenue : le
+regard de branchement n'est pas accessible depuis la partie privative. »
+
+Donc la boîte n'est pas seulement un ouvrage à contrôler, c'est **l'instrument** du contrôle
+d'étanchéité. Le mode en tire les trois états : la mise en charge a son point d'appui, « Test
+non réalisable » faute d'ouvrage, essai non concluant faute d'accès.
+
+Ce qu'il ne dit pas, c'est si l'essai **conclut**. `conclusions_style.md` mesure en
+**déperdition** et donne les deux verdicts dans la même phrase — « environ 15 cm de déperdition
+en 10 minutes (réseau non étanche) » et « très faible déperdition (réseau étanche) » — sans
+aucune frontière entre les deux. Rien n'en est deviné, pour la raison que
+[`ESSais`](#essais--pas-de-protocole-mais-la-chaîne-du-prix-en-entier) avait déjà posée : le protocole relève de la
+NF EN 1610, que le référentiel nomme deux fois, ne développe jamais, et qui est payante.
+
+#### Cinq entrées du palettier, une seule géométrie
+
+`arod-symboles-trame.js` offre « Boite de branchement Ø75 », « Ø100 », « Ø125 », « Ø150 » dans
+`ouvrages_par_diametre`, plus « Boite de branchement (BPE) » dans les symboles isolés. Les cinq
+portent le **même** `blockName` « BPE », la même bbox 1,10 × 2,00 m et — vérifié caractère par
+caractère — le **même** `svgPath`. Le diamètre du libellé n'est pas celui de la boîte : c'est la
+case de diamètre de **canalisation** dans laquelle le symbole est offert. Les quatre « Regard
+Ø75 » à « Ø150 » des mêmes cases sont dans le même cas, tous sur le bloc « Regard 30x30 ».
+
+À ne pas lire comme une gamme : il n'y a pas de boîte Ø75, et une boîte Ø75 serait d'ailleurs
+sous le minimum de 160 mm que `BPE` fait respecter en EU.
+
+#### Ce qui reste hors contrôle
+
+T10 pose, parmi ses **sept** questions, « Raccordement sur les boîtes de branchement **hors
+partie basse** ? ». Un raccordement doit arriver en partie basse de la boîte, ce qui se juge sur
+un fil d'eau d'arrivée contre un fil d'eau de fond — exactement la cote que
+[`TAMpon`](#tampon--lorigine-de-toutes-les-profondeurs-et-sa-cote-nest-nulle-part) a établi n'être dans **aucun**
+attribut de bloc. Troisième conséquence de cette seule cote manquante, après les limites déjà
+dites de `SOL` et de `CANiveau`.
+
+En revanche T10 « Absence de séparation EU/EP dans le RLP ? » et T12 « Boîte de branchement
+mixte (EU+EP) ? » sont déjà tranchées par `BPE`, par la séparativité des canaux qui arrivent.
+
+Et ce passage ne dessine rien, **vingt-troisième** de suite : un mot n'est pas une cote, le bon
+terme va dans le rapport et le plan porte déjà l'ouvrage. Sa seule trace durable est dans le
+code — le recogniseur reconnaît maintenant les sept noms.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -5141,7 +5303,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**6175 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**6424 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -5545,6 +5707,22 @@ Ce qu'il couvre :
   rendu « non contrôlable » et **jamais** un défaut, l'étiquette `FØ100` **relue et jugée** d'un
   bout à l'autre, les lectures EP et EU **prouvées différentes**, l'absence de nature qui
   n'attend **rien**, et la correction **vérifiée en place chez `TeVisiteRules`** ;
+- **la boîte de branchement** : les **sept noms de l'ouvrage passés un par un** au recogniseur
+  élargi — les quatre mots des règlements, le synonyme court, le repère `Brchmt` et l'étiquette
+  « B.P.E. » ponctuée —, **dix-huit témoins de non-régression** qui prouvent que `Regard`,
+  `boite`, `limite`, `facade`, `Egout`, `Amont` et `Aval` seuls ne suffisent toujours pas, le
+  **faux positif antérieur** du « dispositif de limite de propriété » écarté **sans** écarter
+  « regard de limite de propriété avec dispositif », les quatre mots **recomptés depuis la liste
+  des treize territoires** avec la preuve que 3 + 7 + 1 + 2 fait bien treize, le mot d'un autre
+  règlement jugé **mauvais mot** dans les deux sens (T7 qui dit « limite de propriété », T1 qui
+  dit « boîte »), le dépliage d'accents prouvé sur « boîte », « façade » et « propriété » **et**
+  sur ce qu'il ne doit pas toucher, les **deux échelles d'exclusivité confrontées sur les mêmes
+  entrées** — trois combinaisons refusées par la canonique et admises par celle de T12 —, les
+  deux absences qui coexistent **sous les deux**, les quatre états de l'essai à l'eau dont
+  l'accès **non renseigné** qui ne vaut pas « inaccessible », la délégation du prix **prouvée
+  identique** sur trois revients avec `NaN` qui reste `NaN`, le compte 14 − 13 = 1 **recalculé
+  dans le texte** de T3, et les deux renvois croisés chez `RegardBranchementRules` vérifiés
+  **depuis ce côté** ;
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de

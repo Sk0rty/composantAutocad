@@ -68,6 +68,51 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// responsabilité, donc le profil le signale à part.
         ///
         /// Reconnaissance large, comme l'app : un type connu, ou un nom qui le dit.
+        ///
+        /// ### Élargi par COTATION BOIte : six noms manquaient
+        ///
+        /// Cet ouvrage n'a pas un nom, il en a sept, et ce recogniseur n'en connaissait
+        /// qu'un. `constat_article_index.md` donne la liste des synonymes du constat-type
+        /// `regard_limite_propriete` — « regard de limite de propriété, regard de limite,
+        /// rlp, **boîte de branchement**, **regard de branchement**, **regard de façade**,
+        /// dispositif de limite » — et les treize territoires de l'index emploient
+        /// **quatre** de ces mots selon le règlement local :
+        ///
+        /// | Mot du territoire | Territoires |
+        /// |---|---|
+        /// | regard de limite de propriété | T1, T2, T10 |
+        /// | regard de branchement | T4, T5, T8, T9, T11, CPS, VGP |
+        /// | regard de façade | T6 |
+        /// | boîte de branchement | T7, T12 |
+        ///
+        /// S'y ajoutent deux désignations de PLAN que le référentiel marque
+        /// ✅ VÉRIFIÉ dans `logique_metier_plan_arod.md` §2.4 : le **repère métier
+        /// `Brchmt`** (repris par `bibliotheque_produits.json`, famille `BPE`, et par
+        /// `agents/arod-plan-dessin-vrd.md`) et l'**étiquette MTEXT du gabarit
+        /// « B.P.E. »**, que `^BPE\b` laissait passer à cause des points.
+        ///
+        /// **`Égout` n'est PAS ajouté, et c'est un choix.** Le référentiel donne au BPE
+        /// « repère métier `Brchmt` / `Égout` », donc les deux. Mais `Égout` figure aussi
+        /// dans la liste générale des repères de `logique_metier_plan_arod.md` §57, à côté
+        /// de `Amont` et `Aval` : c'est le marqueur de FIN DE PARCOURS. Le reconnaître ici
+        /// ferait compter une boîte de branchement à chaque branche qui atteint l'égout, et
+        /// ce compte est précisément ce que `LIMite` et `BPE` jugent. Un faux positif y
+        /// coûterait plus cher qu'un faux négatif, donc seul `Brchmt` entre.
+        ///
+        /// ### Et un faux positif qui PRÉEXISTAIT, écarté
+        ///
+        /// Le `dispositif de limite` de la liste de synonymes n'est pas un autre nom de la
+        /// boîte : c'est l'ouvrage **apparié** que les treize territoires opposent à la
+        /// boîte dans leurs quatre questions — « absence de regard » contre « absence de
+        /// dispositif », « regard non étanche » contre « dispositif non étanche ». Or le
+        /// motif historique `limite de propriété` attrapait déjà « dispositif de limite de
+        /// propriété », et comptait donc le dispositif comme une boîte : un faux positif
+        /// **antérieur** à cet élargissement, qui gonflait le compte jugé par `LIMite` et
+        /// `BPE`. Il est écarté ici, par le seul test sûr : un nom qui **commence** par
+        /// « dispositif » désigne le dispositif. Un nom qui le mentionne plus loin — « regard
+        /// de limite de propriété avec dispositif » — reste une boîte, et le banc tient les
+        /// deux témoins. Les confondre casserait la grille de
+        /// <see cref="BoiteBranchementRules.JugerGrille"/>.
         /// </summary>
         public static bool EstLimiteProp(string type, string nom)
         {
@@ -77,7 +122,24 @@ namespace AutoCADExtensions.Modules.Assainissement
 
             string n = (nom ?? string.Empty).Trim();
             if (n.Length == 0) return false;
+
+            // Un nom qui COMMENCE par « dispositif » designe l'ouvrage APPARIE, pas la
+            // boite. Sans cette sortie, « dispositif de limite de propriete » etait compte
+            // comme une boite par le motif historique -- faux positif anterieur a cet
+            // elargissement. Le banc l'a atteste.
+            if (Regex.IsMatch(n, @"^dispositif\b", RegexOptions.IgnoreCase)) return false;
+
+            // Les quatre mots des reglements. « limite » sans « de propriete » est dans la
+            // liste des synonymes, donc le motif s'arrete a « limite ».
+            if (Regex.IsMatch(n, @"regard\s+de\s+limite", RegexOptions.IgnoreCase)) return true;
             if (Regex.IsMatch(n, @"limite\s+de\s+propri[ée]t[ée]", RegexOptions.IgnoreCase)) return true;
+            if (Regex.IsMatch(n, @"regard\s+de\s+branchement", RegexOptions.IgnoreCase)) return true;
+            if (Regex.IsMatch(n, @"regard\s+de\s+fa[cç]ade", RegexOptions.IgnoreCase)) return true;
+            if (Regex.IsMatch(n, @"bo[iî]te\s+de\s+branchement", RegexOptions.IgnoreCase)) return true;
+
+            // Le repere metier du gabarit, et l'etiquette MTEXT ponctuee « B.P.E. ».
+            if (Regex.IsMatch(n, @"^Brchmt\b", RegexOptions.IgnoreCase)) return true;
+            if (Regex.IsMatch(n, @"^B\.P\.E\.?", RegexOptions.IgnoreCase)) return true;
             return Regex.IsMatch(n, @"^BPE\b", RegexOptions.IgnoreCase);
         }
 
