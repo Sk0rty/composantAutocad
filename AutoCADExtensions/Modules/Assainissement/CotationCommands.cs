@@ -19,7 +19,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
     ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/
     ///          REMblai/COMpactage/DEblai/REFection/CHantier/REColement/ESSais/
-    ///          ITV/CUrage/ENTretien/LIMite/BPE/TE]
+    ///          ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -70,7 +70,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
                 + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
-                + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE]"
+                + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -100,6 +100,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("LIMite");
             pko.Keywords.Add("BPE");
             pko.Keywords.Add("TE");
+            pko.Keywords.Add("SIPhon");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -134,6 +135,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "LIMite") CoterLimite(doc, db, ed);
             else if (mode == "BPE") CoterBpe(doc, db, ed);
             else if (mode == "TE") CoterTe(doc, db, ed);
+            else if (mode == "SIPhon") CoterSiphon(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -5314,6 +5316,291 @@ namespace AutoCADExtensions.Modules.Assainissement
                         + TeVisiteRules.CellulesVidesEtPlausibilite);
                     ed.WriteMessage("\n  " + TeVisiteRules.HorsControle);
                     ed.WriteMessage("\n  " + TeVisiteRules.PourquoiAucunDessin);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+
+        /// <summary>
+        /// Demande la surface de toiture raccordée, pour le Tableau 3. **Aucun défaut** :
+        /// elle n'est pas sur le plan d'assainissement, et un défaut passerait pour un
+        /// relevé. Un refus ou un zéro rend NaN, et le débit n'est alors pas annoncé.
+        /// </summary>
+        private static double DemandeSurfaceToitureM2(Editor ed)
+        {
+            ed.WriteMessage("\nSurface de toiture raccordee (m2) -- hors du plan"
+                + " d'assainissement. Donnee, elle ouvre le Tableau 3 du DTU 60.11 P3 :"
+                + " Q = " + SiphonParcoursRules.IntensiteMetropoleLsM2.ToString("0.###",
+                    System.Globalization.CultureInfo.InvariantCulture)
+                + " x S en metropole.");
+
+            PromptDoubleOptions pdo = new PromptDoubleOptions(
+                "\nSurface de toiture (m2) <non renseignee>: ");
+            pdo.AllowNone = true;
+            pdo.AllowNegative = false;
+            pdo.AllowZero = true;
+
+            PromptDoubleResult r = ed.GetDouble(pdo);
+            if (r.Status != PromptStatus.OK) return double.NaN;
+            return r.Value > 0 ? r.Value : double.NaN;
+        }
+
+        /// <summary>
+        /// Contrôle le **siphon de parcours** : la pièce que le §6.1 attend au pied de
+        /// chaque descente EP. Ne dessine rien, voir
+        /// <see cref="SiphonParcoursRules.PourquoiAucunDessin"/>.
+        ///
+        /// C'est la **moitié EP** de la dichotomie de `COTATION TE`, et le rapprochement
+        /// géométrique n'est pas réécrit : il est délégué à <see cref="TeVisiteRules"/>.
+        /// Ce qui s'ajoute vient du DTU 60.11 P3 — la **non-réduction** du diamètre au
+        /// pied, et le **débit admissible** là où le plan écrit un diamètre intérieur.
+        /// </summary>
+        private static void CoterSiphon(Document doc, Database db, Editor ed)
+        {
+            // Le refus d'abord, et il est circulaire.
+            ed.WriteMessage("\n⚠ " + SiphonParcoursRules.LaCircularite);
+            ed.WriteMessage("\n  " + SiphonParcoursRules.CeQueLeDtuCouvre);
+
+            double tolerance = DemandeToleranceM(ed);
+            double surfaceM2 = DemandeSurfaceToitureM2(ed);
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    BilanSiphon bilan = new BilanSiphon();
+                    bilan.ToleranceM = tolerance;
+
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId,
+                                                             OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+
+                    List<Point3d> posTextes = new List<Point3d>();
+                    List<string> textes = new List<string>();
+                    List<BlockReference> descentes = new List<BlockReference>();
+
+                    // Les canalisations EP, pour le diametre a l'aval du pied.
+                    List<Point3d> posCanaux = new List<Point3d>();
+                    List<double> diamCanaux = new List<double>();
+
+                    foreach (ObjectId id in btr)
+                    {
+                        Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                        if (ent == null) continue;
+
+                        BlockReference bref = ent as BlockReference;
+                        if (bref != null)
+                        {
+                            string nom = ReseauLecture.NomBloc(tr, bref);
+                            if (TeVisiteRules.EstDescente(nom))
+                            {
+                                descentes.Add(bref);
+                                continue;
+                            }
+                            if (!TeVisiteRules.EstSiphonDeParcours(nom)) continue;
+
+                            Piece p = new Piece();
+                            p.NomBloc = nom;
+                            p.X = bref.Position.X;
+                            p.Y = bref.Position.Y;
+                            p.EstTe = TeVisiteRules.EstTe(nom);
+                            p.EstSiphon = true;
+                            bilan.Siphons.Add(p);
+                            continue;
+                        }
+
+                        Polyline pl = ent as Polyline;
+                        if (pl != null)
+                        {
+                            PipeType t; double diam; string mat; Situation sit;
+                            if (!PipeCommands.LireXData(pl, out t, out diam, out mat,
+                                                        out sit)) continue;
+                            if (t != PipeType.EauxPluviales || diam <= 0) continue;
+                            // Les deux bouts : le pied d'une descente tombe sur l'un ou
+                            // l'autre.
+                            posCanaux.Add(pl.StartPoint);
+                            diamCanaux.Add(diam);
+                            posCanaux.Add(pl.EndPoint);
+                            diamCanaux.Add(diam);
+                            continue;
+                        }
+
+                        string texte = null;
+                        Point3d pos = Point3d.Origin;
+                        MText mt = ent as MText;
+                        if (mt != null) { texte = mt.Text; pos = mt.Location; }
+                        else
+                        {
+                            DBText dt = ent as DBText;
+                            if (dt != null) { texte = dt.TextString; pos = dt.Position; }
+                            else
+                            {
+                                MLeader ml = ent as MLeader;
+                                if (ml != null && ml.MText != null)
+                                {
+                                    texte = ml.MText.Text;
+                                    pos = ml.MText.Location;
+                                }
+                            }
+                        }
+                        if (string.IsNullOrWhiteSpace(texte)) continue;
+                        if (string.Equals(ent.Layer, CalquesArod.Observations,
+                                          StringComparison.OrdinalIgnoreCase)) continue;
+                        posTextes.Add(pos);
+                        textes.Add(texte);
+                    }
+
+                    // Les descentes EP, et elles seules : le S6.1 ne prescrit le siphon
+                    // qu'au pied d'une descente EP.
+                    foreach (BlockReference bref in descentes)
+                    {
+                        string nom = ReseauLecture.NomBloc(tr, bref);
+                        Descente d = new Descente();
+                        d.NomBloc = nom;
+                        d.X = bref.Position.X;
+                        d.Y = bref.Position.Y;
+
+                        string etiquette = null;
+                        if (TeVisiteRules.EstDauphin(nom))
+                        {
+                            d.Nature = PipeType.EauxPluviales;
+                            d.NatureLue = true;
+                            d.OrigineNature = "bloc";
+                        }
+
+                        // L'etiquette la plus proche, pour la nature quand le bloc ne la
+                        // dit pas, et pour le materiau et le diametre dans tous les cas.
+                        int meilleur = -1;
+                        double meilleure = double.MaxValue;
+                        for (int i = 0; i < textes.Count; i++)
+                        {
+                            double dist = TeVisiteRules.Distance(
+                                d.X, d.Y, posTextes[i].X, posTextes[i].Y);
+                            if (dist >= meilleure) continue;
+                            meilleure = dist;
+                            meilleur = i;
+                        }
+                        if (meilleur >= 0) etiquette = textes[meilleur];
+
+                        if (!d.NatureLue && etiquette != null)
+                        {
+                            PipeType nat;
+                            if (TeVisiteRules.NatureDeLEtiquette(etiquette, out nat))
+                            {
+                                d.Nature = nat;
+                                d.NatureLue = true;
+                                d.OrigineNature = "etiquette";
+                            }
+                        }
+
+                        if (!d.NatureLue) { bilan.DescentesSansNature++; continue; }
+                        if (d.Nature != PipeType.EauxPluviales) continue;
+
+                        bilan.DescentesEp.Add(d);
+                        bilan.Appariements.Add(
+                            TeVisiteRules.Apparier(d, bilan.Siphons, tolerance));
+
+                        // La non-reduction au pied : le diametre de la descente contre
+                        // celui de la canalisation EP la plus proche de son pied.
+                        string code; double diamDescente;
+                        if (etiquette == null
+                            || !SiphonParcoursRules.MateriauEtDiametre(
+                                   etiquette, out code, out diamDescente))
+                            continue;
+
+                        int plusProche = -1;
+                        double meilleurePl = double.MaxValue;
+                        for (int i = 0; i < posCanaux.Count; i++)
+                        {
+                            double dist = TeVisiteRules.Distance(
+                                d.X, d.Y, posCanaux[i].X, posCanaux[i].Y);
+                            if (dist >= meilleurePl) continue;
+                            meilleurePl = dist;
+                            plusProche = i;
+                        }
+                        if (plusProche < 0) continue;
+
+                        string lib = SiphonParcoursRules.LibelleReduction(
+                            d.NomBloc, diamDescente, diamCanaux[plusProche]);
+                        if (lib != null) bilan.Reductions.Add(lib);
+                    }
+
+                    // Rien n'est ecrit dans le dessin.
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + SiphonParcoursRules.Bilan(bilan));
+                    if (double.IsNaN(tolerance))
+                        ed.WriteMessage("\n  Aucune tolerance donnee : les distances sont"
+                            + " dites, aucune absence n'est declaree sur la distance.");
+
+                    foreach (Appariement a in bilan.Appariements)
+                    {
+                        string l = TeVisiteRules.Libelle(a);
+                        if (l == null) continue;
+                        ed.WriteMessage("\n"
+                            + (a.Verdict == VerdictPied.Trouvee ? "  " : "  ⚠ ") + l);
+                    }
+
+                    if (bilan.Reductions.Count > 0)
+                    {
+                        ed.WriteMessage("\n  ⚠ "
+                            + SiphonParcoursRules.NomVerdict(VerdictFil.Reduction)
+                            + " (DTU 60.11 P3 S4.2 et S5.7) :");
+                        foreach (string l in bilan.Reductions)
+                            ed.WriteMessage("\n      " + l);
+                    }
+                    else if (bilan.DescentesEp.Count > 0)
+                    {
+                        ed.WriteMessage("\n  "
+                            + SiphonParcoursRules.NomVerdict(VerdictFil.Conforme)
+                            + " sur les pieds lisibles.");
+                    }
+
+                    // Le Tableau 3, si la surface a ete donnee.
+                    double debit = SiphonParcoursRules.DebitPluvialLs(surfaceM2);
+                    if (!double.IsNaN(debit))
+                    {
+                        double requis = SiphonParcoursRules.DiRequisMm(debit);
+                        ed.WriteMessage("\n  "
+                            + surfaceM2.ToString("0.##",
+                                System.Globalization.CultureInfo.InvariantCulture)
+                            + " m2 de toiture -> "
+                            + debit.ToString("0.##",
+                                System.Globalization.CultureInfo.InvariantCulture)
+                            + " l/s en metropole.");
+                        if (double.IsNaN(requis))
+                            ed.WriteMessage("\n      ⚠ Ce debit DEPASSE le Tableau 3, qui"
+                                + " s'arrete au di 300 mm. Rien n'est extrapole.");
+                        else
+                            ed.WriteMessage("\n      Le Tableau 3 demande un di d'au moins "
+                                + requis.ToString("0",
+                                    System.Globalization.CultureInfo.InvariantCulture)
+                                + " mm (remplissage "
+                                + SiphonParcoursRules.RemplissageTableau3.ToString("0.00",
+                                    System.Globalization.CultureInfo.InvariantCulture)
+                                + ").");
+                        ed.WriteMessage("\n      " + SiphonParcoursRules.DnOuDi);
+                    }
+
+                    ed.WriteMessage("\n  "
+                        + SiphonParcoursRules.UnSeulBlocALaBibliotheque);
+                    ed.WriteMessage("\n  "
+                        + SiphonParcoursRules.PasDeRepereALaBibliotheque);
+                    ed.WriteMessage("\n  "
+                        + SiphonParcoursRules.AucuneQuestionCanonique);
+                    ed.WriteMessage("\n  "
+                        + SiphonParcoursRules.LePosteNeChiffrePasLeSiphon);
+                    ed.WriteMessage("\n  " + SiphonParcoursRules.LeTarifEtSesVides);
+                    ed.WriteMessage("\n  "
+                        + SiphonParcoursRules.TroisSiphonsMaisPasCeluiLa);
+                    ed.WriteMessage("\n  " + SiphonParcoursRules.HorsControle);
+                    ed.WriteMessage("\n  " + SiphonParcoursRules.PourquoiAucunDessin);
                 }
                 catch (Autodesk.AutoCAD.Runtime.Exception ex)
                 {

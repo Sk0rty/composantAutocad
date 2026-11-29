@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 5191 vérifications · 2026-11-28</p>
+  <p class="meta">31 commandes · 27 calques · 5371 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>5191</b><span>vérifications au banc</span></div>
+    <div><b>5371</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -199,7 +199,7 @@
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
-      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement et du té de visite</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite et du siphon de parcours</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>vingt-cinq</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>vingt-six</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -1622,8 +1622,9 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
   périmètre des essais de réception, <code>ITV</code>, le vocabulaire des observations, et
   <code>CUrage</code>, l'auto-curage et l'hydrocurage, <code>ENTretien</code>, le
   classement par besoin d'entretien, <code>LIMite</code>, le regard de limite de propriété, et
-  <code>BPE</code>, le regard de branchement, et <code>TE</code>, la pièce au pied de chaque
-  descente — les <strong>vingt-trois</strong> derniers appuyés sur le référentiel.</p>
+  <code>BPE</code>, le regard de branchement, <code>TE</code>, la pièce au pied de chaque
+  descente, et <code>SIPhon</code>, sa moitié EP — les <strong>vingt-quatre</strong> derniers
+  appuyés sur le référentiel.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -4569,6 +4570,192 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   pas un trait, c'était le <strong>rapprochement</strong> — chaque descente face à la pièce que
   sa nature appelle.</p>
 
+  <h3 id="siphon"><code>SIPhon</code> : la garde d'eau n'est nulle part, et la référence est circulaire</h3>
+
+<pre><code>COTATION SIPhon
+  ⚠ LA GARDE D'EAU N'EST NULLE PART, ET LA REFERENCE EST CIRCULAIRE. [...]
+  Tolerance de rapprochement (m) &lt;aucune&gt;: 0.5
+  Surface de toiture (m2) &lt;non renseignee&gt;: 100
+  ✓ 3 descente(s) EP, 2 siphon(s) de parcours, 1 reduction(s) de diametre.</code></pre>
+
+  <h4>Le refus, et il est circulaire</h4>
+
+  <p>C'est plus fort qu'une absence. Les deux fichiers <strong>se renvoient l'un à
+  l'autre</strong> :</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Fichier</th><th>Ce qu'il dit</th></tr></thead>
+    <tbody>
+      <tr><td><code>regles_conception.md</code> §6.1</td><td>le <strong>type</strong> et la <strong>garde d'eau</strong> du siphon de parcours sont « à confirmer dans le règlement de l'EPT / <strong>DTU 60.11 P3</strong> »</td></tr>
+      <tr><td><code>dimensionnement_ep_dtu60-11.md</code> (l'extrait du DTU 60.11 P3)</td><td>« Garde-fou métier AROD (séparation EU/EP, <strong>siphon de parcours en pied de DEP</strong>) : voir <code>regles_conception.md</code> §6 et §7. <strong>Ce fichier ne couvre que le dimensionnement hydraulique.</strong> »</td></tr>
+    </tbody>
+  </table></div>
+
+  <p><strong>La garde d'eau n'est dans aucun des deux.</strong> Elle n'est donc pas devinée — et
+  le point 2 de la liste « ne pas combler en inventant » de <code>regles_conception.md</code>
+  couvre explicitement ce cas, pour le té comme pour le siphon.</p>
+
+  <h4>Ce que le DTU couvre, lui, est utilisé</h4>
+
+  <p>L'extrait porte le <strong>Tableau 3</strong> (§5.4.1, p. 17) : le débit admissible
+  <code>Qrwp</code> d'une descente EP par diamètre <strong>intérieur</strong>, de 60 à 300 mm, au
+  taux de remplissage <strong>0,20</strong> et au sens de la NF EN 12056-3. Vingt-quatre lignes,
+  recopiées telles quelles — et le banc vérifie qu'elles sont <strong>strictement
+  croissantes</strong> et que l'aller-retour débit ↔ diamètre est exact sur les vingt-quatre.</p>
+
+  <p>Il porte aussi la règle qui tombe <strong>exactement à l'endroit du siphon</strong>, lequel
+  se pose « avant raccordement » :</p>
+
+  <blockquote>
+    <p>« Le diamètre des descentes <strong>ne diminue jamais</strong> dans le sens de
+    l'écoulement » (§4.2) · « Le diamètre du collecteur est <strong>au minimum celui de la
+    descente</strong>, sans réduction » (§5.7)</p>
+  </blockquote>
+
+  <p>Le passage compare donc le Ø de la descente, lu dans son étiquette, à celui de la
+  canalisation EP la plus proche de son pied. Un diamètre manquant rend « non contrôlable » —
+  <strong>jamais</strong> une réduction.</p>
+
+  <h4>Le Tableau 3 est en diamètre intérieur, et le plan n'écrit pas toujours celui-là</h4>
+
+  <p>C'est pourquoi le débit n'est pas annoncé pour tous les matériaux.
+  <code>DiametresRules</code> porte déjà, pour chaque série, le <strong>type</strong> du nombre —
+  et c'est lui qui est lu, non une règle réécrite :</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Série</th><th>Type du nombre</th><th>Comparable au Tableau 3</th></tr></thead>
+    <tbody>
+      <tr><td>fonte de bâtiment (NF EN 877), fonte ductile (NF EN 598), grès (NF EN 295), béton (NF EN 1916), relevé du gabarit</td><td><strong>DN intérieur</strong></td><td>oui</td></tr>
+      <tr><td>PVC enterré (NF EN 1401-1), PP enterré (NF EN 1852-1), série d'évacuation du DTU</td><td><strong>DN/OD</strong>, donc extérieur</td><td><strong>non</strong></td></tr>
+      <tr><td>PP en élévation</td><td><em>aucune série</em></td><td>non</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>L'épaisseur de paroi n'étant pas dans les sources, la conversion n'est <strong>pas</strong>
+  faite et le débit n'est <strong>pas</strong> annoncé pour ces séries. Un chiffre faux serait
+  pire que pas de chiffre.</p>
+
+  <div class="note">
+    <p>La surface de toiture, elle, n'est pas sur le plan d'assainissement : elle est
+    <strong>demandée</strong>, sans défaut. Donnée, elle ouvre <code>Q = 0,05 × S</code>
+    (métropole) puis le Tableau 3. Le facteur DOM, 0,075, n'est pas appliqué faute de savoir où
+    l'on est — et un débit qui dépasse le tableau est <strong>dit</strong>, pas extrapolé.</p>
+  </div>
+
+  <h4>Une correction d'un cadrage de <code>COTATION TE</code></h4>
+
+  <p><a href="#te"><code>COTATION TE</code></a> a signalé que le bloc <code>sphParcours</code>
+  est dans le gabarit sans qu'aucune commande ne le pose, et en a conclu que « la moitié EP de la
+  prescription n'est satisfaite qu'avec le <code>Siphon Té</code> ». Le dépouillement de la
+  bibliothèque de pièces <strong>corrige le cadrage</strong> : son entrée
+  <code>siphon de parcours</code> ne déclare qu'<strong>un seul</strong> bloc de plan, et c'est
+  <code>Siphon Té</code>, avec la note « prescription : siphon disconnecteur en pied de descente
+  EP ».</p>
+
+  <div class="note">
+    <p>Donc <code>Siphon Té</code> n'est <strong>pas</strong> un pis-aller : c'est
+    <strong>le</strong> bloc du siphon de parcours selon la maison, et <code>sphParcours</code>
+    est un bloc du gabarit que la bibliothèque <strong>ne référence pas</strong>. Le constat de
+    <code>COTATION TE</code> était juste ; sa conclusion était trop sévère.</p>
+  </div>
+
+  <h4>Et une divergence de repère, trouvée en passant</h4>
+
+  <p>La bibliothèque donne le repère <code>SPH</code> au <strong>siphon de sol</strong> — et
+  <strong>aucun repère</strong> au siphon de parcours : son entrée n'a pas de champ
+  <code>repere</code> du tout. Or <code>SiphonConfig</code> applique le même préfixe
+  <code>SPH</code> aux <strong>deux</strong> variantes de la commande <code>SIPHON</code>. Un
+  siphon de parcours reçoit donc sur le plan un repère que la bibliothèque ne lui assigne
+  pas.</p>
+
+  <p>Dit plutôt que corrigé : changer <code>SIPHON</code> sort de ce qui était demandé, et le
+  vocabulaire contrôlé ne liste de son côté que « Siphon de sol SPH ».</p>
+
+  <h4>Aucune question canonique, mais un constat-type</h4>
+
+  <p>Le té de visite a Q035 ; le siphon de parcours n'a <strong>rien</strong> dans
+  <code>questions_canoniques.md</code> — la seule question qui nomme un siphon est Q036, « siphon
+  ou appareil sanitaire en sous-sol ? », qui porte sur l'<strong>anti-reflux</strong> et non sur
+  le pied de descente.</p>
+
+  <p>En revanche <code>constat_article_index.md</code> tient un constat-type complet,
+  « <strong>Siphon de parcours / de cour / de sol (pose de siphons)</strong> », dont les
+  déclencheurs sont « siphon de parcours », « siphon de cour », « siphon de sol », « pose de
+  siphons », « <strong>absence de siphon</strong> » et « siphon de descente EP », avec ses
+  articles par territoire : <strong>T2</strong> art. 40, <strong>T4</strong> art. 46,
+  <strong>T10</strong> art. 46, <strong>CPS</strong> art. 63, <strong>VGP</strong> art. 36.</p>
+
+  <div class="note">
+    <p>L'absence se <strong>rapporte</strong> donc, même sans question : c'est le constat qui la
+    porte.</p>
+  </div>
+
+  <h4>Le poste qui refait un pied de colonne EP ne chiffre aucun siphon</h4>
+
+  <p>Le poste « Mise en conformité de la colonne pluviale sur rue » (feuille
+  <code>CoutConfPluviale</code>) a pour déclencheur exact « une <strong>EP de façade non
+  conforme</strong> (rejet pluvial à reprendre <strong>en pied de colonne</strong>) » —
+  c'est-à-dire l'endroit même où le §6.1 prescrit un siphon de parcours. Ses quatre lignes :</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Désignation</th><th>Unité</th><th>Quantité</th></tr></thead>
+    <tbody>
+      <tr><td>Découpe et dépose du pied de colonne sur 70 cm environ</td><td>u</td><td>1 par colonne</td></tr>
+      <tr><td>Carottage du mur de fondation à l'outil diamanté</td><td>u</td><td>1 par traversée, sous-traité (732 €)</td></tr>
+      <tr><td>F&amp;P de tuyaux en fonte SMU/SME F100 (parfois F125)</td><td>ml</td><td>longueur en dur</td></tr>
+      <tr><td>Raccordement au réseau principal</td><td>u</td><td>1</td></tr>
+    </tbody>
+  </table></div>
+
+  <p><strong>Pas de siphon.</strong> Forfait observé 2 890 → 4 120 €. Le siphon est donc à
+  ajouter au devis si la prescription est appliquée — et son prix existe par ailleurs, au bloc
+  des pièces par matière.</p>
+
+  <h4>Le tarif existe, par matière et par diamètre, mais seulement en fonte</h4>
+
+  <div class="tw"><table>
+    <thead><tr><th>Famille</th><th>Colonne « siphon »</th></tr></thead>
+    <tbody>
+      <tr><td>SMU (fonte)</td><td>Ø100 197,153 € · Ø125 275,055 € · Ø150 434,61 € · Ø200 869,242 € — <strong>250 et 300 vides</strong></td></tr>
+      <tr><td>SMU+ (fonte)</td><td>Ø100 316,261 € · Ø125 443,025 € · Ø150 651,97 € · Ø200 1 303,94 € — <strong>250 et 300 vides</strong></td></tr>
+      <tr><td>SME (fonte)</td><td>Ø75 202,268 € · Ø100 347,193 € · Ø125 414,293 € — <strong>150 vide</strong></td></tr>
+      <tr><td>POLO / KAL XS</td><td>la colonne existe, <strong>toutes ses cellules sont vides</strong></td></tr>
+      <tr><td>PVC CR8, PP CR10</td><td><strong>aucune colonne de siphon</strong></td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Les vides ne sont pas interpolés. La règle de plausibilité de la maison — « aucune
+  inversion : le prix croît avec le Ø » — est <strong>vérifiée sur les trois colonnes</strong>, et
+  le banc la rejoue.</p>
+
+  <div class="note">
+    <p>À noter sans conclure : l'<strong>ordre des familles change avec le diamètre</strong>. En
+    Ø100, SMU 197,153 &lt; SMU+ 316,261 &lt; SME 347,193 ; en Ø125, SMU 275,055 &lt; SME 414,293
+    &lt; SMU+ 443,025. SME passe devant SMU+ entre les deux. Le banc prouve les deux ordres.</p>
+  </div>
+
+  <p><strong>Trois siphons sont tarifés au bloc Fourniture, et aucun n'est un siphon de
+  parcours</strong> : « Siphon junior "cave" » 245,45 €, « Siphon fonte panier haut » 289 €,
+  « Siphon fonte panier bas » 188 €. Deux portent « panier », un porte « cave » : ce sont des
+  siphons de <strong>sol</strong> ou de <strong>cour</strong>, des ouvrages de collecte. Le prix
+  de devis est <strong>délégué</strong> à <code>TeVisiteRules</code>, donc à la chaîne de
+  fourniture : un siphon SMU Ø100 à 197,153 € de revient fait <strong>310 €</strong> au devis.</p>
+
+  <h4>Ce qui reste hors contrôle</h4>
+
+  <p>Six choses : la <strong>garde d'eau</strong> et le <strong>type</strong> — référence
+  circulaire ; le caractère <strong>disconnecteur</strong>, qui ne se lit pas sur un plan, le bloc
+  étant le même quelle que soit la pièce posée ; la <strong>surface de toiture</strong>, demandée
+  plutôt que supposée ; le <strong>facteur DOM</strong> ; les descentes de <strong>section non
+  circulaire</strong>, que le DTU ramène à <code>d = 2ab/(a+b)</code> et qui demandent
+  <code>a</code> et <code>b</code> quand le plan ne porte qu'un diamètre ; et le
+  <strong>regroupement</strong> de descentes, qui demande de savoir lesquelles sont regroupées.</p>
+
+  <p>Et ce passage ne dessine rien, <strong>seizième</strong> de suite — et il ne
+  <strong>réécrit</strong> rien non plus : le rapprochement géométrique, les natures et la
+  tolérance sont ceux de <a href="#te"><code>COTATION TE</code></a>, dont il est la moitié EP. Ce
+  qui s'ajoute, c'est le DTU.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -4918,7 +5105,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                CurageRules ★, EntretienRules ★,
                                LimiteProprieteRules ★,
                                RegardBranchementRules ★, TeVisiteRules ★,
-                               BlocsPiecesNoms ★,
+                               BlocsPiecesNoms ★, SiphonParcoursRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -5030,7 +5217,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>5191 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>5371 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -5429,7 +5616,24 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     <code>F</code>, la règle « aucune inversion » de la maison <strong>rejouée sur les six
     colonnes</strong>, le pas PP CR10 à <strong>×6,5</strong> mesuré contre ses voisins à moins
     de ×2, le devis <strong>délégué</strong> et prouvé identique à celui du regard, et le
-    plafond U+00FF.</li>
+    plafond U+00FF ;</li>
+    <li><strong>le siphon de parcours</strong> : la délégation <strong>prouvée</strong> plutôt
+    que rejouée — la pièce attendue, le rapprochement et le devis vérifiés identiques à ceux du
+    té et du regard —, le té nu au pied d'une EP qui donne « mauvaise famille » et le siphon de
+    <strong>sol</strong> qui ne compte pas, les <strong>vingt-quatre lignes du Tableau 3</strong>
+    balayées et prouvées <strong>strictement croissantes</strong>, l'<strong>aller-retour
+    débit ↔ diamètre exact sur les vingt-quatre</strong>, le pile-au-débit qui tient dans le même
+    di, le <code>di 105</code> et le <code>di 210</code> hors tableau rendus en <code>NaN</code>
+    et <strong>jamais interpolés</strong>, les 100 l/s au-delà du tableau <strong>refusés plutôt
+    qu'extrapolés</strong>, le <code>0,05 × S</code> et les 2 000 m² qui débordent, les
+    <strong>cinq séries intérieures et les trois extérieures</strong> lues chez
+    <code>DiametresRules</code> avec le PP en élévation qui n'a aucune série, la réduction qui
+    n'est <strong>jamais</strong> prononcée sur un diamètre manquant, l'étiquette
+    <code>EU\PFØ100</code> relue <strong>sur 5 codes × 6 diamètres</strong> et le <code>P</code>
+    de l'échappement MTEXT que le banc a attrapé, le <code>Ø0</code> refusé parce qu'un zéro n'est
+    pas une mesure, la colonne POLO prouvée <strong>vide en entier</strong>, l'ordre des trois
+    fontes prouvé <strong>différent en Ø100 et en Ø125</strong>, les trois siphons du bloc
+    fourniture dont <strong>aucun ne nomme le parcours</strong>, et le plafond U+00FF.</li>
     <li><strong>la largeur de tranchée</strong> : les <strong>quinze valeurs du Tableau
       11</strong> une par une et ses <strong>dix bornes</strong> — hautes pour le Dext, basses
       pour la profondeur —, les deux cases vides rendues en <code>NaN</code> et <strong>jamais
