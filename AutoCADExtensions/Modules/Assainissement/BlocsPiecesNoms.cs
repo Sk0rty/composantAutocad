@@ -49,5 +49,17 @@ namespace AutoCADExtensions.Modules.Assainissement
 
         /// <summary>Bloc de la descente EP en dauphin (code `DAU`).</summary>
         public const string EpDauphin = "EP Dauphin";
+
+        /// <summary>
+        /// Préfixe des blocs de grille avaloir, cotés en cm : `Grille 30x30` …
+        /// `Grille 60x60`. Quatre tailles au gabarit.
+        /// </summary>
+        public const string GrillePrefixe = "Grille";
+
+        /// <summary>Bloc dynamique de grille (états par dimension).</summary>
+        public const string GrilleGeometrie = "G01grille";
+
+        /// <summary>Préfixe de repère de la grille avaloir.</summary>
+        public const string GrillePrefixeRepere = "G";
     }
 }

@@ -68,6 +68,7 @@
     <Compile Include="TestsRegardBranchement.cs" />
     <Compile Include="TestsTeVisite.cs" />
     <Compile Include="TestsSiphonParcours.cs" />
+    <Compile Include="TestsSiphonSol.cs" />
     <Compile Include="TestsOffset.cs" />
     <Compile Include="TestsDefaut.cs" />
     <Compile Include="TestsGuides.cs" />
@@ -118,6 +119,7 @@
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/ColonneConfig.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/TeVisiteRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/SiphonParcoursRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/SiphonSolRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/AssainissementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Canalisations/CanalisationRules.cs" />
     <Compile Include="..\..\AutoCADExtensions\Modules\Canalisations\DiametresRules.cs" />

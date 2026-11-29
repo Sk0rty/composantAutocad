@@ -64,6 +64,7 @@ namespace ArodTests
             TestsRegardBranchement.Tout();
             TestsTeVisite.Tout();
             TestsSiphonParcours.Tout();
+            TestsSiphonSol.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();

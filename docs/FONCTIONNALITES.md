@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite et du siphon de parcours** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours et du siphon de sol** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -309,6 +309,7 @@ AutoCADExtensions/
                                LimiteProprieteRules ★,
                                RegardBranchementRules ★, TeVisiteRules ★,
                                BlocsPiecesNoms ★, SiphonParcoursRules ★,
+                               SiphonSolRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1500,7 +1501,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **vingt-six** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **vingt-sept** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1514,8 +1515,9 @@ l'installation de chantier, et `REColement`, l'inventaire des données manquante
 `ESSais`, le périmètre des essais de réception, et `ITV`, le
 vocabulaire des observations, et `CUrage`, l'auto-curage et l'hydrocurage, et `ENTretien`, le
 classement par besoin d'entretien, et `LIMite`, le regard de limite de propriété, et `BPE`,
-le regard de branchement, `TE`, la pièce au pied de chaque descente, et `SIPhon`, sa moitié
-EP — les **vingt-quatre** derniers appuyés sur le référentiel.
+le regard de branchement, `TE`, la pièce au pied de chaque descente, `SIPhon`, sa moitié
+EP, et `SOL`, le siphon de sol et la grille — les **vingt-cinq** derniers appuyés sur le
+référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -4200,6 +4202,140 @@ Et ce passage ne dessine rien, **seizième** de suite — et il ne **réécrit**
 rapprochement géométrique, les natures et la tolérance sont ceux de `COTATION TE`, dont il est
 la moitié EP. Ce qui s'ajoute, c'est le DTU.
 
+### `SOL` : la maison n'en prescrit rien, les territoires si
+
+```
+COTATION SOL
+  ⚠ LE SIPHON DE SOL N'A AUCUNE PRESCRIPTION DE LA MAISON. [...]
+  Rayon (m) <aucun>: 0.2
+  ✓ 4 siphon(s) de sol et 2 grille(s) avaloir, 3 sur de l'EP, 1 a raccordement multiple.
+```
+
+#### Le point de départ est un silence, et il n'est pas du même genre que les précédents
+
+`regles_conception.md` §6.1 — « Prescriptions réglementaires imposées » — nomme **trois**
+ouvrages : le regard de limite de propriété, le té de visite en pied de chute, et le siphon de
+parcours. **Le siphon de sol n'y est pas.** Il n'est pas non plus dans la liste des « points à
+compléter / confirmer » : il n'est simplement pas traité.
+
+| Passage | La forme du silence |
+|---|---|
+| `TE` | la source dit « **ne pas combler en inventant** » |
+| `SIPhon` | les références sont **circulaires** |
+| `SOL` | la maison **ne prescrit rien du tout** |
+
+Tout ce qui s'applique vient donc des **règlements de territoire**, via
+`constat_article_index`.
+
+#### Trois constats-types le visent, avec cinq questions distinctes
+
+| Constat | Question | Territoires |
+|---|---|---|
+| `raccordement_obligatoire` | « Siphon de sol **intérieur non raccordé au réseau EU** ? » | **2** — CPS art. 55 (*pose de siphons*), VGP art. 40 (*siphons de sol ou grilles intérieurs*) |
+| `anti_refoulement_contrebas` | « Siphon ou appareil sanitaire **sous sol** ? » | **12** — T1, T2, T4 à T12, VGP |
+| `siphon_parcours_cour_sol` | « **Raccordement multiple** d'appareils sur un même siphon ? » | **3** — T2 art. 40, T4 art. 46, VGP art. 36 |
+| `siphon_parcours_cour_sol` | « Siphon de **cour** défectueux ou **sans dispositif de retenue** ? » | **2** — CPS art. 63, VGP art. 36 |
+| `siphon_parcours_cour_sol` | « Absence de siphon ou de protection contre les **odeurs** ? » | **1** — T10 art. 46 |
+
+Les quatre comptes sont tenus **au banc** : c'est le résultat du dépouillement, et une
+régression dessus se verrait. VGP est le seul territoire présent dans les **quatre** listes —
+le banc le prouve aussi.
+
+#### Deux de ces cinq se calculent depuis le plan
+
+**1. La nature du raccordement.** Chaque canalisation porte sa nature dans ses XData : on sait
+donc si un siphon de sol arrive sur de l'EU ou sur de l'EP. Un **mélange** n'est pas lu comme
+l'une des deux — dire « EU » d'un siphon qui reçoit aussi de l'EP serait choisir pour
+l'opérateur.
+
+> **Mais le plan ne distingue pas l'intérieur de l'extérieur, et la règle ne vise que
+> l'intérieur.** Un siphon de sol est toujours sur `A600-ELEMENT ASSAINISSEMENT`, qu'il soit
+> dans un local ou dans une cour. Trancher demanderait de tester chaque point contre les murs
+> des calques `A210` et `A220` — ni demandé ni fiable. Donc la nature est **dite**, la règle et
+> ses deux articles sont **dits**, et **rien n'est déclaré non conforme** : un siphon de
+> **cour** est extérieur et collecte légitimement de l'EP, et c'est précisément pourquoi un
+> verdict automatique serait faux une fois sur deux.
+
+**2. Le raccordement multiple.** Compter les canalisations qui arrivent sur un même siphon est
+immédiat, et **trois** règlements en font une question. Le passage compte ; il ne tranche pas.
+
+#### La grille entre dans le relevé, parce qu'un règlement l'y met
+
+L'article VGP s'intitule « **SIPHONS DE SOL OU GRILLES INTÉRIEURS** » : le règlement traite les
+deux ensemble. Le plan, lui, les sépare :
+
+| | Bloc | Taille | Repère |
+|---|---|---|---|
+| siphon de sol | `Siphon de sol` | 0,3 × 0,3 | `SPH` |
+| grille avaloir | `Grille 30x30` … `60x60`, `G01grille` | 30 à 60 cm | `G` |
+
+Un contrôle qui ne regarderait que les `SPH` manquerait donc ce que VGP met sous le même
+article. Les grilles sont relevées, et **distinguées** dans le rendu : ce n'est pas qu'une
+grille et un siphon soient la même chose, c'est qu'un règlement les juge ensemble.
+
+#### La question la plus répandue est celle que l'extension ne peut pas trancher
+
+Douze territoires demandent « siphon ou appareil sanitaire **sous sol** ? », et **T2 écrit le
+critère en clair** :
+
+> « Absence de dispositif anti-reflux alors que **le fil d'eau est inférieur au niveau de la
+> chaussée** ? »
+
+C'est une comparaison de deux **altitudes**. Or l'extension travaille en **profondeur** :
+`OuvrageFilEau` ne porte qu'une profondeur, positive vers le bas depuis le terrain **au point
+considéré**, et la coupe dessine `sol (+0.00 m)` comme origine. Il n'y a donc aucune altitude
+absolue à comparer au niveau de la chaussée, qui est un autre point.
+
+Rien n'est deviné : le critère est **cité avec sa source**, et il reste à trancher au dossier.
+
+> **Ce qui rendrait la mesure possible** : une cote de terrain **absolue** par ouvrage. Du côté
+> du **gabarit** et du relevé, pas du code — comme le calque de limite de propriété que
+> `LIMite` réclamait.
+
+#### Le remède, lui, est chiffré
+
+`bordereau_type.md` porte un poste « **Siphon de sol équipé de clapet anti-refoulement** ;
+clapet anti-refoulement PVC », à l'unité, et `prix_base.md` tarife le « Clapet anti retour
+PVC » à **220 €**. Le déclencheur n'est pas calculable depuis le plan, mais la réponse l'est :
+dès que le dossier établit qu'un siphon est en contrebas, le poste et son prix sont là.
+
+Et `comprehension_devis_travaux.md` porte la ligne de métré correspondante — « fourniture et
+pose de siphon de sol (de cour) », à l'unité, « **nb de siphons (en dur)** » — donc comptés sur
+le plan, ce que ce passage fait.
+
+#### Trois siphons sont tarifés, et deux nomment leur dispositif de retenue
+
+| Ligne de `prix_base.md` | Revient |
+|---|---|
+| Siphon junior « cave » | 245,45 € |
+| Siphon fonte **panier haut** | 289 € |
+| Siphon fonte **panier bas** | 188 € |
+| Clapet anti retour PVC | 220 € |
+
+Le **panier** est précisément le « dispositif de retenue » que CPS art. 63 et VGP art. 36
+interrogent. Il ne se **dessine** pas : le bloc est le même avec ou sans, et sa position haute
+ou basse encore moins. Mais le nommer et le tarifer relie la question du règlement à un produit
+du classeur, ce qui est tout ce que le plan permet.
+
+Le prix de devis est **délégué** à `TeVisiteRules`, donc à la chaîne de fourniture : un siphon
+panier bas **avec** son clapet fait 408 € de revient, soit **630 €** au devis.
+
+#### Ce qui reste hors contrôle
+
+Six choses : l'**intérieur** ou l'extérieur — même calque, même bloc ; le **sous-sol** et le
+niveau de la chaussée — profondeur, pas altitude ; le **dispositif de retenue** et sa position
+haute ou basse — rien dans le bloc ne le dit ; le **clapet**, qui est un poste de devis et non
+un symbole ; la **protection contre les odeurs** de T10 art. 46, qui suppose une garde d'eau —
+et `SIPhon` a montré que cette garde d'eau est introuvable dans le référentiel ; et les
+**appareils sanitaires** eux-mêmes, dont le gabarit a bien les blocs mais dont le raccordement
+à tel siphon demanderait un tracé que le plan ne porte pas toujours.
+
+Et ce passage ne dessine rien, **dix-septième** de suite : le siphon de sol est déjà posé par
+`SIPHON`, variante Sol, avec son repère `SPH` — le seul des deux variantes auquel la
+bibliothèque donne ce repère, comme `SIPhon` l'a signalé. Ce qui manquait n'était pas un trait :
+c'était de rapprocher cinq questions de règlement de ce que le plan sait dire, et de dire
+lesquelles il ne sait pas dire.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -4384,7 +4520,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**5371 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**5519 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -4729,7 +4865,17 @@ Ce qu'il couvre :
   et le `P` de l'échappement MTEXT que le banc a attrapé, le `Ø0` refusé parce qu'un zéro n'est
   pas une mesure, la colonne POLO prouvée **vide en entier**, l'ordre des trois fontes prouvé
   **différent en Ø100 et en Ø125**, les trois siphons du bloc fourniture dont **aucun ne nomme le
-  parcours**, et le plafond U+00FF.
+  parcours**, et le plafond U+00FF ;
+- **le siphon de sol** : les **quatre comptes de territoires** tenus au banc — 2 pour le
+  raccordement EU, **12** pour le sous-sol, 3 pour le raccordement multiple, 2 pour le
+  dispositif de retenue —, **VGP prouvé présent dans les quatre listes**, chaque entrée vérifiée
+  porteuse de son article, la grille reconnue par ses blocs cotés **et** par son bloc dynamique
+  mais le siphon de parcours **exclu** du relevé parce qu'il a son propre passage, le mélange
+  EU/EP qui rend « Autre » et **jamais « EU »**, l'unitaire et l'eau potable qui rendent « Autre »
+  aussi, l'EP dite **sous condition** d'intérieur et **jamais déclarée non conforme**, le
+  raccordement multiple compté dès deux et le compte négatif qui ne plante pas, le panier haut
+  prouvé plus cher que le bas, le clapet seul sur un siphon à 0 €, le devis **délégué** et prouvé
+  identique à celui du té et du regard, et le plafond U+00FF.
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de

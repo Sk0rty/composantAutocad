@@ -119,7 +119,7 @@ namespace AutoCADExtensions
                 + "Regards/Espacement/Direction/Rupture/Couverture/Lit/Grillage/"
                 + "Tranchee/ENrobage/REMblai/COMpactage/DEblai/REFection/"
                 + "CHantier/REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/"
-                + "SIPhon]"
+                + "SIPhon/SOL]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -184,6 +184,9 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n     SIPhon : la moitie EP du precedent -- presence au pied,"
                 + " non-reduction du diametre, Tableau 3 du DTU ; la garde d'eau, elle,"
                 + " est introuvable");
+            ed.WriteMessage("\n     SOL : le siphon de sol et la grille -- nature du"
+                + " raccordement et raccordement MULTIPLE ; la maison, elle, n'en prescrit"
+                + " rien");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

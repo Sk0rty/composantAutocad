@@ -14,20 +14,20 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// « 50x50 », « 60x60 » — quatre tailles, PAS de 20x20 (bien que l'étiquette
         /// interne du bloc dynamique en montre une). D'où la découverte à l'exécution.
         /// </summary>
-        public const string BlockPrefix = "Grille";
+        public const string BlockPrefix = BlocsPiecesNoms.GrillePrefixe;
 
         /// <summary>
         /// Bloc DYNAMIQUE du gabarit, qui imbrique les « Grille NxN » — vérifié dans le
         /// DXF. Son étiquette interne suit le même moule que le regard : « G1 / 40x40 /
         /// Fe : 0.00 », hauteur 0,2.
         /// </summary>
-        public const string BlockGeometrie = "G01grille";
+        public const string BlockGeometrie = BlocsPiecesNoms.GrilleGeometrie;
 
         /// <summary>
         /// Préfixe de repère d'une grille avaloir : « G » (vocabulaire contrôlé AROD,
         /// `vocabulaire_controle_arod.md` — « Grille avaloir G », « Grille caniveau C »).
         /// </summary>
-        public const string PrefixeRepere = "G";
+        public const string PrefixeRepere = BlocsPiecesNoms.GrillePrefixeRepere;
 
         /// <summary>Mémoire de session de la famille « grille avaloir ».</summary>
         internal static readonly MemoireOuvrage Memoire = new MemoireOuvrage { CoteCm = 40.0 };

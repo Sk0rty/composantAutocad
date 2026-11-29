@@ -19,7 +19,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
     ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/
     ///          REMblai/COMpactage/DEblai/REFection/CHantier/REColement/ESSais/
-    ///          ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon]
+    ///          ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -70,7 +70,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
                 + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
-                + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon]"
+                + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -101,6 +101,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("BPE");
             pko.Keywords.Add("TE");
             pko.Keywords.Add("SIPhon");
+            pko.Keywords.Add("SOL");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -136,6 +137,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "BPE") CoterBpe(doc, db, ed);
             else if (mode == "TE") CoterTe(doc, db, ed);
             else if (mode == "SIPhon") CoterSiphon(doc, db, ed);
+            else if (mode == "SOL") CoterSol(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -5601,6 +5603,190 @@ namespace AutoCADExtensions.Modules.Assainissement
                         + SiphonParcoursRules.TroisSiphonsMaisPasCeluiLa);
                     ed.WriteMessage("\n  " + SiphonParcoursRules.HorsControle);
                     ed.WriteMessage("\n  " + SiphonParcoursRules.PourquoiAucunDessin);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+
+        /// <summary>
+        /// Demande le rayon de rattachement d'une canalisation à un ouvrage de sol, en
+        /// mètres. **Aucun défaut** : comme pour `COTATION TE`, le corpus ne donne aucune
+        /// distance. Un refus ou un zéro rend NaN, et seules les canalisations dont un
+        /// bout tombe exactement sur l'ouvrage sont alors retenues.
+        /// </summary>
+        private static double DemandeRayonM(Editor ed)
+        {
+            ed.WriteMessage("\nRayon de rattachement d'une canalisation a un ouvrage de"
+                + " sol (m) -- saisie de l'operateur, aucune distance n'etant donnee par"
+                + " le corpus. Sans rayon, seul un bout EXACTEMENT sur l'ouvrage compte.");
+
+            PromptDoubleOptions pdo = new PromptDoubleOptions(
+                "\nRayon (m) <aucun>: ");
+            pdo.AllowNone = true;
+            pdo.AllowNegative = false;
+            pdo.AllowZero = true;
+
+            PromptDoubleResult r = ed.GetDouble(pdo);
+            if (r.Status != PromptStatus.OK) return double.NaN;
+            return r.Value > 0 ? r.Value : double.NaN;
+        }
+
+        /// <summary>
+        /// Contrôle le **siphon de sol** — et la **grille avaloir**, que l'article VGP met
+        /// sous le même titre. Ne dessine rien, voir
+        /// <see cref="SiphonSolRules.PourquoiAucunDessin"/>.
+        ///
+        /// Le point de départ est un silence : `regles_conception.md` §6.1 nomme **trois**
+        /// ouvrages prescrits et le siphon de sol n'y est pas. Tout ce qui s'applique vient
+        /// des **règlements de territoire**, et sur les cinq questions qu'ils posent,
+        /// **deux** se calculent depuis le plan : la **nature du raccordement** et le
+        /// **raccordement multiple**.
+        /// </summary>
+        private static void CoterSol(Document doc, Database db, Editor ed)
+        {
+            // Le silence d'abord : c'est lui qui cadre tout le reste.
+            ed.WriteMessage("\n⚠ " + SiphonSolRules.AucunePrescriptionDeLaMaison);
+            ed.WriteMessage("\n  " + SiphonSolRules.CinqQuestionsTroisConstats);
+
+            double rayon = DemandeRayonM(ed);
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    BilanSiphonSol bilan = new BilanSiphonSol();
+                    bilan.RayonM = rayon;
+
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId,
+                                                             OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+
+                    // Les bouts de canalisation, avec leur nature : c'est ce qui permet de
+                    // dire sur quel reseau un ouvrage de sol est raccorde.
+                    List<Point3d> bouts = new List<Point3d>();
+                    List<PipeType> naturesBouts = new List<PipeType>();
+
+                    foreach (ObjectId id in btr)
+                    {
+                        Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                        if (ent == null) continue;
+
+                        BlockReference bref = ent as BlockReference;
+                        if (bref != null)
+                        {
+                            string nom = ReseauLecture.NomBloc(tr, bref);
+                            if (!SiphonSolRules.EstOuvrageDeSol(nom)) continue;
+
+                            OuvrageDeSol o = new OuvrageDeSol();
+                            o.NomBloc = nom;
+                            o.X = bref.Position.X;
+                            o.Y = bref.Position.Y;
+                            o.EstSiphonDeSol = SiphonSolRules.EstSiphonDeSol(nom);
+                            o.EstGrille = SiphonSolRules.EstGrille(nom);
+                            o.Repere = ReseauLecture.LireAttribut(tr, bref,
+                                RegardConfig.TagNom);
+                            bilan.Ouvrages.Add(o);
+                            continue;
+                        }
+
+                        Polyline pl = ent as Polyline;
+                        if (pl == null) continue;
+                        PipeType t; double diam; string mat; Situation sit;
+                        if (!PipeCommands.LireXData(pl, out t, out diam, out mat,
+                                                    out sit)) continue;
+                        bouts.Add(pl.StartPoint); naturesBouts.Add(t);
+                        bouts.Add(pl.EndPoint); naturesBouts.Add(t);
+                    }
+
+                    // Les canalisations rattachees a chaque ouvrage de sol.
+                    double seuil = double.IsNaN(rayon) ? 1e-6 : rayon;
+                    foreach (OuvrageDeSol o in bilan.Ouvrages)
+                    {
+                        for (int i = 0; i < bouts.Count; i++)
+                        {
+                            double d = TeVisiteRules.Distance(
+                                o.X, o.Y, bouts[i].X, bouts[i].Y);
+                            if (double.IsNaN(d) || d > seuil + 1e-9) continue;
+                            o.Natures.Add(naturesBouts[i]);
+                        }
+                    }
+
+                    // Rien n'est ecrit dans le dessin.
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + SiphonSolRules.Bilan(bilan));
+                    if (double.IsNaN(rayon))
+                        ed.WriteMessage("\n  Aucun rayon donne : seuls les bouts de"
+                            + " canalisation EXACTEMENT sur l'ouvrage ont ete retenus.");
+
+                    // Ouvrage par ouvrage, les deux questions calculables.
+                    foreach (OuvrageDeSol o in bilan.Ouvrages)
+                    {
+                        string l = SiphonSolRules.Libelle(o);
+                        if (l == null) continue;
+                        VerdictRaccordement vr =
+                            SiphonSolRules.Raccordement(o.Natures);
+                        VerdictMultiple vm =
+                            SiphonSolRules.JugerMultiple(o.Natures.Count);
+                        bool rien = vr == VerdictRaccordement.EauxUsees
+                                 && vm == VerdictMultiple.Unique;
+                        ed.WriteMessage("\n" + (rien ? "  " : "  ⚠ ") + l);
+
+                        string lr = SiphonSolRules.LectureRaccordement(vr);
+                        if (lr != null) ed.WriteMessage("\n      " + lr);
+                        string lm = SiphonSolRules.LectureMultiple(vm, o.Natures.Count);
+                        if (lm != null) ed.WriteMessage("\n      " + lm);
+                    }
+
+                    // Les articles, territoire par territoire : c'est ce que le redacteur
+                    // reprend.
+                    ed.WriteMessage("\n  ── le raccordement au reseau EU, par territoire ──");
+                    foreach (string e in SiphonSolRules.TerritoiresRaccordementEu)
+                        ed.WriteMessage("\n      " + e);
+                    ed.WriteMessage("\n  "
+                        + SiphonSolRules.InterieurNonDistingue);
+                    ed.WriteMessage("\n  " + SiphonSolRules.UnArticleDeuxBlocs);
+
+                    ed.WriteMessage("\n  ── le raccordement multiple, par territoire ──");
+                    foreach (string e in
+                             SiphonSolRules.TerritoiresRaccordementMultiple)
+                        ed.WriteMessage("\n      " + e);
+
+                    ed.WriteMessage("\n  ── le sous-sol et l'anti-refoulement, par"
+                        + " territoire ──");
+                    foreach (string e in SiphonSolRules.TerritoiresSousSol)
+                        ed.WriteMessage("\n      " + e);
+                    ed.WriteMessage("\n  ⚠ "
+                        + SiphonSolRules.ProfondeurNestPasAltitude);
+                    ed.WriteMessage("\n  " + SiphonSolRules.LeRemedeEstChiffre);
+
+                    // Le prix, pour le poste du bordereau.
+                    double revient = SiphonSolRules.AvecClapetEuro(
+                        SiphonSolRules.PanierBasEuro);
+                    ed.WriteMessage("\n      Un « siphon de sol equipe de clapet"
+                        + " anti-refoulement », panier bas : "
+                        + revient.ToString("0.##",
+                            System.Globalization.CultureInfo.InvariantCulture)
+                        + " EUR de revient, soit "
+                        + SiphonSolRules.PrixDevisEuro(revient).ToString("0",
+                            System.Globalization.CultureInfo.InvariantCulture)
+                        + " EUR au devis.");
+
+                    ed.WriteMessage("\n  ── le dispositif de retenue, par territoire ──");
+                    foreach (string e in
+                             SiphonSolRules.TerritoiresDispositifDeRetenue)
+                        ed.WriteMessage("\n      " + e);
+                    ed.WriteMessage("\n  "
+                        + SiphonSolRules.TroisSiphonsEtLePanier);
+
+                    ed.WriteMessage("\n  " + SiphonSolRules.HorsControle);
+                    ed.WriteMessage("\n  " + SiphonSolRules.PourquoiAucunDessin);
                 }
                 catch (Autodesk.AutoCAD.Runtime.Exception ex)
                 {
