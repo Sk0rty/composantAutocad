@@ -321,7 +321,7 @@ AutoCADExtensions/
                                DefautsBranchementRules ★,
                                EtudeJusquAuBranchementRules ★,
                                ContrebasEgoutRules ★, AntiRefoulementRules ★,
-                               RaccordRules ★,
+                               NombreBranchementsRules ★, RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
@@ -1512,7 +1512,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **quarante-deux** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **quarante-trois** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1535,8 +1535,9 @@ territoire, `DISpositif`, l'ouvrage apparié que rien ne définit, `MATerialisat
 la frontière elle-même, `RECTiligne`, le tracé du branchement, `EQUipement`,
 ce qui se trouve en aval de la limite, `MODification`, les traces d'une reprise, et
 `DEFauts`, ce qui rend un désordre chiffrable, `ETUde`, le bord du dessin, et
-`CONtrebas`, le fil d'eau privé face à celui de l'égout, et `ANTirefoulement`, la
-protection contre le reflux — les **quarante** derniers appuyés sur le référentiel.
+`CONtrebas`, le fil d'eau privé face à celui de l'égout, `ANTirefoulement`, la
+protection contre le reflux, et `NOMbre`, le compte des branchements rapporté à l'unité du
+territoire — les **quarante et un** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -6179,6 +6180,84 @@ Et ce passage ne dessine rien, **trente-deuxième** de suite : on ne dessine pas
 pas le symbole, et son seul résultat propre est un **tableau** de ce que le territoire demande
 face à ce que le plan peut en dire.
 
+### `NOMbre` : huit unités de compte, et deux seulement au plan
+
+```
+COTATION NOMbre
+  HUIT UNITES POUR UNE QUESTION, ET DEUX SEULEMENT SE LISENT. [...]
+  TROIS FORMES DE QUESTION, ET ELLES NE DEMANDENT PAS LA MEME CHOSE. [...]
+  Code du territoire (T1..T12, CPS, VGP) <non renseigne>: T8
+  T8 pose la question sous ARTICLE 41 (« OBLIGATION DE POSE D'UN BRANCHEMENT
+    PARTICULIER ») en 1 libelle(s), et compte par le type d'effluent :
+    « Plus d'un branchement par type d'effluent ? »
+    le type d'effluent -- LISIBLE AU PLAN
+    forme : l'EXCES (plus d'un)
+  1 branchement(s) EU - 1 EP - 0 de nature non lue -- un branchement par
+    nature (T8, ARTICLE 41, par le type d'effluent)
+  LA TENSION QUE COTATION BPE AVAIT SIGNALEE SE DISSOUT [...]
+```
+
+Le constat `nombre_branchements`, clé **Q038**. Les treize territoires le posent, en **dix**
+libellés distincts, et le relevé donne trois résultats.
+
+#### Huit unités, et six ne sont pas au plan
+
+| Unité | Territoires | Au plan ? |
+|---|---|---|
+| le type d'effluent | T6, T8, T9, T11, T12, CPS | **oui** — la nature est dans le calque |
+| le type de réseau | T4, VGP | **oui** — idem |
+| la copropriété | T1, T2 | non — personne morale et règlement |
+| l'immeuble | T2, T5 | non — le bâti n'est pas découpé |
+| le pavillon | T2 | non — idem |
+| l'unité foncière | T6, T7 | non — **ce n'est pas la parcelle dessinée** |
+| le bâtiment | VGP | non — idem immeuble |
+| la propriété | T9, T10 | non — le titre n'est pas au dessin |
+
+Le point le plus net est l'**unité foncière**. Le calque `A002-CADASTRE` existe —
+[`MATerialisation`](#materialisation--le-calque-que-je-croyais-absent) l'a établi — mais une
+unité foncière est un **ensemble de parcelles contiguës d'un même propriétaire**, et le
+propriétaire n'est pas une donnée du dessin. Le fond cadastral donne des contours, pas des
+titres de propriété.
+
+D'où la conduite du mode : il **demande le territoire avant de compter**. Huit territoires ont
+au moins une unité lisible, **cinq n'en ont aucune** — T1, T2, T5, T7, T10 — et pour ceux-là le
+compte s'affiche quand même, suivi de « le compte ci-dessus est EXACT, et il ne répond pas à la
+question de ce territoire ».
+
+#### Trois formes, et T2 seul en pose deux
+
+Douze territoires cherchent l'**excès** (« plus d'un branchement par X ? »). **T2 est le seul à
+chercher aussi le défaut** : « ou **moins** d'un branchement par immeuble ou pavillon ». Chez
+les douze autres, un branchement manquant ne déclenche pas cette question.
+
+Et T9 et T10 posent une **troisième** question — la division de propriété sans branchement
+individuel. Celle-là est un **événement dans le temps**, pas un état au plan : un dessin montre
+l'état du jour, jamais qu'une parcelle a été divisée. T10 est d'ailleurs le **seul** à ne poser
+que celle-ci, sans jamais chercher l'excès.
+
+#### La tension que `BPE` avait signalée se dissout
+
+[`BPE`](#bpe--le-regard-de-branchement-et-une-correction) écrivait, à juste titre, que
+`Q038` fait de « plus d'un branchement » une anomalie alors que `regles_conception.md` §7
+**prescrit** deux antennes en séparatif — et qu'il ne tranchait pas.
+
+Le relevé tranche. Le libellé canonique de `Q038` compte **par copropriété**, et c'est celui de
+**T1** : sous cette unité, deux branchements sont bien une anomalie. Mais pour les **huit**
+territoires qui comptent par type d'effluent ou de réseau, deux branchements — un EU, un EP —
+sont exactement ce que §7 prescrit, et il n'y a **aucune** anomalie. Les deux autorités ne se
+contredisaient pas : **elles ne comptaient pas la même chose**. Le banc le mesure sur les deux
+territoires, en montrant que `(1 EU, 1 EP)` est `Conforme` sous T8 et `UniteHorsDuPlan` sous T1.
+
+> **Et le banc m'a corrigé deux fois sur ce mode.** J'avais écrit « neuf libellés » : il y en a
+> **dix**, parce que T9 pose **deux** questions et que je les avais fusionnées en une chaîne qui
+> n'existe dans aucune source. Le modèle porte désormais une collection de libellés, et le
+> témoin vérifie que la seconde question de T9 n'est pas, mot pour mot, celle de T10 — presque,
+> pas tout à fait. J'avais aussi écrit « onze cherchent l'excès » : ils sont **douze**.
+
+Et ce passage ne dessine rien, **trente-troisième** de suite : les boîtes qu'il compte sont déjà
+cotées par `BPE`, et une unité de compte ne se dessine pas — six des huit ne sont même pas des
+objets du plan.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -6363,7 +6442,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**7929 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**8094 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

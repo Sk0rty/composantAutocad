@@ -80,6 +80,7 @@ namespace ArodTests
             TestsEtude.Tout();
             TestsContrebas.Tout();
             TestsAntiRefoulement.Tout();
+            TestsNombreBranchements.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();

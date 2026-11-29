@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 7929 vérifications · 2026-11-29</p>
+  <p class="meta">31 commandes · 27 calques · 8094 vérifications · 2026-11-29</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>7929</b><span>vérifications au banc</span></div>
+    <div><b>8094</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>quarante-deux</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>quarante-trois</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -7137,6 +7137,97 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   dont on n'a pas le symbole, et son seul résultat propre est un <strong>tableau</strong> de ce que
   le territoire demande face à ce que le plan peut en dire.</p>
 
+  <h3 id="nombre"><code>NOMbre</code> : huit unités de compte, et deux seulement au plan</h3>
+
+<pre><code>COTATION NOMbre
+  HUIT UNITES POUR UNE QUESTION, ET DEUX SEULEMENT SE LISENT. [...]
+  TROIS FORMES DE QUESTION, ET ELLES NE DEMANDENT PAS LA MEME CHOSE. [...]
+  Code du territoire (T1..T12, CPS, VGP) &lt;non renseigne&gt;: T8
+  T8 pose la question sous ARTICLE 41 (« OBLIGATION DE POSE D'UN BRANCHEMENT
+    PARTICULIER ») en 1 libelle(s), et compte par le type d'effluent :
+    « Plus d'un branchement par type d'effluent ? »
+    le type d'effluent -- LISIBLE AU PLAN
+    forme : l'EXCES (plus d'un)
+  1 branchement(s) EU - 1 EP - 0 de nature non lue -- un branchement par
+    nature (T8, ARTICLE 41, par le type d'effluent)
+  LA TENSION QUE COTATION BPE AVAIT SIGNALEE SE DISSOUT [...]</code></pre>
+
+  <p>Le constat <code>nombre_branchements</code>, clé <strong>Q038</strong>. Les treize
+  territoires le posent, en <strong>dix</strong> libellés distincts, et le relevé donne trois
+  résultats.</p>
+
+  <h4>Huit unités, et six ne sont pas au plan</h4>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>Unité</th><th>Territoires</th><th>Au plan ?</th></tr></thead>
+    <tbody>
+      <tr><td>le type d'effluent</td><td>T6, T8, T9, T11, T12, CPS</td>
+          <td><strong>oui</strong> — la nature est dans le calque</td></tr>
+      <tr><td>le type de réseau</td><td>T4, VGP</td><td><strong>oui</strong> — idem</td></tr>
+      <tr><td>la copropriété</td><td>T1, T2</td><td>non — personne morale et règlement</td></tr>
+      <tr><td>l'immeuble</td><td>T2, T5</td><td>non — le bâti n'est pas découpé</td></tr>
+      <tr><td>le pavillon</td><td>T2</td><td>non — idem</td></tr>
+      <tr><td>l'unité foncière</td><td>T6, T7</td>
+          <td>non — <strong>ce n'est pas la parcelle dessinée</strong></td></tr>
+      <tr><td>le bâtiment</td><td>VGP</td><td>non — idem immeuble</td></tr>
+      <tr><td>la propriété</td><td>T9, T10</td><td>non — le titre n'est pas au dessin</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Le point le plus net est l'<strong>unité foncière</strong>. Le calque
+  <code>A002-CADASTRE</code> existe — <a href="#materialisation"><code>MATerialisation</code></a>
+  l'a établi — mais une unité foncière est un <strong>ensemble de parcelles contiguës d'un même
+  propriétaire</strong>, et le propriétaire n'est pas une donnée du dessin. Le fond cadastral donne
+  des contours, pas des titres de propriété.</p>
+
+  <p>D'où la conduite du mode : il <strong>demande le territoire avant de compter</strong>. Huit
+  territoires ont au moins une unité lisible, <strong>cinq n'en ont aucune</strong> — T1, T2, T5,
+  T7, T10 — et pour ceux-là le compte s'affiche quand même, suivi de « le compte ci-dessus est
+  EXACT, et il ne répond pas à la question de ce territoire ».</p>
+
+  <h4>Trois formes, et T2 seul en pose deux</h4>
+
+  <p>Douze territoires cherchent l'<strong>excès</strong> (« plus d'un branchement par X ? »).
+  <strong>T2 est le seul à chercher aussi le défaut</strong> : « ou <strong>moins</strong> d'un
+  branchement par immeuble ou pavillon ». Chez les douze autres, un branchement manquant ne
+  déclenche pas cette question.</p>
+
+  <p>Et T9 et T10 posent une <strong>troisième</strong> question — la division de propriété sans
+  branchement individuel. Celle-là est un <strong>événement dans le temps</strong>, pas un état au
+  plan : un dessin montre l'état du jour, jamais qu'une parcelle a été divisée. T10 est d'ailleurs
+  le <strong>seul</strong> à ne poser que celle-ci, sans jamais chercher l'excès.</p>
+
+  <h4>La tension que <code>BPE</code> avait signalée se dissout</h4>
+
+  <p><a href="#bpe"><code>BPE</code></a> écrivait, à juste titre, que <code>Q038</code> fait de
+  « plus d'un branchement » une anomalie alors que <code>regles_conception.md</code> §7
+  <strong>prescrit</strong> deux antennes en séparatif — et qu'il ne tranchait pas.</p>
+
+  <div class="note">
+    <p>Le relevé tranche. Le libellé canonique de <code>Q038</code> compte <strong>par
+    copropriété</strong>, et c'est celui de <strong>T1</strong> : sous cette unité, deux
+    branchements sont bien une anomalie. Mais pour les <strong>huit</strong> territoires qui
+    comptent par type d'effluent ou de réseau, deux branchements — un EU, un EP — sont exactement
+    ce que §7 prescrit, et il n'y a <strong>aucune</strong> anomalie. Les deux autorités ne se
+    contredisaient pas : <strong>elles ne comptaient pas la même chose</strong>.</p>
+  </div>
+
+  <p>Le banc le mesure sur les deux territoires, en montrant que <code>(1 EU, 1 EP)</code> est
+  <code>Conforme</code> sous T8 et <code>UniteHorsDuPlan</code> sous T1.</p>
+
+  <div class="warn">
+    <p><strong>Et le banc m'a corrigé deux fois sur ce mode.</strong> J'avais écrit « neuf
+    libellés » : il y en a <strong>dix</strong>, parce que T9 pose <strong>deux</strong> questions
+    et que je les avais fusionnées en une chaîne qui n'existe dans aucune source. Le modèle porte
+    désormais une collection de libellés, et le témoin vérifie que la seconde question de T9 n'est
+    pas, mot pour mot, celle de T10 — presque, pas tout à fait. J'avais aussi écrit « onze cherchent
+    l'excès » : ils sont <strong>douze</strong>.</p>
+  </div>
+
+  <p>Et ce passage ne dessine rien, <strong>trente-troisième</strong> de suite : les boîtes qu'il
+  compte sont déjà cotées par <code>BPE</code>, et une unité de compte ne se dessine pas — six des
+  huit ne sont même pas des objets du plan.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -7495,6 +7586,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                EquipementPrivatifRules ★, ModificationPubliqueRules ★,
                                DefautsBranchementRules ★, EtudeJusquAuBranchementRules ★,
                                ContrebasEgoutRules ★, AntiRefoulementRules ★,
+                               NombreBranchementsRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -7606,7 +7698,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>7929 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>8094 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner

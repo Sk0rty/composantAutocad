@@ -73,7 +73,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/"
                 + "AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/MATerialisation/"
                 + "RECTiligne/EQUipement/MODification/DEFauts/ETUde/"
-                + "CONtrebas/ANTirefoulement]"
+                + "CONtrebas/ANTirefoulement/NOMbre]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -129,6 +129,8 @@ namespace AutoCADExtensions.Modules.Assainissement
             // « ANTirefoulement » : l'abreviation ANT ne collide avec aucun autre
             // mode -- AValoir est AV, et rien d'autre ne commence par AN.
             pko.Keywords.Add("ANTirefoulement");
+            // « NOMbre » : l'abreviation NOM n'est portee par aucun autre mode.
+            pko.Keywords.Add("NOMbre");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -180,6 +182,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "ETUde") CoterEtude(doc, db, ed);
             else if (mode == "CONtrebas") CoterContrebas(doc, db, ed);
             else if (mode == "ANTirefoulement") CoterAntiRefoulement(doc, db, ed);
+            else if (mode == "NOMbre") CoterNombre(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -7897,6 +7900,141 @@ namespace AutoCADExtensions.Modules.Assainissement
                     ed.WriteMessage("\n"
                         + AntiRefoulementRules.TroisReconnaissancesDeleguees());
                     ed.WriteMessage("\n" + AntiRefoulementRules.PourquoiAucunDessin());
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Contrôle le **nombre de branchements** — le constat `nombre_branchements`,
+        /// clé canonique `Q038`, que les **treize** territoires posent en **dix**
+        /// libellés et **huit** unités de compte.
+        ///
+        /// Le mode **demande le territoire avant de compter**, et c'est le point : six
+        /// des huit unités ne sont pas au plan, et un compte obtenu sans savoir par quoi
+        /// diviser ne répond à aucune question. Quand l'unité est le type d'effluent ou
+        /// de réseau, le compte se fait — la nature est dans le calque — et la tension
+        /// que `COTATION BPE` avait signalée se dissout.
+        ///
+        /// Ne dessine rien, voir
+        /// <see cref="NombreBranchementsRules.PourquoiAucunDessin"/>.
+        /// </summary>
+        private static void CoterNombre(Document doc, Database db, Editor ed)
+        {
+            ed.WriteMessage("\n" + NombreBranchementsRules.HuitUnitesDeuxLisibles());
+            ed.WriteMessage("\n"
+                + NombreBranchementsRules.TroisFormesEtUnSeulDoubleSens());
+
+            string code = DemandeTerritoire(ed);
+            TerritoireNombre t = NombreBranchementsRules.Territoire(code);
+            if (t == null)
+            {
+                ed.WriteMessage("\n« " + (string.IsNullOrEmpty(code) ? "aucun" : code)
+                    + " » n'est pas au releve de ce constat : les "
+                    + NombreBranchementsRules.NbTerritoiresAuTotal
+                    + " territoires de l'index le posent tous, et T3 n'y est pas -- son"
+                    + " onglet est un brouillon. Le compte par NATURE suit quand meme,"
+                    + " mais rien ne dira s'il repond a la question posee : c'est l'unite"
+                    + " qui en decide.");
+            }
+            else
+            {
+                ed.WriteMessage("\n" + t.Code + " pose la question sous " + t.Article
+                    + " (« " + t.Titre + " ») en " + t.Libelles.Count
+                    + " libelle(s), et compte par " +
+                    NombreBranchementsRules.NomUnite(t.Unites[0])
+                    + (t.Unites.Count > 1 ? " (et " + (t.Unites.Count - 1) + " autre(s))"
+                                          : string.Empty) + " :");
+                foreach (string l in t.Libelles)
+                    ed.WriteMessage("\n  « " + l + " »");
+                foreach (UniteDuCompte u in t.Unites)
+                {
+                    string pourquoi = NombreBranchementsRules.PourquoiHorsDuPlan(u);
+                    ed.WriteMessage("\n  " + NombreBranchementsRules.NomUnite(u)
+                        + (pourquoi == null ? " -- LISIBLE AU PLAN" : " -- " + pourquoi));
+                }
+                foreach (FormeDeLaQuestion f in t.Formes)
+                    ed.WriteMessage("\n  forme : "
+                        + NombreBranchementsRules.NomForme(f));
+            }
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    BilanNombre bilan = new BilanNombre { Territoire = t };
+
+                    // Les boites : reconnaissance DELEGUEE a LIMite, comme chez BPE.
+                    List<string> boites = new List<string>();
+                    foreach (string repere in res.Reperes)
+                    {
+                        string nomBloc = null;
+                        ObjectId id;
+                        if (res.Symboles.TryGetValue(repere, out id))
+                        {
+                            BlockReference bref = tr.GetObject(id, OpenMode.ForRead)
+                                as BlockReference;
+                            if (bref != null) nomBloc = ReseauLecture.NomBloc(tr, bref);
+                        }
+                        if (LimiteProprieteRules.EstLimite(repere, nomBloc))
+                            boites.Add(repere);
+                    }
+
+                    // La NATURE de chaque boite, lue dans les XData des canaux qui y
+                    // arrivent -- la meme voie que COTATION BPE.
+                    foreach (string b in boites)
+                    {
+                        bool eu = false, ep = false, lue = false;
+                        for (int i = 0; i < res.Canaux.Count; i++)
+                        {
+                            CanalFilEau c = res.Canaux[i];
+                            if (!string.Equals(c.AvalId, b, StringComparison.OrdinalIgnoreCase)
+                                && !string.Equals(c.AmontId, b,
+                                                  StringComparison.OrdinalIgnoreCase))
+                                continue;
+                            if (i >= res.CanauxIds.Count) continue;
+                            Entity ent = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead)
+                                as Entity;
+                            if (ent == null) continue;
+                            PipeType pt; double d; string mat; Situation sit;
+                            if (!PipeCommands.LireXData(ent, out pt, out d, out mat,
+                                                        out sit)) continue;
+                            lue = true;
+                            if (pt == PipeType.EauxUsees) eu = true;
+                            else if (pt == PipeType.EauxPluviales) ep = true;
+                        }
+                        if (!lue) { bilan.NatureNonLue++; continue; }
+                        if (eu) bilan.BranchementsEu++;
+                        if (ep) bilan.BranchementsEp++;
+                    }
+
+                    bilan.Verdict = NombreBranchementsRules.Juger(
+                        t, bilan.BranchementsEu, bilan.BranchementsEp);
+                    ed.WriteMessage("\n" + NombreBranchementsRules.Bilan(bilan));
+
+                    if (bilan.NatureNonLue > 0)
+                        ed.WriteMessage("\n  " + bilan.NatureNonLue
+                            + " boite(s) sans nature lisible : la nature est dans les"
+                            + " XData du canal, et sans elle le compte par effluent est"
+                            + " incomplet. Elle n'est PAS devinee -- COTATION Diametres"
+                            + " et RESEAU la posent.");
+
+                    if (bilan.Verdict == VerdictNombre.UniteHorsDuPlan)
+                        ed.WriteMessage("\n  Le compte ci-dessus est EXACT, et il ne"
+                            + " repond pas a la question de ce territoire : son unite"
+                            + " n'est pas au plan. La question se repond au dossier.");
+
+                    ed.WriteMessage("\n" + NombreBranchementsRules.LaTensionQ038SeDissout());
+                    ed.WriteMessage("\n" + NombreBranchementsRules.PourquoiAucunDessin());
 
                     tr.Commit();
                 }
