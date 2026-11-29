@@ -46,9 +46,13 @@ namespace AutoCADExtensions.Modules.Assainissement
     ///    confirmée par le règlement de l'EPT T1 Paris, art. 4–5), et son absence est l'un
     ///    des **treize libellés** du vocabulaire contrôlé — c'est dire qu'elle se constate
     ///    et se rapporte. Le plan sait si un RLP y figure.
-    /// 2. **L'unicité.** Le bordereau porte « Création de regard de visite normalisé de
-    ///    limite de propriété » à l'unité, quantité « **0 ou 1** ». Deux RLP sur un plan
-    ///    sont donc une anomalie à lever : il n'y a qu'une limite.
+    /// 2. **Le compte.** Le bordereau porte « Création de regard de visite normalisé de
+    ///    limite de propriété » à l'unité, quantité « **0 ou 1** ». **Ce passage en avait
+    ///    tiré qu'il n'y a qu'une limite, et c'était faux** : ce « 1 » est la quantité du
+    ///    poste de devis, pas un plafond par site, et `regles_conception.md` §7 prescrit
+    ///    « deux antennes (EU, EP) jusqu'aux regards de branchement **distincts** » en
+    ///    séparatif. L'attendu dépend du réseau **public** —
+    ///    `COTATION BPE` le demande et confronte.
     /// 3. **Ce qui se trouve en aval.** Le RLP marque la limite de responsabilité : en
     ///    amont le privé, en aval le domaine public. Or le règlement **interdit
     ///    l'équipement privé en partie publique** (`questions_canoniques.md` Q011 →
@@ -88,7 +92,16 @@ namespace AutoCADExtensions.Modules.Assainissement
     public static class LimiteProprieteRules
     {
         /// <summary>
-        /// La quantité que le bordereau prévoit pour ce regard : **0 ou 1**.
+        /// La quantité que le bordereau prévoit pour **le poste de devis** : **0 ou 1**
+        /// regard à créer.
+        ///
+        /// **Ce n'est PAS un plafond par site, et ce passage l'avait dit à tort.**
+        /// `regles_conception.md` §7 prescrit l'inverse en séparatif : « deux antennes
+        /// (EU, EP) jusqu'aux regards de branchement **distincts** ». L'attendu dépend du
+        /// réseau **public** — 1 en unitaire, 2 en séparatif —, et c'est
+        /// <see cref="RegardBranchementRules.QuantiteAttendue"/> qui le porte, parce que
+        /// c'est lui qui demande le type du réseau. Ici la constante ne sert plus qu'à
+        /// nommer le seuil au-delà duquel le compte **mérite d'être levé**.
         /// </summary>
         public const int QuantiteAttendueMaxi = 1;
 
@@ -175,10 +188,15 @@ namespace AutoCADExtensions.Modules.Assainissement
                          + " pas, ou parce qu'il n'est pas dessine. Seul le releve sur site"
                          + " tranche.";
                 case VerdictLimite.Multiple:
-                    return "Le bordereau porte ce regard a l'unite, quantite « 0 ou 1 » :"
-                         + " il n'y a qu'une limite de propriete. Plusieurs RLP sur un plan"
-                         + " sont donc une anomalie a lever -- un repere mal nomme, un"
-                         + " doublon, ou deux parcelles traitees sur un meme plan.";
+                    return "CORRECTION : ce passage affirmait qu'il n'y a qu'une limite de"
+                         + " propriete, et que plusieurs RLP sont donc une anomalie. C'est"
+                         + " FAUX EN SEPARATIF. Le « 0 ou 1 » du bordereau est la quantite"
+                         + " du POSTE DE DEVIS, pas un plafond par site, et"
+                         + " regles_conception.md S7 prescrit « deux antennes (EU, EP)"
+                         + " jusqu'aux regards de branchement DISTINCTS ». Plusieurs"
+                         + " regards sont donc a LEVER, non a condamner : l'attendu est 1"
+                         + " en reseau public unitaire et 2 en separatif. COTATION BPE"
+                         + " demande le type du reseau et tranche.";
                 case VerdictLimite.Unique:
                     return null;
                 default:
@@ -213,8 +231,10 @@ namespace AutoCADExtensions.Modules.Assainissement
         public const string TroisPointsControlables =
             "TROIS POINTS RESTENT CONTROLABLES. (1) LA PRESENCE : le regard est une"
             + " prescription reglementaire et son absence est l'un des treize libelles du"
-            + " vocabulaire controle. (2) L'UNICITE : le bordereau le porte a l'unite,"
-            + " quantite « 0 ou 1 » -- il n'y a qu'une limite. (3) CE QUI SE TROUVE EN"
+            + " vocabulaire controle. (2) LE COMPTE : le bordereau porte le poste a"
+            + " l'unite, quantite « 0 ou 1 » -- mais l'attendu par SITE depend du reseau"
+            + " public, 1 en unitaire et 2 en separatif (regles_conception.md S7), et"
+            + " c'est COTATION BPE qui le confronte. (3) CE QUI SE TROUVE EN"
             + " AVAL : le RLP marque la limite de responsabilite, en amont le prive et en"
             + " aval le domaine public, et le reglement INTERDIT L'EQUIPEMENT PRIVE EN"
             + " PARTIE PUBLIQUE (questions_canoniques.md Q011 -> art. 4.1).";

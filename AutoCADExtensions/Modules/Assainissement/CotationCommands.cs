@@ -19,7 +19,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
     ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/
     ///          REMblai/COMpactage/DEblai/REFection/CHantier/REColement/ESSais/
-    ///          ITV/CUrage/ENTretien/LIMite]
+    ///          ITV/CUrage/ENTretien/LIMite/BPE]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -70,7 +70,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
                 + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
-                + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite]"
+                + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -98,6 +98,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("CUrage");
             pko.Keywords.Add("ENTretien");
             pko.Keywords.Add("LIMite");
+            pko.Keywords.Add("BPE");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -130,6 +131,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "CUrage") CoterCurage(doc, db, ed);
             else if (mode == "ENTretien") CoterEntretien(doc, db, ed);
             else if (mode == "LIMite") CoterLimite(doc, db, ed);
+            else if (mode == "BPE") CoterBpe(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -4773,6 +4775,288 @@ namespace AutoCADExtensions.Modules.Assainissement
                     ed.WriteMessage("\n  " + LimiteProprieteRules.CeQuiRendraitMesurable);
                     ed.WriteMessage("\n  " + LimiteProprieteRules.HorsControle);
                     ed.WriteMessage("\n  " + LimiteProprieteRules.PourquoiAucunDessin);
+                    FilEauCommands.Avertit(ed, res);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+
+        /// <summary>
+        /// Demande le type du branchement. C'est une donnée du **dossier**, pas du plan, et
+        /// elle commande la suite : les cinq questions du regard de limite (Q015 à Q019)
+        /// ont pour parent `Q004=Oui`, le branchement **ouvert**.
+        ///
+        /// Aucun défaut n'est proposé. Le questionnaire T1, lui, en a un — `Q005=Oui`,
+        /// branchement fermé — mais c'est le défaut d'un **formulaire à corriger**, pas un
+        /// constat ; le prendre pour tel désactiverait la famille du RLP sans que personne
+        /// ne l'ait dit.
+        /// </summary>
+        private static TypeBranchement DemandeTypeBranchement(Editor ed)
+        {
+            ed.WriteMessage("\nType du branchement -- donnee du DOSSIER (Art. 4.2.1 /"
+                + " 4.2.2 / 4.2.3), exclusifs : le regard de limite ne se controle que sous"
+                + " un branchement OUVERT.");
+
+            PromptKeywordOptions pko = new PromptKeywordOptions(
+                "\nBranchement [Ouvert/Ferme/Canalise] <non renseigne>: ");
+            pko.Keywords.Add(RegardBranchementRules.MotCle(TypeBranchement.Ouvert));
+            pko.Keywords.Add(RegardBranchementRules.MotCle(TypeBranchement.Ferme));
+            pko.Keywords.Add(RegardBranchementRules.MotCle(TypeBranchement.Canalise));
+            pko.AllowNone = true;
+
+            PromptResult r = ed.GetKeywords(pko);
+            if (r.Status != PromptStatus.OK) return TypeBranchement.Inconnu;
+            return RegardBranchementRules.TypeDepuisMotCle(r.StringResult);
+        }
+
+        /// <summary>
+        /// Demande le type du réseau **public**. Lui aussi hors du plan :
+        /// `regles_conception.md` §7 écrit qu'il « dépend du territoire » et renvoie au
+        /// règlement de l'EPT. C'est lui qui fixe le nombre de regards attendus — un en
+        /// unitaire, deux en séparatif — et jusqu'où la séparativité est due.
+        /// </summary>
+        private static ReseauPublic DemandeReseauPublic(Editor ed)
+        {
+            ed.WriteMessage("\nReseau PUBLIC -- donnee du territoire (reglement de l'EPT) :"
+                + " il fixe l'attendu, " + RegardBranchementRules.QuantiteUnitaire
+                + " regard en unitaire et " + RegardBranchementRules.QuantiteSeparatif
+                + " en separatif.");
+
+            PromptKeywordOptions pko = new PromptKeywordOptions(
+                "\nReseau public [Unitaire/Separatif] <non renseigne>: ");
+            pko.Keywords.Add(RegardBranchementRules.MotCle(ReseauPublic.Unitaire));
+            pko.Keywords.Add(RegardBranchementRules.MotCle(ReseauPublic.Separatif));
+            pko.AllowNone = true;
+
+            PromptResult r = ed.GetKeywords(pko);
+            if (r.Status != PromptStatus.OK) return ReseauPublic.Inconnu;
+            return RegardBranchementRules.ReseauDepuisMotCle(r.StringResult);
+        }
+
+        /// <summary>
+        /// Contrôle le **regard de branchement** — le même ouvrage que le regard de limite
+        /// de propriété, sous le nom que le gabarit emploie : le bloc `BPE`. Ne dessine
+        /// rien, voir <see cref="RegardBranchementRules.PourquoiAucunDessin"/>.
+        ///
+        /// Ce passage n'est pas un doublon de `COTATION LIMite` : il pose la précondition
+        /// que LIMite ne posait pas (`Q004=Oui`), **corrige** l'unicité que LIMite
+        /// affirmait, et ajoute le contrôle qui se calcule vraiment depuis le plan — la
+        /// **séparativité au regard**, lue dans la nature de chaque canal qui y arrive.
+        /// </summary>
+        private static void CoterBpe(Document doc, Database db, Editor ed)
+        {
+            // Les quatre noms d'abord : c'est ce qui justifie de ne pas reecrire la
+            // reconnaissance.
+            ed.WriteMessage("\n" + RegardBranchementRules.QuatreNomsUnOuvrage);
+
+            TypeBranchement type = DemandeTypeBranchement(ed);
+            ReseauPublic reseau = DemandeReseauPublic(ed);
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    BilanRegardBranchement bilan = new BilanRegardBranchement();
+                    bilan.Ouvrages = res.Reperes.Count;
+
+                    // Les regards de branchement : reconnaissance DELEGUEE a LIMite, qui
+                    // delegue a COUPE. Les deux voies -- repere et nom de bloc -- sont
+                    // essayees, pour la raison dite dans LimiteProprieteRules.EstLimite.
+                    foreach (string repere in res.Reperes)
+                    {
+                        string nomBloc = null;
+                        ObjectId id;
+                        if (res.Symboles.TryGetValue(repere, out id))
+                        {
+                            BlockReference bref = tr.GetObject(id, OpenMode.ForRead)
+                                as BlockReference;
+                            if (bref != null) nomBloc = ReseauLecture.NomBloc(tr, bref);
+                        }
+                        if (LimiteProprieteRules.EstLimite(repere, nomBloc))
+                            bilan.Bpe.Add(repere);
+                    }
+
+                    // Les canaux qui ARRIVENT a un regard de branchement, avec leur nature
+                    // et leur diametre. C'est la que le controle devient calculable : la
+                    // nature est dans les XData de la polyligne.
+                    Dictionary<string, List<PipeType>> naturesParRegard =
+                        new Dictionary<string, List<PipeType>>(
+                            StringComparer.OrdinalIgnoreCase);
+                    foreach (string b in bilan.Bpe)
+                        naturesParRegard[b] = new List<PipeType>();
+
+                    for (int i = 0; i < res.Canaux.Count; i++)
+                    {
+                        CanalFilEau c = res.Canaux[i];
+                        string cible = null;
+                        if (naturesParRegard.ContainsKey(c.AvalId ?? string.Empty))
+                            cible = c.AvalId;
+                        else if (naturesParRegard.ContainsKey(c.AmontId ?? string.Empty))
+                            cible = c.AmontId;
+                        if (cible == null) continue;
+
+                        PipeType t = PipeType.EauxUsees;
+                        double diam = double.NaN;
+                        bool lue = false;
+                        if (i < res.CanauxIds.Count)
+                        {
+                            Entity ent = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead)
+                                as Entity;
+                            string mat; Situation sit;
+                            double d;
+                            if (ent != null
+                                && PipeCommands.LireXData(ent, out t, out d, out mat,
+                                                          out sit))
+                            {
+                                lue = true;
+                                diam = d > 0 ? d : double.NaN;
+                            }
+                        }
+                        // A defaut de XData, le diametre amont du reseau reste lisible ;
+                        // la nature, non -- et elle n'est donc pas devinee.
+                        if (double.IsNaN(diam) && c.DiamAmont > 0) diam = c.DiamAmont;
+
+                        if (lue) naturesParRegard[cible].Add(t);
+                        else bilan.CanauxSansNature++;
+
+                        bilan.Canaux.Add(new CanalDuBranchement
+                        {
+                            Repere = cible,
+                            Nature = t,
+                            DiametreMm = diam,
+                            NatureLue = lue
+                        });
+                    }
+
+                    // Le melange EU/EP, regard par regard.
+                    foreach (string b in bilan.Bpe)
+                    {
+                        if (RegardBranchementRules.Separativite(naturesParRegard[b])
+                            == VerdictSeparativite.Melange)
+                            bilan.Melanges.Add(b);
+                    }
+
+                    // La dimension du premier regard de branchement lisible : c'est ce qui
+                    // ouvre le prix de fourniture.
+                    foreach (string b in bilan.Bpe)
+                    {
+                        double aCm, bCm; bool duSymbole;
+                        if (!DimensionOuvrage(tr, res, b, out aCm, out bCm, out duSymbole))
+                            continue;
+                        bilan.CoteCm = aCm;
+                        break;
+                    }
+
+                    // Rien n'est ecrit dans le dessin.
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + RegardBranchementRules.Bilan(bilan));
+
+                    // 1. La precondition.
+                    ed.WriteMessage("\n  " + RegardBranchementRules.LaPreconditionOubliee);
+                    ed.WriteMessage("\n  " + RegardBranchementRules.NomType(type)
+                        + (RegardBranchementRules.ArticleDuType(type) != null
+                            ? " (" + RegardBranchementRules.ArticleDuType(type) + ")" : ""));
+                    string place = RegardBranchementRules.ALaPlace(type);
+                    if (place != null) ed.WriteMessage("\n  ⚠ " + place);
+
+                    // 2. Le compte, face a l'attendu du reseau public.
+                    VerdictQuantite vq = RegardBranchementRules.JugerQuantite(
+                        bilan.Bpe.Count, reseau);
+                    ed.WriteMessage("\n  " + RegardBranchementRules.NomReseau(reseau)
+                        + " : " + RegardBranchementRules.NomVerdictQuantite(vq));
+                    string eq = RegardBranchementRules.ExplicationQuantite(vq, reseau);
+                    if (eq != null) ed.WriteMessage("\n      " + eq);
+                    if (vq == VerdictQuantite.Absent
+                        && RegardBranchementRules.FamilleRlpActive(type))
+                    {
+                        string lib = DefautRules.LibelleDe("AbsenceRegard");
+                        if (lib != null)
+                            ed.WriteMessage("\n      ⚠ Le libelle du vocabulaire a poser"
+                                + " avec DEFAUT : « " + lib + " ».");
+                    }
+                    ed.WriteMessage("\n  " + RegardBranchementRules.UniciteCorrigee);
+                    ed.WriteMessage("\n  "
+                        + RegardBranchementRules.OuSArreteLaSeparativite);
+                    ed.WriteMessage("\n  " + RegardBranchementRules.TensionQ038);
+
+                    // 3. La separativite au regard -- le controle vraiment nouveau.
+                    if (bilan.Melanges.Count > 0)
+                    {
+                        foreach (string b in bilan.Melanges)
+                        {
+                            ed.WriteMessage("\n  ⚠ " + b + " : "
+                                + RegardBranchementRules.ExplicationMelange(
+                                    VerdictSeparativite.Melange, reseau));
+                        }
+                    }
+                    else if (bilan.Bpe.Count > 0)
+                    {
+                        string jusqua = RegardBranchementRules.SeparativiteJusquA(reseau);
+                        ed.WriteMessage("\n  Aucun melange EU/EP a un regard de"
+                            + " branchement"
+                            + (jusqua != null ? ", separativite due " + jusqua : "")
+                            + ". Une absence de melange LU n'est pas une preuve : "
+                            + bilan.CanauxSansNature.ToString(
+                                System.Globalization.CultureInfo.InvariantCulture)
+                            + " canal(aux) sans nature lisible.");
+                    }
+
+                    // 4. Les diametres, et le desaccord qui les accompagne.
+                    int ecarts = 0;
+                    foreach (CanalDuBranchement c in bilan.Canaux)
+                    {
+                        string l = RegardBranchementRules.LibelleSousLeMini(c);
+                        if (l == null) continue;
+                        ecarts++;
+                        ed.WriteMessage("\n  ⚠ " + l + " (Q00"
+                            + (c.Nature == PipeType.EauxUsees ? "9" : "10")
+                            + ", Art. 4.1)");
+                    }
+                    if (ecarts > 0)
+                        ed.WriteMessage("\n  " + RegardBranchementRules.DesaccordDiametreEp);
+
+                    // 5. Le prix, et ce qui n'est pas tarife.
+                    double fourniture = RegardBranchementRules.FournitureEuro(bilan.CoteCm);
+                    if (!double.IsNaN(fourniture))
+                    {
+                        double devis = RegardBranchementRules.PrixDevisEuro(fourniture);
+                        ed.WriteMessage("\n  Fourniture d'un regard de "
+                            + bilan.CoteCm.ToString("0.##",
+                                System.Globalization.CultureInfo.InvariantCulture)
+                            + " cm de cote, tampon a sceller compris : "
+                            + fourniture.ToString("0.##",
+                                System.Globalization.CultureInfo.InvariantCulture)
+                            + " EUR de revient, soit "
+                            + devis.ToString("0",
+                                System.Globalization.CultureInfo.InvariantCulture)
+                            + " EUR au devis.");
+                        ed.WriteMessage("\n      "
+                            + RegardBranchementRules.ChaineDeFourniture());
+                    }
+                    else if (!double.IsNaN(bilan.CoteCm))
+                    {
+                        ed.WriteMessage("\n  ⚠ Un regard de "
+                            + bilan.CoteCm.ToString("0.##",
+                                System.Globalization.CultureInfo.InvariantCulture)
+                            + " cm de cote n'a PAS de prix aux sources, et rien n'est"
+                            + " interpole.");
+                    }
+                    ed.WriteMessage("\n  " + RegardBranchementRules.ReferenceDePrixCassee);
+                    ed.WriteMessage("\n  " + RegardBranchementRules.CinqTaillesSansPrix);
+                    ed.WriteMessage("\n  "
+                        + RegardBranchementRules.TamponHermetiqueNonTarife);
+
+                    ed.WriteMessage("\n  " + RegardBranchementRules.HorsControle);
+                    ed.WriteMessage("\n  " + RegardBranchementRules.PourquoiAucunDessin);
                     FilEauCommands.Avertit(ed, res);
                 }
                 catch (Autodesk.AutoCAD.Runtime.Exception ex)

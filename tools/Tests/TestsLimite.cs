@@ -10,7 +10,7 @@ namespace ArodTests
     ///
     /// Il faut commencer par ce que le plan NE PORTE PAS : le gabarit n'a ni calque ni bloc
     /// pour la limite, donc « en limite, au plus pres » n'est pas mesurable. Restent trois
-    /// points controlables -- la presence du RLP, son unicite (« 0 ou 1 » au bordereau) et
+    /// points controlables -- la presence du RLP, son compte (« 0 ou 1 » au bordereau) et
     /// ce qui se trouve en aval de lui.
     ///
     /// La reconnaissance du RLP n'est PAS reecrite : elle delegue a
@@ -90,7 +90,7 @@ namespace ArodTests
 
         private static void Verdicts()
         {
-            Banc.Groupe("Limite : presence et unicite");
+            Banc.Groupe("Limite : presence et compte");
 
             Banc.Verifie("la quantite attendue maxi est 1",
                          LimiteProprieteRules.QuantiteAttendueMaxi, 1);
@@ -125,12 +125,24 @@ namespace ArodTests
             Banc.Verifie("seul le releve tranche",
                          a.Contains("releve sur site"), true);
 
-            // Le multiple : la raison vient du bordereau.
+            // Le multiple : CORRIGE. Ce passage disait « il n'y a qu'une limite, donc
+            // plusieurs RLP sont une anomalie » ; regles_conception.md S7 prescrit
+            // l'inverse en separatif. Le banc tient la correction.
             string m = LimiteProprieteRules.Explication(VerdictLimite.Multiple);
-            Banc.Verifie("le multiple cite la quantite du bordereau",
+            Banc.Verifie("le multiple s'annonce comme une correction",
+                         m.Contains("CORRECTION"), true);
+            Banc.Verifie("et dit que l'affirmation etait fausse en separatif",
+                         m.Contains("FAUX EN SEPARATIF"), true);
+            Banc.Verifie("le « 0 ou 1 » est remis a sa place : le poste de devis",
+                         m.Contains("POSTE DE DEVIS"), true);
+            Banc.Verifie("les deux antennes du S7 sont citees",
+                         m.Contains("regards de branchement DISTINCTS"), true);
+            Banc.Verifie("plusieurs regards sont a lever, non a condamner",
+                         m.Contains("a LEVER, non a condamner"), true);
+            Banc.Verifie("et le passage qui tranche est nomme",
+                         m.Contains("COTATION BPE"), true);
+            Banc.Verifie("la quantite du bordereau reste citee",
                          m.Contains("0 ou 1"), true);
-            Banc.Verifie("et propose des causes",
-                         m.Contains("repere mal nomme"), true);
         }
 
         private static void LAval()
@@ -318,7 +330,9 @@ namespace ArodTests
             Banc.Verifie("les trois points sont annonces",
                          t.Contains("TROIS POINTS"), true);
             Banc.Verifie("la presence", t.Contains("LA PRESENCE"), true);
-            Banc.Verifie("l'unicite avec sa source", t.Contains("0 ou 1"), true);
+            Banc.Verifie("le compte avec sa source", t.Contains("0 ou 1"), true);
+            Banc.Verifie("et l'attendu renvoye au reseau public",
+                         t.Contains("1 en unitaire et 2 en separatif"), true);
             Banc.Verifie("l'aval avec la regle d'interdiction",
                          t.Contains("INTERDIT L'EQUIPEMENT PRIVE EN PARTIE PUBLIQUE"), true);
             Banc.Verifie("et la question canonique est citee",

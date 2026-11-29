@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien et de la limite de propriété** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété et du regard de branchement** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -307,6 +307,7 @@ AutoCADExtensions/
                                RecolementRules ★, EssaisRules ★, ItvRules ★,
                                CurageRules ★, EntretienRules ★,
                                LimiteProprieteRules ★,
+                               RegardBranchementRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1498,7 +1499,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **vingt-trois** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **vingt-quatre** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1511,8 +1512,8 @@ déblais, `REFection`, la réfection de surface, et `CHantier`, les habilitation
 l'installation de chantier, et `REColement`, l'inventaire des données manquantes, et
 `ESSais`, le périmètre des essais de réception, et `ITV`, le
 vocabulaire des observations, et `CUrage`, l'auto-curage et l'hydrocurage, et `ENTretien`, le
-classement par besoin d'entretien, et `LIMite`, le regard de limite de propriété — les
-**vingt et un** derniers appuyés sur le référentiel.
+classement par besoin d'entretien, et `LIMite`, le regard de limite de propriété, et `BPE`,
+le regard de branchement — les **vingt-deux** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -3673,7 +3674,7 @@ celle-ci** » (`regles_conception.md` §6.1) n'est **pas mesurable**.
 | Point | Fondement |
 |---|---|
 | **la présence** | prescription réglementaire (règle AROD, confirmée Règl. EPT T1 Paris art. 4–5) — et son absence est l'un des **treize libellés** du vocabulaire contrôlé |
-| **l'unicité** | le bordereau porte ce regard à l'unité, quantité « **0 ou 1** » : il n'y a qu'une limite |
+| **le compte** | le bordereau porte le *poste* à l'unité, quantité « **0 ou 1** » — mais l'attendu par **site** dépend du réseau public, 1 en unitaire et 2 en séparatif (`regles_conception.md` §7) : voir [`BPE`](#bpe--le-regard-de-branchement-et-une-correction), qui corrige ce passage |
 | **ce qui est en aval** | le RLP marque la limite de responsabilité, et le règlement **interdit l'équipement privé en partie publique** (`questions_canoniques.md` Q011 → art. 4.1) |
 
 #### Localiser n'est pas qualifier
@@ -3731,6 +3732,170 @@ privé/public serait disponible pour tout le reste du réseau.
 Et ce passage ne dessine rien, treizième de suite — il ne va **surtout pas** dessiner la
 limite. La seule non-conformité qu'il pourrait poser, l'absence du regard, est un **libellé**
 du vocabulaire : c'est le travail de `DEFAUT`.
+
+### `BPE` : le regard de branchement, et une correction
+
+```
+COTATION BPE
+  QUATRE NOMS, UN OUVRAGE. [...]
+  Branchement [Ouvert/Ferme/Canalise] <non renseigne>: Ouvert
+  Reseau public [Unitaire/Separatif] <non renseigne>: Separatif
+  ✓ 1 regard(s) de branchement sur 14 ouvrage(s) : BPE1, 3 canal(aux) y arrivant.
+```
+
+#### Quatre noms, un ouvrage
+
+Le référentiel nomme quatre fois le même ouvrage, et ce passage commence par le dire.
+`constat_article_index.md` range « **regard de branchement** » parmi les *synonymes
+déclencheurs* du constat « regard de limite de propriété », avec « boîte de branchement » et
+« regard de façade ». `bordereau_type.md` définit le poste `CoutRLP` comme la
+« création/reprise du **regard de branchement** réglementaire en limite domaine
+privé/public ». Et `regles_conception.md` §6.1 appelle le RLP « regard de façade ».
+
+Le plan, lui, le porte sous un cinquième nom : le bloc **`BPE`** — « branchement particulier
+à l'égout », calque `A600-ELEMENT ASSAINISSEMENT`, repère métier `Brchmt` / `Égout`
+(✅ VÉRIFIÉ au gabarit). D'où le mot-clé de ce passage.
+
+> La reconnaissance est donc **déléguée** à celle de `COTATION LIMite`, qui délègue
+> elle-même à `CoupeRules.EstLimiteProp`. **Une seule définition**, et aucune seconde
+> écrite — le banc le prouve en retrouvant par la voie déléguée le bloc `BPE`, le repère
+> `RLP` et le nom « regard de limite de propriété ».
+
+#### 1. Une précondition que `LIMite` ne posait pas
+
+Les cinq questions du regard de limite — Q015 à Q019, « non étanche », « absence »,
+« absence de matérialisation » — ont toutes pour **parent `Q004=Oui`** : elles ne sont
+**actives que si le branchement est OUVERT**.
+
+| Type | Article | La famille du RLP |
+|---|---|---|
+| **ouvert** (Q004) | Art. 4.2.1 | **active** |
+| **fermé**, galerie visitable (Q005) | Art. 4.2.2 | inactive → c'est Q014, la rectilinéarité, qui s'applique |
+| **canalisé** (Q007) | Art. 4.2.3 | inactive |
+
+Les trois sont **exclusifs deux à deux** (colonne M du questionnaire). `COTATION LIMite`
+énonçait la prescription de présence sans cette condition ; elle y est ici, et le type est
+**demandé**, jamais supposé — c'est une donnée du **dossier**.
+
+> Aucun défaut n'est proposé à l'invite. Le questionnaire T1 en a un, `Q005=Oui` — mais
+> c'est le défaut d'un **formulaire à corriger**, pas un constat. Le prendre pour tel
+> désactiverait la famille du RLP sans que personne ne l'ait dit.
+
+#### 2. L'unicité annoncée par `LIMite` était fausse — correction
+
+`COTATION LIMite` disait : « le bordereau porte ce regard à l'unité, quantité 0 ou 1 : il
+n'y a qu'une limite », et comptait plusieurs RLP comme **une anomalie**. **C'est faux en
+séparatif.**
+
+Le « 1 regard » du bordereau est la quantité du **poste de devis** — en créer un —, pas un
+plafond par site. Et `regles_conception.md` §7 prescrit l'inverse : « en séparatif, prévoir
+**deux antennes (EU, EP) jusqu'aux regards de branchement distincts** ».
+
+Le corpus donne lui-même l'arbitrage, dans une conclusion de rapport réelle
+(`conclusions_style.md`) :
+
+> « la séparativité des eaux est obligatoire **jusqu'au regard de limite de propriété**
+> (réseau public unitaire) **ou jusqu'à l'égout** (réseau public séparatif) »
+
+| Réseau **public** | Attendu | Pourquoi |
+|---|---|---|
+| **unitaire** | **1** regard | les deux natures peuvent se rejoindre au regard ou après lui |
+| **séparatif** | **2** regards distincts | elles doivent rester séparées jusqu'au bout |
+| non renseigné | aucun | le type « dépend du territoire » (§7) — le compte est dit, pas jugé |
+
+Les deux prescriptions ne se contredisaient pas : il leur manquait le **type du réseau
+public**. Il est demandé, lui aussi.
+
+> **Tension signalée, non tranchée.** Q038 demande « plus d'un branchement par
+> copropriété ? » (Art. 5), défaut « Non ». Mais en séparatif, le §7 en **prescrit** deux.
+> Ce passage compte, confronte, et **nomme Q038** pour qu'elle soit posée au règlement du
+> territoire. Un branchement et deux regards de branchement ne sont peut-être pas la même
+> unité de compte — le corpus ne le dit pas.
+
+#### 3. La séparativité au regard — le contrôle vraiment nouveau
+
+Celui-là se calcule **entièrement depuis le plan** : chaque canalisation porte sa **nature**
+dans ses XData. Un regard de branchement qui reçoit **à la fois EU et EP** rompt la
+séparativité **en amont** de la limite — interdit dans les deux cas de figure, puisqu'elle
+est due *au moins* jusqu'au RLP. C'est une **erreur de raccordement**, et la mise en
+conformité se préconise.
+
+`EauPotable` et `Reseau` ne comptent dans aucune des deux natures : un réseau général est
+traité en unitaire, et l'eau potable n'est pas un effluent.
+
+> Et l'inverse est dit aussi : **une absence de mélange lu n'est pas une preuve**. Le
+> passage annonce combien de canaux sont arrivés **sans nature lisible**.
+
+#### 4. Les diamètres, et un désaccord
+
+Q009 et Q010 (parent `Q001=Oui`, donc séparatif) font du **Ø EU < 160 mm** et du
+**Ø EP < 200 mm** dans le branchement des anomalies. Ces seuils ne sont **pas** dans
+`regles_conception.md` : ils viennent du questionnaire T1, dont la règle de transposition
+conserve les libellés.
+
+> **Désaccord signalé.** `conclusions_style.md` décrit **quatre fois** les branchements — EU
+> comme EP — en **Ø160** comme le cas *normal* : « les branchements sont en Ø160 et les
+> collecteurs en Ø200 », y compris sous le titre « canalisations d'eaux pluviales ». Et le
+> poste `CoutRLP` du devis tarife du **PP F110/F160**, non du F200. Le verdict est donc dit
+> **avec sa source**, et le désaccord avec la pratique de la maison **avec lui**. Trancher
+> demande le règlement du territoire.
+
+#### 5. Le prix, et une référence cassée
+
+`bordereau_type.md` renvoie, pour ce poste, à « l'entrée `regard … limite de propriété` de
+la feuille `Prix base` ». **Cette entrée n'existe pas.** Ce qui existe :
+
+| Ligne de `prix_base.md` | Revient |
+|---|---|
+| Regard 30x30 Plq trot | 99 € |
+| Regard 40x40 Plq trot | 100 € |
+| Regard 60x60 Plq trot | 220 € |
+| Regard 70x70 Plq trot | 480 € |
+| Regard **F1000** Plq trot (**rond**) | 700 € |
+| Tampon a sceller | 73,17 € |
+
+Le prix est donc **reconstitué à partir des composants**, et l'écart avec la référence est
+dit plutôt que comblé.
+
+**Cinq des neuf tailles n'ont pas de prix.** Le gabarit porte neuf regards *carrés* — 20,
+30, 40, 50, 60, 70, 80, 100 et 120 cm de côté (relevé DXF) — et quatre seulement sont
+tarifés. **Rien n'est interpolé** : un 50x50 rend « pas de prix », pas la moyenne de 40 et
+60. Et le F1000 est un regard **rond** : le gabarit n'en a aucun, donc un `100x100` n'est
+pas un `F1000` et ne prend pas ses 700 €. À noter sans en conclure : le pas de 30x30 à 40x40
+est de **1 €**, celui de 40x40 à 60x60 de **120**.
+
+La chaîne appliquée est celle d'une **fourniture**, pas d'une sous-traitance — c'est le 1,25
+contre 1,20 qu'annonçait `COTATION ESSais` :
+
+```
+petites fournitures x1,05 · FG sur Fourniture+Materiel x1,25 · aleas x1,05 · marge /0,90
+   = 1,53125 exactement        (contre 1,4 pour un sous-traitant)
+```
+
+Un regard est une **pièce** au sens de l'étape 1 de l'assemblage : il ne subit donc pas le
+×1,1 d'achat réservé aux canalisations vendues en barres. Les aléas et la marge sont **lus
+chez `EssaisRules`**, qui les porte déjà.
+
+> **Le tampon prescrit n'est pas celui qui est tarifé.** `regles_conception.md` §6.1 exige un
+> regard « de visite **et de curage** fermé par **tampon hermétique**, modèle agréé par le
+> service », et le bordereau décrit le poste comme « terrassement local + regard normalisé +
+> raccordement + **tampon fonte** ». Or le tarif ne porte qu'un « Tampon a sceller » à
+> 73,17 €, sans dire ni fonte ni hermétique, et les lignes de regard portent « Plq trot » —
+> une plaque de trottoir. **Aucun tampon hermétique agréé n'est au tarif.** Le prix calculé
+> est donc celui d'un regard tamponné, **pas** celui d'un regard conforme au §6.1.
+
+#### Ce qui reste hors contrôle
+
+Six choses, dites plutôt que comblées : le **type** du branchement et celui du **réseau
+public** (demandés) ; l'**étanchéité** du regard (Q015, Q016), qui se constate à l'essai — et
+`COTATION ESSais` a déjà dit que le protocole NF EN 1610 n'est pas dans les sources ; la
+**matérialisation** de la limite (Q019), qui suppose la limite, non dessinée — le refus de
+`LIMite` tient ; la **rectilinéarité** (Q014), qui demanderait le tracé en domaine public ; et
+la **servitude**, quand un branchement vient d'une parcelle voisine, qui demande le cadastre.
+
+Et ce passage ne dessine rien, **quatorzième** de suite : l'ouvrage est déjà dessiné — c'est
+le bloc `BPE` — et son étiquette est déjà posée par `COTATION Regards`. Ce qui manquait
+n'était pas un trait, c'était la **confrontation**.
 
 ### Le `Δ` est impossible
 
@@ -3916,7 +4081,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**4775 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**4980 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -4218,7 +4383,22 @@ Ce qu'il couvre :
   n'a rien en aval — le cas attendu —, les **trois** cas du rapprochement plan/ITV dont la
   **contradiction** qui est signalée sans être tranchée, l'exception « un branchement et
   l'égout ne sont pas un équipement privé », le refus explicite de deviner la limite depuis
-  une clôture, et le plafond U+00FF.
+  une clôture, et le plafond U+00FF ;
+- **le regard de branchement** : la reconnaissance **déléguée** reprouvée par ses trois voies
+  (bloc `BPE`, repère `RLP`, nom « regard de limite de propriété ») et un `Regard 40x40` qui
+  n'en est pas un, l'**exclusivité** des trois types rompue à deux comme à zéro — il en faut
+  **exactement un** —, la précondition `Q004=Oui` vérifiée sur les quatre types dont
+  l'inconnu qui ne suppose rien, les **deux regards en séparatif déclarés conformes** là où
+  `LIMite` les condamnait, l'insuffisant quand il n'y en a qu'un, le compte **dit mais pas
+  jugé** sans réseau public, le compte négatif qui ne plante pas, la séparativité où **la
+  nature compte et non le nombre** (deux EU restent séparées), le mélange trouvé **dans les
+  deux ordres d'arrivée**, l'eau potable et le réseau général qui n'en font **pas** un, la
+  liste nulle qui ne plante pas, les deux seuils de diamètre avec le **pile au seuil** qui
+  passe et le `NaN` qui rend « non contrôlable » et **jamais** « insuffisant », les quatre
+  tailles tarifées toutes retrouvées au gabarit et le **compte de cinq sans prix**, le
+  `100x100` qui ne prend **pas** les 700 € du `F1000` rond, le facteur de fourniture
+  **1,53125** recalculé depuis `EssaisRules` et prouvé supérieur à celui d'un sous-traitant,
+  le `ROUNDUP` qui ne majore pas un brut pile sur la dizaine, et le plafond U+00FF.
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de
