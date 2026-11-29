@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement, du dispositif de raccordement de la matérialisation de la limite et du tracé du branchement** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement, du dispositif de raccordement de la matérialisation de la limite, du tracé du branchement et de l'équipement privatif** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -315,7 +315,8 @@ AutoCADExtensions/
                                BoiteBranchementRules ★,
                                DispositifRaccordementRules ★,
                                MaterialisationRules ★,
-                               BranchementRectiligneRules ★, RaccordRules ★,
+                               BranchementRectiligneRules ★,
+                               EquipementPrivatifRules ★, RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
@@ -1506,7 +1507,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **trente-six** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **trente-sept** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1526,8 +1527,8 @@ elle-même, `CANiveau`, la grille caniveau, `VISite`, la cunette et le rôle
 des regards, `TAMpon`, l'origine des profondeurs, `PIed`, le té de
 visite en pied de chute, `BOIte`, la boîte de branchement sous le nom de son
 territoire, `DISpositif`, l'ouvrage apparié que rien ne définit, `MATerialisation`,
-la frontière elle-même, et `RECTiligne`, le tracé du branchement — les **trente-quatre**
-derniers appuyés sur le référentiel.
+la frontière elle-même, `RECTiligne`, le tracé du branchement, et `EQUipement`,
+ce qui se trouve en aval de la limite — les **trente-cinq** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -5496,6 +5497,119 @@ aurait de quoi dessiner — les sommets qui dévient — mais `Direction` les **
 un, et les annoter une seconde fois ferait deux mentions pour un même sommet. Surtout, le verdict
 de rectilinéarité porte sur un **parcours**, pas sur un sommet : il n'a pas d'endroit où se poser.
 
+### `EQUipement` : une question de position, et la précondition que j'avais manquée
+
+```
+COTATION EQUipement
+  Q011 EST UNE QUESTION DE POSITION, PAS DE NATURE. [...]
+  EU non raccordees (assainissement autonome) ? [Oui/Non] <Non>: Non
+  ✓ 1 regard(s) de limite sur 9 ouvrage(s) : Brchmt · 3 ouvrage(s) en aval
+    1 l'egout, ou une fin de parcours : Egout (attendu)
+    2 un regard de visite : R9, R10 (A SOUMETTRE)
+  Q011 : des ouvrages A SOUMETTRE a l'article du territoire
+```
+
+#### Q011 porte sur la position, pas sur la nature
+
+« Équipement privatif sur le branchement particulier ? » (Q011, **Art. 4.1 — interdiction
+d'équipement privé en partie publique**) ne demande pas ce qu'est un équipement. Le référentiel
+les nomme **ailleurs**, chacun avec sa propre question et son propre article, dans d'**autres
+sections** du questionnaire :
+
+| Équipement | Question | Article | Section |
+|---|---|---|---|
+| relevage des EU | Q022 | Art. 33 | II |
+| séparateur à graisses | Q028 | Art. 21.1 | III |
+| séparateur à hydrocarbures | Q029 / Q030 | Art. 21.2 | III |
+| clapet anti-retour | — | — | tarifé 220 € au bloc fourniture de `prix_base.md` |
+
+Aucun n'est illicite **en soi** : ils le deviennent par leur **position**. Or la position est
+précisément ce qu'un plan sait — le regard de limite marque la frontière de responsabilité, en
+amont le privé, en aval le domaine public.
+
+#### Ce mode termine ce que `LIMite` avait refusé de faire
+
+[`LIMite`](#limite--la-limite-nest-pas-dessinée-le-regard-oui) calcule déjà l'aval du regard et
+refuse explicitement d'en tirer un verdict, en ces termes : « **ce passage LOCALISE, le règlement
+QUALIFIE** […] ce qui est en aval est **NOMMÉ, pour être soumis au règlement** ».
+
+Ce mode fait le pas suivant, et **pas un de plus** : il **classe par famille** ce que `LIMite` ne
+faisait que lister, en déléguant chaque reconnaissance à celui qui la porte déjà — l'égout à
+`BranchementRectiligneRules`, la boîte à `LimiteProprieteRules`, le té et le siphon de parcours à
+`TeVisiteRules`, le siphon de sol et la grille à `SiphonSolRules`, le caniveau à `CaniveauRules`.
+L'ordre des tests compte et il est justifié : l'égout **avant** la boîte, parce qu'un repère de fin
+de parcours n'est pas un ouvrage ; la boîte **avant** le regard de visite, parce qu'une boîte *est*
+aussi un regard. Le banc le vérifie dans les deux sens.
+
+Deux familles seulement sont **attendues** en aval : l'égout, et une **autre boîte** — le cas du
+séparatif, où `regles_conception.md` §7 prescrit « deux antennes jusqu'aux regards de branchement
+**distincts** ». Tout le reste est **à soumettre**.
+
+Et le verdict le plus grave que ce mode produise est précisément « **à soumettre** ». Il ne déclare
+**aucune** non-conformité, parce que seul le **titre** de l'article 4.1 est dans les sources, pas
+son texte.
+
+#### Quatre préconditions dans une seule section, et Q011 est de la plus large
+
+Le relevé complet de la section I de `questions_canoniques.md` en donne **quatre** :
+
+| Précondition | Questions |
+|---|---|
+| **aucune** — toujours active | **Q011**, Q012, Q013 |
+| `Q001=Oui` — réseau **séparatif** | Q009, Q010 (les diamètres) |
+| `Q004=Oui` — branchement **ouvert** | Q006, Q015 à Q019 (la famille du RLP) |
+| `Q005=Oui` — branchement **fermé** | Q014 (le rectiligne) |
+
+Q011 n'a **pas de parent** : elle est posée quel que soit le type de branchement, et sa seule
+exclusivité est Q008 — l'assainissement autonome, où il n'y a pas de branchement sur quoi poser
+quoi que ce soit. Le banc le prouve en confrontant les **quatre** types à `FamilleRlpActive` et à
+`QuestionActive` du rectiligne : le canalisé, par exemple, n'active ni le RLP ni le rectiligne,
+mais laisse Q011 active.
+
+#### Et ce relevé a trouvé une précondition manquante dans le code
+
+**Q009 et Q010 ont pour parent `Q001=Oui`** — réseau **séparatif**. Elles ne sont donc pas posées
+en unitaire, et c'est cohérent : une seule conduite y porte les deux natures, et un « diamètre
+EU » distinct d'un « diamètre EP » n'y a pas de sens.
+
+Or [`BPE`](#bpe--le-regard-de-branchement-et-une-correction) citait ces deux questions comme
+l'autorité de ses minima — « ⚠ R3 EU Ø110 < 160 mm **(Q009, Art. 4.1)** » — **tout en les
+appliquant quel que soit le réseau**, alors qu'il **demande déjà** le type. En unitaire, le corpus
+ne fixe **aucun** minimum de diamètre de branchement, et annoncer un écart y revenait à appliquer
+un seuil qu'il n'établit pas.
+
+C'est corrigé : `RegardBranchementRules.DiametresActifs` porte la précondition, et en unitaire le
+passage **dit pourquoi il ne juge rien** au lieu d'annoncer un écart. Les minima eux-mêmes n'ont
+pas bougé — la correction porte sur la précondition, pas sur les valeurs, et le banc le vérifie.
+
+#### T1 seule, pour la troisième fois
+
+Des **trois** questions sans parent de T1, les onze autres territoires en gardent **deux** — Q012,
+la modification de la partie publique, et Q013, les défauts — et laissent tomber celle de
+l'**équipement**. Q011 est donc la **troisième** question propre à T1 de cette série, après
+[Q019](#materialisation--le-calque-que-je-croyais-absent) (matérialisation) et
+[Q014](#rectiligne--le-premier-qui-se-mesure-et-deux-autorités-pour-deux-objets) (rectiligne). T1
+pose **sept** questions dans ce constat là où onze en posent **deux**.
+
+Une exception se prépare : le brouillon T3 de `maj_classeur_T3_T5.md` mappe **Q011 et Q013
+ensemble** sur `ART. 17 GPSO — Surveillance, entretien, réparations, renouvellement`. T3 la
+poserait donc une fois l'onglet validé — **seconde conséquence** de ce brouillon, après celle que
+[`BOIte`](#boite--sept-noms-pour-un-ouvrage-et-le-code-nen-connaissait-quun) avait relevée.
+
+#### Ce que « rien en aval » ne prouve pas
+
+Un plan s'arrête très souvent à la limite de propriété : le branchement jusqu'à l'égout n'est
+simplement pas dessiné. Une absence d'aval **lu** n'est donc pas une absence d'équipement, et le
+mode le dit dans ce verdict même.
+
+Et ce passage ne dessine rien, **vingt-septième** de suite : ne produisant aucun verdict de
+conformité, il n'a rien à annoter — une annotation sur un plan se lit comme un constat, et ce
+serait qualifier ce que seul l'article du territoire qualifie.
+
+> **Au passage**, un accent préexistant retiré d'une chaîne produite de
+> `RegardBranchementRules` (« fermé » → « ferme ») : la règle maison veut les textes de console
+> sans accent, et celui-là avait échappé aux balayages précédents.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -5680,7 +5794,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**6857 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**6985 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -6137,6 +6251,16 @@ Ce qu'il couvre :
   reconnaisseurs prouvés **disjoints** dans les deux sens, la disjonction des six questions de T10
   et des deux communes **paire par paire**, et le bilan qui écrit « ? » plutôt que d'inventer un
   repère ;
+- **l'équipement privatif** : les **quatre types de branchement** confrontés à la fois à
+  `FamilleRlpActive`, à `QuestionActive` du rectiligne **et** à celle de Q011, pour prouver que
+  Q011 est la seule des trois que **rien** ne désactive, l'exclusivité Q008 éprouvée sur les
+  quatre, l'**ordre des reconnaissances** prouvé dans les deux sens — « R3 » n'est pas une boîte,
+  « RLP » n'est pas un regard de visite, « R » seul sans numéro n'en est pas un —, les **sept
+  familles** nommées et les **deux seules attendues** vérifiées une par une, le verdict prouvé
+  « à soumettre » dès **une** famille inattendue même en présence de l'égout, les entrées nulles
+  qui ne font pas un aval, un repère en doublon **compté deux fois mais listé une**, et la
+  précondition des diamètres corrigée chez `RegardBranchementRules` — active en séparatif, muette
+  en unitaire **avec sa raison**, inchangée sur les valeurs ;
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de

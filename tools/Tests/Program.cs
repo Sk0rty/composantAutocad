@@ -74,6 +74,7 @@ namespace ArodTests
             TestsDispositifRaccordement.Tout();
             TestsMaterialisation.Tout();
             TestsRectiligne.Tout();
+            TestsEquipement.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();

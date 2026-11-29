@@ -72,7 +72,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
                 + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/"
                 + "AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/MATerialisation/"
-                + "RECTiligne]"
+                + "RECTiligne/EQUipement]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -115,6 +115,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             // « RECT » et « REC » coexistent : REColement garde son abreviation exacte,
             // et il faut taper RECT en entier pour ce mode. C'est deterministe.
             pko.Keywords.Add("RECTiligne");
+            pko.Keywords.Add("EQUipement");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -160,6 +161,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "DISpositif") CoterDispositif(doc, db, ed);
             else if (mode == "MATerialisation") CoterMaterialisation(doc, db, ed);
             else if (mode == "RECTiligne") CoterRectiligne(doc, db, ed);
+            else if (mode == "EQUipement") CoterEquipement(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -5038,19 +5040,31 @@ namespace AutoCADExtensions.Modules.Assainissement
                             + " canal(aux) sans nature lisible.");
                     }
 
-                    // 4. Les diametres, et le desaccord qui les accompagne.
-                    int ecarts = 0;
-                    foreach (CanalDuBranchement c in bilan.Canaux)
+                    // 4. Les diametres -- mais SEULEMENT si Q009/Q010 sont actives.
+                    // Leur parent est Q001=Oui, reseau separatif : corrige par
+                    // COTATION EQUipement, qui a trouve la precondition manquante.
+                    string pourquoiPas = RegardBranchementRules.PourquoiPasDeDiametre(
+                        reseau);
+                    if (pourquoiPas != null)
                     {
-                        string l = RegardBranchementRules.LibelleSousLeMini(c);
-                        if (l == null) continue;
-                        ecarts++;
-                        ed.WriteMessage("\n  ⚠ " + l + " (Q00"
-                            + (c.Nature == PipeType.EauxUsees ? "9" : "10")
-                            + ", Art. 4.1)");
+                        ed.WriteMessage("\n  " + pourquoiPas);
                     }
-                    if (ecarts > 0)
-                        ed.WriteMessage("\n  " + RegardBranchementRules.DesaccordDiametreEp);
+                    else
+                    {
+                        int ecarts = 0;
+                        foreach (CanalDuBranchement c in bilan.Canaux)
+                        {
+                            string l = RegardBranchementRules.LibelleSousLeMini(c);
+                            if (l == null) continue;
+                            ecarts++;
+                            ed.WriteMessage("\n  ⚠ " + l + " (Q00"
+                                + (c.Nature == PipeType.EauxUsees ? "9" : "10")
+                                + ", Art. 4.1)");
+                        }
+                        if (ecarts > 0)
+                            ed.WriteMessage("\n  "
+                                + RegardBranchementRules.DesaccordDiametreEp);
+                    }
 
                     // 5. Le prix, et ce qui n'est pas tarife.
                     double fourniture = RegardBranchementRules.FournitureEuro(bilan.CoteCm);
@@ -7105,6 +7119,123 @@ namespace AutoCADExtensions.Modules.Assainissement
                     ed.WriteMessage("\n" + BranchementRectiligneRules.HorsControle);
                     ed.WriteMessage("\n"
                         + BranchementRectiligneRules.PourquoiAucunDessin);
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Contrôle l'**équipement privatif sur le branchement** — Q011, Art. 4.1. Ne
+        /// dessine rien, voir
+        /// <see cref="EquipementPrivatifRules.PourquoiAucunDessin"/>.
+        ///
+        /// Ce passage **termine** ce que `COTATION LIMite` avait refusé de faire : il
+        /// classe par famille ce que `LimiteProprieteRules.EnAval` ne faisait que lister,
+        /// en déléguant chaque reconnaissance à celui qui la porte. Il ne déclare **aucune**
+        /// non-conformité : seul le titre de l'article 4.1 est dans les sources.
+        /// </summary>
+        private static void CoterEquipement(Document doc, Database db, Editor ed)
+        {
+            // La nature de la question d'abord : c'est ce qui la rend controlable.
+            ed.WriteMessage("\n" + EquipementPrivatifRules.UneQuestionDePosition());
+            ed.WriteMessage("\n  " + EquipementPrivatifRules.LeMotDeLaFinDeLIMite);
+            ed.WriteMessage("\n  "
+                + EquipementPrivatifRules.QuatrePreconditionsDansUneSection());
+            ed.WriteMessage("\n  "
+                + EquipementPrivatifRules.LaPreconditionTrouveeDansLeCode);
+
+            bool autonome = DemandeOuiNon(ed,
+                "EU non raccordees (assainissement autonome) ?");
+            if (!EquipementPrivatifRules.QuestionActive(TypeBranchement.Inconnu, autonome))
+            {
+                ed.WriteMessage("\nQ011 est EXCLUE par Q008 : en assainissement autonome,"
+                    + " il n'y a pas de branchement sur quoi poser un equipement. C'est sa"
+                    + " SEULE exclusivite, et elle n'a aucun parent -- le type de"
+                    + " branchement ne la desactive jamais.");
+                return;
+            }
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    BilanEquipement bilan = new BilanEquipement();
+                    bilan.Ouvrages = res.Reperes.Count;
+
+                    // Le nom de bloc de chaque repere, lu une fois pour toutes.
+                    Dictionary<string, string> blocs =
+                        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (string repere in res.Reperes)
+                    {
+                        string nomBloc = null;
+                        ObjectId idSym;
+                        if (res.Symboles.TryGetValue(repere, out idSym))
+                        {
+                            BlockReference bref = tr.GetObject(idSym, OpenMode.ForRead)
+                                as BlockReference;
+                            if (bref != null) nomBloc = ReseauLecture.NomBloc(tr, bref);
+                        }
+                        blocs[repere] = nomBloc;
+                        if (LimiteProprieteRules.EstLimite(repere, nomBloc))
+                            bilan.Limites.Add(repere);
+                    }
+
+                    // L'aval de CHAQUE regard de limite, par la fonction de LIMite.
+                    List<string> amonts = new List<string>();
+                    List<string> avals = new List<string>();
+                    foreach (CanalFilEau c in res.Canaux)
+                    {
+                        if (c == null) continue;
+                        amonts.Add(c.AmontId);
+                        avals.Add(c.AvalId);
+                    }
+
+                    List<string> vus = new List<string>();
+                    foreach (string limite in bilan.Limites)
+                    {
+                        foreach (string aval in LimiteProprieteRules.EnAval(
+                                     limite, amonts, avals))
+                        {
+                            if (vus.Contains(aval)) continue;
+                            vus.Add(aval);
+                            string nomBloc;
+                            blocs.TryGetValue(aval, out nomBloc);
+                            bilan.Aval.Add(new OuvrageEnAval
+                            {
+                                Repere = aval,
+                                NomBloc = nomBloc,
+                                Famille = EquipementPrivatifRules.Famille(aval, nomBloc)
+                            });
+                        }
+                    }
+
+                    ed.WriteMessage("\n" + EquipementPrivatifRules.Bilan(bilan));
+                    foreach (string ligne in EquipementPrivatifRules.LignesParFamille(
+                                 bilan))
+                    {
+                        ed.WriteMessage("\n  " + ligne);
+                    }
+
+                    VerdictEquipement v = EquipementPrivatifRules.Juger(
+                        bilan.Limites.Count, bilan.Aval);
+                    ed.WriteMessage("\nQ011 : " + EquipementPrivatifRules.NomVerdict(v));
+                    ed.WriteMessage("\n  " + EquipementPrivatifRules.Explication(v));
+
+                    // Le depouillement, et la frontiere avec les autres modes.
+                    ed.WriteMessage("\n"
+                        + EquipementPrivatifRules.T1SeuleTroisiemeFois());
+                    ed.WriteMessage("\n" + EquipementPrivatifRules.HorsControle);
+                    ed.WriteMessage("\n"
+                        + EquipementPrivatifRules.PourquoiAucunDessin);
 
                     tr.Commit();
                 }

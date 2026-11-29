@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 6857 vérifications · 2026-11-29</p>
+  <p class="meta">31 commandes · 27 calques · 6985 vérifications · 2026-11-29</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>6857</b><span>vérifications au banc</span></div>
+    <div><b>6985</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -199,7 +199,7 @@
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
-      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement, du dispositif de raccordement de la matérialisation de la limite et du tracé du branchement</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement, du dispositif de raccordement de la matérialisation de la limite, du tracé du branchement et de l'équipement privatif</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>trente-six</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>trente-sept</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -1629,8 +1629,8 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
   <code>PIed</code>, le té de visite en pied de chute, <code>BOIte</code>, la boîte de
   branchement sous le nom de son territoire, <code>DISpositif</code>, l'ouvrage apparié que
   rien ne définit, <code>MATerialisation</code>, la frontière elle-même, et
-  <code>RECTiligne</code>, le tracé du branchement — les <strong>trente-quatre</strong> derniers
-  appuyés sur le référentiel.</p>
+  <code>RECTiligne</code>, le tracé du branchement, et <code>EQUipement</code>, ce qui se trouve
+  en aval de la limite — les <strong>trente-cinq</strong> derniers appuyés sur le référentiel.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -6312,6 +6312,143 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   un même sommet. Surtout, le verdict de rectilinéarité porte sur un <strong>parcours</strong>, pas
   sur un sommet : il n'a pas d'endroit où se poser.</p>
 
+  <h3 id="equipement"><code>EQUipement</code> : une question de position, et la précondition que
+  j'avais manquée</h3>
+
+<pre><code>COTATION EQUipement
+  Q011 EST UNE QUESTION DE POSITION, PAS DE NATURE. [...]
+  EU non raccordees (assainissement autonome) ? [Oui/Non] &lt;Non&gt;: Non
+  &#10003; 1 regard(s) de limite sur 9 ouvrage(s) : Brchmt - 3 ouvrage(s) en aval
+    1 l'egout, ou une fin de parcours : Egout (attendu)
+    2 un regard de visite : R9, R10 (A SOUMETTRE)
+  Q011 : des ouvrages A SOUMETTRE a l'article du territoire</code></pre>
+
+  <h4>Q011 porte sur la position, pas sur la nature</h4>
+
+  <p>« Équipement privatif sur le branchement particulier ? » (Q011, <strong>Art. 4.1 —
+  interdiction d'équipement privé en partie publique</strong>) ne demande pas ce qu'est un
+  équipement. Le référentiel les nomme <strong>ailleurs</strong>, chacun avec sa propre question et
+  son propre article, dans d'<strong>autres sections</strong> du questionnaire :</p>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>Équipement</th><th>Question</th><th>Article</th><th>Section</th></tr></thead>
+    <tbody>
+      <tr><td>relevage des EU</td><td>Q022</td><td>Art. 33</td><td>II</td></tr>
+      <tr><td>séparateur à graisses</td><td>Q028</td><td>Art. 21.1</td><td>III</td></tr>
+      <tr><td>séparateur à hydrocarbures</td><td>Q029 / Q030</td><td>Art. 21.2</td><td>III</td></tr>
+      <tr><td>clapet anti-retour</td><td>—</td><td>—</td>
+          <td>tarifé 220 € au bloc fourniture de <code>prix_base.md</code></td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Aucun n'est illicite <strong>en soi</strong> : ils le deviennent par leur
+  <strong>position</strong>. Or la position est précisément ce qu'un plan sait — le regard de limite
+  marque la frontière de responsabilité, en amont le privé, en aval le domaine public.</p>
+
+  <h4>Ce mode termine ce que <code>LIMite</code> avait refusé de faire</h4>
+
+  <p><a href="#limite"><code>LIMite</code></a> calcule déjà l'aval du regard et refuse
+  explicitement d'en tirer un verdict, en ces termes : « <strong>ce passage LOCALISE, le règlement
+  QUALIFIE</strong> […] ce qui est en aval est <strong>NOMMÉ, pour être soumis au
+  règlement</strong> ».</p>
+
+  <p>Ce mode fait le pas suivant, et <strong>pas un de plus</strong> : il <strong>classe par
+  famille</strong> ce que <code>LIMite</code> ne faisait que lister, en déléguant chaque
+  reconnaissance à celui qui la porte déjà — l'égout à <code>BranchementRectiligneRules</code>, la
+  boîte à <code>LimiteProprieteRules</code>, le té et le siphon de parcours à
+  <code>TeVisiteRules</code>, le siphon de sol et la grille à <code>SiphonSolRules</code>, le
+  caniveau à <code>CaniveauRules</code>. L'ordre des tests compte et il est justifié : l'égout
+  <strong>avant</strong> la boîte, parce qu'un repère de fin de parcours n'est pas un ouvrage ; la
+  boîte <strong>avant</strong> le regard de visite, parce qu'une boîte <em>est</em> aussi un regard.
+  Le banc le vérifie dans les deux sens.</p>
+
+  <p>Deux familles seulement sont <strong>attendues</strong> en aval : l'égout, et une
+  <strong>autre boîte</strong> — le cas du séparatif, où <code>regles_conception.md</code> §7
+  prescrit « deux antennes jusqu'aux regards de branchement <strong>distincts</strong> ». Tout le
+  reste est <strong>à soumettre</strong>.</p>
+
+  <div class="note">
+    <p>Et le verdict le plus grave que ce mode produise est précisément « <strong>à
+    soumettre</strong> ». Il ne déclare <strong>aucune</strong> non-conformité, parce que seul le
+    <strong>titre</strong> de l'article 4.1 est dans les sources, pas son texte.</p>
+  </div>
+
+  <h4>Quatre préconditions dans une seule section, et Q011 est de la plus large</h4>
+
+  <p>Le relevé complet de la section I de <code>questions_canoniques.md</code> en donne
+  <strong>quatre</strong> :</p>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>Précondition</th><th>Questions</th></tr></thead>
+    <tbody>
+      <tr><td><strong>aucune</strong> — toujours active</td>
+          <td><strong>Q011</strong>, Q012, Q013</td></tr>
+      <tr><td><code>Q001=Oui</code> — réseau <strong>séparatif</strong></td>
+          <td>Q009, Q010 (les diamètres)</td></tr>
+      <tr><td><code>Q004=Oui</code> — branchement <strong>ouvert</strong></td>
+          <td>Q006, Q015 à Q019 (la famille du RLP)</td></tr>
+      <tr><td><code>Q005=Oui</code> — branchement <strong>fermé</strong></td>
+          <td>Q014 (le rectiligne)</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Q011 n'a <strong>pas de parent</strong> : elle est posée quel que soit le type de branchement,
+  et sa seule exclusivité est Q008 — l'assainissement autonome, où il n'y a pas de branchement sur
+  quoi poser quoi que ce soit. Le banc le prouve en confrontant les <strong>quatre</strong> types à
+  <code>FamilleRlpActive</code> et à <code>QuestionActive</code> du rectiligne : le canalisé, par
+  exemple, n'active ni le RLP ni le rectiligne, mais laisse Q011 active.</p>
+
+  <h4>Et ce relevé a trouvé une précondition manquante dans le code</h4>
+
+  <div class="warn">
+    <p><strong>Q009 et Q010 ont pour parent <code>Q001=Oui</code></strong> — réseau
+    <strong>séparatif</strong>. Elles ne sont donc pas posées en unitaire, et c'est cohérent : une
+    seule conduite y porte les deux natures, et un « diamètre EU » distinct d'un « diamètre EP » n'y
+    a pas de sens.</p>
+  </div>
+
+  <p>Or <a href="#bpe"><code>BPE</code></a> citait ces deux questions comme l'autorité de ses
+  minima — « ⚠ R3 EU Ø110 &lt; 160 mm <strong>(Q009, Art. 4.1)</strong> » — <strong>tout en les
+  appliquant quel que soit le réseau</strong>, alors qu'il <strong>demande déjà</strong> le type. En
+  unitaire, le corpus ne fixe <strong>aucun</strong> minimum de diamètre de branchement, et annoncer
+  un écart y revenait à appliquer un seuil qu'il n'établit pas.</p>
+
+  <p>C'est corrigé : <code>RegardBranchementRules.DiametresActifs</code> porte la précondition, et
+  en unitaire le passage <strong>dit pourquoi il ne juge rien</strong> au lieu d'annoncer un écart.
+  Les minima eux-mêmes n'ont pas bougé — la correction porte sur la précondition, pas sur les
+  valeurs, et le banc le vérifie.</p>
+
+  <h4>T1 seule, pour la troisième fois</h4>
+
+  <p>Des <strong>trois</strong> questions sans parent de T1, les onze autres territoires en gardent
+  <strong>deux</strong> — Q012, la modification de la partie publique, et Q013, les défauts — et
+  laissent tomber celle de l'<strong>équipement</strong>. Q011 est donc la <strong>troisième</strong>
+  question propre à T1 de cette série, après <a href="#materialisation">Q019</a> (matérialisation)
+  et <a href="#rectiligne">Q014</a> (rectiligne). T1 pose <strong>sept</strong> questions dans ce
+  constat là où onze en posent <strong>deux</strong>.</p>
+
+  <p>Une exception se prépare : le brouillon T3 de <code>maj_classeur_T3_T5.md</code> mappe
+  <strong>Q011 et Q013 ensemble</strong> sur <code>ART. 17 GPSO — Surveillance, entretien,
+  réparations, renouvellement</code>. T3 la poserait donc une fois l'onglet validé —
+  <strong>seconde conséquence</strong> de ce brouillon, après celle que
+  <a href="#boite"><code>BOIte</code></a> avait relevée.</p>
+
+  <h4>Ce que « rien en aval » ne prouve pas</h4>
+
+  <p>Un plan s'arrête très souvent à la limite de propriété : le branchement jusqu'à l'égout n'est
+  simplement pas dessiné. Une absence d'aval <strong>lu</strong> n'est donc pas une absence
+  d'équipement, et le mode le dit dans ce verdict même.</p>
+
+  <p>Et ce passage ne dessine rien, <strong>vingt-septième</strong> de suite : ne produisant aucun
+  verdict de conformité, il n'a rien à annoter — une annotation sur un plan se lit comme un constat,
+  et ce serait qualifier ce que seul l'article du territoire qualifie.</p>
+
+  <div class="note">
+    <p><strong>Au passage</strong>, un accent préexistant retiré d'une chaîne produite de
+    <code>RegardBranchementRules</code> (« fermé » → « ferme ») : la règle maison veut les textes de
+    console sans accent, et celui-là avait échappé aux balayages précédents.</p>
+  </div>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -6667,6 +6804,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                TamponRules ★, PiedDeChuteRules ★,
                                BoiteBranchementRules ★, DispositifRaccordementRules ★,
                                MaterialisationRules ★, BranchementRectiligneRules ★,
+                               EquipementPrivatifRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -6778,7 +6916,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>6857 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>6985 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner

@@ -520,6 +520,52 @@ namespace AutoCADExtensions.Modules.Assainissement
         }
 
         /// <summary>
+        /// Les deux questions de diamètre, Q009 et Q010, sont-elles **actives** ?
+        ///
+        /// **Ajouté par `COTATION EQUipement`, qui a trouvé la précondition manquante.**
+        /// `questions_canoniques.md` donne à Q009 (« Diamètre EU &lt; 160 mm dans le
+        /// branchement ? ») et à Q010 (« Diamètre EP &lt; 200 mm ») le parent
+        /// **`Q001=Oui`** — réseau **séparatif**. Elles ne sont donc **pas posées** en
+        /// unitaire, et c'est cohérent : en unitaire une seule conduite porte les deux
+        /// natures, et un « diamètre EU » distinct d'un « diamètre EP » n'y a pas de sens.
+        ///
+        /// Ce passage citait pourtant Q009 et Q010 comme autorité des deux minima tout en
+        /// les appliquant quel que soit le réseau — alors que le type est **déjà demandé**
+        /// par <see cref="ReseauPublic"/>. En unitaire, le corpus ne fixe **aucun**
+        /// minimum, et annoncer « Ø110 &lt; 160 mm » y serait appliquer un seuil qu'il
+        /// n'établit pas.
+        /// </summary>
+        public static bool DiametresActifs(ReseauPublic reseau)
+        {
+            return reseau == ReseauPublic.Separatif;
+        }
+
+        /// <summary>
+        /// Pourquoi le diamètre n'est pas jugé sous ce réseau. Null quand il l'est.
+        /// </summary>
+        public static string PourquoiPasDeDiametre(ReseauPublic reseau)
+        {
+            if (DiametresActifs(reseau)) return null;
+            if (reseau == ReseauPublic.Unitaire)
+            {
+                return "DIAMETRES NON JUGES EN UNITAIRE, ET CE N'EST PAS UN MANQUE."
+                     + " Q009 et Q010 ont pour parent Q001=Oui -- reseau SEPARATIF"
+                     + " (questions_canoniques.md, colonnes J/K/L) : elles ne sont pas"
+                     + " posees en unitaire. Et c'est coherent, puisqu'une seule conduite"
+                     + " y porte les deux natures : un « diametre EU » distinct d'un"
+                     + " « diametre EP » n'y a pas de sens. Le corpus ne fixe donc AUCUN"
+                     + " minimum de diametre de branchement en unitaire, et ce passage"
+                     + " n'en invente pas. CORRIGE PAR COTATION EQUipement : il citait"
+                     + " Q009 et Q010 comme autorite tout en les appliquant quel que soit"
+                     + " le reseau.";
+            }
+            return "DIAMETRES NON JUGES : le reseau public n'est pas renseigne, et Q009 et"
+                 + " Q010 ont pour parent Q001=Oui -- reseau separatif. Sans le type, on ne"
+                 + " sait pas si ces deux questions sont posees. Le type est une donnee du"
+                 + " dossier, et l'invite le demande.";
+        }
+
+        /// <summary>
         /// Le diamètre mini d'une nature dans le branchement, ou NaN hors EU/EP.
         /// </summary>
         public static double DiametreMiniMm(PipeType nature)
@@ -731,7 +777,10 @@ namespace AutoCADExtensions.Modules.Assainissement
             + " sont pas dans regles_conception.md : ils viennent du questionnaire T1,"
             + " dont la regle de transposition conserve les libelles. Le verdict est donc"
             + " DIT avec sa source, et le desaccord avec la pratique de la maison est dit"
-            + " avec lui. Trancher demande le reglement du territoire.";
+            + " avec lui. Trancher demande le reglement du territoire."
+            + " COMPLETE PAR COTATION EQUipement : ces deux questions ont en outre un"
+            + " PARENT que ce passage ignorait -- Q001=Oui, reseau SEPARATIF --, donc elles"
+            + " ne sont meme pas posees en unitaire. Voir DiametresActifs.";
 
         /// <summary>
         /// La référence de prix cassée dans le bordereau.
@@ -763,7 +812,7 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// </summary>
         public const string TamponHermetiqueNonTarife =
             "LE TAMPON PRESCRIT N'EST PAS CELUI QUI EST TARIFE. regles_conception.md S6.1"
-            + " exige un regard « de visite ET DE CURAGE fermé par TAMPON HERMETIQUE,"
+            + " exige un regard « de visite ET DE CURAGE ferme par TAMPON HERMETIQUE,"
             + " modele agree par le service », et bordereau_type.md decrit le poste comme"
             + " « terrassement local + regard normalise + raccordement + TAMPON FONTE »."
             + " Or prix_base.md ne tarife qu'un « Tampon a sceller » a 73,17 EUR, sans"
