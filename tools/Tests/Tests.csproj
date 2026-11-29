@@ -76,6 +76,7 @@
     <Compile Include="TestsPiedDeChute.cs" />
     <Compile Include="TestsBoiteBranchement.cs" />
     <Compile Include="TestsDispositifRaccordement.cs" />
+    <Compile Include="TestsMaterialisation.cs" />
     <Compile Include="TestsOffset.cs" />
     <Compile Include="TestsDefaut.cs" />
     <Compile Include="TestsGuides.cs" />
@@ -134,6 +135,7 @@
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/PiedDeChuteRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/BoiteBranchementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/DispositifRaccordementRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/MaterialisationRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/AssainissementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Canalisations/CanalisationRules.cs" />
     <Compile Include="..\..\AutoCADExtensions\Modules\Canalisations\DiametresRules.cs" />

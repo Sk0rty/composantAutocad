@@ -71,7 +71,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
                 + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
                 + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/"
-                + "AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif]"
+                + "AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/MATerialisation]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -110,6 +110,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("PIed");
             pko.Keywords.Add("BOIte");
             pko.Keywords.Add("DISpositif");
+            pko.Keywords.Add("MATerialisation");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -153,6 +154,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "PIed") CoterPiedDeChute(doc, db, ed);
             else if (mode == "BOIte") CoterBoite(doc, db, ed);
             else if (mode == "DISpositif") CoterDispositif(doc, db, ed);
+            else if (mode == "MATerialisation") CoterMaterialisation(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -6845,6 +6847,105 @@ namespace AutoCADExtensions.Modules.Assainissement
                     ed.WriteMessage("\n" + DispositifRaccordementRules.HorsControle);
                     ed.WriteMessage("\n"
                         + DispositifRaccordementRules.PourquoiAucunDessin);
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Contrôle la **matérialisation de la limite public/privé** — le troisième barreau
+        /// de l'échelle, que T1 seul demande. Ne dessine rien, voir
+        /// <see cref="MaterialisationRules.PourquoiAucunDessin"/>.
+        ///
+        /// Ce passage **corrige** `COTATION LIMite` : le gabarit a bien un calque de fond
+        /// cadastral, `A002-CADASTRE`, qui était déjà dans `CalquesArod.Tous` sans
+        /// constante pour le lire. Il le lit donc, et sépare les trois sens du mot
+        /// « matérialisation » — dont le plan n'atteint qu'un.
+        /// </summary>
+        private static void CoterMaterialisation(Document doc, Database db, Editor ed)
+        {
+            // Les trois sens d'abord : c'est la confusion qu'il faut lever.
+            ed.WriteMessage("\n" + MaterialisationRules.TroisSensUnSeulAtteint());
+            // Puis la correction, qui est l'apport de code.
+            ed.WriteMessage("\n  " + MaterialisationRules.LeCalqueExistePourtant());
+            ed.WriteMessage("\n  "
+                + MaterialisationRules.LaConclusionTientLaRaisonChange);
+
+            string territoire = DemandeTerritoire(ed);
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    BilanMaterialisation bilan = new BilanMaterialisation();
+                    bilan.Ouvrages = res.Reperes.Count;
+                    bilan.Territoire = territoire;
+
+                    // Les boites, par le recogniseur elargi de COTATION BOIte.
+                    foreach (string repere in res.Reperes)
+                    {
+                        string nomBloc = null;
+                        ObjectId id;
+                        if (res.Symboles.TryGetValue(repere, out id))
+                        {
+                            BlockReference bref = tr.GetObject(id, OpenMode.ForRead)
+                                as BlockReference;
+                            if (bref != null) nomBloc = ReseauLecture.NomBloc(tr, bref);
+                        }
+                        if (LimiteProprieteRules.EstLimite(repere, nomBloc)) bilan.Boites++;
+                    }
+
+                    // LE CONTROLE NEUF : le calque de fond cadastral est-il la, et que
+                    // porte-t-il ? C'est le seul des trois sens que le dessin atteigne.
+                    LayerTable lt = (LayerTable)tr.GetObject(db.LayerTableId,
+                                                             OpenMode.ForRead);
+                    bilan.CalqueCadastrePresent = lt.Has(CalquesArod.Cadastre);
+
+                    if (bilan.CalqueCadastrePresent)
+                    {
+                        BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId,
+                                                                 OpenMode.ForRead);
+                        BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                            bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+                        foreach (ObjectId id in btr)
+                        {
+                            Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                            if (ent == null) continue;
+                            if (string.Equals(ent.Layer, CalquesArod.Cadastre,
+                                              StringComparison.OrdinalIgnoreCase))
+                            {
+                                bilan.EntitesSurLeCadastre++;
+                            }
+                        }
+                    }
+
+                    ed.WriteMessage("\n" + MaterialisationRules.Bilan(bilan));
+
+                    VerdictFondCadastral vf = MaterialisationRules.JugerFond(
+                        bilan.CalqueCadastrePresent, bilan.EntitesSurLeCadastre);
+                    ed.WriteMessage("\n  " + MaterialisationRules.Explication(vf));
+
+                    // Puis Q019, qui est de TERRAIN -- et le dire est tout l'objet.
+                    VerdictQ019 vq = MaterialisationRules.JugerQ019(territoire,
+                                                                    bilan.Boites);
+                    ed.WriteMessage("\nQ019 : "
+                        + MaterialisationRules.NomVerdictQ019(vq));
+                    ed.WriteMessage("\n  " + MaterialisationRules.ExplicationQ019(vq));
+
+                    // Et le chemin de donnees qui existe deja du cote de l'app.
+                    ed.WriteMessage("\n"
+                        + MaterialisationRules.LAppSaitDejaFaireCeQuiManque());
+                    ed.WriteMessage("\n" + MaterialisationRules.HorsControle);
+                    ed.WriteMessage("\n" + MaterialisationRules.PourquoiAucunDessin);
 
                     tr.Commit();
                 }

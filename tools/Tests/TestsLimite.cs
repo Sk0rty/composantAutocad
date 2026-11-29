@@ -299,10 +299,21 @@ namespace ArodTests
 
             // LE REFUS CENTRAL.
             string l = LimiteProprieteRules.LimiteNonDessinee;
-            Banc.Verifie("le refus ouvre le passage",
-                         l.StartsWith("LA LIMITE DE PROPRIETE N'EST PAS DESSINEE"), true);
-            Banc.Verifie("l'absence de calque ET de bloc est dite",
-                         l.Contains("ni calque ni bloc"), true);
+            // CORRIGE PAR COTATION MATerialisation : le refus portait sur le DESSIN,
+            // il porte maintenant sur la DESIGNATION -- le calque, lui, existe.
+            Banc.Verifie("le refus porte sur la DESIGNATION, pas sur le dessin",
+                         l.StartsWith("LA LIMITE DE PROPRIETE N'EST PAS DESIGNEE"), true);
+            Banc.Verifie("l'absence de calque PORTANT SON NOM est dite",
+                         l.Contains("Aucun calque ni bloc ne porte son NOM"), true);
+            Banc.Verifie("la correction est portee dans le texte",
+                         l.Contains("CORRECTION APPORTEE PAR COTATION MATerialisation"),
+                         true);
+            Banc.Verifie("elle nomme le calque qui existe pourtant",
+                         l.Contains("A002-CADASTRE"), true);
+            Banc.Verifie("et dit que la premiere moitie etait FAUSSE",
+                         l.Contains("FAUSSE"), true);
+            Banc.Verifie("le refus lui-meme tient entier",
+                         l.Contains("tient donc entier"), true);
             Banc.Verifie("la preuve du depouillement est donnee",
                          l.Contains("une seule fois"), true);
             Banc.Verifie("la prescription non mesurable est citee",
@@ -322,8 +333,17 @@ namespace ArodTests
             Banc.Verifie("le gain est dit", r.Contains("deviendrait calculable"), true);
             Banc.Verifie("le parallele avec le marquage de DEFAUT est fait",
                          r.Contains("marquage des annotations de DEFAUT"), true);
-            Banc.Verifie("et la balle est mise dans le camp du gabarit",
-                         r.Contains("cote du GABARIT, pas du code"), true);
+            Banc.Verifie("et la balle est mise dans le camp du dessin",
+                         r.Contains("cote du DESSIN, pas du code"), true);
+            // Le remede a change : ce n'est pas un calque de plus, c'est une entite.
+            Banc.Verifie("la recommandation est corrigee",
+                         r.Contains("CORRIGE PAR COTATION MATerialisation"), true);
+            Banc.Verifie("elle dit que le calque existe deja",
+                         r.Contains("Le calque EXISTE deja"), true);
+            Banc.Verifie("et nomme le vrai maillon manquant",
+                         r.Contains("DESIGNATION"), true);
+            Banc.Verifie("en citant le chemin de donnees de l'app",
+                         r.Contains("EPSG:2154"), true);
 
             // Les trois points controlables.
             string t = LimiteProprieteRules.TroisPointsControlables;
@@ -360,9 +380,9 @@ namespace ArodTests
             Banc.Verifie("et le skill a consulter est nomme",
                          ta.Contains("arod-formulaire-reglement"), true);
 
-            Banc.Verifie("la distance est dite hors portee faute de limite",
+            Banc.Verifie("la distance est dite hors portee faute de DESIGNATION",
                          LimiteProprieteRules.HorsControle
-                             .Contains("faute de limite dessinee"), true);
+                             .Contains("faute de limite DESIGNEE"), true);
             Banc.Verifie("le plan n'est pas un document cadastral",
                          LimiteProprieteRules.HorsControle.Contains("cadastral"), true);
             Banc.Verifie("et le lien avec l'entretien est fait",

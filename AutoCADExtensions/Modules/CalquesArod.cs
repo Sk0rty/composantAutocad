@@ -33,6 +33,29 @@ namespace AutoCADExtensions.Modules
         public const string Legende = "A002-LEGENDE";
 
         /// <summary>
+        /// Calque du **FOND CADASTRAL**. Il était dans <see cref="Tous"/> sans constante,
+        /// donc aucune commande ne pouvait le lire : `COTATION MATerialisation` en avait
+        /// besoin, et c'est ce qui lui en donne une.
+        ///
+        /// Relevé par deux autorités — `logique_metier_plan_arod.md` le déclare
+        /// « Fond cadastral », ACI **251**, type de ligne `Continuous`, et
+        /// `format_plan_arod.md` le reprend dans sa liste. La mention de légende du
+        /// gabarit, ✅ VÉRIFIÉ, dit l'usage réel : « D'après relevé sur place, fond de plan
+        /// fourni et **extrait cadastral**… », le fond pouvant être cadastre, image
+        /// (<c>A001-IMAGE</c>) et/ou relevé.
+        ///
+        /// **Mais le gabarit le livre quasi vide**, et c'est un relevé de première main sur
+        /// `_trame-arod-extrait.dxf` : il n'y porte que **deux** entités — une LWPOLYLINE
+        /// ouverte de deux sommets, longue de **17,247 m**, et une HATCH de motif `ANSI31`
+        /// à une boucle de quatre arêtes. Deux entités ne sont pas un parcellaire. La
+        /// couche existe donc, nommée pour cet usage, et n'a pas de données.
+        /// </summary>
+        public const string Cadastre = "A002-CADASTRE";
+
+        /// <summary>Couleur ACI du fond cadastral, d'après `logique_metier_plan_arod.md`.</summary>
+        public const short CadastreAci = 251;
+
+        /// <summary>
         /// Calque des COTES. **Le seul de cette classe qui ne soit PAS dans les 27 du
         /// gabarit** — et c'est voulu.
         ///
@@ -114,17 +137,17 @@ namespace AutoCADExtensions.Modules
         public const string EspacesVerts = "AH4-ESP VERTS";
 
         /// <summary>
-        /// Les 27 calques du gabarit, dans l'ordre où AutoCAD les liste. Les quatre qui
-        /// n'ont pas de constante ci-dessus (image, cadastre, légende, cartouche) sont là
-        /// pour que la vérification d'appartenance soit complète.
+        /// Les 27 calques du gabarit, dans l'ordre où AutoCAD les liste. Les deux qui
+        /// n'ont pas de constante ci-dessus (image, cartouche) sont là en clair pour que la
+        /// vérification d'appartenance soit complète.
         /// </summary>
         public static readonly ReadOnlyCollection<string> Tous =
             new ReadOnlyCollection<string>(new List<string>
             {
                 "0",
                 "A001-IMAGE",
-                "A002-CADASTRE",
-                "A002-LEGENDE",
+                Cadastre,
+                Legende,
                 "A005-CARTOUCHE",
                 MursRdc, MursSsol, CloisonsCaves,
                 CanaEuEnt, CanaEuElev, CanaEpEnt, CanaEpElev,

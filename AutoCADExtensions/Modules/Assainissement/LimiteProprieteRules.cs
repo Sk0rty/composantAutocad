@@ -218,23 +218,38 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// mesurable.
         /// </summary>
         public const string LimiteNonDessinee =
-            "LA LIMITE DE PROPRIETE N'EST PAS DESSINEE. Le gabarit n'a ni calque ni bloc"
-            + " pour elle : le depouillement de logique_metier_plan_arod.md ne trouve le mot"
+            "LA LIMITE DE PROPRIETE N'EST PAS DESIGNEE. Aucun calque ni bloc ne porte son"
+            + " NOM, et le depouillement de logique_metier_plan_arod.md ne trouve le mot"
             + " « limite » qu'une seule fois, dans le LIBELLE DE DEFAUT « absence de regard"
             + " de limite de propriete ». Consequence directe : la prescription « EN LIMITE"
             + " DE PROPRIETE, LE PLUS PRES POSSIBLE DE CELLE-CI » (regles_conception.md"
             + " S6.1) n'est PAS MESURABLE. Aucune distance n'est calculee ici, et aucune"
             + " limite n'est devinee depuis une cloture ou un mur -- ce serait prendre un"
-            + " ouvrage pour une donnee fonciere.";
+            + " ouvrage pour une donnee fonciere."
+            + " CORRECTION APPORTEE PAR COTATION MATerialisation : ce passage disait"
+            + " « LE GABARIT N'A NI CALQUE NI BLOC POUR ELLE », et la premiere moitie etait"
+            + " FAUSSE. Le gabarit a un calque pour ca -- « A002-CADASTRE », usage « Fond"
+            + " cadastral », ACI 251 --, et il etait meme deja dans CalquesArod.Tous, sans"
+            + " constante pour le lire. La limite est donc souvent SUR le plan, dans le"
+            + " fond cadastral ; ce qui manque n'est pas la couche, c'est que rien ne"
+            + " DESIGNE laquelle de ses lignes est la limite de LA parcelle concernee. Le"
+            + " refus ci-dessus tient donc entier, mais sa raison est celle-la.";
 
         /// <summary>Ce qui rendrait la mesure possible — une recommandation précise.</summary>
         public const string CeQuiRendraitMesurable =
-            "CE QUI RENDRAIT LA MESURE POSSIBLE : un CALQUE DE LIMITE DE PROPRIETE dans le"
-            + " gabarit. La distance du RLP a la limite deviendrait calculable, et « au plus"
-            + " pres » verifiable -- avec, en prime, la separation prive/public pour tout le"
-            + " reste du reseau. C'est le meme genre d'ajout que le marquage des annotations"
-            + " de DEFAUT, et il est du cote du GABARIT, pas du code : donnez-lui un nom de"
-            + " calque et le controle suit.";
+            "CE QUI RENDRAIT LA MESURE POSSIBLE : une ENTITE DESIGNEE comme limite de"
+            + " propriete. La distance du RLP a la limite deviendrait calculable, et « au"
+            + " plus pres » verifiable -- avec, en prime, la separation prive/public pour"
+            + " tout le reste du reseau. C'est le meme genre d'ajout que le marquage des"
+            + " annotations de DEFAUT, et il est du cote du DESSIN, pas du code."
+            + " CORRIGE PAR COTATION MATerialisation : ce passage demandait « un CALQUE DE"
+            + " LIMITE DE PROPRIETE dans le gabarit » et concluait « donnez-lui un nom de"
+            + " calque et le controle suit ». Le calque EXISTE deja -- A002-CADASTRE, fond"
+            + " cadastral --, donc ce n'etait pas le bon remede. Et le chemin de donnees"
+            + " existe aussi : l'app importe des parcelles cadastre en EPSG:2154 et calibre"
+            + " une planche cadastre en L93. Le maillon qui manque est la DESIGNATION --"
+            + " une entite dont on puisse dire qu'elle EST la limite --, pas une couche de"
+            + " plus.";
 
         /// <summary>Les trois points que le plan sait contrôler.</summary>
         public const string TroisPointsControlables =
@@ -271,7 +286,8 @@ namespace AutoCADExtensions.Modules.Assainissement
 
         /// <summary>Ce que ce passage ne dit pas.</summary>
         public const string HorsControle =
-            "Hors de portee. La distance du regard a la limite, faute de limite dessinee."
+            "Hors de portee. La distance du regard a la limite, faute de limite DESIGNEE"
+            + " -- voir la correction dans LimiteNonDessinee."
             + " Le modele de tampon et son agrement. La propriete fonciere elle-meme -- un"
             + " plan d'assainissement n'est pas un document cadastral. Et la question de"
             + " savoir QUI entretient de part et d'autre : la limite la decide, le reglement"

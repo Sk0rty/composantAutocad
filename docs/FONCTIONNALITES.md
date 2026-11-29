@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement et du dispositif de raccordement** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement, du dispositif de raccordement et de la matérialisation de la limite** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -313,7 +313,8 @@ AutoCADExtensions/
                                CaniveauRules ★, RegardVisiteRules ★,
                                TamponRules ★, PiedDeChuteRules ★,
                                BoiteBranchementRules ★,
-                               DispositifRaccordementRules ★, RaccordRules ★,
+                               DispositifRaccordementRules ★,
+                               MaterialisationRules ★, RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
@@ -1504,7 +1505,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **trente-quatre** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **trente-cinq** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1523,8 +1524,8 @@ EP, `SOL`, le siphon de sol et la grille, `AValoir`, la grille avaloir pour
 elle-même, `CANiveau`, la grille caniveau, `VISite`, la cunette et le rôle
 des regards, `TAMpon`, l'origine des profondeurs, `PIed`, le té de
 visite en pied de chute, `BOIte`, la boîte de branchement sous le nom de son
-territoire, et `DISpositif`, l'ouvrage apparié que rien ne définit — les **trente-deux**
-derniers appuyés sur le référentiel.
+territoire, `DISpositif`, l'ouvrage apparié que rien ne définit, et `MATerialisation`,
+la frontière elle-même — les **trente-trois** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -5247,6 +5248,117 @@ les précédentes : les vingt-trois d'avant ne dessinaient rien parce que leur o
 contrôle et non une cote ; celui-ci ne dessine rien parce que son objet **n'a ni bloc, ni calque,
 ni géométrie, ni définition**. Le seul résultat qu'il produit est un constat sur le référentiel.
 
+### `MATerialisation` : le calque que je croyais absent
+
+```
+COTATION MATerialisation
+  TROIS SENS D'UN MOT, ET LE PLAN N'EN ATTEINT QU'1. [...]
+    CORRECTION DE COTATION LIMite. Il affirmait « LE GABARIT N'A NI CALQUE
+    NI BLOC POUR ELLE » : la seconde moitie est vraie, la premiere est
+    FAUSSE, et c'est celle qui compte. [...]
+  Code du territoire (T1..T12, CPS, VGP) <non renseigne>: T1
+  ✓ 1 boite(s) sur 9 ouvrage(s) · fond cadastral : TROP PEU D'ENTITES
+    pour un parcellaire -- comme le gabarit (2 entite(s))
+  Q019 : « absence de materialisation » est CONTREDITE par le dessin
+```
+
+#### Trois sens d'un mot, et le plan n'en atteint qu'un
+
+« Matérialisation de la limite » se dit de trois choses différentes, et les confondre est
+l'erreur naturelle :
+
+| Sens | Ce que c'est | Le plan peut-il ? |
+|---|---|---|
+| **sur le terrain** | quelque chose marque physiquement la frontière | **non** — un piquet, une borne, un marquage au sol ne figurent pas sur un plan d'assainissement |
+| **au plan** | le dessin documente la frontière, par un fond cadastral | **oui**, et c'est ce que ce mode mesure |
+| **désignée** | une entité dit « ceci **est** la limite » | **jamais** — rien ne la désigne |
+
+Q019 — « Absence de matérialisation de la limite public/privé ? », défaut **Non**, parent
+**Q004=Oui**, exclusivité **Q008 seule**, Art. 4.2.2 — parle du **premier** sens. Répondre à
+Q019 depuis le fond cadastral serait confondre le premier sens avec le second.
+
+#### La correction, et elle porte sur une affirmation centrale
+
+[`LIMite`](#limite--la-limite-nest-pas-dessinée-le-regard-oui) affirmait : « **le gabarit n'a ni
+calque ni bloc pour elle** ». La seconde moitié est vraie, la première est **fausse**, et c'est
+celle qui compte.
+
+Le gabarit **a** un calque pour ça : **`A002-CADASTRE`**, dont `logique_metier_plan_arod.md`
+déclare l'usage « **Fond cadastral** », ACI 251, type de ligne `Continuous`, et que
+`format_plan_arod.md` reprend dans sa liste de calques. La mention de légende du gabarit,
+✅ VÉRIFIÉ, dit l'usage réel : « D'après relevé sur place, fond de plan fourni et **extrait
+cadastral**… », le fond pouvant être cadastre, image (`A001-IMAGE`) et/ou relevé.
+
+Pire : il était **déjà** dans `CalquesArod.Tous` — en clair, pour que la vérification
+d'appartenance soit complète — mais **sans constante nommée**, contrairement aux vingt autres.
+Aucune commande ne pouvait donc le lire. C'est corrigé : `CalquesArod.Cadastre` existe, avec sa
+couleur, et la liste reste à 27.
+
+Ce que `LIMite` avait raison de dire tient par ailleurs : **aucun** calque ni bloc ne porte le
+*nom* de la limite, et le mot « limite » n'apparaît **qu'une fois** dans
+`logique_metier_plan_arod.md`, dans le libellé de défaut. Ce dépouillement-là était exact.
+
+#### La conclusion de `LIMite` tient, sa raison change
+
+« Au plus près de la limite » reste **incalculable** — mais pas parce que la limite serait absente
+du plan : très souvent elle y est, dans le fond cadastral. C'est parce que **rien ne la désigne**.
+Un extrait cadastral est une géométrie **indifférenciée** — parcelles, bâtis, voirie, tout sur la
+même couche de fond — et aucune de ses lignes ne se déclare être la limite de **la** parcelle
+concernée.
+
+La différence n'est pas académique : elle change la recommandation. `LIMite` demandait « un calque
+de limite de propriété dans le gabarit » et concluait « donnez-lui un nom de calque et le contrôle
+suit ». **Le calque existe.** Ce qu'il faut est une **entité désignée**.
+
+#### Le gabarit livre ce calque quasi vide — relevé de première main
+
+Dans `_trame-arod-extrait.dxf`, le fichier même sur lequel les 27 calques ont été relevés,
+`A002-CADASTRE` porte **deux** entités, et deux seulement :
+
+- une **LWPOLYLINE** ouverte de deux sommets, longue de **17,247 m**, largeur globale 0,015,
+  échelle de type de ligne 0,35 ;
+- une **HATCH** de motif **`ANSI31`**, une boucle, quatre arêtes.
+
+Deux entités ne sont pas un parcellaire. La couche existe, nommée pour cet usage, et sans
+données — d'où un verdict à part, « **trop peu d'entités pour un parcellaire** », dont le seuil
+est calé sur ce fait et non sur une intuition. Le gabarit lui-même y tombe, et le banc le vérifie.
+
+#### Et l'app sait déjà faire ce qui manque
+
+Le chemin de données existe, du côté de l'app — **quatre** modules traitent le cadastre :
+
+- `arod-shapefile-import.js` importe en **EPSG:2154** et **préserve les polygones tels quels**,
+  avec ce commentaire : « permet à l'utilisateur de réimporter des **parcelles cadastre** sous
+  forme de **planches** au lieu d'ouvrages » ;
+- `arod-pdf-paths.js` extrait les vecteurs d'un extrait `cadastre.gouv.fr` ;
+- `arod-cadastre-streets.js` déduit la direction urbaine dominante du parcellaire ;
+- `arod-geojson-export.js` exporte le réseau en **Lambert 93** en composant la **calibration L93
+  d'une planche cadastre**.
+
+Une limite **géoréférencée** est donc atteignable aujourd'hui. Mais elle arrive comme **planche** —
+le commentaire du code le dit en propres termes, « au lieu d'ouvrages » —, c'est-à-dire comme
+fond, et aucune entité n'y est désignée. Le maillon qui manque n'est ni la donnée ni le calque :
+c'est la **désignation**.
+
+#### Ce que le mode fait de Q019
+
+Deux états seulement, et aucun n'est un verdict de conformité :
+
+- **une boîte est reconnue sur le plan** → « absence de matérialisation » est **contredite par le
+  dessin** : un regard matérialise la frontière, c'est ce qu'il *est*. Le formulaire ne l'interdit
+  pas pour autant — Q019 ne porte que Q008 en exclusivité —, et c'est exactement la contradiction
+  que [`DISpositif`](#dispositif--la-seule-question-que-tout-le-monde-pose-sur-louvrage-que-rien-ne-définit)
+  signale sans la refuser ;
+- **aucune boîte** → la question **reste entière, et elle est de terrain**. Un piquet, une borne,
+  un marquage au sol, un muret peuvent matérialiser la frontière sans être des ouvrages
+  d'assainissement, donc sans figurer sur un plan d'assainissement.
+
+Et ce passage ne dessine rien, **vingt-cinquième** de suite — et surtout pas celui-là. Une limite
+de propriété est une donnée **foncière** : elle se relève ou se lit au cadastre, elle ne se déduit
+pas d'un réseau. La déduire d'une clôture, d'un mur ou de l'alignement des regards serait prendre
+un ouvrage pour un titre de propriété. C'est le refus que `LIMite` posait déjà, et il est maintenu
+mot pour mot : ce mode **lit** le fond cadastral, il n'en trace aucun.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -5431,7 +5543,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**6577 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**6700 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -5864,6 +5976,17 @@ Ce qu'il couvre :
   celui du regard **et** à celui de la boîte avec `NaN` qui reste `NaN`, le bilan qui dit « non
   étanchéité NON demandée » pour T10 et n'invente rien hors index, et les deux corrections
   apportées à `BOIte` vérifiées **dans son texte** ;
+- **la matérialisation de la limite** : le calque `A002-CADASTRE` prouvé **présent dans la charte**
+  par sa constante neuve **et** par son nom littéral, la liste des calques prouvée **toujours à
+  27** — la constante remplace le littéral, elle ne s'ajoute pas —, les **trois sens du mot**
+  passés un par un avec le comptage qui prouve qu'un seul est atteignable, les **quatre états du
+  fond cadastral** dont la distinction entre calque **absent** et calque **vide**, le seuil de
+  parcellaire éprouvé **juste en dessous, pile dessus et largement au-dessus**, le gabarit
+  lui-même prouvé « trop peu pour un parcellaire » avec le seuil vérifié supérieur à son compte,
+  les **quatorze codes de territoire** passés à Q019 pour prouver que T1 est bien le seul, le
+  territoire **lu chez `DISpositif`** et non recopié, l'absence de boîte qui ne tranche **pas**
+  Q019, le bilan qui ne montre aucun compte d'entités quand le calque manque, et les **trois
+  passages corrigés chez `LimiteProprieteRules`** vérifiés depuis ce côté ;
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de

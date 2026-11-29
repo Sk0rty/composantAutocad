@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 6577 vérifications · 2026-11-29</p>
+  <p class="meta">31 commandes · 27 calques · 6700 vérifications · 2026-11-29</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>6577</b><span>vérifications au banc</span></div>
+    <div><b>6700</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -199,7 +199,7 @@
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
-      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement et du dispositif de raccordement</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement, du dispositif de raccordement et de la matérialisation de la limite</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>trente-quatre</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>trente-cinq</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -1627,8 +1627,9 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
   grille, <code>AValoir</code>, la grille avaloir pour elle-même, <code>CANiveau</code>, la grille caniveau, <code>VISite</code>, la cunette et le
   rôle des regards, <code>TAMpon</code>, l'origine des profondeurs, et
   <code>PIed</code>, le té de visite en pied de chute, <code>BOIte</code>, la boîte de
-  branchement sous le nom de son territoire, et <code>DISpositif</code>, l'ouvrage apparié que
-  rien ne définit — les <strong>trente-deux</strong> derniers appuyés sur le référentiel.</p>
+  branchement sous le nom de son territoire, <code>DISpositif</code>, l'ouvrage apparié que
+  rien ne définit, et <code>MATerialisation</code>, la frontière elle-même — les
+  <strong>trente-trois</strong> derniers appuyés sur le référentiel.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -6007,6 +6008,145 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   <strong>n'a ni bloc, ni calque, ni géométrie, ni définition</strong>. Le seul résultat qu'il
   produit est un constat sur le référentiel.</p>
 
+  <h3 id="materialisation"><code>MATerialisation</code> : le calque que je croyais absent</h3>
+
+<pre><code>COTATION MATerialisation
+  TROIS SENS D'UN MOT, ET LE PLAN N'EN ATTEINT QU'1. [...]
+    CORRECTION DE COTATION LIMite. Il affirmait &lt;LE GABARIT N'A NI CALQUE
+    NI BLOC POUR ELLE&gt; : la seconde moitie est vraie, la premiere est
+    FAUSSE, et c'est celle qui compte. [...]
+  Code du territoire (T1..T12, CPS, VGP) &lt;non renseigne&gt;: T1
+  &#10003; 1 boite(s) sur 9 ouvrage(s) - fond cadastral : TROP PEU D'ENTITES
+    pour un parcellaire -- comme le gabarit (2 entite(s))
+  Q019 : &lt;absence de materialisation&gt; est CONTREDITE par le dessin</code></pre>
+
+  <h4>Trois sens d'un mot, et le plan n'en atteint qu'un</h4>
+
+  <p>« Matérialisation de la limite » se dit de trois choses différentes, et les confondre est
+  l'erreur naturelle :</p>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>Sens</th><th>Ce que c'est</th><th>Le plan peut-il ?</th></tr></thead>
+    <tbody>
+      <tr><td><strong>sur le terrain</strong></td>
+          <td>quelque chose marque physiquement la frontière</td>
+          <td><strong>non</strong> — un piquet, une borne, un marquage au sol ne figurent pas sur
+          un plan d'assainissement</td></tr>
+      <tr><td><strong>au plan</strong></td>
+          <td>le dessin documente la frontière, par un fond cadastral</td>
+          <td><strong>oui</strong>, et c'est ce que ce mode mesure</td></tr>
+      <tr><td><strong>désignée</strong></td>
+          <td>une entité dit « ceci <strong>est</strong> la limite »</td>
+          <td><strong>jamais</strong> — rien ne la désigne</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Q019 — « Absence de matérialisation de la limite public/privé ? », défaut <strong>Non</strong>,
+  parent <strong>Q004=Oui</strong>, exclusivité <strong>Q008 seule</strong>, Art. 4.2.2 — parle du
+  <strong>premier</strong> sens. Répondre à Q019 depuis le fond cadastral serait confondre le
+  premier sens avec le second.</p>
+
+  <h4>La correction, et elle porte sur une affirmation centrale</h4>
+
+  <div class="warn">
+    <p><a href="#limite"><code>LIMite</code></a> affirmait : « <strong>le gabarit n'a ni calque ni
+    bloc pour elle</strong> ». La seconde moitié est vraie, la première est <strong>fausse</strong>,
+    et c'est celle qui compte.</p>
+  </div>
+
+  <p>Le gabarit <strong>a</strong> un calque pour ça : <strong><code>A002-CADASTRE</code></strong>,
+  dont <code>logique_metier_plan_arod.md</code> déclare l'usage « <strong>Fond cadastral</strong> »,
+  ACI 251, type de ligne <code>Continuous</code>, et que <code>format_plan_arod.md</code> reprend
+  dans sa liste de calques. La mention de légende du gabarit, &#10003; VÉRIFIÉ, dit l'usage réel :
+  « D'après relevé sur place, fond de plan fourni et <strong>extrait cadastral</strong>… », le fond
+  pouvant être cadastre, image (<code>A001-IMAGE</code>) et/ou relevé.</p>
+
+  <p>Pire : il était <strong>déjà</strong> dans <code>CalquesArod.Tous</code> — en clair, pour que
+  la vérification d'appartenance soit complète — mais <strong>sans constante nommée</strong>,
+  contrairement aux vingt autres. Aucune commande ne pouvait donc le lire. C'est corrigé :
+  <code>CalquesArod.Cadastre</code> existe, avec sa couleur, et la liste reste à 27.</p>
+
+  <p>Ce que <code>LIMite</code> avait raison de dire tient par ailleurs : <strong>aucun</strong>
+  calque ni bloc ne porte le <em>nom</em> de la limite, et le mot « limite » n'apparaît
+  <strong>qu'une fois</strong> dans <code>logique_metier_plan_arod.md</code>, dans le libellé de
+  défaut. Ce dépouillement-là était exact.</p>
+
+  <h4>La conclusion de <code>LIMite</code> tient, sa raison change</h4>
+
+  <p>« Au plus près de la limite » reste <strong>incalculable</strong> — mais pas parce que la
+  limite serait absente du plan : très souvent elle y est, dans le fond cadastral. C'est parce que
+  <strong>rien ne la désigne</strong>. Un extrait cadastral est une géométrie
+  <strong>indifférenciée</strong> — parcelles, bâtis, voirie, tout sur la même couche de fond — et
+  aucune de ses lignes ne se déclare être la limite de <strong>la</strong> parcelle concernée.</p>
+
+  <p>La différence n'est pas académique : elle change la recommandation. <code>LIMite</code>
+  demandait « un calque de limite de propriété dans le gabarit » et concluait « donnez-lui un nom
+  de calque et le contrôle suit ». <strong>Le calque existe.</strong> Ce qu'il faut est une
+  <strong>entité désignée</strong>.</p>
+
+  <h4>Le gabarit livre ce calque quasi vide — relevé de première main</h4>
+
+  <p>Dans <code>_trame-arod-extrait.dxf</code>, le fichier même sur lequel les 27 calques ont été
+  relevés, <code>A002-CADASTRE</code> porte <strong>deux</strong> entités, et deux seulement :</p>
+
+  <ul>
+    <li>une <strong>LWPOLYLINE</strong> ouverte de deux sommets, longue de <strong>17,247 m</strong>,
+      largeur globale 0,015, échelle de type de ligne 0,35 ;</li>
+    <li>une <strong>HATCH</strong> de motif <strong><code>ANSI31</code></strong>, une boucle, quatre
+      arêtes.</li>
+  </ul>
+
+  <p>Deux entités ne sont pas un parcellaire. La couche existe, nommée pour cet usage, et sans
+  données — d'où un verdict à part, « <strong>trop peu d'entités pour un parcellaire</strong> »,
+  dont le seuil est calé sur ce fait et non sur une intuition. Le gabarit lui-même y tombe, et le
+  banc le vérifie.</p>
+
+  <h4>Et l'app sait déjà faire ce qui manque</h4>
+
+  <p>Le chemin de données existe, du côté de l'app — <strong>quatre</strong> modules traitent le
+  cadastre :</p>
+
+  <ul>
+    <li><code>arod-shapefile-import.js</code> importe en <strong>EPSG:2154</strong> et
+      <strong>préserve les polygones tels quels</strong>, avec ce commentaire : « permet à
+      l'utilisateur de réimporter des <strong>parcelles cadastre</strong> sous forme de
+      <strong>planches</strong> au lieu d'ouvrages » ;</li>
+    <li><code>arod-pdf-paths.js</code> extrait les vecteurs d'un extrait
+      <code>cadastre.gouv.fr</code> ;</li>
+    <li><code>arod-cadastre-streets.js</code> déduit la direction urbaine dominante du
+      parcellaire ;</li>
+    <li><code>arod-geojson-export.js</code> exporte le réseau en <strong>Lambert 93</strong> en
+      composant la <strong>calibration L93 d'une planche cadastre</strong>.</li>
+  </ul>
+
+  <p>Une limite <strong>géoréférencée</strong> est donc atteignable aujourd'hui. Mais elle arrive
+  comme <strong>planche</strong> — le commentaire du code le dit en propres termes, « au lieu
+  d'ouvrages » —, c'est-à-dire comme fond, et aucune entité n'y est désignée. Le maillon qui manque
+  n'est ni la donnée ni le calque : c'est la <strong>désignation</strong>.</p>
+
+  <h4>Ce que le mode fait de Q019</h4>
+
+  <p>Deux états seulement, et aucun n'est un verdict de conformité :</p>
+
+  <ul>
+    <li><strong>une boîte est reconnue sur le plan</strong> → « absence de matérialisation » est
+      <strong>contredite par le dessin</strong> : un regard matérialise la frontière, c'est ce
+      qu'il <em>est</em>. Le formulaire ne l'interdit pas pour autant — Q019 ne porte que Q008 en
+      exclusivité —, et c'est exactement la contradiction que
+      <a href="#dispositif"><code>DISpositif</code></a> signale sans la refuser ;</li>
+    <li><strong>aucune boîte</strong> → la question <strong>reste entière, et elle est de
+      terrain</strong>. Un piquet, une borne, un marquage au sol, un muret peuvent matérialiser la
+      frontière sans être des ouvrages d'assainissement, donc sans figurer sur un plan
+      d'assainissement.</li>
+  </ul>
+
+  <p>Et ce passage ne dessine rien, <strong>vingt-cinquième</strong> de suite — et surtout pas
+  celui-là. Une limite de propriété est une donnée <strong>foncière</strong> : elle se relève ou se
+  lit au cadastre, elle ne se déduit pas d'un réseau. La déduire d'une clôture, d'un mur ou de
+  l'alignement des regards serait prendre un ouvrage pour un titre de propriété. C'est le refus que
+  <code>LIMite</code> posait déjà, et il est maintenu mot pour mot : ce mode <strong>lit</strong> le
+  fond cadastral, il n'en trace aucun.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -6361,6 +6501,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                CaniveauRules ★, RegardVisiteRules ★,
                                TamponRules ★, PiedDeChuteRules ★,
                                BoiteBranchementRules ★, DispositifRaccordementRules ★,
+                               MaterialisationRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -6472,7 +6613,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>6577 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>6700 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
