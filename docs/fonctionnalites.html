@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 8704 vérifications · 2026-11-29</p>
+  <p class="meta">31 commandes · 27 calques · 8863 vérifications · 2026-11-29</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>8704</b><span>vérifications au banc</span></div>
+    <div><b>8863</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>quarante-six</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>quarante-sept</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -7470,6 +7470,79 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   dessinaient pas parce que leur objet était déjà au plan ; celui-ci dessine parce qu'il n'y
   était pas.</p>
 
+  <h3 id="pretraitement"><code>PREtraitement</code> : trois constats en un, parce que CPS les
+  range ainsi</h3>
+
+<pre><code>COTATION PREtraitement
+  CPS RANGE QUATRE CONSTATS SOUS UN SEUL ARTICLE [...]
+  Code du territoire (T1..T12, CPS, VGP) &lt;non renseigne&gt;: T2
+    restaurant_graisses : ARTICLE 17 (« OBLIGATIONS D'ENTRETIEN
+      PRETRAITEMENT »), sans seuil chiffre
+    parking_hydrocarbures : ARTICLE 20 (« DISPOSITIFS DE PRETRAITEMENT ET
+      DEPOLLUTION »), seuil « +20 places VL ou +10 places PL »
+  DEUX SEUILS CHIFFRES AU CORPUS, ET ILS DIFFERENT D'UN FACTEUR CINQ. [...]
+  1 separateur(s) a graisses - 0 a fecules - 2 a hydrocarbures (T2, ARTICLE 17)</code></pre>
+
+  <p>Trois constats en un seul mode, et <strong>c'est le référentiel qui les groupe</strong>. CPS
+  range quatre constats de l'index sous son seul <code>ARTICLE 32</code>, avec quatre titres
+  différents : <code>restaurant_graisses</code>, <code>parking_hydrocarbures</code>,
+  <code>entretien_pretraitement</code> et même <code>stockage_produits_liquides</code>. VGP groupe
+  de son côté les hydrocarbures et l'entretien sous <code>ARTICLE 68</code>, mais sépare les
+  graisses (<code>ARTICLE 62</code>). Le stockage reste traité à part ici, parce que VGP l'isole et
+  que la rétention n'est pas un prétraitement.</p>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>Constat</th><th>Territoires</th></tr></thead>
+    <tbody>
+      <tr><td><code>restaurant_graisses</code></td>
+          <td><strong>12</strong> — tous sauf T10</td></tr>
+      <tr><td><code>parking_hydrocarbures</code></td><td><strong>13</strong></td></tr>
+      <tr><td><code>entretien_pretraitement</code></td>
+          <td><strong>3</strong> — T10, CPS, VGP</td></tr>
+    </tbody>
+  </table></div>
+
+  <h4>Deux temps, et le premier ne se dessine pas</h4>
+
+  <p>Partout la même structure : d'abord l'<strong>activité</strong> — « Restaurant, métiers de
+  bouche ? », « Garage, station-service ? » —, ensuite le <strong>dispositif</strong> qu'elle
+  exige, posé dans dix territoires sous la forme laconique « <strong>Associé à</strong> …? » que
+  CPS et VGP sont les seuls à écrire en clair : « Séparateur à graisses associé présent <strong>et
+  conforme</strong> ? », « Séparateur à graisses absent <strong>ou non conforme</strong> ? ».</p>
+
+  <p>Une activité n'est pas une entité de dessin : aucun trait ne dit qu'un local est un
+  restaurant. Le <strong>second</strong> temps, lui, n'est plus hors de portée — le séparateur a
+  désormais un symbole, et ce mode le compte. C'est tout ce qu'il a gagné, et c'est la moitié de la
+  question.</p>
+
+  <h4>Deux seuils, et ils diffèrent d'un facteur cinq</h4>
+
+  <div class="warn">
+    <p>C'est le résultat le plus net du relevé. T1 déclenche le séparateur à hydrocarbures à
+    <strong>« +100 places »</strong>, T2 à <strong>« +20 places VL ou +10 places PL »</strong>. Le
+    jeu canonique reprend celui de T1 — <code>Q029</code> écrit « Parking &gt; 100 places /
+    station-service ». Donc <strong>transposer depuis T1 appliquerait à T2 un seuil cinq fois trop
+    haut</strong>, et un parking de trente places y serait déclaré hors sujet alors que son
+    règlement l'exige.</p>
+  </div>
+
+  <p>Les <strong>onze</strong> autres territoires n'écrivent aucun chiffre : « parking couvert »,
+  « activité à hydrocarbures », « lieu de stockage ». Et le compte de places n'est de toute façon
+  pas au plan — ce mode ne juge donc aucun seuil, il les <strong>nomme</strong>.</p>
+
+  <h4>Ce que le symbole ne dit pas</h4>
+
+  <p>Le symbole dit que l'ouvrage est là, <strong>pas qu'il convient</strong>. Trois questions
+  restent entières : la <strong>conformité</strong> (qui se juge sur un dimensionnement et une
+  norme produit, pas sur un bloc), l'<strong>entretien</strong> (dont trois territoires font un
+  constat à part, et un plan ne porte pas de date de vidange), et l'<strong>activité</strong>.
+  Poser le symbole a levé <strong>un</strong> obstacle sur quatre — celui qui empêchait de
+  commencer.</p>
+
+  <p>Et ce passage ne dessine rien : c'est <a href="#symbole"><code>SYMbole</code></a> qui pose,
+  celui-ci qui compte. La séparation est volontaire — mélanger les deux ferait qu'un contrôle
+  créerait ce qu'il est censé constater.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -7830,6 +7903,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                ContrebasEgoutRules ★, AntiRefoulementRules ★,
                                NombreBranchementsRules ★, BranchementClandestinRules ★,
                                EmprisePriveeRules ★, SymbolesConstatsRules ★,
+                               PreTraitementRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -7941,7 +8015,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>8704 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>8863 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner

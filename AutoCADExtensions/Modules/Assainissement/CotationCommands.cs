@@ -74,7 +74,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/MATerialisation/"
                 + "RECTiligne/EQUipement/MODification/DEFauts/ETUde/"
                 + "CONtrebas/ANTirefoulement/NOMbre/CLAndestin/EMPrise/"
-                + "SYMbole]"
+                + "SYMbole/PREtraitement]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -141,6 +141,9 @@ namespace AutoCADExtensions.Modules.Assainissement
             // « SYMbole » : SYM est unique. C'est le seul mode de cette serie qui
             // DESSINE -- il pose les neuf symboles que la charte n'avait pas.
             pko.Keywords.Add("SYMbole");
+            // « PREtraitement » : PRE est distinct du P de Points, Pentes et
+            // Profondeurs, et du PI de PIed. Aucune collision.
+            pko.Keywords.Add("PREtraitement");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -196,6 +199,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "CLAndestin") CoterClandestin(doc, db, ed);
             else if (mode == "EMPrise") CoterEmprise(doc, db, ed);
             else if (mode == "SYMbole") PoserSymbole(doc, db, ed);
+            else if (mode == "PREtraitement") CoterPretraitement(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -8417,6 +8421,108 @@ namespace AutoCADExtensions.Modules.Assainissement
                 tr.AddNewlyCreatedDBObject(ent, true);
             }
             return btr.ObjectId;
+        }
+
+        /// <summary>
+        /// Contrôle le **prétraitement** — trois constats en un mode, parce que **CPS les
+        /// range sous un seul article** : `restaurant_graisses`, `parking_hydrocarbures`
+        /// et `entretien_pretraitement`.
+        ///
+        /// La question a deux temps, l'activité puis le dispositif. Le premier reste hors
+        /// du plan ; le second se lit depuis les symboles que `COTATION SYMbole` pose.
+        ///
+        /// Ne dessine rien, voir
+        /// <see cref="PreTraitementRules.PourquoiAucunDessin"/>.
+        /// </summary>
+        private static void CoterPretraitement(Document doc, Database db, Editor ed)
+        {
+            ed.WriteMessage("\n"
+                + PreTraitementRules.CpsRangeQuatreConstatsSousUnArticle());
+            ed.WriteMessage("\n" + PreTraitementRules.DeuxTempsUnSeulAuPlan());
+
+            string code = DemandeTerritoire(ed);
+            ConstatDePretraitement[] poses = PreTraitementRules.ConstatsDe(code);
+            if (poses.Length == 0)
+                ed.WriteMessage("\n« " + (string.IsNullOrEmpty(code) ? "aucun" : code)
+                    + " » ne pose aucun des trois constats de cette famille, ou n'est pas"
+                    + " au releve -- T3 n'y est pas, son onglet est un brouillon. Le"
+                    + " comptage des separateurs suit quand meme : un separateur au plan"
+                    + " est un fait, et c'est l'ARTICLE qui manquera.");
+            else
+                foreach (ConstatDePretraitement c in poses)
+                {
+                    TerritoirePretraitement e = PreTraitementRules.Entree(code, c);
+                    ed.WriteMessage("\n  " + PreTraitementRules.NomConstat(c) + " : "
+                        + e.Article + " (« " + e.Titre + " »)"
+                        + (e.Seuil == null ? ", sans seuil chiffre"
+                                           : ", seuil « " + e.Seuil + " »"));
+                }
+
+            ed.WriteMessage("\n" + PreTraitementRules.DeuxSeuilsUnFacteurCinq());
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    BilanPretraitement bilan = new BilanPretraitement();
+                    if (poses.Length > 0)
+                        bilan.Territoire = PreTraitementRules.Entree(code, poses[0]);
+
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId,
+                                                             OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+                    foreach (ObjectId id in btr)
+                    {
+                        BlockReference bref = tr.GetObject(id, OpenMode.ForRead)
+                            as BlockReference;
+                        if (bref == null) continue;
+                        switch (SymbolesConstatsRules.Objet(
+                                    ReseauLecture.NomBloc(tr, bref)))
+                        {
+                            case ObjetDeConstat.SeparateurGraisses:
+                                bilan.SeparateursGraisses++; break;
+                            case ObjetDeConstat.SeparateurFecules:
+                                bilan.SeparateursFecules++; break;
+                            case ObjetDeConstat.SeparateurHydrocarbures:
+                                bilan.SeparateursHydrocarbures++; break;
+                        }
+                    }
+
+                    ed.WriteMessage("\n" + PreTraitementRules.Bilan(bilan));
+
+                    int total = bilan.SeparateursGraisses + bilan.SeparateursFecules
+                              + bilan.SeparateursHydrocarbures;
+                    if (total == 0)
+                        ed.WriteMessage("\n  AUCUN SEPARATEUR AU PLAN, ET CE N'EST PAS"
+                            + " UNE ABSENCE SUR LE TERRAIN. Ces symboles viennent"
+                            + " d'entrer a la charte : un plan anterieur n'en porte pas,"
+                            + " faute de bloc pour les dessiner. COTATION SYMbole les"
+                            + " pose ; ce passage les compte.");
+                    else
+                        ed.WriteMessage("\n  " + total + " dispositif(s) de"
+                            + " pretraitement lu(s) : le SECOND temps de la question est"
+                            + " donc renseigne. Le PREMIER -- l'activite -- ne l'est pas,"
+                            + " et il ne le sera pas par le dessin.");
+
+                    if (bilan.SeparateursFecules > 0)
+                        ed.WriteMessage("\n  Un separateur a FECULES est au plan : seul"
+                            + " CPS le demande, a son ARTICLE 32, pour les activites avec"
+                            + " eplucheuses a legumes. Les douze autres territoires ne"
+                            + " posent pas cette question.");
+
+                    ed.WriteMessage("\n" + PreTraitementRules.CeQueLeSymboleNeDitPas());
+                    ed.WriteMessage("\n" + SymbolesConstatsRules.AucunPrixAuClasseur());
+                    ed.WriteMessage("\n" + PreTraitementRules.PourquoiAucunDessin());
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
         }
 
         private static void CoterPiedDeChute(Document doc, Database db, Editor ed)

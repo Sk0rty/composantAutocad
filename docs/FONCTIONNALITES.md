@@ -323,7 +323,8 @@ AutoCADExtensions/
                                ContrebasEgoutRules ★, AntiRefoulementRules ★,
                                NombreBranchementsRules ★,
                                BranchementClandestinRules ★, EmprisePriveeRules ★,
-                               SymbolesConstatsRules ★, RaccordRules ★,
+                               SymbolesConstatsRules ★, PreTraitementRules ★,
+                               RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
@@ -1514,7 +1515,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **quarante-six** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **quarante-sept** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1541,7 +1542,8 @@ ce qui se trouve en aval de la limite, `MODification`, les traces d'une reprise,
 protection contre le reflux, `NOMbre`, le compte des branchements rapporté à l'unité du
 territoire, `CLAndestin`, les candidats que le plan peut désigner sans jamais les qualifier, et
 `EMPrise`, le tiers de question que la charte autorise, et `SYMbole`, qui pose les neuf symboles
-que la charte n'avait pas — les **quarante-quatre** derniers appuyés sur le référentiel.
+que la charte n'avait pas, et `PREtraitement`, les trois constats que CPS range sous un seul
+article — les **quarante-cinq** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -6470,6 +6472,68 @@ Et ce passage **dessine** — le premier depuis `FOSSE`, après trente-cinq cont
 dessinaient rien. La raison est symétrique : les trente-cinq ne dessinaient pas parce que leur
 objet était déjà au plan ; celui-ci dessine parce qu'il n'y était pas.
 
+### `PREtraitement` : trois constats en un, parce que CPS les range ainsi
+
+```
+COTATION PREtraitement
+  CPS RANGE QUATRE CONSTATS SOUS UN SEUL ARTICLE [...]
+  Code du territoire (T1..T12, CPS, VGP) <non renseigne>: T2
+    restaurant_graisses : ARTICLE 17 (« OBLIGATIONS D'ENTRETIEN
+      PRETRAITEMENT »), sans seuil chiffre
+    parking_hydrocarbures : ARTICLE 20 (« DISPOSITIFS DE PRETRAITEMENT ET
+      DEPOLLUTION »), seuil « +20 places VL ou +10 places PL »
+  DEUX SEUILS CHIFFRES AU CORPUS, ET ILS DIFFERENT D'UN FACTEUR CINQ. [...]
+  1 separateur(s) a graisses - 0 a fecules - 2 a hydrocarbures (T2, ARTICLE 17)
+```
+
+Trois constats en un seul mode, et **c'est le référentiel qui les groupe**. CPS range quatre
+constats de l'index sous son seul `ARTICLE 32`, avec quatre titres différents :
+`restaurant_graisses`, `parking_hydrocarbures`, `entretien_pretraitement` et même
+`stockage_produits_liquides`. VGP groupe de son côté les hydrocarbures et l'entretien sous
+`ARTICLE 68`, mais sépare les graisses (`ARTICLE 62`). Le stockage reste traité à part ici,
+parce que VGP l'isole et que la rétention n'est pas un prétraitement.
+
+| Constat | Territoires |
+|---|---|
+| `restaurant_graisses` | **12** — tous sauf T10 |
+| `parking_hydrocarbures` | **13** |
+| `entretien_pretraitement` | **3** — T10, CPS, VGP |
+
+#### Deux temps, et le premier ne se dessine pas
+
+Partout la même structure : d'abord l'**activité** — « Restaurant, métiers de bouche ? »,
+« Garage, station-service ? » —, ensuite le **dispositif** qu'elle exige, posé dans dix
+territoires sous la forme laconique « **Associé à** …? » que CPS et VGP sont les seuls à écrire
+en clair : « Séparateur à graisses associé présent **et conforme** ? », « Séparateur à graisses
+absent **ou non conforme** ? ».
+
+Une activité n'est pas une entité de dessin : aucun trait ne dit qu'un local est un restaurant.
+Le **second** temps, lui, n'est plus hors de portée — le séparateur a désormais un symbole, et ce
+mode le compte. C'est tout ce qu'il a gagné, et c'est la moitié de la question.
+
+#### Deux seuils, et ils diffèrent d'un facteur cinq
+
+C'est le résultat le plus net du relevé. T1 déclenche le séparateur à hydrocarbures à **« +100
+places »**, T2 à **« +20 places VL ou +10 places PL »**. Le jeu canonique reprend celui de T1 —
+`Q029` écrit « Parking > 100 places / station-service ». Donc **transposer depuis T1
+appliquerait à T2 un seuil cinq fois trop haut**, et un parking de trente places y serait déclaré
+hors sujet alors que son règlement l'exige.
+
+Les **onze** autres territoires n'écrivent aucun chiffre : « parking couvert », « activité à
+hydrocarbures », « lieu de stockage ». Et le compte de places n'est de toute façon pas au plan —
+ce mode ne juge donc aucun seuil, il les **nomme**.
+
+#### Ce que le symbole ne dit pas
+
+Le symbole dit que l'ouvrage est là, **pas qu'il convient**. Trois questions restent entières :
+la **conformité** (qui se juge sur un dimensionnement et une norme produit, pas sur un bloc),
+l'**entretien** (dont trois territoires font un constat à part, et un plan ne porte pas de date
+de vidange), et l'**activité**. Poser le symbole a levé **un** obstacle sur quatre — celui qui
+empêchait de commencer.
+
+Et ce passage ne dessine rien : c'est `SYMbole` qui pose, celui-ci qui compte. La séparation est
+volontaire — mélanger les deux ferait qu'un contrôle créerait ce qu'il est censé constater.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -6654,7 +6718,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**8704 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**8863 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

@@ -84,6 +84,7 @@ namespace ArodTests
             TestsClandestin.Tout();
             TestsEmprise.Tout();
             TestsSymbolesConstats.Tout();
+            TestsPretraitement.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();
