@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 4370 vérifications · 2026-11-28</p>
+  <p class="meta">31 commandes · 27 calques · 4536 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>4370</b><span>vérifications au banc</span></div>
+    <div><b>4536</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -199,7 +199,7 @@
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
-      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception et du vocabulaire d'ITV</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV et du curage</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>vingt</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>vingt et un</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -1618,9 +1618,10 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
   d'elle, <code>COMpactage</code>, le nombre de couches et la méthode à préciser, et
   <code>DEblai</code>, l'évacuation des déblais, <code>REFection</code>, la réfection de
   surface, <code>CHantier</code>, les habilitations et l'installation de chantier, et
-  <code>REColement</code>, l'inventaire des données manquantes, et <code>ESSais</code>, le
-  périmètre des essais de réception, et <code>ITV</code>, le vocabulaire des observations —
-  les <strong>dix-huit</strong> derniers appuyés sur le référentiel.</p>
+  <code>REColement</code>, l'inventaire des données manquantes, <code>ESSais</code>, le
+  périmètre des essais de réception, <code>ITV</code>, le vocabulaire des observations, et
+  <code>CUrage</code>, l'auto-curage et l'hydrocurage — les <strong>dix-neuf</strong> derniers
+  appuyés sur le référentiel.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -3823,6 +3824,139 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   poser une observation est le travail de <code>DEFAUT</code> ; vérifier qu'elle sera lue est
   celui-ci.</p>
 
+  <h3><code>CUrage</code> : un mot, trois choses — et l'une se calcule</h3>
+
+<pre><code>COTATION CUrage</code></pre>
+
+  <p>Le référentiel distingue <strong>trois</strong> curages, et les confondre serait
+  fautif :</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Sens</th><th>Ce que c'est</th><th>Ce que le plan en dit</th></tr></thead>
+    <tbody>
+      <tr><td><strong>auto-curage</strong></td><td>la vitesse qui empêche le dépôt de se former</td><td><strong>calculable</strong> — Manning-Strickler</td></tr>
+      <tr><td><strong>curage préalable</strong> à l'ITV</td><td>l'état du réseau avant que la caméra passe</td><td><strong>hors dessin</strong> : un champ du rapport Canalyse</td></tr>
+      <tr><td><strong>hydrocurage</strong> comme travaux</td><td>celui qu'un dépôt constaté impose</td><td><strong>localisable</strong> depuis les observations marquées</td></tr>
+    </tbody>
+  </table></div>
+
+  <h4>L'auto-curage se calcule — sans débit</h4>
+
+  <p>C'est la trouvaille du dépouillement. Une vitesse demande normalement un
+  <strong>débit</strong>, que le plan ne porte pas. Mais la vitesse <strong>à pleine
+  section</strong> n'en demande pas :</p>
+
+<pre><code>V = Ks · Rh^(2/3) · i^(1/2)     avec Rh = D/4</code></pre>
+
+  <p>Elle ne tient qu'au <strong>coefficient de rugosité</strong>, au <strong>diamètre</strong>
+  et à la <strong>pente</strong> — et les trois sont dans le dessin. Mieux : les seuils
+  normatifs portent <strong>précisément</strong> sur cette vitesse-là.</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Cas</th><th>Seuil</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td>eaux usées / unitaire, pleine ou demi-section</td><td><strong>V ≥ 0,70 m/s</strong></td><td>cible ; <strong>0,50</strong> « à l'extrême rigueur »</td></tr>
+      <tr><td>eaux pluviales, pleine section</td><td><strong>V ≥ 1,00 m/s</strong></td><td>circulaire (0,90 en ovoïde)</td></tr>
+      <tr><td>au-delà de</td><td><strong>4,00 m/s</strong></td><td>abrasion → le référentiel renvoie vers fonte ou PEHD</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="note">
+    <p><strong>Le cas qui bascule.</strong> Un Ø 315 à 0,5 % donne 0,91 m/s :
+    <strong>conforme en eaux usées, sous le seuil en eaux pluviales</strong>. La nature de
+    l'effluent change le verdict du même tronçon, et le plan la porte. Un banc le vérifie sur
+    ce couple exact.</p>
+  </div>
+
+  <h4>Le coefficient ne dépend pas du matériau — et c'est contre-intuitif</h4>
+
+  <p>On s'attendrait à une table Ks par matériau. Le référentiel dit le contraire, et il le dit
+  fort : pour un réseau <strong>en service</strong>, « la rugosité réelle est dominée par le
+  <strong>biofilm et les dépôts</strong>, pas par le matériau du tuyau », et les sources
+  convergent vers « une valeur Ks quasi unique tous matériaux confondus » — <strong>70 à
+  80</strong>, dont <strong>70</strong> est la valeur de calcul recommandée, borne basse et
+  prudente.</p>
+
+  <div class="note">
+    <p>Les Ks de laboratoire montent à 100–110 mais sont jugés « <strong>non
+    représentatifs</strong> du réseau en exploitation ». Il n'y a donc <strong>pas</strong> de
+    table par matériau à écrire — et c'en est une à ne pas inventer. Le fichier va jusqu'à noter
+    <code>ancien_incruste: None</code>, « non trouvé — à dire de l'analyste ».</p>
+  </div>
+
+  <h4>Deux réserves d'autorité, et elles comptent</h4>
+
+  <p><strong>1. Ces valeurs sont hors corpus AROD.</strong> Le fichier qui les porte le dit en
+  titre — « complément WEB » — et en exergue : le corpus local, fascicule 70 et DTU 60.11, « ne
+  contient ni coefficient de Strickler Ks par matériau, ni seuil de vitesse d'auto-curage de
+  conception ». Elles viennent du guide <strong>CEREMA 2014</strong> restituant l'instruction
+  technique de 1977, et de la <strong>NF EN 752-4</strong> — référencées, jamais reproduites.</p>
+
+  <p><strong>2. Le diamètre du dessin est extérieur, l'hydraulique veut l'intérieur.</strong>
+  L'épaisseur de paroi est une donnée de produit, absente du référentiel.</p>
+
+  <div class="warn">
+    <p>Le calcul <strong>majore</strong> donc la vitesse — d'environ <strong>9 %</strong> sur un
+    PP 200. Conséquence à dire dans le bon sens : <strong>un échec est une certitude, une
+    réussite n'est pas une preuve</strong>. Même discipline que la couverture minimale.</p>
+  </div>
+
+  <h4>L'hydrocurage se localise, et la règle est du référentiel</h4>
+
+  <p>Pas une déduction de ma part : <code>arod-devis-travaux</code> l'écrit en propres termes —
+  « <strong>Curage / hydrocurage : tronçon à dépôts / rétention</strong> ». Et deux des treize
+  libellés du vocabulaire contrôlé sont exactement ceux-là : <code>dépôt dur incrusté</code> et
+  <code>rétention d'effluents</code>, lus chez <code>DefautRules</code> <strong>par leur
+  mot-clé</strong> et jamais recopiés — si le vocabulaire change, la règle suit.</p>
+
+  <p>Depuis que <code>DEFAUT</code> <strong>marque</strong> ses annotations, le plan sait donc
+  dire <strong>lesquels</strong> des tronçons en relèvent. Le banc vérifie aussi
+  qu'<strong>aucun autre</strong> des treize ne déclenche la règle, ni aucune des trois
+  familles : elle est étroite, et c'est voulu.</p>
+
+  <h4>Trois unités pour le même travail, et une cadence qui manque</h4>
+
+  <div class="tw"><table>
+    <thead><tr><th>Où</th><th>Unité</th></tr></thead>
+    <tbody>
+      <tr><td>le pipeline <code>arod-devis-travaux</code></td><td>des <strong>ml</strong> de curage agrégés</td></tr>
+      <tr><td><code>prix_base</code> / classeur</td><td><strong>2 100 €/jour</strong> en sous-traitance ; robotique <strong>80 €/unité</strong></td></tr>
+      <tr><td>le poste Chemisage</td><td>un <strong>forfait</strong></td></tr>
+    </tbody>
+  </table></div>
+
+  <p>La chaîne d'assemblage des sous-traitants porte le jour à <strong>2 940 €</strong> au devis
+  — calculé par <code>EssaisRules</code>, pas recopié.</p>
+
+  <div class="warn">
+    <p><strong>Ce qui manque pour relier les ml aux jours : une cadence de curage.</strong> Le
+    référentiel donne 3 m/jour pour le <strong>terrassement</strong>, rien pour le curage. Les
+    mètres sont donc donnés, les jours non — même manque que la durée de location du
+    compacteur.</p>
+  </div>
+
+  <h4>Et le curage préalable reste au rapport</h4>
+
+  <p>La page de garde du projet Canalyse porte un champ « <strong>état du curage</strong> » à
+  trois valeurs — <strong>Correct</strong> (le défaut), <strong>Insuffisant</strong>,
+  <strong>Inexistant</strong> — et un champ « nom du cureur ».</p>
+
+  <div class="note">
+    <p>Un curage insuffisant rend l'inspection douteuse : <strong>la caméra voit le dépôt, pas
+    la paroi</strong>. Ce passage ne peut pas lire ces champs, et il n'a pas à les deviner.</p>
+  </div>
+
+  <h4>Ce qui reste hors de portée</h4>
+
+  <p>La vitesse au <strong>débit réel</strong> — le référentiel donne aussi des seuils au débit
+  journalier moyen et à <code>h/D = 2/10</code>, qui demandent un débit que le plan ne porte
+  pas. Le taux de remplissage, la capacité, la fréquence de curage d'entretien, la cadence, le
+  matériel.</p>
+
+  <p>Et ce passage ne dessine rien, onzième de suite : la non-conformité qu'il pourrait poser —
+  une pente trop faible — est <strong>déjà posée</strong> par <code>COTATION Pentes</code>.
+  Celui-ci dit ce que cette pente <strong>produit</strong>.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -4169,6 +4303,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                EnrobageRules ★, RemblaiRules ★, CompactageRules ★,
                                DeblaiRules ★, RefectionRules ★, ChantierRules ★,
                                RecolementRules ★, EssaisRules ★, ItvRules ★,
+                               CurageRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -4280,7 +4415,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>4370 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>4536 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -4601,7 +4736,22 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     <strong>n'annonce aucun muet négatif</strong>, le texte d'héritage qui dit les deux cas non
     marqués <strong>comme non fautifs</strong> et ne promet <strong>aucun</strong> rattrapage
     automatique, et la réserve capitale maintenue — « porter une observation » n'est pas « avoir
-    été inspecté ».</li>
+    été inspecté » ;</li>
+    <li><strong>le curage</strong> : la vitesse à pleine section vérifiée <strong>à la
+    main</strong> sur quatre couples Ø/pente et <strong>re-dérivée</strong> depuis la formule, la
+    croissance avec le diamètre <em>et</em> avec la pente, le <strong>quadruplement de pente qui
+    double la vitesse</strong> (la racine carrée, prouvée), la pente nulle et la contre-pente
+    rendues <code>NaN</code> et <strong>jamais zéro</strong>, le Ø 315 à 0,5 % qui bascule de
+    <strong>conforme en EU à sous le seuil en EP</strong>, le Ø 125 à 1 % juste sous les 0,70
+    mais au-dessus du plancher, l'abrasion au-delà de 4 m/s qui <strong>ne compte pas</strong>
+    comme un échec de curage, l'eau potable « sans objet » qui <strong>prime</strong> sur
+    l'absence de données, les deux libellés de curage lus <strong>par mot-clé</strong> chez
+    <code>DefautRules</code> avec la preuve qu'<strong>aucun</strong> des onze autres ni aucune
+    famille ne déclenche la règle, les accents exigés et la casse ignorée, la liste des tronçons
+    à curer dite <strong>incomplète</strong> dès qu'une observation n'est pas marquée — même
+    quand elle est vide —, les 2 940 € de devis <strong>calculés</strong> par la chaîne de
+    <code>EssaisRules</code>, le texte des trois unités qui <strong>lit</strong> ses quatre
+    chiffres au lieu de les recopier, et le plafond U+00FF.</li>
     <li><strong>la largeur de tranchée</strong> : les <strong>quinze valeurs du Tableau
       11</strong> une par une et ses <strong>dix bornes</strong> — hautes pour le Dext, basses
       pour la profondeur —, les deux cases vides rendues en <code>NaN</code> et <strong>jamais

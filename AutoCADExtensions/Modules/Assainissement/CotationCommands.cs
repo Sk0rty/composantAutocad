@@ -19,7 +19,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
     ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/
     ///          REMblai/COMpactage/DEblai/REFection/CHantier/REColement/ESSais/
-    ///          ITV]
+    ///          ITV/CUrage]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -70,7 +70,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
                 + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
-                + "REColement/ESSais/ITV] <Points>: ");
+                + "REColement/ESSais/ITV/CUrage] <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
             pko.Keywords.Add("Branche");
@@ -94,6 +94,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("REColement");
             pko.Keywords.Add("ESSais");
             pko.Keywords.Add("ITV");
+            pko.Keywords.Add("CUrage");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -123,6 +124,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "REColement") CoterRecolement(doc, db, ed);
             else if (mode == "ESSais") CoterEssais(doc, db, ed);
             else if (mode == "ITV") CoterItv(doc, db, ed);
+            else if (mode == "CUrage") CoterCurage(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -4316,6 +4318,166 @@ namespace AutoCADExtensions.Modules.Assainissement
                     ed.WriteMessage("\n  " + ItvRules.LimiteDeLecture);
                     ed.WriteMessage("\n  " + ItvRules.HorsControle);
                     ed.WriteMessage("\n  " + ItvRules.PourquoiAucunDessin);
+                    FilEauCommands.Avertit(ed, res);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+
+        /// <summary>
+        /// Contrôle le curage dans ses trois sens : l'**auto-curage** calculé par
+        /// Manning-Strickler, l'**hydrocurage** localisé depuis les observations marquées,
+        /// et l'**état du curage préalable** — nommé, car il vit au rapport. Ne dessine
+        /// rien — voir <see cref="CurageRules.PourquoiAucunDessin"/>.
+        ///
+        /// La pente employée est la pente **réelle**, celle que les fils d'eau donnent, et
+        /// non la pente déclarée : c'est la géométrie qui fait couler l'eau. Faute de fil
+        /// d'eau calé, la déclarée sert de repli — et le passage le dit.
+        /// </summary>
+        private static void CoterCurage(Document doc, Database db, Editor ed)
+        {
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    Dictionary<string, double> reelles = PentesReelles(tr, db);
+
+                    // Les observations qui appellent un curage, et leur troncon.
+                    HashSet<string> aCurer = new HashSet<string>(StringComparer.Ordinal);
+                    int nonMarquees = 0;
+
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+
+                    foreach (ObjectId id in btr)
+                    {
+                        Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                        if (ent == null) continue;
+                        if (!string.Equals(ent.Layer, CalquesArod.Observations,
+                                           StringComparison.OrdinalIgnoreCase)) continue;
+
+                        string texte = null;
+                        MText mt = ent as MText;
+                        if (mt != null) texte = mt.Text;
+                        else
+                        {
+                            DBText dt = ent as DBText;
+                            if (dt != null) texte = dt.TextString;
+                            else
+                            {
+                                MLeader ml = ent as MLeader;
+                                if (ml != null && ml.MText != null) texte = ml.MText.Text;
+                            }
+                        }
+                        if (string.IsNullOrWhiteSpace(texte)) continue;
+
+                        bool appelle = false;
+                        foreach (string ligne in ItvRules.Lignes(texte))
+                        {
+                            if (CurageRules.AppelleCurage(ligne)) { appelle = true; break; }
+                        }
+                        if (!appelle) continue;
+
+                        string marque = AssainissementDraw.LireMarque(
+                            ent, AssainissementDraw.XDataAppObservation);
+                        if (string.IsNullOrWhiteSpace(marque)) nonMarquees++;
+                        else aCurer.Add(marque.Trim());
+                    }
+
+                    BilanCurage bilan = new BilanCurage();
+                    bilan.ObservationsNonMarquees = nonMarquees;
+                    List<string> lignes = new List<string>();
+
+                    for (int i = 0; i < res.Canaux.Count && i < res.CanauxIds.Count; i++)
+                    {
+                        CanalFilEau c = res.Canaux[i];
+                        Polyline pl = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead) as Polyline;
+                        if (pl == null || pl.NumberOfVertices < 2) continue;
+
+                        PipeType t;
+                        double diametre;
+                        string materiau;
+                        Situation sit;
+                        double penteDeclaree;
+                        if (!PipeCommands.LireXData(pl, out t, out diametre, out materiau,
+                                                    out sit, out penteDeclaree)) continue;
+                        bilan.Examinees++;
+
+                        string handle = pl.Handle.ToString();
+
+                        // La pente REELLE d'abord : c'est la geometrie qui fait couler
+                        // l'eau. La declaree n'est qu'un repli.
+                        double pente;
+                        if (!reelles.TryGetValue(handle, out pente)) pente = penteDeclaree;
+
+                        VerdictAutoCurage v = CurageRules.Juger(diametre, pente, t);
+                        int n;
+                        bilan.Verdicts[v] = bilan.Verdicts.TryGetValue(v, out n) ? n + 1 : 1;
+
+                        if (v != VerdictAutoCurage.SansObjet
+                            && v != VerdictAutoCurage.Indeterminee) bilan.Jugees++;
+
+                        string ligne = CurageRules.Ligne(c.AmontId,
+                            CurageRules.VitessePleineSectionMs(diametre, pente),
+                            CurageRules.SeuilMs(t), v);
+                        if (ligne != null) lignes.Add(ligne);
+
+                        if (aCurer.Contains(handle))
+                        {
+                            if (bilan.AHydrocurer.Count < 12)
+                                bilan.AHydrocurer.Add(c.AmontId);
+                            if (!double.IsNaN(c.Longueur) && c.Longueur > 0)
+                                bilan.LongueurACurerM += c.Longueur;
+                        }
+                    }
+
+                    // Rien n'est ecrit dans le dessin.
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + CurageRules.Bilan(bilan));
+
+                    VerdictAutoCurage[] ordre =
+                    {
+                        VerdictAutoCurage.SousExtremeRigueur, VerdictAutoCurage.SousSeuil,
+                        VerdictAutoCurage.Abrasion, VerdictAutoCurage.Conforme,
+                        VerdictAutoCurage.SansEcoulement, VerdictAutoCurage.Indeterminee,
+                        VerdictAutoCurage.SansObjet
+                    };
+                    foreach (VerdictAutoCurage v in ordre)
+                    {
+                        int n;
+                        if (!bilan.Verdicts.TryGetValue(v, out n) || n == 0) continue;
+                        ed.WriteMessage($"\n  {n} {CurageRules.NomVerdict(v)}");
+                        string txt = CurageRules.Explication(v);
+                        if (txt != null) ed.WriteMessage("\n      " + txt);
+                    }
+
+                    if (lignes.Count > 0)
+                    {
+                        ed.WriteMessage("\n  ── vitesses a pleine section ──");
+                        foreach (string l in lignes) ed.WriteMessage("\n      " + l);
+                    }
+
+                    string hydro = CurageRules.AHydrocurer(bilan);
+                    if (hydro != null) ed.WriteMessage("\n  " + hydro);
+
+                    ed.WriteMessage("\n  " + CurageRules.TroisCurages);
+                    ed.WriteMessage("\n  " + CurageRules.PourquoiCalculable);
+                    ed.WriteMessage("\n  ⚠ " + CurageRules.DeuxReserves);
+                    ed.WriteMessage("\n  " + CurageRules.ReglePourHydrocurage);
+                    ed.WriteMessage("\n  " + CurageRules.EtatPrealable);
+                    ed.WriteMessage("\n  " + CurageRules.TroisUnites());
+                    ed.WriteMessage("\n  " + CurageRules.HorsControle);
+                    ed.WriteMessage("\n  " + CurageRules.PourquoiAucunDessin);
                     FilEauCommands.Avertit(ed, res);
                 }
                 catch (Autodesk.AutoCAD.Runtime.Exception ex)

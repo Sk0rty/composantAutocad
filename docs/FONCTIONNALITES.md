@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception et du vocabulaire d'ITV** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV et du curage** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -305,6 +305,7 @@ AutoCADExtensions/
                                EnrobageRules ★, RemblaiRules ★, CompactageRules ★,
                                DeblaiRules ★, RefectionRules ★, ChantierRules ★,
                                RecolementRules ★, EssaisRules ★, ItvRules ★,
+                               CurageRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1496,7 +1497,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **vingt** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **vingt et un** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1508,7 +1509,8 @@ zone d'enrobage et son volume, `REMblai`, le remblai proprement dit au-dessus d'
 déblais, `REFection`, la réfection de surface, et `CHantier`, les habilitations et
 l'installation de chantier, et `REColement`, l'inventaire des données manquantes, et
 `ESSais`, le périmètre des essais de réception, et `ITV`, le
-vocabulaire des observations — les **dix-huit** derniers appuyés sur le référentiel.
+vocabulaire des observations, et `CUrage`, l'auto-curage et l'hydrocurage — les **dix-neuf**
+derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -3439,6 +3441,116 @@ ne dit pas non plus si l'observation est **juste** : il vérifie qu'elle est **d
 chaîne de rédaction. Et il ne dessine rien, dixième de suite — poser une observation est le
 travail de `DEFAUT` ; vérifier qu'elle sera lue est celui-ci.
 
+### `CUrage` : un mot, trois choses — et l'une se calcule
+
+```
+COTATION CUrage
+```
+
+Le référentiel distingue **trois** curages, et les confondre serait fautif :
+
+| Sens | Ce que c'est | Ce que le plan en dit |
+|---|---|---|
+| **auto-curage** | la vitesse qui empêche le dépôt de se former | **calculable** — Manning-Strickler |
+| **curage préalable** à l'ITV | l'état du réseau avant que la caméra passe | **hors dessin** : un champ du rapport Canalyse |
+| **hydrocurage** comme travaux | celui qu'un dépôt constaté impose | **localisable** depuis les observations marquées |
+
+#### L'auto-curage se calcule — sans débit
+
+C'est la trouvaille du dépouillement. Une vitesse demande normalement un **débit**, que le
+plan ne porte pas. Mais la vitesse **à pleine section** n'en demande pas :
+
+```
+V = Ks · Rh^(2/3) · i^(1/2)     avec Rh = D/4
+```
+
+Elle ne tient qu'au **coefficient de rugosité**, au **diamètre** et à la **pente** — et les
+trois sont dans le dessin. Mieux : les seuils normatifs portent **précisément** sur cette
+vitesse-là.
+
+| Cas | Seuil | Source |
+|---|---|---|
+| eaux usées / unitaire, pleine ou demi-section | **V ≥ 0,70 m/s** | cible ; **0,50** « à l'extrême rigueur » |
+| eaux pluviales, pleine section | **V ≥ 1,00 m/s** | circulaire (0,90 en ovoïde) |
+| au-delà de | **4,00 m/s** | abrasion → le référentiel renvoie vers fonte ou PEHD |
+
+> **Le cas qui bascule.** Un Ø 315 à 0,5 % donne 0,91 m/s : **conforme en eaux usées, sous
+> le seuil en eaux pluviales**. La nature de l'effluent change le verdict du même tronçon,
+> et le plan la porte. Un banc le vérifie sur ce couple exact.
+
+#### Le coefficient ne dépend pas du matériau — et c'est contre-intuitif
+
+On s'attendrait à une table Ks par matériau. Le référentiel dit le contraire, et il le dit
+fort : pour un réseau **en service**, « la rugosité réelle est dominée par le **biofilm et
+les dépôts**, pas par le matériau du tuyau », et les sources convergent vers « une valeur Ks
+quasi unique tous matériaux confondus » — **70 à 80**, dont **70** est la valeur de calcul
+recommandée, borne basse et prudente.
+
+> Les Ks de laboratoire montent à 100–110 mais sont jugés « **non représentatifs** du réseau
+> en exploitation ». Il n'y a donc **pas** de table par matériau à écrire — et c'en est une
+> à ne pas inventer. Le fichier va jusqu'à noter `ancien_incruste: None`, « non trouvé — à
+> dire de l'analyste ».
+
+#### Deux réserves d'autorité, et elles comptent
+
+**1. Ces valeurs sont hors corpus AROD.** Le fichier qui les porte le dit en titre —
+« complément WEB » — et en exergue : le corpus local, fascicule 70 et DTU 60.11, « ne
+contient ni coefficient de Strickler Ks par matériau, ni seuil de vitesse d'auto-curage de
+conception ». Elles viennent du guide **CEREMA 2014** restituant l'instruction technique de
+1977, et de la **NF EN 752-4** — référencées, jamais reproduites.
+
+**2. Le diamètre du dessin est extérieur, l'hydraulique veut l'intérieur.** L'épaisseur de
+paroi est une donnée de produit, absente du référentiel.
+
+> Le calcul **majore** donc la vitesse — d'environ **9 %** sur un PP 200. Conséquence à dire
+> dans le bon sens : **un échec est une certitude, une réussite n'est pas une preuve**. Même
+> discipline que la couverture minimale.
+
+#### L'hydrocurage se localise, et la règle est du référentiel
+
+Pas une déduction de ma part : `arod-devis-travaux` l'écrit en propres termes — « **Curage /
+hydrocurage : tronçon à dépôts / rétention** ». Et deux des treize libellés du vocabulaire
+contrôlé sont exactement ceux-là : `dépôt dur incrusté` et `rétention d'effluents`, lus chez
+`DefautRules` **par leur mot-clé** et jamais recopiés — si le vocabulaire change, la règle
+suit.
+
+Depuis que `DEFAUT` **marque** ses annotations, le plan sait donc dire **lesquels** des
+tronçons en relèvent. Le banc vérifie aussi qu'**aucun autre** des treize ne déclenche la
+règle, ni aucune des trois familles : elle est étroite, et c'est voulu.
+
+#### Trois unités pour le même travail, et une cadence qui manque
+
+| Où | Unité |
+|---|---|
+| le pipeline `arod-devis-travaux` | des **ml** de curage agrégés |
+| `prix_base` / classeur | **2 100 €/jour** en sous-traitance ; robotique **80 €/unité** |
+| le poste Chemisage | un **forfait** |
+
+La chaîne d'assemblage des sous-traitants porte le jour à **2 940 €** au devis — calculé par
+`EssaisRules`, pas recopié.
+
+> **Ce qui manque pour relier les ml aux jours : une cadence de curage.** Le référentiel
+> donne 3 m/jour pour le **terrassement**, rien pour le curage. Les mètres sont donc donnés,
+> les jours non — même manque que la durée de location du compacteur.
+
+#### Et le curage préalable reste au rapport
+
+La page de garde du projet Canalyse porte un champ « **état du curage** » à trois valeurs —
+**Correct** (le défaut), **Insuffisant**, **Inexistant** — et un champ « nom du cureur ».
+
+> Un curage insuffisant rend l'inspection douteuse : **la caméra voit le dépôt, pas la
+> paroi**. Ce passage ne peut pas lire ces champs, et il n'a pas à les deviner.
+
+#### Ce qui reste hors de portée
+
+La vitesse au **débit réel** — le référentiel donne aussi des seuils au débit journalier
+moyen et à `h/D = 2/10`, qui demandent un débit que le plan ne porte pas. Le taux de
+remplissage, la capacité, la fréquence de curage d'entretien, la cadence, le matériel.
+
+Et ce passage ne dessine rien, onzième de suite : la non-conformité qu'il pourrait poser —
+une pente trop faible — est **déjà posée** par `COTATION Pentes`. Celui-ci dit ce que cette
+pente **produit**.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -3623,7 +3735,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**4370 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**4536 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -3890,7 +4002,20 @@ Ce qu'il couvre :
   nombre sur les muets comme sur les non marquées, un compte incohérent (plus de couverts que
   de tronçons) qui **n'annonce aucun muet négatif**, le texte d'héritage qui dit les deux cas
   non marqués **comme non fautifs** et ne promet **aucun** rattrapage automatique, et la
-  réserve capitale maintenue — « porter une observation » n'est pas « avoir été inspecté ».
+  réserve capitale maintenue — « porter une observation » n'est pas « avoir été inspecté » ;
+- **le curage** : la vitesse à pleine section vérifiée **à la main** sur quatre couples
+  Ø/pente et **re-dérivée** depuis la formule, la croissance avec le diamètre *et* avec la
+  pente, le **quadruplement de pente qui double la vitesse** (la racine carrée, prouvée), la
+  pente nulle et la contre-pente rendues `NaN` et **jamais zéro**, le Ø 315 à 0,5 % qui bascule
+  de **conforme en EU à sous le seuil en EP**, le Ø 125 à 1 % juste sous les 0,70 mais au-dessus
+  du plancher, l'abrasion au-delà de 4 m/s qui **ne compte pas** comme un échec de curage,
+  l'eau potable « sans objet » qui **prime** sur l'absence de données, les deux libellés de
+  curage lus **par mot-clé** chez `DefautRules` avec la preuve qu'**aucun** des onze autres ni
+  aucune famille ne déclenche la règle, les accents exigés et la casse ignorée, la liste des
+  tronçons à curer dite **incomplète** dès qu'une observation n'est pas marquée — même quand
+  elle est vide —, les 2 940 € de devis **calculés** par la chaîne de `EssaisRules`, le texte
+  des trois unités qui **lit** ses quatre chiffres au lieu de les recopier, et le plafond
+  U+00FF.
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de

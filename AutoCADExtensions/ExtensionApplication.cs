@@ -118,7 +118,7 @@ namespace AutoCADExtensions
                 + " [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/"
                 + "Regards/Espacement/Direction/Rupture/Couverture/Lit/Grillage/"
                 + "Tranchee/ENrobage/REMblai/COMpactage/DEblai/REFection/"
-                + "CHantier/REColement/ESSais/ITV]"
+                + "CHantier/REColement/ESSais/ITV/CUrage]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -168,6 +168,8 @@ namespace AutoCADExtensions
                 + " sources");
             ed.WriteMessage("\n     ITV : les observations du plan sont-elles au VOCABULAIRE"
                 + " controle ? Une ligne hors lexique est absente du rapport");
+            ed.WriteMessage("\n     CUrage : AUTO-curage par Manning-Strickler (Ks 70, sans"
+                + " debit), et les troncons a hydrocurer d'apres les depots releves");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");
