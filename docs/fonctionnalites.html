@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 5803 vérifications · 2026-11-28</p>
+  <p class="meta">31 commandes · 27 calques · 5937 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>5803</b><span>vérifications au banc</span></div>
+    <div><b>5937</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -199,7 +199,7 @@
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
-      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir et de la grille caniveau</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau et de la cunette des regards</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>vingt-neuf</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>trente</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -1624,9 +1624,8 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
   classement par besoin d'entretien, <code>LIMite</code>, le regard de limite de propriété, et
   <code>BPE</code>, le regard de branchement, <code>TE</code>, la pièce au pied de chaque
   descente, <code>SIPhon</code>, sa moitié EP, <code>SOL</code>, le siphon de sol et la
-  grille, <code>AValoir</code>, la grille avaloir pour elle-même, et
-  <code>CANiveau</code>, la grille caniveau — les <strong>vingt-sept</strong> derniers appuyés sur
-  le référentiel.</p>
+  grille, <code>AValoir</code>, la grille avaloir pour elle-même, <code>CANiveau</code>, la grille caniveau, et <code>VISite</code>, la cunette et
+  le rôle des regards — les <strong>vingt-huit</strong> derniers appuyés sur le référentiel.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -5209,6 +5208,164 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   regard qui le reçoit, et la phrase du corpus qui dit ce qui s'y passe quand l'altitude d'arrivée
   est trop basse. Plus un mètre, celui que le classeur tarife et que personne ne comptait.</p>
 
+  <h3 id="visite"><code>VISite</code> : la troisième règle du §6.2, celle que les deux autres éclipsaient</h3>
+
+<pre><code>COTATION VISite
+  C'EST L'OUVRAGE LE MIEUX COUVERT DU REFERENTIEL, ET CE PASSAGE COMMENCE PAR
+  DIRE CE QU'IL NE REFAIT PAS. [...]
+  ✓ 12 regard(s) de visite sur 14 ouvrage(s), 1 terminus, 2 sans borne de cunette.</code></pre>
+
+  <h4>D'abord : ce que ce passage ne refait pas</h4>
+
+  <p>C'est l'ouvrage le <strong>mieux</strong> couvert du référentiel — l'inverse exact de la
+  <a href="#caniveau">grille caniveau</a> — et c'est pourquoi il commence par le dire.</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Déjà contrôlé</th><th>Par</th></tr></thead>
+    <tbody>
+      <tr><td>ses <strong>dimensions</strong> et ce qu'elles disent de l'accès</td><td><code>COTATION Regards</code>, <code>RegardCoteRules</code></td></tr>
+      <tr><td>la <strong>distance</strong> de 80 m entre deux consécutifs</td><td><code>COTATION Espacement</code>, <code>EspacementRegardsRules</code></td></tr>
+      <tr><td>sa <strong>profondeur</strong> et son <strong>fil d'eau</strong></td><td><code>COTATION Profondeurs</code>, <code>FILEAU</code></td></tr>
+      <tr><td>la <strong>pente</strong> des canalisations qui s'y raccordent</td><td><code>COTATION Pentes</code></td></tr>
+      <tr><td>le cas du <strong>regard de limite de propriété</strong></td><td><a href="#bpe"><code>COTATION LIMite</code></a>, <code>COTATION BPE</code></td></tr>
+      <tr><td>son <strong>prix</strong> par taille</td><td><code>RegardBranchementRules.PrixRegardEuro</code></td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Le banc vérifie ces six-là <strong>chez leurs propriétaires</strong>, pas ici : c'est ainsi
+  qu'on voit qu'ils ne sont pas réécrits.</p>
+
+  <h4>1. La cunette — une prescription que rien ne lisait</h4>
+
+  <p><code>regles_conception.md</code> §6.2 porte <strong>trois</strong> règles de regard de
+  visite. Les deux premières sont contrôlées depuis longtemps — le 80 m et le barème d'accès. La
+  troisième, non :</p>
+
+  <blockquote>
+    <p>« La <strong>largeur de la cunette</strong> ne doit pas excéder celle de la
+    <strong>canalisation sortante</strong> » (F70-I p. 35).</p>
+  </blockquote>
+
+  <p>La largeur de la cunette n'est pas sur le plan : c'est un relevé, et le schéma de regard de
+  la maison la range parmi les <strong>désordres</strong>, pas parmi les dimensions. Mais <strong>la
+  borne, elle, est sur le plan</strong> — c'est le diamètre de la canalisation qui part, porté par
+  ses XData.</p>
+
+  <p>Ce passage rend donc <strong>la borne par regard</strong>, ce qui est la moitié du contrôle,
+  et dit laquelle.</p>
+
+  <div class="note">
+    <p>Avec <strong>plusieurs départs</strong>, la borne retenue est <strong>la plus
+    petite</strong> — la plus contraignante. La règle parle de « la canalisation sortante » au
+    <strong>singulier</strong> ; retenir la plus grande autoriserait une cunette plus large que
+    l'un des départs. Un diamètre illisible est <strong>écarté</strong>, jamais compté à zéro, et
+    un regard sans départ lisible n'a <strong>aucune borne</strong> — on ne lui en invente pas.</p>
+  </div>
+
+  <h4>2. Les arrivées et les départs — le rôle de chaque regard</h4>
+
+  <p>Le schéma de regard de la maison (<code>schema_troncon_regard_analysecana.json</code>) porte
+  <code>nombreArrivees</code> et <code>nombreDeparts</code>, et le plan les donne. De quoi nommer
+  le rôle de chaque regard, et surtout voir les deux cas qui le méritent :</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Rôle</th><th>Lecture</th></tr></thead>
+    <tbody>
+      <tr><td>tête de réseau, intermédiaire</td><td>le cas courant, rien à dire</td></tr>
+      <tr><td><strong>terminus</strong> (aucun départ)</td><td><strong>attendu</strong> pour un RLP — <code>LIMite</code> l'a établi — et <strong>seulement</strong> pour lui ; ailleurs, canalisation non tracée, raccordement non relevé, ou ouvrage en attente</td></tr>
+      <tr><td><strong>plusieurs départs</strong></td><td>une <strong>division d'écoulement</strong>, ce qui n'est pas ordinaire en gravitaire : deux départs réels, un sens inversé, ou deux réseaux au même repère</td></tr>
+      <tr><td>isolé</td><td>ni arrivée ni départ : posé et pas encore relié, ou tracé manquant</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Ni l'un ni l'autre n'est déclaré non conforme : ils sont <strong>à lever</strong>. Et le
+  terminus se lit <strong>différemment</strong> selon qu'il est un RLP ou non — le banc tient les
+  deux lectures et prouve qu'elles diffèrent.</p>
+
+  <h4>3. Trois défauts du schéma, et ils disent où se portent les attentes</h4>
+
+  <div class="tw"><table>
+    <thead><tr><th>Champ</th><th>Défaut</th><th>Ce que le défaut dit</th></tr></thead>
+    <tbody>
+      <tr><td><code>presenceCunette</code></td><td><strong>false</strong></td><td>la cunette est présumée <strong>absente</strong></td></tr>
+      <tr><td><code>estEtanche</code></td><td><strong>true</strong></td><td>l'étanchéité est présumée <strong>acquise</strong></td></tr>
+      <tr><td><code>dispositifAntiIntrusion</code></td><td><strong>false</strong></td><td>le verrou est présumé <strong>absent</strong></td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Aucun des trois ne se lit sur un plan, et aucun n'est deviné ici. Mais le premier n'est pas
+  une vue de l'esprit : <code>calibration_rapports_reels.md</code> porte un cas <strong>réel</strong>
+  où l'absence de cunette déclenche des travaux — « <strong>R4 sans cunette</strong> », et en
+  préconisation « remplacement + réhab R4 ».</p>
+
+  <div class="note">
+    <p>C'est le même genre de défaut que le « Oui » de <strong>Q035</strong> relevé par
+    <a href="#te"><code>TE</code></a> : un formulaire qui présume le manque dit quelque chose du
+    terrain.</p>
+  </div>
+
+  <h4>Dix familles de désordres, huit codes, et toutes inatteignables</h4>
+
+  <p>Le pont <code>arod-unified</code> donne les <strong>dix</strong> familles de désordres de
+  regard. <code>logique_metier_plan_arod.md</code> en donne les préfixes de code — mais pour
+  <strong>huit</strong> seulement :</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Famille</th><th>Code</th><th>Famille</th><th>Code</th></tr></thead>
+    <tbody>
+      <tr><td>tampon</td><td><code>TC</code></td><td>cunette</td><td><code>CU</code></td></tr>
+      <tr><td>structure</td><td><code>ST</code></td><td>echelons</td><td><code>EC</code></td></tr>
+      <tr><td><strong>tv</strong></td><td><strong>aucun</strong></td><td>obstruction</td><td><code>OB</code></td></tr>
+      <tr><td>etancheite</td><td><code>ET</code></td><td>branchements</td><td><code>BR</code></td></tr>
+      <tr><td></td><td></td><td><strong>dauphin</strong></td><td><strong>aucun</strong></td></tr>
+      <tr><td></td><td></td><td>divers</td><td><code>DV</code></td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Et tous passent par l'attribut <code>OBS</code> du bloc <code>AROD_REGARD</code>
+  <strong>du LISP</strong>, absent du gabarit : donc <strong>inatteignables</strong> sur un plan du
+  gabarit, comme <a href="#te"><code>TE</code></a> l'avait établi pour <code>OB05</code> — dont le
+  banc vérifie au passage qu'il appartient bien à la famille <code>OB</code>.</p>
+
+  <div class="note">
+    <p>Le pont ajoute une règle de conduite qui vaut d'être citée : ces champs n'ayant pas de
+    saisie dédiée côté Canalyse, ils sont remontés « en <strong>info</strong> par l'orchestrateur,
+    <strong>jamais cliqués en aveugle</strong> ».</p>
+  </div>
+
+  <h4>Le gabarit n'a que des regards carrés, le schéma en prévoit trois formes</h4>
+
+  <p>Le schéma porte un champ <code>forme</code> avec largeur, hauteur <strong>et</strong>
+  diamètre, et le bloc <code>AROD_REGARD</code> du LISP a des états <code>CARRE</code>,
+  <code>RECT</code>, <code>ROND</code> et <code>GRILLE</code>. Mais le gabarit ne porte que
+  <strong>neuf regards carrés</strong> — relevé DXF, de 20 à 120 cm, <strong>aucun rond</strong>.
+  Un plan tracé avec le gabarit <strong>ne peut donc pas</strong> exprimer un regard rond, alors
+  que le barème d'accès de la NF EN 476 est écrit en <code>DN/ID</code>.</p>
+
+  <p>À quoi s'ajoute un trou connu : le <strong>90x90</strong> n'est atteignable par
+  <strong>aucune commande</strong> — les neuf blocs s'arrêtent à 80 puis sautent à 100, et seul
+  <code>R02Rectangle</code> porte un état 90, au prix de son étiquette figée. Les deux faits sont
+  déjà dans le README du module : ils sont <strong>rappelés, pas redécouverts</strong>.</p>
+
+  <h4>Ce qui reste hors contrôle</h4>
+
+  <p>Six choses : la <strong>largeur</strong> de la cunette elle-même — seule sa borne est
+  calculable ; les <strong>dix familles</strong> de désordres, dont l'étanchéité, le tampon et les
+  échelons ; le <strong>branchement au radier</strong> contre le <strong>branchement en
+  chute</strong>, que le schéma distingue par deux booléens et que le plan ne distingue pas — alors
+  que <code>BranchementRules</code> porte bien « avec chute » parmi ses qualificatifs d'ITV ; la
+  <strong>décantation</strong> et l'<strong>état des paliers</strong>, deux champs de sécurité du
+  schéma sans équivalent au plan ; le <strong>matériau</strong> du regard, que le schéma a et que
+  le gabarit n'a pas ; et la <strong>forme ronde</strong>, que le gabarit ne sait pas dessiner.</p>
+
+  <p>Et ce passage ne dessine rien, <strong>vingtième</strong> de suite — et c'est ici que la série
+  boucle. Le regard de visite est l'ouvrage que l'extension dessine et cote le mieux :
+  <code>REGARD</code> le pose, <code>COTATION Regards</code> le cote,
+  <code>COTATION Espacement</code> le vérifie, <code>FILEAU</code> le cale. Ce qui manquait n'était
+  donc ni un trait ni une cote : c'était la <strong>troisième</strong> règle du §6.2, celle de la
+  cunette, que les deux autres avaient éclipsée — et le <strong>rôle</strong> de chaque regard dans
+  le réseau, que le plan sait dire depuis toujours et que personne ne lui demandait.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -5560,7 +5717,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                RegardBranchementRules ★, TeVisiteRules ★,
                                BlocsPiecesNoms ★, SiphonParcoursRules ★,
                                SiphonSolRules ★, GrilleAvaloirRules ★,
-                               CaniveauRules ★,
+                               CaniveauRules ★, RegardVisiteRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -5672,7 +5829,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>5803 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>5937 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -6126,7 +6283,18 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     <code>Cave</code> refusés, les trois autres familles de repères non ambiguës, le prix
     <strong>prouvé identique</strong> à celui qu'<code>AValoir</code> avait relevé sans l'employer,
     le devis <strong>délégué</strong> et prouvé identique à celui du regard, et le plafond
-    U+00FF.</li>
+    U+00FF ;</li>
+    <li><strong>le regard de visite</strong> : les <strong>six contrôles déjà tenus vérifiés chez
+    leurs propriétaires</strong> — accès, 80 m, prix, RLP — plutôt que réécrits, la borne de
+    cunette prise sur <strong>la plus petite</strong> des canalisations sortantes et l'ordre qui
+    n'y change rien, un diamètre <code>NaN</code>, nul ou négatif <strong>écarté et jamais compté
+    à zéro</strong>, un seul diamètre lisible sur deux qui reste « borne unique », l'absence de
+    départ qui ne donne <strong>aucune</strong> borne, les cinq rôles dont <strong>plusieurs
+    départs qui l'emporte</strong> même sans arrivée, les comptes négatifs ramenés à zéro, les
+    <strong>deux lectures du terminus prouvées différentes</strong> selon qu'il est un RLP ou non,
+    les <strong>dix familles comptées et les deux orphelines nommées</strong> — <code>tv</code> et
+    <code>dauphin</code> —, les huit codes prouvés <strong>tous distincts</strong>, l'<code>OB05</code>
+    du té prouvé appartenir à la famille <code>OB</code>, et le plafond U+00FF.</li>
     <li><strong>la largeur de tranchée</strong> : les <strong>quinze valeurs du Tableau
       11</strong> une par une et ses <strong>dix bornes</strong> — hautes pour le Dext, basses
       pour la profondeur —, les deux cases vides rendues en <code>NaN</code> et <strong>jamais

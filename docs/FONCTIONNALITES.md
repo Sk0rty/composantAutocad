@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir et de la grille caniveau** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau et de la cunette des regards** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -310,7 +310,7 @@ AutoCADExtensions/
                                RegardBranchementRules ★, TeVisiteRules ★,
                                BlocsPiecesNoms ★, SiphonParcoursRules ★,
                                SiphonSolRules ★, GrilleAvaloirRules ★,
-                               CaniveauRules ★,
+                               CaniveauRules ★, RegardVisiteRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1502,7 +1502,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **vingt-neuf** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **trente** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1518,8 +1518,8 @@ vocabulaire des observations, et `CUrage`, l'auto-curage et l'hydrocurage, et `E
 classement par besoin d'entretien, et `LIMite`, le regard de limite de propriété, et `BPE`,
 le regard de branchement, `TE`, la pièce au pied de chaque descente, `SIPhon`, sa moitié
 EP, `SOL`, le siphon de sol et la grille, `AValoir`, la grille avaloir pour
-elle-même, et `CANiveau`, la grille caniveau — les **vingt-sept** derniers appuyés sur le
-référentiel.
+elle-même, `CANiveau`, la grille caniveau, et `VISite`, la cunette et le rôle
+des regards — les **vingt-huit** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -4584,6 +4584,139 @@ manquait, c'était de **relier** les deux : le caniveau, le regard qui le reçoi
 corpus qui dit ce qui s'y passe quand l'altitude d'arrivée est trop basse. Plus un mètre, celui
 que le classeur tarife et que personne ne comptait.
 
+### `VISite` : la troisième règle du §6.2, celle que les deux autres éclipsaient
+
+```
+COTATION VISite
+  C'EST L'OUVRAGE LE MIEUX COUVERT DU REFERENTIEL, ET CE PASSAGE COMMENCE PAR
+  DIRE CE QU'IL NE REFAIT PAS. [...]
+  ✓ 12 regard(s) de visite sur 14 ouvrage(s), 1 terminus, 2 sans borne de cunette.
+```
+
+#### D'abord : ce que ce passage ne refait pas
+
+C'est l'ouvrage le **mieux** couvert du référentiel — l'inverse exact de la grille caniveau —
+et c'est pourquoi il commence par le dire.
+
+| Déjà contrôlé | Par |
+|---|---|
+| ses **dimensions** et ce qu'elles disent de l'accès | `COTATION Regards`, `RegardCoteRules` |
+| la **distance** de 80 m entre deux consécutifs | `COTATION Espacement`, `EspacementRegardsRules` |
+| sa **profondeur** et son **fil d'eau** | `COTATION Profondeurs`, `FILEAU` |
+| la **pente** des canalisations qui s'y raccordent | `COTATION Pentes` |
+| le cas du **regard de limite de propriété** | `COTATION LIMite`, `COTATION BPE` |
+| son **prix** par taille | `RegardBranchementRules.PrixRegardEuro` |
+
+Le banc vérifie ces six-là **chez leurs propriétaires**, pas ici : c'est ainsi qu'on voit qu'ils
+ne sont pas réécrits.
+
+#### 1. La cunette — une prescription que rien ne lisait
+
+`regles_conception.md` §6.2 porte **trois** règles de regard de visite. Les deux premières sont
+contrôlées depuis longtemps — le 80 m et le barème d'accès. La troisième, non :
+
+> « La **largeur de la cunette** ne doit pas excéder celle de la **canalisation sortante** »
+> (F70-I p. 35).
+
+La largeur de la cunette n'est pas sur le plan : c'est un relevé, et le schéma de regard de la
+maison la range parmi les **désordres**, pas parmi les dimensions. Mais **la borne, elle, est
+sur le plan** — c'est le diamètre de la canalisation qui part, porté par ses XData.
+
+Ce passage rend donc **la borne par regard**, ce qui est la moitié du contrôle, et dit laquelle.
+
+> Avec **plusieurs départs**, la borne retenue est **la plus petite** — la plus contraignante.
+> La règle parle de « la canalisation sortante » au **singulier** ; retenir la plus grande
+> autoriserait une cunette plus large que l'un des départs. Un diamètre illisible est **écarté**,
+> jamais compté à zéro, et un regard sans départ lisible n'a **aucune borne** — on ne lui en
+> invente pas.
+
+#### 2. Les arrivées et les départs — le rôle de chaque regard
+
+Le schéma de regard de la maison (`schema_troncon_regard_analysecana.json`) porte
+`nombreArrivees` et `nombreDeparts`, et le plan les donne. De quoi nommer le rôle de chaque
+regard, et surtout voir les deux cas qui le méritent :
+
+| Rôle | Lecture |
+|---|---|
+| tête de réseau, intermédiaire | le cas courant, rien à dire |
+| **terminus** (aucun départ) | **attendu** pour un RLP — `LIMite` l'a établi — et **seulement** pour lui ; ailleurs, canalisation non tracée, raccordement non relevé, ou ouvrage en attente |
+| **plusieurs départs** | une **division d'écoulement**, ce qui n'est pas ordinaire en gravitaire : deux départs réels, un sens inversé, ou deux réseaux au même repère |
+| isolé | ni arrivée ni départ : posé et pas encore relié, ou tracé manquant |
+
+Ni l'un ni l'autre n'est déclaré non conforme : ils sont **à lever**. Et le terminus se lit
+**différemment** selon qu'il est un RLP ou non — le banc tient les deux lectures et prouve
+qu'elles diffèrent.
+
+#### 3. Trois défauts du schéma, et ils disent où se portent les attentes
+
+| Champ | Défaut | Ce que le défaut dit |
+|---|---|---|
+| `presenceCunette` | **false** | la cunette est présumée **absente** |
+| `estEtanche` | **true** | l'étanchéité est présumée **acquise** |
+| `dispositifAntiIntrusion` | **false** | le verrou est présumé **absent** |
+
+Aucun des trois ne se lit sur un plan, et aucun n'est deviné ici. Mais le premier n'est pas une
+vue de l'esprit : `calibration_rapports_reels.md` porte un cas **réel** où l'absence de cunette
+déclenche des travaux — « **R4 sans cunette** », et en préconisation « remplacement + réhab
+R4 ».
+
+> C'est le même genre de défaut que le « Oui » de **Q035** relevé par `TE` : un formulaire qui
+> présume le manque dit quelque chose du terrain.
+
+#### Dix familles de désordres, huit codes, et toutes inatteignables
+
+Le pont `arod-unified` donne les **dix** familles de désordres de regard : `tampon`,
+`structure`, `tv`, `etancheite`, `cunette`, `echelons`, `obstruction`, `branchements`,
+`dauphin`, `divers`. `logique_metier_plan_arod.md` en donne les préfixes de code — mais pour
+**huit** seulement :
+
+| Famille | Code | | Famille | Code |
+|---|---|---|---|---|
+| tampon | `TC` | | cunette | `CU` |
+| structure | `ST` | | echelons | `EC` |
+| **tv** | **aucun** | | obstruction | `OB` |
+| etancheite | `ET` | | branchements | `BR` |
+| | | | **dauphin** | **aucun** |
+| | | | divers | `DV` |
+
+Et tous passent par l'attribut `OBS` du bloc `AROD_REGARD` **du LISP**, absent du gabarit : donc
+**inatteignables** sur un plan du gabarit, comme `TE` l'avait établi pour `OB05` — dont le banc
+vérifie au passage qu'il appartient bien à la famille `OB`.
+
+> Le pont ajoute une règle de conduite qui vaut d'être citée : ces champs n'ayant pas de saisie
+> dédiée côté Canalyse, ils sont remontés « en **info** par l'orchestrateur, **jamais cliqués en
+> aveugle** ».
+
+#### Le gabarit n'a que des regards carrés, le schéma en prévoit trois formes
+
+Le schéma porte un champ `forme` avec largeur, hauteur **et** diamètre, et le bloc `AROD_REGARD`
+du LISP a des états `CARRE`, `RECT`, `ROND` et `GRILLE`. Mais le gabarit ne porte que **neuf
+regards carrés** — relevé DXF, de 20 à 120 cm, **aucun rond**. Un plan tracé avec le gabarit
+**ne peut donc pas** exprimer un regard rond, alors que le barème d'accès de la NF EN 476 est
+écrit en `DN/ID`.
+
+À quoi s'ajoute un trou connu : le **90x90** n'est atteignable par **aucune commande** — les
+neuf blocs s'arrêtent à 80 puis sautent à 100, et seul `R02Rectangle` porte un état 90, au prix
+de son étiquette figée. Les deux faits sont déjà dans le README du module : ils sont **rappelés,
+pas redécouverts**.
+
+#### Ce qui reste hors contrôle
+
+Six choses : la **largeur** de la cunette elle-même — seule sa borne est calculable ; les **dix
+familles** de désordres, dont l'étanchéité, le tampon et les échelons ; le **branchement au
+radier** contre le **branchement en chute**, que le schéma distingue par deux booléens et que le
+plan ne distingue pas — alors que `BranchementRules` porte bien « avec chute » parmi ses
+qualificatifs d'ITV ; la **décantation** et l'**état des paliers**, deux champs de sécurité du
+schéma sans équivalent au plan ; le **matériau** du regard, que le schéma a et que le gabarit
+n'a pas ; et la **forme ronde**, que le gabarit ne sait pas dessiner.
+
+Et ce passage ne dessine rien, **vingtième** de suite — et c'est ici que la série boucle. Le
+regard de visite est l'ouvrage que l'extension dessine et cote le mieux : `REGARD` le pose,
+`COTATION Regards` le cote, `COTATION Espacement` le vérifie, `FILEAU` le cale. Ce qui manquait
+n'était donc ni un trait ni une cote : c'était la **troisième** règle du §6.2, celle de la
+cunette, que les deux autres avaient éclipsée — et le **rôle** de chaque regard dans le réseau,
+que le plan sait dire depuis toujours et que personne ne lui demandait.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -4768,7 +4901,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**5803 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**5937 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -5144,7 +5277,16 @@ Ce qu'il couvre :
   **jamais** un refoulement, le repère `C1` ambigu mais `C` seul, `C1b` et `Cave` refusés, les
   trois autres familles de repères non ambiguës, le prix **prouvé identique** à celui qu'`AValoir`
   avait relevé sans l'employer, le devis **délégué** et prouvé identique à celui du regard, et le
-  plafond U+00FF.
+  plafond U+00FF ;
+- **le regard de visite** : les **six contrôles déjà tenus vérifiés chez leurs propriétaires** —
+  accès, 80 m, prix, RLP — plutôt que réécrits, la borne de cunette prise sur **la plus petite**
+  des canalisations sortantes et l'ordre qui n'y change rien, un diamètre `NaN`, nul ou négatif
+  **écarté et jamais compté à zéro**, un seul diamètre lisible sur deux qui reste « borne
+  unique », l'absence de départ qui ne donne **aucune** borne, les cinq rôles dont **plusieurs
+  départs qui l'emporte** même sans arrivée, les comptes négatifs ramenés à zéro, les **deux
+  lectures du terminus prouvées différentes** selon qu'il est un RLP ou non, les **dix familles
+  comptées et les deux orphelines nommées** — `tv` et `dauphin` —, les huit codes prouvés **tous
+  distincts**, l'`OB05` du té prouvé appartenir à la famille `OB`, et le plafond U+00FF.
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de

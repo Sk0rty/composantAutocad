@@ -19,7 +19,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
     ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/
     ///          REMblai/COMpactage/DEblai/REFection/CHantier/REColement/ESSais/
-    ///          ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/AValoir/CANiveau]
+    ///          ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/AValoir/CANiveau/VISite]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -71,7 +71,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
                 + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
                 + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/"
-                + "AValoir/CANiveau]"
+                + "AValoir/CANiveau/VISite]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -105,6 +105,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("SOL");
             pko.Keywords.Add("AValoir");
             pko.Keywords.Add("CANiveau");
+            pko.Keywords.Add("VISite");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -143,6 +144,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "SOL") CoterSol(doc, db, ed);
             else if (mode == "AValoir") CoterAvaloir(doc, db, ed);
             else if (mode == "CANiveau") CoterCaniveau(doc, db, ed);
+            else if (mode == "VISite") CoterVisite(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -6196,6 +6198,158 @@ namespace AutoCADExtensions.Modules.Assainissement
 
                     ed.WriteMessage("\n  " + CaniveauRules.HorsControle);
                     ed.WriteMessage("\n  " + CaniveauRules.PourquoiAucunDessin);
+                    FilEauCommands.Avertit(ed, res);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+
+        /// <summary>
+        /// Contrôle le **regard de visite** : la **cunette** — la troisième règle du §6.2,
+        /// que rien ne lisait —, et le **rôle** de chaque regard dans le réseau. Ne dessine
+        /// rien, voir <see cref="RegardVisiteRules.PourquoiAucunDessin"/>.
+        ///
+        /// C'est l'ouvrage le mieux couvert du référentiel, et le passage **commence par
+        /// dire ce qu'il ne refait pas** : les dimensions et l'accès (`COTATION Regards`),
+        /// les 80 m (`COTATION Espacement`), la profondeur et le fil d'eau
+        /// (`COTATION Profondeurs`, `FILEAU`), les pentes (`COTATION Pentes`), le RLP
+        /// (`COTATION LIMite`, `COTATION BPE`) et le prix (`RegardBranchementRules`).
+        /// </summary>
+        private static void CoterVisite(Document doc, Database db, Editor ed)
+        {
+            ed.WriteMessage("\n" + RegardVisiteRules.CeQuiEstDejaControle);
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    BilanRegardVisite bilan = new BilanRegardVisite();
+                    bilan.Ouvrages = res.Reperes.Count;
+
+                    // Les diametres par canal, lus dans les XData : c'est eux qui bornent
+                    // la cunette. A defaut, le diametre amont du reseau reste lisible.
+                    List<double> diamCanaux = new List<double>();
+                    for (int i = 0; i < res.Canaux.Count; i++)
+                    {
+                        double d = double.NaN;
+                        if (i < res.CanauxIds.Count)
+                        {
+                            Entity ent = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead)
+                                as Entity;
+                            PipeType t; double dx; string mat; Situation sit;
+                            if (ent != null
+                                && PipeCommands.LireXData(ent, out t, out dx, out mat,
+                                                          out sit) && dx > 0)
+                                d = dx;
+                        }
+                        if (double.IsNaN(d) && res.Canaux[i].DiamAval > 0)
+                            d = res.Canaux[i].DiamAval;
+                        diamCanaux.Add(d);
+                    }
+
+                    foreach (string repere in res.Reperes)
+                    {
+                        string nomBloc = null;
+                        ObjectId sid;
+                        if (res.Symboles.TryGetValue(repere, out sid))
+                        {
+                            BlockReference bs = tr.GetObject(sid, OpenMode.ForRead)
+                                as BlockReference;
+                            if (bs != null) nomBloc = ReseauLecture.NomBloc(tr, bs);
+                        }
+                        // Les grilles, siphons et caniveaux ont leurs propres passages :
+                        // ce mode ne traite que les REGARDS.
+                        if (SiphonSolRules.EstOuvrageDeSol(nomBloc)
+                            || TeVisiteRules.EstSiphonDeParcours(nomBloc)
+                            || CaniveauRules.EstCaniveau(nomBloc)) continue;
+
+                        RegardDeVisite r = new RegardDeVisite();
+                        r.Repere = repere;
+                        r.EstRlp = LimiteProprieteRules.EstLimite(repere, nomBloc);
+
+                        double aCm, bCm; bool duSymbole;
+                        if (DimensionOuvrage(tr, res, repere, out aCm, out bCm,
+                                             out duSymbole))
+                            r.CoteCm = aCm;
+
+                        for (int i = 0; i < res.Canaux.Count; i++)
+                        {
+                            CanalFilEau c = res.Canaux[i];
+                            if (string.Equals(c.AvalId, repere,
+                                              StringComparison.OrdinalIgnoreCase))
+                                r.DiametresArrivee.Add(diamCanaux[i]);
+                            else if (string.Equals(c.AmontId, repere,
+                                                   StringComparison.OrdinalIgnoreCase))
+                                r.DiametresDepart.Add(diamCanaux[i]);
+                        }
+
+                        bilan.Regards.Add(r);
+                    }
+
+                    // Rien n'est ecrit dans le dessin.
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + RegardVisiteRules.Bilan(bilan));
+
+                    // 1. La cunette, regard par regard.
+                    ed.WriteMessage("\n  " + RegardVisiteRules.LaCunetteEtSaBorne);
+                    foreach (RegardDeVisite r in bilan.Regards)
+                    {
+                        string l = RegardVisiteRules.Libelle(r);
+                        if (l == null) continue;
+                        RoleRegard role = RegardVisiteRules.Role(
+                            r.DiametresArrivee.Count, r.DiametresDepart.Count);
+                        bool rien = role == RoleRegard.Intermediaire
+                                 || role == RoleRegard.Tete
+                                 || (role == RoleRegard.Terminus && r.EstRlp);
+                        ed.WriteMessage("\n" + (rien ? "  " : "  ⚠ ") + l);
+
+                        VerdictCunette vc = RegardVisiteRules.JugerCunette(
+                            r.DiametresDepart);
+                        if (vc == VerdictCunette.BorneLaPlusContraignante)
+                            ed.WriteMessage("\n      "
+                                + RegardVisiteRules.NomVerdictCunette(vc));
+
+                        string expl = RegardVisiteRules.Explication(role, r.EstRlp);
+                        if (expl != null) ed.WriteMessage("\n      " + expl);
+                    }
+
+                    // 2. Les roles, comptes.
+                    Dictionary<RoleRegard, int> comptes =
+                        RegardVisiteRules.Comptes(bilan);
+                    ed.WriteMessage("\n  ── les roles ──");
+                    foreach (RoleRegard role in Enum.GetValues(typeof(RoleRegard)))
+                    {
+                        int n;
+                        if (!comptes.TryGetValue(role, out n) || n == 0) continue;
+                        ed.WriteMessage("\n      " + n + " "
+                            + RegardVisiteRules.NomRole(role));
+                    }
+                    ed.WriteMessage("\n  " + RegardVisiteRules.ArriveesEtDeparts);
+
+                    // 3. Les defauts du schema, et les dix familles.
+                    ed.WriteMessage("\n  " + RegardVisiteRules.LesTroisDefautsDuSchema);
+                    ed.WriteMessage("\n  ── les dix familles de desordres de regard ──");
+                    foreach (string f in RegardVisiteRules.FamillesDesordres)
+                    {
+                        string code = RegardVisiteRules.CodeDeFamille(f);
+                        ed.WriteMessage("\n      " + f
+                            + (code == null ? " : AUCUN code aux sources"
+                                            : " : " + code));
+                    }
+                    ed.WriteMessage("\n  " + RegardVisiteRules.DixFamillesHuitCodes);
+
+                    ed.WriteMessage("\n  " + RegardVisiteRules.LaFormeEstCarree);
+                    ed.WriteMessage("\n  " + RegardVisiteRules.HorsControle);
+                    ed.WriteMessage("\n  " + RegardVisiteRules.PourquoiAucunDessin);
                     FilEauCommands.Avertit(ed, res);
                 }
                 catch (Autodesk.AutoCAD.Runtime.Exception ex)
