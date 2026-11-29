@@ -75,6 +75,7 @@
     <Compile Include="TestsTampon.cs" />
     <Compile Include="TestsPiedDeChute.cs" />
     <Compile Include="TestsBoiteBranchement.cs" />
+    <Compile Include="TestsContrebas.cs" />
     <Compile Include="TestsDispositifRaccordement.cs" />
     <Compile Include="TestsMaterialisation.cs" />
     <Compile Include="TestsRectiligne.cs" />
@@ -142,6 +143,7 @@
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/DispositifRaccordementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/MaterialisationRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/BranchementRectiligneRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/ContrebasEgoutRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/EquipementPrivatifRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/ModificationPubliqueRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/DefautsBranchementRules.cs" />

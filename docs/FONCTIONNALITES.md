@@ -319,7 +319,8 @@ AutoCADExtensions/
                                EquipementPrivatifRules ★,
                                ModificationPubliqueRules ★,
                                DefautsBranchementRules ★,
-                               EtudeJusquAuBranchementRules ★, RaccordRules ★,
+                               EtudeJusquAuBranchementRules ★,
+                               ContrebasEgoutRules ★, RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
@@ -1510,7 +1511,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **quarante** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **quarante et un** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1532,8 +1533,9 @@ visite en pied de chute, `BOIte`, la boîte de branchement sous le nom de son
 territoire, `DISpositif`, l'ouvrage apparié que rien ne définit, `MATerialisation`,
 la frontière elle-même, `RECTiligne`, le tracé du branchement, `EQUipement`,
 ce qui se trouve en aval de la limite, `MODification`, les traces d'une reprise, et
-`DEFauts`, ce qui rend un désordre chiffrable, et `ETUde`, le bord du dessin — les
-**trente-huit** derniers appuyés sur le référentiel.
+`DEFauts`, ce qui rend un désordre chiffrable, `ETUde`, le bord du dessin, et
+`CONtrebas`, le fil d'eau privé face à celui de l'égout — les
+**trente-neuf** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -5993,6 +5995,103 @@ Ce qui reste ouvert est dit en clair dans le texte produit : **combien de regard
 pseudo-séparatif est à trancher au règlement de T2.** Trente-sept vérifications nouvelles au banc,
 dont celle qui relit l'énumération : elle porte désormais **quatre** valeurs.
 
+### `CONtrebas` : une question, six intitules d'article
+
+```
+COTATION CONtrebas
+  UNE SEULE QUESTION, 6 INTITULES D'ARTICLE. [...]
+  Code du territoire (T1..T12, CPS, VGP) <non renseigne>: T8
+  T8 pose la question sous ARTICLE 40.4 (« INSTALLATION EN CONTREBAS DE LA
+    VOIRIE », chapitre « VII - BRANCHEMENTS ») et la mesure par rapport a
+    la voirie -- ce qui n'est pas la meme mesure
+  T8 ET T9 NE POSENT PAS LA MEME QUESTION QUE LES ONZE AUTRES. [...]
+  R1 contre Egout : denivelee 0.70 m -- EN CONTREBAS (T8, ARTICLE 40.4)
+    Le point prive le plus profond est R1 : s'il s'ecoule, tous s'ecoulent.
+```
+
+C'est le constat `eu_contrebas_egout`, clé canonique **Q039**, et le premier de la série que
+**les treize territoires** posent sans exception. C'est aussi le plus dispersé de tout
+l'index.
+
+#### Six intitulés pour une question
+
+La même question est rangée sous six titres d'article différents :
+
+| Intitulé de l'article | Territoires |
+|---|---|
+| OBLIGATION DE RACCORDEMENT | T1, T10, T11, T12, CPS |
+| MODALITÉS PARTICULIÈRES DE RÉALISATION | T4, T5 |
+| RACCORDEMENT NON GRAVITAIRE | T6, T7 |
+| INSTALLATION EN CONTREBAS DE LA VOIRIE | T8, T9 |
+| EU EN CONTREBAS DE L'ÉGOUT | T2 |
+| STATION DE REFOULEMENT | VGP |
+
+Le groupe le plus nombreux en compte **cinq sur treize** : il ne fait même pas la majorité, et
+le banc le vérifie. Le chapitre varie autant — les eaux usées domestiques chez les uns, les
+**branchements** chez d'autres, les **installations sanitaires privées** chez T7 et VGP. Et
+T2 cite **deux articles** pour cette seule question, « ARTICLE 8 / ARTICLE 38 » : le seul
+territoire de tout l'index à le faire. Le numéro d'article ne se devine donc jamais ; l'invite
+le demande.
+
+#### Deux territoires ne mesurent pas la même chose
+
+Quatre libellés pour treize territoires, et **trois** points de référence :
+
+- « en contrebas de **l'égout** » — neuf territoires (« contre bas » en deux mots chez T1 et T10) ;
+- « en contrebas du **collecteur** » — CPS et VGP ;
+- « en contrebas de la **voirie** » — T8 et T9.
+
+Les deux premiers nomment la conduite publique, et je les traite comme une seule mesure —
+en notant que le lexique contrôlé n'a **aucune** entrée « collecteur » : l'équivalence est ma
+lecture, pas un fait du référentiel, et elle est écrite dans le code pour être discutable.
+
+La voirie, elle, n'est pas une conduite : c'est le **sol**. Prise au mot, la question se
+répondrait « oui » sur tout plan, puisque tout fil d'eau enterré est sous la chaussée — un
+contrôle vide. Et leurs deux articles le confirment : `ARTICLE 40.4` et `ARTICLE 44.4` sont
+tous deux titrés « INSTALLATION EN CONTREBAS DE LA VOIRIE ». Ce n'est donc pas le fil d'eau
+qu'ils mesurent, c'est le niveau de l'**installation** — ce que le constat voisin
+`anti_refoulement_contrebas` écrit en clair : « Absence de dispositif anti-reflux alors que le
+fil d'eau est inférieur au niveau de la chaussée ? ». Le mode juge donc T8 et T9 par
+l'**étage**, en déléguant la lecture du niveau à `EtageRules.NiveauDepuisNom`, qui connaît
+déjà `SS`, `SSOL`, `sous-sol` et `R-n`.
+
+#### Ce que le plan mesure, et ce qu'il suppose
+
+La comparaison est une **différence de profondeurs**, pas d'altitudes. Le gabarit écrit le fil
+d'eau en profondeur sous le terrain (`R1 80x80 Fe : 1.90`) et ne porte **aucun modèle de
+terrain** : les seize calques n'ont ni courbes de niveau ni altimétrie, et
+`methodes_conversion_plans.md` dit lui-même que la convention de fond lidar « n'est pas
+normalisée côté AROD ». La seule altitude absolue du dessin est celle des **étages**, posée
+par `ETAGE`, et elle ne porte pas sur l'égout.
+
+Donc la comparaison ne vaut qu'à terrain naturel **égal aux deux points**. Sur une parcelle
+plate c'est le cas usuel, mais le plan ne le dit pas, et une différence de terrain de l'ordre
+de la dénivelée lue renverserait le verdict. L'écart est **nommé, pas comblé** : le combler
+demanderait un levé de terrain.
+
+Le point comparé est le **plus profond du côté privé** : s'il s'écoule, tous s'écoulent. Une
+profondeur plus grande est un fil d'eau plus bas, donc la dénivelée est positive quand l'EU est
+en contrebas. La résolution retenue est **0,01 m** — ce n'est pas un seuil réglementaire, c'est
+la précision de ce qui est écrit au plan : deux décimales.
+
+#### Aucun seuil au corpus, et aucun prix au bordereau
+
+Les six fichiers de `arod-prescriptions` ne contiennent pas le mot « contrebas ». Le DTU 60.11
+ne traite pas l'enterré sous voirie, le Fascicule 70 ne traite pas le privatif, et ni l'un ni
+l'autre ne fixe de hauteur à partir de laquelle un relevage devient dû. La question est
+**binaire** au règlement.
+
+Et la réponse n'est pas tarifable. La question appariée est **Q022** (« Présence d'un relevage
+pour les EU ? »), sous le même article 33 — VGP titre même son article « STATION DE
+REFOULEMENT ». Or le bordereau n'a que trois postes voisins, tous des **clapets
+anti-refoulement**. Un clapet n'est pas un relevage : le premier empêche l'eau de remonter, le
+second la fait monter. Le chiffrage d'un poste de relevage est donc hors bordereau, comme
+l'était le prix de la grille avaloir — à trancher au classeur de prix.
+
+Et ce passage ne dessine rien, **trente et unième** de suite : les deux profondeurs qu'il
+compare sont déjà cotées par `COTATION Profondeurs`, et son seul résultat propre est une
+**comparaison**, qui n'a pas de place sur un plan d'ouvrages.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -6177,7 +6276,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**7529 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**7734 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

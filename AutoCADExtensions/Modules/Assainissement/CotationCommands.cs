@@ -72,7 +72,8 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
                 + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/"
                 + "AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/MATerialisation/"
-                + "RECTiligne/EQUipement/MODification/DEFauts/ETUde]"
+                + "RECTiligne/EQUipement/MODification/DEFauts/ETUde/"
+                + "CONtrebas]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -121,6 +122,10 @@ namespace AutoCADExtensions.Modules.Assainissement
             // DEF en entier pour ce mode. Meme situation que RECT contre REC.
             pko.Keywords.Add("DEFauts");
             pko.Keywords.Add("ETUde");
+            // « CONtrebas » et non « Contrebas » : l'abreviation CON est distincte
+            // de COU (Couverture), COM (COMpactage), CAN (CANiveau), CH (CHantier)
+            // et CU (CUrage). Aucune collision dans l'invite.
+            pko.Keywords.Add("CONtrebas");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -170,6 +175,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "MODification") CoterModification(doc, db, ed);
             else if (mode == "DEFauts") CoterDefauts(doc, db, ed);
             else if (mode == "ETUde") CoterEtude(doc, db, ed);
+            else if (mode == "CONtrebas") CoterContrebas(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -7565,6 +7571,199 @@ namespace AutoCADExtensions.Modules.Assainissement
                     tr.Abort();
                 }
             }
+        }
+
+        /// <summary>
+        /// Contrôle l'**EU en contrebas de l'égout** — le constat `eu_contrebas_egout`,
+        /// que les **treize** territoires posent, sous **six** intitulés d'article
+        /// différents.
+        ///
+        /// Le mode compare deux **profondeurs** déjà cotées au plan : la plus grande du
+        /// côté privé, et celle de la conduite publique. Une profondeur plus grande est
+        /// un fil d'eau plus bas, donc un point privé plus profond que l'égout ne peut
+        /// pas s'écouler gravitairement. La réserve que cette comparaison impose est
+        /// dite à chaque passage, voir
+        /// <see cref="ContrebasEgoutRules.LaMesureEstUneDifferenceDeProfondeur"/>.
+        ///
+        /// **T8 et T9 sont traités à part** : leur libellé dit « en contrebas de la
+        /// VOIRIE », qui n'est pas la même mesure, et se juge à l'ÉTAGE.
+        ///
+        /// Ne dessine rien, voir
+        /// <see cref="ContrebasEgoutRules.PourquoiAucunDessin"/>.
+        /// </summary>
+        private static void CoterContrebas(Document doc, Database db, Editor ed)
+        {
+            ed.WriteMessage("\n" + ContrebasEgoutRules.UneQuestionSixIntitules());
+
+            string code = DemandeTerritoire(ed);
+            TerritoireContrebas t = ContrebasEgoutRules.Territoire(code);
+            if (t == null)
+            {
+                ed.WriteMessage("\n« " + (string.IsNullOrEmpty(code) ? "aucun" : code)
+                    + " » n'est pas au releve de ce constat : les "
+                    + ContrebasEgoutRules.NbTerritoiresAuTotal
+                    + " territoires de l'index le posent tous, et T3 n'y est pas -- son"
+                    + " onglet est un brouillon. Le releve suit quand meme : la"
+                    + " comparaison des profondeurs se fait de toute facon, c'est"
+                    + " l'ARTICLE qui manquera.");
+            }
+            else
+            {
+                ed.WriteMessage("\n" + ContrebasEgoutRules.Description(t));
+            }
+
+            // La question de T8 et T9 n'est pas celle des onze autres.
+            bool voirie = t != null && t.Reference == ReferenceDuContrebas.Voirie;
+            if (voirie)
+                ed.WriteMessage("\n"
+                    + ContrebasEgoutRules.PourquoiLaVoirieEstAutreChose());
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    if (voirie) { JugerParLesEtages(tr, db, ed); }
+
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    int verrous;
+                    List<OuvrageFilEau> ouvrages = res.Ouvrages(tr, out verrous);
+
+                    // La conduite publique, par la reconnaissance DELEGUEE a RECTiligne.
+                    string repereEgout = null;
+                    double profEgout = double.NaN;
+                    foreach (string repere in res.Reperes)
+                    {
+                        string nomBloc = null;
+                        ObjectId idSym;
+                        if (res.Symboles.TryGetValue(repere, out idSym))
+                        {
+                            BlockReference bref = tr.GetObject(idSym, OpenMode.ForRead)
+                                as BlockReference;
+                            if (bref != null) nomBloc = ReseauLecture.NomBloc(tr, bref);
+                        }
+                        if (!ContrebasEgoutRules.EstLaConduitePublique(repere, nomBloc))
+                            continue;
+                        double p = Profondeur(ouvrages, repere);
+                        // Le repere d'egout COTE l'emporte sur un repere sans profondeur.
+                        if (repereEgout == null || (double.IsNaN(profEgout)
+                                                    && !double.IsNaN(p)))
+                        {
+                            repereEgout = repere;
+                            profEgout = p;
+                        }
+                    }
+
+                    if (repereEgout == null)
+                    {
+                        ed.WriteMessage("\nAUCUN REPERE DE CONDUITE PUBLIQUE AU PLAN, DONC"
+                            + " AUCUNE REFERENCE. La comparaison demande les DEUX"
+                            + " profondeurs ; sans l'egout, il n'y a pas de contrebas a"
+                            + " constater -- et ce n'est pas une absence d'egout sur le"
+                            + " terrain, c'est une absence au dessin. COTATION ETUde dit"
+                            + " jusqu'ou le trait va.");
+                        ed.WriteMessage("\n" + ContrebasEgoutRules.LeCorpusNeChiffreRien());
+                        tr.Commit();
+                        return;
+                    }
+
+                    // Le point prive le PLUS PROFOND : s'il passe, tous passent.
+                    string repereEu = null;
+                    double profEu = double.NaN;
+                    foreach (OuvrageFilEau o in ouvrages)
+                    {
+                        if (o == null || o.Id == null) continue;
+                        if (string.Equals(o.Id, repereEgout,
+                                          StringComparison.OrdinalIgnoreCase)) continue;
+                        if (double.IsNaN(o.Profondeur)) continue;
+                        if (double.IsNaN(profEu) || o.Profondeur > profEu)
+                        {
+                            profEu = o.Profondeur;
+                            repereEu = o.Id;
+                        }
+                    }
+
+                    BilanContrebas bilan = new BilanContrebas
+                    {
+                        RepereEu = repereEu,
+                        RepereReference = repereEgout,
+                        ProfondeurEu = profEu,
+                        ProfondeurReference = profEgout,
+                        Territoire = t
+                    };
+                    bilan.Verdict = ContrebasEgoutRules.Juger(profEu, profEgout);
+
+                    ed.WriteMessage("\n" + ContrebasEgoutRules.Bilan(bilan));
+
+                    if (bilan.Verdict == VerdictContrebas.NonControlable)
+                    {
+                        ed.WriteMessage("\n  Profondeur manquante "
+                            + (double.IsNaN(profEu) ? "du cote prive" : string.Empty)
+                            + (double.IsNaN(profEu) && double.IsNaN(profEgout)
+                               ? " et " : string.Empty)
+                            + (double.IsNaN(profEgout) ? "a " + repereEgout : string.Empty)
+                            + " : une profondeur absente n'est pas un contrebas. Lance"
+                            + " FILEAU pour les caler, puis COTATION Profondeurs.");
+                    }
+                    else
+                    {
+                        ed.WriteMessage("\n  Le point prive le plus profond est "
+                            + repereEu + " : s'il s'ecoule, tous s'ecoulent.");
+                        ed.WriteMessage("\n  "
+                            + ContrebasEgoutRules.LaMesureEstUneDifferenceDeProfondeur());
+                    }
+
+                    if (bilan.Verdict == VerdictContrebas.EnContrebas)
+                        ed.WriteMessage("\n" + ContrebasEgoutRules.AucunPrixAuBordereau());
+
+                    ed.WriteMessage("\n" + ContrebasEgoutRules.LeCorpusNeChiffreRien());
+                    ed.WriteMessage("\n" + ContrebasEgoutRules.PourquoiAucunDessin());
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
+        }
+
+        /// <summary>
+        /// La question de T8 et T9, jugée sur les étages **déclarés** du dessin. Le
+        /// jugement est délégué à <see cref="ContrebasEgoutRules.JugerParLEtage"/>, qui
+        /// lui-même délègue la lecture du niveau à `EtageRules`.
+        /// </summary>
+        private static void JugerParLesEtages(Transaction tr, Database db, Editor ed)
+        {
+            List<Etage> etages = EtageStore.Lire(tr, db);
+            if (etages.Count == 0)
+            {
+                ed.WriteMessage("\nAUCUN ETAGE DECLARE, DONC AUCUN NIVEAU A JUGER. La"
+                    + " question de ce territoire porte sur le niveau de"
+                    + " l'INSTALLATION, et ce niveau se declare par la commande ETAGE --"
+                    + " il n'est pas deductible du trace. Le calque A220-MURS SSOL"
+                    + " signale bien un sous-sol quand il est rempli, mais un contour de"
+                    + " mur n'est pas un niveau d'appareil sanitaire.");
+                return;
+            }
+
+            int sous = 0;
+            foreach (Etage e in EtageRules.Trier(etages))
+            {
+                VerdictVoirie v = ContrebasEgoutRules.JugerParLEtage(e.Nom);
+                if (v == VerdictVoirie.SousLaVoirie) sous++;
+                ed.WriteMessage("\n  " + EtageRules.Libelle(e) + " -- "
+                    + ContrebasEgoutRules.NomVerdictVoirie(v));
+            }
+            ed.WriteMessage("\n  " + sous + " niveau(x) sous la voirie sur "
+                + etages.Count + " declare(s)"
+                + (sous > 0
+                   ? " : la question se pose, et c'est la presence d'un dispositif"
+                     + " anti-refoulement qui y repond -- le plan ne porte aucun symbole"
+                     + " pour ce dispositif, donc le constat se fait sur site."
+                   : " : aucun niveau negatif, la question ne se pose pas par l'etage."));
         }
 
         private static void CoterPiedDeChute(Document doc, Database db, Editor ed)

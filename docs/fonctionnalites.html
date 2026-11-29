@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 7529 vérifications · 2026-11-29</p>
+  <p class="meta">31 commandes · 27 calques · 7734 vérifications · 2026-11-29</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>7529</b><span>vérifications au banc</span></div>
+    <div><b>7734</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>quarante</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>quarante et un</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -6935,6 +6935,110 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   nouvelles au banc, dont celle qui relit l'énumération : elle porte désormais
   <strong>quatre</strong> valeurs.</p>
 
+  <h3 id="contrebas"><code>CONtrebas</code> : une question, six intitulés d'article</h3>
+
+<pre><code>COTATION CONtrebas
+  UNE SEULE QUESTION, 6 INTITULES D'ARTICLE. [...]
+  Code du territoire (T1..T12, CPS, VGP) &lt;non renseigne&gt;: T8
+  T8 pose la question sous ARTICLE 40.4 (« INSTALLATION EN CONTREBAS DE LA
+    VOIRIE », chapitre « VII - BRANCHEMENTS ») et la mesure par rapport a
+    la voirie -- ce qui n'est pas la meme mesure
+  T8 ET T9 NE POSENT PAS LA MEME QUESTION QUE LES ONZE AUTRES. [...]
+  R1 contre Egout : denivelee 0.70 m -- EN CONTREBAS (T8, ARTICLE 40.4)
+    Le point prive le plus profond est R1 : s'il s'ecoule, tous s'ecoulent.</code></pre>
+
+  <p>C'est le constat <code>eu_contrebas_egout</code>, clé canonique <strong>Q039</strong>, et le
+  premier de la série que <strong>les treize territoires</strong> posent sans exception. C'est aussi
+  le plus dispersé de tout l'index.</p>
+
+  <h4>Six intitulés pour une question</h4>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>Intitulé de l'article</th><th>Territoires</th></tr></thead>
+    <tbody>
+      <tr><td>OBLIGATION DE RACCORDEMENT</td><td>T1, T10, T11, T12, CPS</td></tr>
+      <tr><td>MODALITÉS PARTICULIÈRES DE RÉALISATION</td><td>T4, T5</td></tr>
+      <tr><td>RACCORDEMENT NON GRAVITAIRE</td><td>T6, T7</td></tr>
+      <tr><td>INSTALLATION EN CONTREBAS DE LA VOIRIE</td><td>T8, T9</td></tr>
+      <tr><td>EU EN CONTREBAS DE L'ÉGOUT</td><td>T2</td></tr>
+      <tr><td>STATION DE REFOULEMENT</td><td>VGP</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Le groupe le plus nombreux en compte <strong>cinq sur treize</strong> : il ne fait même pas la
+  majorité, et le banc le vérifie. Le chapitre varie autant — les eaux usées domestiques chez les
+  uns, les <strong>branchements</strong> chez d'autres, les <strong>installations sanitaires
+  privées</strong> chez T7 et VGP. Et T2 cite <strong>deux articles</strong> pour cette seule
+  question, « ARTICLE 8 / ARTICLE 38 » : le seul territoire de tout l'index à le faire. Le numéro
+  d'article ne se devine donc jamais ; l'invite le demande.</p>
+
+  <h4>Deux territoires ne mesurent pas la même chose</h4>
+
+  <p>Quatre libellés pour treize territoires, et <strong>trois</strong> points de référence :</p>
+
+  <ul>
+    <li>« en contrebas de <strong>l'égout</strong> » — neuf territoires (« contre bas » en deux mots
+      chez T1 et T10) ;</li>
+    <li>« en contrebas du <strong>collecteur</strong> » — CPS et VGP ;</li>
+    <li>« en contrebas de la <strong>voirie</strong> » — T8 et T9.</li>
+  </ul>
+
+  <p>Les deux premiers nomment la conduite publique, et je les traite comme une seule mesure — en
+  notant que le lexique contrôlé n'a <strong>aucune</strong> entrée « collecteur » : l'équivalence est
+  ma lecture, pas un fait du référentiel, et elle est écrite dans le code pour être discutable.</p>
+
+  <div class="warn">
+    <p>La voirie, elle, n'est pas une conduite : c'est le <strong>sol</strong>. Prise au mot, la
+    question se répondrait « oui » sur tout plan, puisque tout fil d'eau enterré est sous la
+    chaussée — un contrôle vide. Et leurs deux articles le confirment : <code>ARTICLE 40.4</code> et
+    <code>ARTICLE 44.4</code> sont tous deux titrés « INSTALLATION EN CONTREBAS DE LA VOIRIE ». Ce
+    n'est donc pas le fil d'eau qu'ils mesurent, c'est le niveau de l'<strong>installation</strong> —
+    ce que le constat voisin <code>anti_refoulement_contrebas</code> écrit en clair : « Absence de
+    dispositif anti-reflux alors que le fil d'eau est inférieur au niveau de la chaussée ? ».</p>
+  </div>
+
+  <p>Le mode juge donc T8 et T9 par l'<strong>étage</strong>, en déléguant la lecture du niveau à
+  <code>EtageRules.NiveauDepuisNom</code>, qui connaît déjà <code>SS</code>, <code>SSOL</code>,
+  <code>sous-sol</code> et <code>R-n</code>.</p>
+
+  <h4>Ce que le plan mesure, et ce qu'il suppose</h4>
+
+  <p>La comparaison est une <strong>différence de profondeurs</strong>, pas d'altitudes. Le gabarit
+  écrit le fil d'eau en profondeur sous le terrain (<code>R1 80x80 Fe : 1.90</code>) et ne porte
+  <strong>aucun modèle de terrain</strong> : les seize calques n'ont ni courbes de niveau ni
+  altimétrie, et <code>methodes_conversion_plans.md</code> dit lui-même que la convention de fond
+  lidar « n'est pas normalisée côté AROD ». La seule altitude absolue du dessin est celle des
+  <strong>étages</strong>, posée par <code>ETAGE</code>, et elle ne porte pas sur l'égout.</p>
+
+  <p>Donc la comparaison ne vaut qu'à terrain naturel <strong>égal aux deux points</strong>. Sur une
+  parcelle plate c'est le cas usuel, mais le plan ne le dit pas, et une différence de terrain de
+  l'ordre de la dénivelée lue renverserait le verdict. L'écart est <strong>nommé, pas
+  comblé</strong> : le combler demanderait un levé de terrain.</p>
+
+  <p>Le point comparé est le <strong>plus profond du côté privé</strong> : s'il s'écoule, tous
+  s'écoulent. Une profondeur plus grande est un fil d'eau plus bas, donc la dénivelée est positive
+  quand l'EU est en contrebas. La résolution retenue est <strong>0,01 m</strong> — ce n'est pas un
+  seuil réglementaire, c'est la précision de ce qui est écrit au plan : deux décimales.</p>
+
+  <h4>Aucun seuil au corpus, et aucun prix au bordereau</h4>
+
+  <p>Les six fichiers de <code>arod-prescriptions</code> ne contiennent pas le mot « contrebas ». Le
+  DTU 60.11 ne traite pas l'enterré sous voirie, le Fascicule 70 ne traite pas le privatif, et ni
+  l'un ni l'autre ne fixe de hauteur à partir de laquelle un relevage devient dû. La question est
+  <strong>binaire</strong> au règlement.</p>
+
+  <p>Et la réponse n'est pas tarifable. La question appariée est <strong>Q022</strong> (« Présence
+  d'un relevage pour les EU ? »), sous le même article 33 — VGP titre même son article « STATION DE
+  REFOULEMENT ». Or le bordereau n'a que trois postes voisins, tous des <strong>clapets
+  anti-refoulement</strong>. Un clapet n'est pas un relevage : le premier empêche l'eau de remonter,
+  le second la fait monter. Le chiffrage d'un poste de relevage est donc hors bordereau, comme
+  l'était le prix de la grille avaloir — à trancher au classeur de prix.</p>
+
+  <p>Et ce passage ne dessine rien, <strong>trente et unième</strong> de suite : les deux
+  profondeurs qu'il compare sont déjà cotées par <code>COTATION Profondeurs</code>, et son seul
+  résultat propre est une <strong>comparaison</strong>, qui n'a pas de place sur un plan
+  d'ouvrages.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -7292,6 +7396,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                MaterialisationRules ★, BranchementRectiligneRules ★,
                                EquipementPrivatifRules ★, ModificationPubliqueRules ★,
                                DefautsBranchementRules ★, EtudeJusquAuBranchementRules ★,
+                               ContrebasEgoutRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -7403,7 +7508,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>7529 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>7734 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner

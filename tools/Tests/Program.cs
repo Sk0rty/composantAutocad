@@ -78,6 +78,7 @@ namespace ArodTests
             TestsModification.Tout();
             TestsDefauts.Tout();
             TestsEtude.Tout();
+            TestsContrebas.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();
