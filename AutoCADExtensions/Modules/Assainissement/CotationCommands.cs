@@ -19,7 +19,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
     ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/
     ///          REMblai/COMpactage/DEblai/REFection/CHantier/REColement/ESSais/
-    ///          ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL]
+    ///          ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/AValoir]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -70,7 +70,8 @@ namespace AutoCADExtensions.Modules.Assainissement
                 "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
                 + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
-                + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL]"
+                + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/"
+                + "AValoir]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -102,6 +103,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("TE");
             pko.Keywords.Add("SIPhon");
             pko.Keywords.Add("SOL");
+            pko.Keywords.Add("AValoir");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -138,6 +140,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "TE") CoterTe(doc, db, ed);
             else if (mode == "SIPhon") CoterSiphon(doc, db, ed);
             else if (mode == "SOL") CoterSol(doc, db, ed);
+            else if (mode == "AValoir") CoterAvaloir(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -5787,6 +5790,228 @@ namespace AutoCADExtensions.Modules.Assainissement
 
                     ed.WriteMessage("\n  " + SiphonSolRules.HorsControle);
                     ed.WriteMessage("\n  " + SiphonSolRules.PourquoiAucunDessin);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+
+        /// <summary>
+        /// Contrôle la **grille avaloir** : sa fonction de collecte EP, ce qui s'y raccorde,
+        /// et le silence du référentiel à son sujet. Ne dessine rien, voir
+        /// <see cref="GrilleAvaloirRules.PourquoiAucunDessin"/>.
+        ///
+        /// Presque tout y est **délégué** : la reconnaissance et le verdict de raccordement
+        /// à <see cref="SiphonSolRules"/>, la fouille à <see cref="TrancheeRules"/>, le
+        /// barème d'accès à <see cref="RegardCoteRules"/>, et le côté public à
+        /// <see cref="LimiteProprieteRules"/>. Ce qui s'ajoute, c'est le dépouillement.
+        /// </summary>
+        private static void CoterAvaloir(Document doc, Database db, Editor ed)
+        {
+            // Le silence d'abord : ni prescription, ni prix.
+            ed.WriteMessage("\n⚠ " + GrilleAvaloirRules.AucunPrixAucunPoste);
+            ed.WriteMessage("\n  " + GrilleAvaloirRules.LaFonctionEstEcrite);
+
+            double rayon = DemandeRayonM(ed);
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    BilanAvaloir bilan = new BilanAvaloir();
+                    bilan.RayonM = rayon;
+
+                    // Le reseau, pour les RLP et ce qui est en aval d'eux.
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    List<string> amonts = new List<string>();
+                    List<string> avals = new List<string>();
+                    foreach (CanalFilEau c in res.Canaux)
+                    {
+                        amonts.Add(c.AmontId);
+                        avals.Add(c.AvalId);
+                    }
+                    List<string> cotePublique = new List<string>();
+                    foreach (string repere in res.Reperes)
+                    {
+                        string nomBloc = null;
+                        ObjectId sid;
+                        if (res.Symboles.TryGetValue(repere, out sid))
+                        {
+                            BlockReference bs = tr.GetObject(sid, OpenMode.ForRead)
+                                as BlockReference;
+                            if (bs != null) nomBloc = ReseauLecture.NomBloc(tr, bs);
+                        }
+                        if (!LimiteProprieteRules.EstLimite(repere, nomBloc)) continue;
+                        bilan.RlpTrouve = true;
+                        foreach (string a in LimiteProprieteRules.EnAval(
+                                     repere, amonts, avals))
+                        {
+                            if (!cotePublique.Contains(a)) cotePublique.Add(a);
+                        }
+                    }
+
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId,
+                                                             OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+
+                    // Les bouts de canalisation et les descentes, en un passage.
+                    List<Point3d> bouts = new List<Point3d>();
+                    List<PipeType> naturesBouts = new List<PipeType>();
+                    List<Point3d> posDescentes = new List<Point3d>();
+                    List<string> nomsDescentes = new List<string>();
+
+                    foreach (ObjectId id in btr)
+                    {
+                        Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                        if (ent == null) continue;
+
+                        BlockReference bref = ent as BlockReference;
+                        if (bref != null)
+                        {
+                            string nom = ReseauLecture.NomBloc(tr, bref);
+                            if (TeVisiteRules.EstDescente(nom))
+                            {
+                                posDescentes.Add(bref.Position);
+                                nomsDescentes.Add(nom);
+                                continue;
+                            }
+                            if (!GrilleAvaloirRules.EstAvaloir(nom)) continue;
+
+                            Avaloir a = new Avaloir();
+                            a.NomBloc = nom;
+                            a.X = bref.Position.X;
+                            a.Y = bref.Position.Y;
+                            a.Repere = ReseauLecture.LireAttribut(tr, bref,
+                                RegardConfig.TagNom);
+
+                            // La cote : dans le nom du bloc cote, sinon dans l'etat de
+                            // visibilite du bloc dynamique.
+                            int? taille = RegardRules.TailleDepuisNomBloc(
+                                nom, GrilleConfig.BlockPrefix);
+                            if (taille.HasValue) a.CoteCm = taille.Value;
+                            else
+                            {
+                                string etat = AssainissementDraw.EtatVisibilite(bref);
+                                double cote;
+                                if (!string.IsNullOrWhiteSpace(etat)
+                                    && double.TryParse(etat.Trim(),
+                                           System.Globalization.NumberStyles.Float,
+                                           System.Globalization.CultureInfo
+                                               .InvariantCulture, out cote)
+                                    && cote > 0)
+                                    a.CoteCm = cote;
+                            }
+
+                            if (!string.IsNullOrWhiteSpace(a.Repere)
+                                && cotePublique.Contains(a.Repere.Trim()))
+                                a.EnAvalDuRlp = true;
+
+                            bilan.Avaloirs.Add(a);
+                            continue;
+                        }
+
+                        Polyline pl = ent as Polyline;
+                        if (pl == null) continue;
+                        PipeType t; double diam; string mat; Situation sit;
+                        if (!PipeCommands.LireXData(pl, out t, out diam, out mat,
+                                                    out sit)) continue;
+                        bouts.Add(pl.StartPoint); naturesBouts.Add(t);
+                        bouts.Add(pl.EndPoint); naturesBouts.Add(t);
+                    }
+
+                    // Ce qui arrive sur chaque grille, et ce qui tombe dessus.
+                    double seuil = double.IsNaN(rayon) ? 1e-6 : rayon;
+                    foreach (Avaloir a in bilan.Avaloirs)
+                    {
+                        for (int i = 0; i < bouts.Count; i++)
+                        {
+                            double d = TeVisiteRules.Distance(
+                                a.X, a.Y, bouts[i].X, bouts[i].Y);
+                            if (double.IsNaN(d) || d > seuil + 1e-9) continue;
+                            a.Natures.Add(naturesBouts[i]);
+                        }
+                        for (int i = 0; i < posDescentes.Count; i++)
+                        {
+                            double d = TeVisiteRules.Distance(
+                                a.X, a.Y, posDescentes[i].X, posDescentes[i].Y);
+                            if (double.IsNaN(d) || d > seuil + 1e-9) continue;
+                            a.Descentes.Add(nomsDescentes[i]);
+                        }
+                    }
+
+                    // Rien n'est ecrit dans le dessin.
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + GrilleAvaloirRules.Bilan(bilan));
+                    if (double.IsNaN(rayon))
+                        ed.WriteMessage("\n  Aucun rayon donne : seuls les bouts et les"
+                            + " descentes EXACTEMENT sur la grille ont ete retenus.");
+                    if (!bilan.RlpTrouve)
+                        ed.WriteMessage("\n  ⚠ Aucun regard de limite de propriete sur ce"
+                            + " plan : le cote PUBLIC n'a donc pu etre deduit pour aucune"
+                            + " grille, et la lecture de VGP art. 93 reste entiere.");
+
+                    foreach (Avaloir a in bilan.Avaloirs)
+                    {
+                        string l = GrilleAvaloirRules.Libelle(a);
+                        if (l == null) continue;
+                        VerdictRaccordement vr = SiphonSolRules.Raccordement(a.Natures);
+                        bool rien = vr == VerdictRaccordement.EauxPluviales
+                                 && a.Descentes.Count == 0;
+                        ed.WriteMessage("\n" + (rien ? "  " : "  ⚠ ") + l);
+
+                        string lf = GrilleAvaloirRules.LectureFonction(vr);
+                        if (lf != null) ed.WriteMessage("\n      " + lf);
+                        string ld = GrilleAvaloirRules.LectureDescente(
+                            a.Descentes.Count, a.EnAvalDuRlp);
+                        if (ld != null) ed.WriteMessage("\n      " + ld);
+
+                        if (!double.IsNaN(a.CoteCm))
+                        {
+                            if (!GrilleAvaloirRules.TailleDuGabarit(a.CoteCm))
+                                ed.WriteMessage("\n      ⚠ "
+                                    + a.CoteCm.ToString("0.##",
+                                        System.Globalization.CultureInfo.InvariantCulture)
+                                    + " cm n'est pas une des QUATRE tailles du gabarit"
+                                    + " (30, 40, 50, 60).");
+                            double fouille = GrilleAvaloirRules.FouilleM(a.CoteCm);
+                            if (!double.IsNaN(fouille))
+                                ed.WriteMessage("\n      Fouille mini "
+                                    + fouille.ToString("0.00",
+                                        System.Globalization.CultureInfo.InvariantCulture)
+                                    + " m (minorant : l'epaisseur des parois n'est pas au"
+                                    + " referentiel). Acces : "
+                                    + RegardCoteRules.NomAcces(
+                                        GrilleAvaloirRules.Acces(a.CoteCm)) + ".");
+                        }
+                    }
+
+                    ed.WriteMessage("\n  ── le raccordement sur avaloir, par territoire ──");
+                    foreach (string e in
+                             GrilleAvaloirRules.TerritoiresRaccordementInterdit)
+                        ed.WriteMessage("\n      " + e);
+                    ed.WriteMessage("\n  "
+                        + GrilleAvaloirRules.DeuxReglementsDeuxNuances);
+                    ed.WriteMessage("\n  "
+                        + GrilleAvaloirRules.LeDomainePublicSeDeduitDuRlp);
+
+                    ed.WriteMessage("\n  ── la gestion des EP a la parcelle, par"
+                        + " territoire ──");
+                    foreach (string e in GrilleAvaloirRules.TerritoiresGestionEp)
+                        ed.WriteMessage("\n      " + e);
+                    ed.WriteMessage("\n  "
+                        + GrilleAvaloirRules.LaTensionAvecLaGestionALaParcelle);
+
+                    ed.WriteMessage("\n  "
+                        + GrilleAvaloirRules.LeBaremeDAccesNeLaVisePas);
+                    ed.WriteMessage("\n  " + GrilleAvaloirRules.HorsControle);
+                    ed.WriteMessage("\n  " + GrilleAvaloirRules.PourquoiAucunDessin);
+                    FilEauCommands.Avertit(ed, res);
                 }
                 catch (Autodesk.AutoCAD.Runtime.Exception ex)
                 {

@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours et du siphon de sol** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol et de la grille avaloir** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -309,7 +309,7 @@ AutoCADExtensions/
                                LimiteProprieteRules ★,
                                RegardBranchementRules ★, TeVisiteRules ★,
                                BlocsPiecesNoms ★, SiphonParcoursRules ★,
-                               SiphonSolRules ★,
+                               SiphonSolRules ★, GrilleAvaloirRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1501,7 +1501,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **vingt-sept** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **vingt-huit** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1516,8 +1516,8 @@ l'installation de chantier, et `REColement`, l'inventaire des données manquante
 vocabulaire des observations, et `CUrage`, l'auto-curage et l'hydrocurage, et `ENTretien`, le
 classement par besoin d'entretien, et `LIMite`, le regard de limite de propriété, et `BPE`,
 le regard de branchement, `TE`, la pièce au pied de chaque descente, `SIPhon`, sa moitié
-EP, et `SOL`, le siphon de sol et la grille — les **vingt-cinq** derniers appuyés sur le
-référentiel.
+EP, `SOL`, le siphon de sol et la grille, et `AValoir`, la grille avaloir pour
+elle-même — les **vingt-six** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -4336,6 +4336,121 @@ bibliothèque donne ce repère, comme `SIPhon` l'a signalé. Ce qui manquait n'�
 c'était de rapprocher cinq questions de règlement de ce que le plan sait dire, et de dire
 lesquelles il ne sait pas dire.
 
+### `AValoir` : quatre tailles dessinées, zéro prix, et deux règlements qui l'interdisent
+
+```
+COTATION AValoir
+  ⚠ LA GRILLE AVALOIR N'A AUCUN PRIX ET AUCUN POSTE. [...]
+  Rayon (m) <aucun>: 0.2
+  ✓ 4 grille(s) avaloir, 1 sur de l'EU, 1 avec une descente au pied, 1 en aval du RLP.
+```
+
+#### Pas de prescription, et pas de prix non plus — le silence va plus loin
+
+Comme le siphon de sol, la grille avaloir n'est dans **aucune** des trois prescriptions de
+`regles_conception.md` §6.1, et le §8 ne traite que gouttières, chéneaux et descentes —
+c'est-à-dire la **toiture**, pas le sol.
+
+Mais elle va plus loin : **elle n'a aucun prix.** Le gabarit en dessine **quatre tailles** et
+le classeur n'en tarife aucune.
+
+| Objet | Tarifé ? |
+|---|---|
+| regards carrés 30x30, 40x40, 60x60, 70x70 | **oui** |
+| siphons de sol (cave, panier haut, panier bas) | **oui** |
+| grilles avaloir 30x30, 40x40, 50x50, 60x60 | **aucune** |
+| « Caniveau grille fonte ml » | oui, 85 €/ml — mais c'est le **caniveau**, repère `C`, au **mètre** |
+
+`bordereau_type.md` et `comprehension_devis_travaux.md` n'ont pas davantage de ligne d'avaloir.
+Rien n'est donc chiffré ici — et **surtout aucun prix de regard n'est repris par ressemblance** :
+un regard de 40x40 à 100 € n'est pas une grille de 40x40. Le banc tient ce refus les deux
+tailles à la main.
+
+#### Sa fonction est écrite, et c'est ce qui rend le contrôle possible
+
+`bibliotheque_produits.json` donne, pour la famille « grille / avaloir », la note
+« **collecte EP** ». Une grille qui déverse dans de l'**EU** rompt donc la séparativité, que
+`regles_conception.md` §7 interdit en clair — « les eaux usées et les eaux pluviales sont
+collectées dans des ouvrages **distincts** » — et que le constat `separation_eu_ep` porte.
+
+> **C'est l'inverse du siphon de sol**, dont `SOL` a montré que deux règlements veulent le voir
+> sur de l'**EU** quand il est intérieur. Même lecture de plan, **attente opposée**. D'où deux
+> passages distincts — et d'où la **délégation** : le verdict de raccordement est celui de
+> `SiphonSolRules`, pas un second. Le banc prouve que les deux *lectures* de l'EU, elles,
+> diffèrent.
+>
+> Une réserve est posée : en réseau public **unitaire**, la séparativité n'est due que jusqu'au
+> RLP — ce que `BPE` a établi.
+
+#### Deux règlements interdisent qu'on s'y raccorde, et leurs deux nuances comptent
+
+Au constat `descentes_gouttieres` :
+
+| Territoire | Article | Question |
+|---|---|---|
+| **T2** | ARTICLE 44 — *descente des gouttières* | « **Raccordement sur avaloirs ou grilles ?** » — sans restriction |
+| **VGP** | ARTICLE 93 — ***pratiques interdites*** | « … **du domaine public** ? » — restreint au public |
+
+VGP est **plus sévère sur la qualification** — son article s'intitule « pratiques interdites »,
+ce n'est plus une question — et **plus étroit sur le périmètre**. T2 l'inverse. Le passage dit
+les deux et ne choisit pas.
+
+#### Et le domaine public, le plan sait en dire quelque chose
+
+`LIMite` a établi que le regard de limite de propriété marque la limite de responsabilité — le
+privé en amont, le **domaine public en aval** — et `LimiteProprieteRules.EnAval` le calcule
+déjà. Une grille trouvée **en aval du RLP** est donc du côté public, et la lecture de VGP art. 93
+s'y applique ; une grille qui n'y est pas ne relève que de T2.
+
+> C'est une **déduction du corpus, pas une mesure**. Et si le plan ne porte aucun RLP — ce que
+> `LIMite` a dit être fréquent — la question du domaine public reste entière, et le passage
+> l'annonce.
+
+#### Une tension de fond, avec onze territoires
+
+Le constat `gestion_ep_parcelle` compte **onze** territoires qui demandent une gestion des EP
+**à la parcelle** : « zéro rejet » (T4, CPS), « maîtrise des ruissellements » (T6 à T9),
+« gestion à la source » (T5), « limitation des débits » (T2). Or un avaloir est exactement
+l'ouvrage qui **collecte** le ruissellement pour l'**envoyer au réseau** : son existence est une
+donnée de cette question.
+
+Le passage les **compte sans conclure**, et pour deux raisons précises : T2 limite sa propre
+exigence aux « **nouveaux projets** » alors qu'un diagnostic porte sur de l'existant, et aucun de
+ces articles n'**interdit** l'avaloir — ils demandent un *dispositif de gestion*, dont l'avaloir
+peut faire partie en amont d'un stockage. Le plan ne porte **ni bassin ni noue** : il ne peut
+donc pas en juger.
+
+#### Le barème d'accès ne la vise pas, et c'était déjà écrit
+
+`RegardCoteRules.Acces` rend `SansObjet` pour une grille, quelle que soit sa taille : le barème
+de la NF EN 476 via F70-I §6.2 ne concerne que les **regards de visite** du réseau enterré. Une
+grille de 60x60 n'est pas un regard non visitable, c'est une grille.
+
+> Ce passage le **réutilise comme témoin** plutôt que de le redire, et le banc le rejoue sur les
+> quatre tailles — puis vérifie qu'un **regard** de 120 cm, lui, est bien visitable : la
+> différence est le drapeau, pas la taille.
+
+La fouille, elle, vient de `TrancheeRules.FouilleOuvrageM` — une grille 40x40 fouille sur
+**1,40 m**, et c'est un **minorant** documenté : l'épaisseur des parois n'est pas au référentiel.
+
+#### Ce qui reste hors contrôle
+
+Six choses : le **domaine public** autrement que par déduction depuis le RLP ; la **surface
+collectée** par chaque avaloir — le plan ne porte ni bassin de collecte ni pente de surface, donc
+le 0,05 l/m²/s du DTU ne s'applique à rien ici, c'est la **toiture** qu'il dimensionne ; la
+**capacité d'avalement** de la grille, dans aucune source dépouillée ; le **dispositif de gestion
+EP** — bassin, noue, puits d'infiltration — qu'onze règlements demandent et qui n'a ni bloc ni
+calque ; l'**espacement** de deux avaloirs, le « 80 m » du référentiel étant l'espacement de deux
+*regards de visite* (désamorcé pour la troisième fois) ; et l'**état** de la grille — cassée,
+descellée, obstruée —, qui serait une observation d'ITV alors que le vocabulaire des treize
+libellés n'en a **aucun** pour une grille.
+
+Et ce passage ne dessine rien, **dix-huitième** de suite — et il n'écrit presque aucune règle
+nouvelle : la reconnaissance vient de `SiphonSolRules`, le verdict de raccordement aussi, la
+fouille de `TrancheeRules`, le barème d'accès de `RegardCoteRules`, le côté public de
+`LimiteProprieteRules`. Ce qui s'ajoute, c'est le **dépouillement** : deux règlements qui
+interdisent qu'on s'y raccorde, onze qui demandent de ne pas en avoir besoin, et **zéro prix**.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -4520,7 +4635,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**5519 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**5661 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -4875,7 +4990,17 @@ Ce qu'il couvre :
   aussi, l'EP dite **sous condition** d'intérieur et **jamais déclarée non conforme**, le
   raccordement multiple compté dès deux et le compte négatif qui ne plante pas, le panier haut
   prouvé plus cher que le bas, le clapet seul sur un siphon à 0 €, le devis **délégué** et prouvé
-  identique à celui du té et du regard, et le plafond U+00FF.
+  identique à celui du té et du regard, et le plafond U+00FF ;
+- **la grille avaloir** : **cinq délégations prouvées** plutôt que rejouées — reconnaissance,
+  verdict de raccordement, fouille, barème d'accès et côté public —, le **20x20 de l'étiquette
+  interne du bloc dynamique prouvé absent** du gabarit, le 70 écarté comme taille de *regard*,
+  les **quatre tailles prouvées sans prix une par une** et le refus explicite de reprendre les
+  100 € du regard 40x40, le 60 tarifé en regard **et pas** en grille, le barème d'accès rendu
+  `SansObjet` sur les quatre tailles **et jusqu'à 120 cm** là où un *regard* de 120 est
+  visitable, les **deux lectures de l'EU prouvées différentes** entre la grille et le siphon de
+  sol, la descente lue différemment selon qu'elle est ou non en aval du RLP, les deux comptes de
+  territoires — **2** et **11** — avec chaque entrée vérifiée porteuse de son article, T2 et VGP
+  prouvés présents dans les **deux** listes, et le plafond U+00FF.
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de
