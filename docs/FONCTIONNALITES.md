@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement, du dispositif de raccordement de la matérialisation de la limite, du tracé du branchement et de l'équipement privatif** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement, du dispositif de raccordement de la matérialisation de la limite, du tracé du branchement, de l'équipement privatif et de la modification de la partie publique** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -316,7 +316,8 @@ AutoCADExtensions/
                                DispositifRaccordementRules ★,
                                MaterialisationRules ★,
                                BranchementRectiligneRules ★,
-                               EquipementPrivatifRules ★, RaccordRules ★,
+                               EquipementPrivatifRules ★,
+                               ModificationPubliqueRules ★, RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
@@ -1507,7 +1508,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **trente-sept** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **trente-huit** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1527,8 +1528,9 @@ elle-même, `CANiveau`, la grille caniveau, `VISite`, la cunette et le rôle
 des regards, `TAMpon`, l'origine des profondeurs, `PIed`, le té de
 visite en pied de chute, `BOIte`, la boîte de branchement sous le nom de son
 territoire, `DISpositif`, l'ouvrage apparié que rien ne définit, `MATerialisation`,
-la frontière elle-même, `RECTiligne`, le tracé du branchement, et `EQUipement`,
-ce qui se trouve en aval de la limite — les **trente-cinq** derniers appuyés sur le référentiel.
+la frontière elle-même, `RECTiligne`, le tracé du branchement, `EQUipement`,
+ce qui se trouve en aval de la limite, et `MODification`, les traces d'une reprise — les
+**trente-six** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -5610,6 +5612,128 @@ serait qualifier ce que seul l'article du territoire qualifie.
 > `RegardBranchementRules` (« fermé » → « ferme ») : la règle maison veut les textes de console
 > sans accent, et celui-là avait échappé aux balayages précédents.
 
+### `MODification` : huit types, et le plus suspect est le défaut
+
+```
+COTATION MODification
+  Q012 PORTE SUR UN EVENEMENT ET SUR UNE AUTORISATION, ET UN PLAN EST UN
+  INSTANTANE. [...]
+    HUIT TYPES DE RACCORDEMENT, ET LE PLUS SUSPECT EST LE DEFAUT DE L'APP.
+  ✓ 3 branchement(s) lu(s) sur 42 annotation(s) · 1 REPRISE(S) DELIBEREE(S)
+    : 3a · 1 piquage(s) direct(s) : 2a
+    1 raccordement par selle (plaquette) : 3a (CANDIDAT FORT)
+    1 raccordement par piquage direct : 2a (candidat faible)
+    1 raccordement par culotte : 1a
+  Q012 : des reprises DELIBEREES -- trace FORTE, a soumettre
+```
+
+#### Un événement, et le plan est un instantané
+
+Q012 — « Modification de la partie publique du branchement sans accord ? », défaut **Non**,
+**sans parent**, exclusivité **Q008**, **Art. 4.1 / Art. 10** — demande deux choses qu'un dessin
+ne porte pas : ce qui a **été fait**, et si ce l'a été **avec accord**. La première est historique,
+la seconde administrative. Ce mode ne prétend donc pas répondre à Q012, et c'est la première chose
+qu'il dit.
+
+Ce qu'il fait est plus étroit et vérifiable : relire les étiquettes de branchement que la commande
+`BRANCHEMENT` pose sur `A700-OBSERVATIONS`, et les classer par **type de raccordement**.
+
+#### Huit types, et c'est le banc qui l'a montré
+
+J'avais écrit le mode sur **trois** types — les trois qui ont une constante nommée, piquage et les
+deux culottes. Le banc a refusé : `BranchementRules.TypesRaccordement` en porte **huit**, dans
+l'ordre de `BRANCH_TYPES` de l'app.
+
+| Groupe — **lecture, pas donnée** | Types |
+|---|---|
+| **pièce moulée**, posée *avec* la conduite et tarifée par diamètre au bordereau | culotte, culotte double |
+| **reprise**, faite dans une conduite *déjà posée* | piquage direct, clips, carottage avec joint, carottage avec tulipe scellée, selle (plaquette) |
+| **par ouvrage** | regard non visitable |
+
+Le groupement est **une lecture**, et c'est dit comme tel : le référentiel donne les huit noms et
+**aucun** classement. Ce qui l'autorise est le sens des mots — on **carotte**, on **pique**, on
+**bride** une conduite *existante*, là où une culotte se pose *avec* la conduite. Et c'est
+précisément ce que « modifier » veut dire.
+
+#### Et le plus suspect est le défaut de l'app
+
+`BranchementRules.TypePiquage` est **`BRANCH_TYPES[0]`** : « raccordement par piquage direct » est
+le **choix par défaut** de l'app. Une étiquette qui le porte peut donc n'avoir **jamais été relue**
+par l'opérateur. C'est ce qui renverse la lecture naïve — « piquage = preuve » — et donne les
+**trois** niveaux du verdict :
+
+- **trace forte** — clips, les deux carottages, selle : personne ne les choisit par inadvertance ;
+- **trace faible** — le piquage direct seul : une reprise, mais c'est le défaut ; à vérifier au
+  rapport d'ITV avant d'en tirer quoi que ce soit ;
+- **aucune trace** — les culottes, le regard non visitable, ou un type illisible.
+
+Et aucun niveau n'est une non-conformité : même la trace forte peut être **autorisée**, et peut se
+trouver en partie **privée**, où l'article 4.1 ne s'applique pas.
+
+#### Q012 est la charnière entre deux articles
+
+Les trois questions **sans parent** de la section I se partagent deux articles, et Q012 est la
+seule à porter les deux :
+
+| Question | Article(s) |
+|---|---|
+| Q011 — équipement privatif | **Art. 4.1** |
+| **Q012 — modification de la partie publique** | **Art. 4.1 ET Art. 10** |
+| Q013 — défauts sur le branchement | **Art. 10** |
+
+Art. 4.1 interdit l'équipement privé en partie publique ; Art. 10 régit l'entretien de cette même
+partie publique. Modifier sans accord relève des deux : ce qu'on y ajoute, et qui en répond ensuite.
+
+#### Et pour une fois, la majorité la pose
+
+Après **trois** questions propres à T1 — Q019, Q014, Q011 —, celle-ci est posée par **onze** des
+treize territoires de l'index, **mot pour mot** : T2, T4, T5, T6, T7, T8, T9, T11, T12, CPS, VGP.
+C'est l'une des deux que les onze **gardent** quand ils laissent tomber celle de l'équipement. Onze
++ T1 + T10 font bien les treize, et le banc le vérifie.
+
+#### Deux sources, deux libellés, deux différences dans un seul
+
+| Source | Libellé |
+|---|---|
+| `questions_canoniques.md` | « Modification **de** la partie publique du branchement sans **accord** ? » |
+| `constat_article_index.json` (les onze) | « Modification **sur** la partie publique du branchement sans **autorisation** ? » |
+| T10 | « Modification **à effecteur** sur le branchement ? » |
+
+La préposition change, et le mot de l'acte aussi. Les deux sont relevés, aucun n'est préféré en
+silence — même discipline que pour les quatre mots de la boîte de branchement. Et la coquille de
+T10 — « à effecteur » pour « à effectuer » — est reproduite **telle quelle** : un relevé ne corrige
+pas sa source.
+
+#### Le brouillon T3, troisième conséquence et la plus précise
+
+`maj_classeur_T3_T5.md` dit de Q012 qu'elle « a R/S renseignés (**ARTICLE 18**) mais **G laissé
+« à compléter »** (corps de l'article non recopié verbatim) ». Son article est donc **identifié** —
+`ARTICLE 18 — Conditions de suppression ou de modification` — et son **texte** ne l'est pas.
+
+Elle est l'une des **trois** cellules G à compléter de l'onglet, et la **seule** des trois à avoir
+déjà son numéro d'article : les deux autres, Q007 et Q023, n'ont aucun équivalent GPSO. Mieux, la
+liste des choses à faire par un humain la nomme explicitement — « **trancher Q007/Q023/Q012** ».
+Troisième fois que ce brouillon pèse sur un contrôle, après
+[`BOIte`](#boite--sept-noms-pour-un-ouvrage-et-le-code-nen-connaissait-quun) et
+[`EQUipement`](#equipement--une-question-de-position-et-la-précondition-que-javais-manquée), et la
+première où il **nomme la question en attente**.
+
+#### Modifier et supprimer sont un seul article
+
+C'est le brouillon T3 qui le montre : son article pour Q012 s'intitule « Conditions de
+**suppression ou de modification** ». Et T10, qui pose son propre libellé de modification, pose
+aussi dans la même liste « Suppression d'un branchement ? ».
+
+Conséquence pour la lecture d'un plan : un branchement **supprimé** ne laisse rien — ni bloc, ni
+annotation, ni repère — donc le dessin est **aveugle à la moitié de l'article**. Ce mode ne lit que
+les raccordements présents, et son verdict « aucune trace » le dit.
+
+Et ce passage ne dessine rien, **vingt-huitième** de suite : les annotations de branchement
+existent **déjà** sur le calque des observations — c'est `BRANCHEMENT` qui les pose — et ce mode ne
+fait que les **relire**. Y ajouter une mention serait doubler ce qui est écrit, et surtout ce serait
+poser sur le plan un constat de modification non autorisée : la chose même que ce passage refuse de
+conclure.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -5794,7 +5918,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**6985 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**7182 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -6261,6 +6385,16 @@ Ce qu'il couvre :
   qui ne font pas un aval, un repère en doublon **compté deux fois mais listé une**, et la
   précondition des diamètres corrigée chez `RegardBranchementRules` — active en séparatif, muette
   en unitaire **avec sa raison**, inchangée sur les valeurs ;
+- **la modification de la partie publique** : les **huit libellés du référentiel relus un par un**
+  et prouvés rendre **huit types distincts** — aucun n'avale l'autre, « carottage avec tulipe »
+  n'est pas « carottage avec joint », « culotte double » n'est pas « culotte » —, le rang hors
+  bornes et le rang négatif qui rendent `Illisible`, le **piquage prouvé égal à
+  `TypesRaccordement[0]`**, donc au défaut de l'app, les **trois forces de trace** vérifiées sur les
+  neuf valeurs, les **cinq reprises recomptées** depuis la liste du référentiel, le verdict prouvé
+  **forte au-dessus de faible** dans les deux ordres, un type illisible qui n'invente **pas** une
+  reprise, les numéros nommés avec un doublon **compté trois et listé deux**, un numéro vide qui
+  n'encombre pas, et l'ordre du bilan — reprise délibérée en capitales **avant** le piquage en
+  minuscules ;
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de

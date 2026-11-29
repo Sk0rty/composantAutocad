@@ -72,7 +72,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
                 + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/"
                 + "AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/MATerialisation/"
-                + "RECTiligne/EQUipement]"
+                + "RECTiligne/EQUipement/MODification]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -116,6 +116,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             // et il faut taper RECT en entier pour ce mode. C'est deterministe.
             pko.Keywords.Add("RECTiligne");
             pko.Keywords.Add("EQUipement");
+            pko.Keywords.Add("MODification");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -162,6 +163,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "MATerialisation") CoterMaterialisation(doc, db, ed);
             else if (mode == "RECTiligne") CoterRectiligne(doc, db, ed);
             else if (mode == "EQUipement") CoterEquipement(doc, db, ed);
+            else if (mode == "MODification") CoterModification(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -7236,6 +7238,108 @@ namespace AutoCADExtensions.Modules.Assainissement
                     ed.WriteMessage("\n" + EquipementPrivatifRules.HorsControle);
                     ed.WriteMessage("\n"
                         + EquipementPrivatifRules.PourquoiAucunDessin);
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Contrôle la **modification de la partie publique sans autorisation** — Q012,
+        /// Art. 4.1 / Art. 10. Ne dessine rien, voir
+        /// <see cref="ModificationPubliqueRules.PourquoiAucunDessin"/>.
+        ///
+        /// Ce passage ne prétend **pas** répondre à Q012 : l'événement est historique et
+        /// l'autorisation est administrative. Il relit les étiquettes de branchement que
+        /// la commande `BRANCHEMENT` pose sur le calque des observations, et les classe
+        /// par **type de raccordement** — les reprises délibérées d'un côté, le piquage
+        /// direct de l'autre, parce que celui-là est le **défaut** de l'app.
+        /// </summary>
+        private static void CoterModification(Document doc, Database db, Editor ed)
+        {
+            // Le refus d'abord : c'est la premiere chose a dire.
+            ed.WriteMessage("\n"
+                + ModificationPubliqueRules.UnEvenementEtUnInstantane);
+            ed.WriteMessage("\n  "
+                + ModificationPubliqueRules.HuitTypesEtLePlusSuspectEstLeDefaut());
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    BilanModification bilan = new BilanModification();
+
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId,
+                                                             OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+
+                    foreach (ObjectId id in btr)
+                    {
+                        Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                        if (ent == null) continue;
+                        if (!string.Equals(ent.Layer, CalquesArod.Observations,
+                                           StringComparison.OrdinalIgnoreCase)) continue;
+
+                        string texte = null;
+                        MText mt = ent as MText;
+                        if (mt != null) texte = mt.Text;
+                        else
+                        {
+                            DBText dt = ent as DBText;
+                            if (dt != null) texte = dt.TextString;
+                            else
+                            {
+                                MLeader ml = ent as MLeader;
+                                if (ml != null && ml.MText != null) texte = ml.MText.Text;
+                            }
+                        }
+                        if (string.IsNullOrWhiteSpace(texte)) continue;
+                        bilan.Annotations++;
+
+                        if (!ModificationPubliqueRules.EstLibelleDeBranchement(texte))
+                            continue;
+                        bilan.Branchements.Add(new BranchementLu
+                        {
+                            Libelle = texte,
+                            Numero = ModificationPubliqueRules.LireNumero(texte),
+                            Type = ModificationPubliqueRules.LireRaccordement(texte)
+                        });
+                    }
+
+                    ed.WriteMessage("\n" + ModificationPubliqueRules.Bilan(bilan));
+                    foreach (string ligne in ModificationPubliqueRules.LignesParType(
+                                 bilan))
+                    {
+                        ed.WriteMessage("\n  " + ligne);
+                    }
+
+                    VerdictModification v = ModificationPubliqueRules.Juger(
+                        bilan.Branchements);
+                    ed.WriteMessage("\nQ012 : "
+                        + ModificationPubliqueRules.NomVerdict(v));
+                    ed.WriteMessage("\n  " + ModificationPubliqueRules.Explication(v));
+
+                    // Le depouillement, et ce que l'article reunit.
+                    ed.WriteMessage("\n"
+                        + ModificationPubliqueRules.LaCharniereEntreDeuxArticles());
+                    ed.WriteMessage("\n"
+                        + ModificationPubliqueRules.PourUneFoisLaMajorite());
+                    ed.WriteMessage("\n"
+                        + ModificationPubliqueRules.DeuxSourcesDeuxLibelles);
+                    ed.WriteMessage("\n"
+                        + ModificationPubliqueRules.LeBrouillonT3TroisiemeFois());
+                    ed.WriteMessage("\n"
+                        + ModificationPubliqueRules
+                              .ModifierEtSupprimerSontUnSeulArticle);
+                    ed.WriteMessage("\n" + ModificationPubliqueRules.HorsControle);
+                    ed.WriteMessage("\n"
+                        + ModificationPubliqueRules.PourquoiAucunDessin);
 
                     tr.Commit();
                 }

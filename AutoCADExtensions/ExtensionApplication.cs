@@ -120,7 +120,8 @@ namespace AutoCADExtensions
                 + "Tranchee/ENrobage/REMblai/COMpactage/DEblai/REFection/"
                 + "CHantier/REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/"
                 + "SIPhon/SOL/AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/"
-                + "MATerialisation/RECTiligne/EQUipement]"
+                + "MATerialisation/RECTiligne/EQUipement/"
+                + "MODification]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -209,6 +210,8 @@ namespace AutoCADExtensions
                 + " autorites qui chiffrent deux objets differents (T1 art. 4.2 / DTU 60.11)");
             ed.WriteMessage("\n     EQUipement : l'equipement privatif -- une question de"
                 + " POSITION, qui termine ce que LIMite refusait de qualifier");
+            ed.WriteMessage("\n     MODification : la partie publique sans autorisation --"
+                + " HUIT types de raccordement, et le plus suspect est le defaut de l'app");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

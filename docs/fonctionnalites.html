@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 6985 vérifications · 2026-11-29</p>
+  <p class="meta">31 commandes · 27 calques · 7182 vérifications · 2026-11-29</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>6985</b><span>vérifications au banc</span></div>
+    <div><b>7182</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -199,7 +199,7 @@
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
-      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement, du dispositif de raccordement de la matérialisation de la limite, du tracé du branchement et de l'équipement privatif</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement, du dispositif de raccordement de la matérialisation de la limite, du tracé du branchement, de l'équipement privatif et de la modification de la partie publique</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>trente-sept</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>trente-huit</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -1629,8 +1629,9 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
   <code>PIed</code>, le té de visite en pied de chute, <code>BOIte</code>, la boîte de
   branchement sous le nom de son territoire, <code>DISpositif</code>, l'ouvrage apparié que
   rien ne définit, <code>MATerialisation</code>, la frontière elle-même, et
-  <code>RECTiligne</code>, le tracé du branchement, et <code>EQUipement</code>, ce qui se trouve
-  en aval de la limite — les <strong>trente-cinq</strong> derniers appuyés sur le référentiel.</p>
+  <code>RECTiligne</code>, le tracé du branchement, <code>EQUipement</code>, ce qui se trouve
+  en aval de la limite, et <code>MODification</code>, les traces d'une reprise — les
+  <strong>trente-six</strong> derniers appuyés sur le référentiel.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -6449,6 +6450,160 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
     console sans accent, et celui-là avait échappé aux balayages précédents.</p>
   </div>
 
+  <h3 id="modification"><code>MODification</code> : huit types, et le plus suspect est le
+  défaut</h3>
+
+<pre><code>COTATION MODification
+  Q012 PORTE SUR UN EVENEMENT ET SUR UNE AUTORISATION, ET UN PLAN EST UN
+  INSTANTANE. [...]
+    HUIT TYPES DE RACCORDEMENT, ET LE PLUS SUSPECT EST LE DEFAUT DE L'APP.
+  &#10003; 3 branchement(s) lu(s) sur 42 annotation(s) - 1 REPRISE(S) DELIBEREE(S)
+    : 3a - 1 piquage(s) direct(s) : 2a
+    1 raccordement par selle (plaquette) : 3a (CANDIDAT FORT)
+    1 raccordement par piquage direct : 2a (candidat faible)
+    1 raccordement par culotte : 1a
+  Q012 : des reprises DELIBEREES -- trace FORTE, a soumettre</code></pre>
+
+  <h4>Un événement, et le plan est un instantané</h4>
+
+  <p>Q012 — « Modification de la partie publique du branchement sans accord ? », défaut
+  <strong>Non</strong>, <strong>sans parent</strong>, exclusivité <strong>Q008</strong>,
+  <strong>Art. 4.1 / Art. 10</strong> — demande deux choses qu'un dessin ne porte pas : ce qui a
+  <strong>été fait</strong>, et si ce l'a été <strong>avec accord</strong>. La première est
+  historique, la seconde administrative. Ce mode ne prétend donc pas répondre à Q012, et c'est la
+  première chose qu'il dit.</p>
+
+  <p>Ce qu'il fait est plus étroit et vérifiable : relire les étiquettes de branchement que la
+  commande <code>BRANCHEMENT</code> pose sur <code>A700-OBSERVATIONS</code>, et les classer par
+  <strong>type de raccordement</strong>.</p>
+
+  <h4>Huit types, et c'est le banc qui l'a montré</h4>
+
+  <div class="warn">
+    <p>J'avais écrit le mode sur <strong>trois</strong> types — les trois qui ont une constante
+    nommée, piquage et les deux culottes. Le banc a refusé :
+    <code>BranchementRules.TypesRaccordement</code> en porte <strong>huit</strong>, dans l'ordre de
+    <code>BRANCH_TYPES</code> de l'app.</p>
+  </div>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>Groupe — <strong>lecture, pas donnée</strong></th><th>Types</th></tr></thead>
+    <tbody>
+      <tr><td><strong>pièce moulée</strong>, posée <em>avec</em> la conduite et tarifée par
+          diamètre au bordereau</td><td>culotte, culotte double</td></tr>
+      <tr><td><strong>reprise</strong>, faite dans une conduite <em>déjà posée</em></td>
+          <td>piquage direct, clips, carottage avec joint, carottage avec tulipe scellée, selle
+          (plaquette)</td></tr>
+      <tr><td><strong>par ouvrage</strong></td><td>regard non visitable</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Le groupement est <strong>une lecture</strong>, et c'est dit comme tel : le référentiel donne
+  les huit noms et <strong>aucun</strong> classement. Ce qui l'autorise est le sens des mots — on
+  <strong>carotte</strong>, on <strong>pique</strong>, on <strong>bride</strong> une conduite
+  <em>existante</em>, là où une culotte se pose <em>avec</em> la conduite. Et c'est précisément ce
+  que « modifier » veut dire.</p>
+
+  <h4>Et le plus suspect est le défaut de l'app</h4>
+
+  <p><code>BranchementRules.TypePiquage</code> est <strong><code>BRANCH_TYPES[0]</code></strong> :
+  « raccordement par piquage direct » est le <strong>choix par défaut</strong> de l'app. Une
+  étiquette qui le porte peut donc n'avoir <strong>jamais été relue</strong> par l'opérateur. C'est
+  ce qui renverse la lecture naïve — « piquage = preuve » — et donne les <strong>trois</strong>
+  niveaux du verdict :</p>
+
+  <ul>
+    <li><strong>trace forte</strong> — clips, les deux carottages, selle : personne ne les choisit
+      par inadvertance ;</li>
+    <li><strong>trace faible</strong> — le piquage direct seul : une reprise, mais c'est le défaut ;
+      à vérifier au rapport d'ITV avant d'en tirer quoi que ce soit ;</li>
+    <li><strong>aucune trace</strong> — les culottes, le regard non visitable, ou un type
+      illisible.</li>
+  </ul>
+
+  <p>Et aucun niveau n'est une non-conformité : même la trace forte peut être
+  <strong>autorisée</strong>, et peut se trouver en partie <strong>privée</strong>, où l'article 4.1
+  ne s'applique pas.</p>
+
+  <h4>Q012 est la charnière entre deux articles</h4>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>Question</th><th>Article(s)</th></tr></thead>
+    <tbody>
+      <tr><td>Q011 — équipement privatif</td><td><strong>Art. 4.1</strong></td></tr>
+      <tr><td><strong>Q012 — modification de la partie publique</strong></td>
+          <td><strong>Art. 4.1 ET Art. 10</strong></td></tr>
+      <tr><td>Q013 — défauts sur le branchement</td><td><strong>Art. 10</strong></td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Art. 4.1 interdit l'équipement privé en partie publique ; Art. 10 régit l'entretien de cette
+  même partie publique. Modifier sans accord relève des deux : ce qu'on y ajoute, et qui en répond
+  ensuite.</p>
+
+  <h4>Et pour une fois, la majorité la pose</h4>
+
+  <p>Après <strong>trois</strong> questions propres à T1 — Q019, Q014, Q011 —, celle-ci est posée
+  par <strong>onze</strong> des treize territoires de l'index, <strong>mot pour mot</strong> : T2,
+  T4, T5, T6, T7, T8, T9, T11, T12, CPS, VGP. C'est l'une des deux que les onze
+  <strong>gardent</strong> quand ils laissent tomber celle de l'équipement. Onze + T1 + T10 font
+  bien les treize, et le banc le vérifie.</p>
+
+  <h4>Deux sources, deux libellés, deux différences dans un seul</h4>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>Source</th><th>Libellé</th></tr></thead>
+    <tbody>
+      <tr><td><code>questions_canoniques.md</code></td>
+          <td>« Modification <strong>de</strong> la partie publique du branchement sans
+          <strong>accord</strong> ? »</td></tr>
+      <tr><td><code>constat_article_index.json</code> (les onze)</td>
+          <td>« Modification <strong>sur</strong> la partie publique du branchement sans
+          <strong>autorisation</strong> ? »</td></tr>
+      <tr><td>T10</td><td>« Modification <strong>à effecteur</strong> sur le branchement ? »</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>La préposition change, et le mot de l'acte aussi. Les deux sont relevés, aucun n'est préféré en
+  silence — même discipline que pour les quatre mots de la boîte de branchement. Et la coquille de
+  T10 — « à effecteur » pour « à effectuer » — est reproduite <strong>telle quelle</strong> : un
+  relevé ne corrige pas sa source.</p>
+
+  <h4>Le brouillon T3, troisième conséquence et la plus précise</h4>
+
+  <p><code>maj_classeur_T3_T5.md</code> dit de Q012 qu'elle « a R/S renseignés
+  (<strong>ARTICLE 18</strong>) mais <strong>G laissé « à compléter »</strong> (corps de l'article
+  non recopié verbatim) ». Son article est donc <strong>identifié</strong> — <code>ARTICLE 18 —
+  Conditions de suppression ou de modification</code> — et son <strong>texte</strong> ne l'est
+  pas.</p>
+
+  <div class="note">
+    <p>Elle est l'une des <strong>trois</strong> cellules G à compléter de l'onglet, et la
+    <strong>seule</strong> des trois à avoir déjà son numéro d'article : les deux autres, Q007 et
+    Q023, n'ont aucun équivalent GPSO. Mieux, la liste des choses à faire par un humain la nomme
+    explicitement — « <strong>trancher Q007/Q023/Q012</strong> ». Troisième fois que ce brouillon
+    pèse sur un contrôle, après <a href="#boite"><code>BOIte</code></a> et
+    <a href="#equipement"><code>EQUipement</code></a>, et la première où il <strong>nomme la
+    question en attente</strong>.</p>
+  </div>
+
+  <h4>Modifier et supprimer sont un seul article</h4>
+
+  <p>C'est le brouillon T3 qui le montre : son article pour Q012 s'intitule « Conditions de
+  <strong>suppression ou de modification</strong> ». Et T10, qui pose son propre libellé de
+  modification, pose aussi dans la même liste « Suppression d'un branchement ? ».</p>
+
+  <p>Conséquence pour la lecture d'un plan : un branchement <strong>supprimé</strong> ne laisse
+  rien — ni bloc, ni annotation, ni repère — donc le dessin est <strong>aveugle à la moitié de
+  l'article</strong>. Ce mode ne lit que les raccordements présents, et son verdict « aucune trace »
+  le dit.</p>
+
+  <p>Et ce passage ne dessine rien, <strong>vingt-huitième</strong> de suite : les annotations de
+  branchement existent <strong>déjà</strong> sur le calque des observations — c'est
+  <code>BRANCHEMENT</code> qui les pose — et ce mode ne fait que les <strong>relire</strong>. Y
+  ajouter une mention serait doubler ce qui est écrit, et surtout ce serait poser sur le plan un
+  constat de modification non autorisée : la chose même que ce passage refuse de conclure.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -6804,7 +6959,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                TamponRules ★, PiedDeChuteRules ★,
                                BoiteBranchementRules ★, DispositifRaccordementRules ★,
                                MaterialisationRules ★, BranchementRectiligneRules ★,
-                               EquipementPrivatifRules ★,
+                               EquipementPrivatifRules ★, ModificationPubliqueRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -6916,7 +7071,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>6985 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>7182 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
