@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol et de la grille avaloir** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir et de la grille caniveau** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -310,6 +310,7 @@ AutoCADExtensions/
                                RegardBranchementRules ★, TeVisiteRules ★,
                                BlocsPiecesNoms ★, SiphonParcoursRules ★,
                                SiphonSolRules ★, GrilleAvaloirRules ★,
+                               CaniveauRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1501,7 +1502,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **vingt-huit** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **vingt-neuf** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1516,8 +1517,9 @@ l'installation de chantier, et `REColement`, l'inventaire des données manquante
 vocabulaire des observations, et `CUrage`, l'auto-curage et l'hydrocurage, et `ENTretien`, le
 classement par besoin d'entretien, et `LIMite`, le regard de limite de propriété, et `BPE`,
 le regard de branchement, `TE`, la pièce au pied de chaque descente, `SIPhon`, sa moitié
-EP, `SOL`, le siphon de sol et la grille, et `AValoir`, la grille avaloir pour
-elle-même — les **vingt-six** derniers appuyés sur le référentiel.
+EP, `SOL`, le siphon de sol et la grille, `AValoir`, la grille avaloir pour
+elle-même, et `CANiveau`, la grille caniveau — les **vingt-sept** derniers appuyés sur le
+référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -4451,6 +4453,137 @@ fouille de `TrancheeRules`, le barème d'accès de `RegardCoteRules`, le côté 
 `LimiteProprieteRules`. Ce qui s'ajoute, c'est le **dépouillement** : deux règlements qui
 interdisent qu'on s'y raccorde, onze qui demandent de ne pas en avoir besoin, et **zéro prix**.
 
+### `CANiveau` : le moins documenté de tous, et le seul métré au mètre
+
+```
+COTATION CANiveau
+  ⚠ LE BLOC EST AU GABARIT, ET DANS AUCUN INVENTAIRE DU REFERENTIEL. [...]
+  Rayon (m) <aucun>: 0.5
+  ✓ 4 caniveau(x), 9.82 m au total, 1 a l'echelle modifiee, 1 a repere ambigu.
+```
+
+#### C'est l'ouvrage le moins couvert de toute la série
+
+Le siphon de sol n'avait pas de prescription mais **cinq questions** de règlement et **trois
+prix**. La grille avaloir n'avait pas de prix mais une **famille** à la bibliothèque, une
+**taille** au format de plan et une **ligne** au tableau des blocs. La grille caniveau n'a rien
+de tout cela :
+
+| Source | La grille caniveau y est ? |
+|---|---|
+| `regles_conception.md` §6.1 (les trois prescriptions) | **non** |
+| `bibliotheque_produits.json` (les familles de pièces) | **non** |
+| `logique_metier_plan_arod.md` (le tableau des blocs du gabarit) | **non** |
+| `format_plan_arod.md` (les tailles de blocs) | **non** |
+| `prix_base.md` | **oui** — « Caniveau grille fonte ml », **85 €/ml** |
+| `vocabulaire_controle_arod` (légendes de photo) | **oui**, en deux variantes |
+| `conclusions_style.md` | **oui** — une phrase, et elle décrit une panne |
+
+Le bloc `G00caniveau` existe bel et bien — `CaniveauConfig` le relève dans le DXF,
+**2,4544 × 0,25 m**, une LWPOLYLINE et un MTEXT statique « caniveau-grille », aucune propriété
+dynamique. Mais **aucun des trois inventaires de blocs du référentiel ne le mentionne**, alors
+que `format_plan_arod.md` donne bien le siphon de sol à 0,3 × 0,3 et le siphon té à 0,4 × 0,3.
+
+#### Et pourtant c'est le seul métré au mètre
+
+L'avaloir n'a aucun prix — `AValoir` l'a établi. Le caniveau en a un, **au mètre linéaire**, et
+c'est **la seule grille tarifée du classeur**. Or le bloc est de **longueur fixe** — non
+dynamique, sans paramètre d'étirement — donc la longueur posée se **compte** : nombre de blocs
+× **2,4544 m**, à l'échelle de chaque insertion près.
+
+C'est le contrôle le plus directement chiffrable de toute la série, et il tombe sur l'ouvrage le
+moins documenté. Dix mètres : 850 € de revient, **1 310 €** au devis par la chaîne de fourniture.
+
+> **Une échelle différente de 1 est signalée, pas corrigée.** Le bloc n'ayant aucun paramètre
+> d'étirement, une insertion mise à l'échelle est un étirement fait à la main, et la longueur
+> qu'elle représente n'est plus celle du produit tarifé. La longueur est tout de même calculée à
+> l'échelle — c'est ce que le dessin dit — mais l'écart est dit avec elle. Une échelle
+> **illisible**, elle, est **exclue du total** plutôt que comptée à 1, et son nombre est rendu à
+> part.
+>
+> Le banc a d'ailleurs attrapé un double comptage ici : une insertion illisible figurait à la
+> fois dans les « échelles modifiées » et dans les « longueurs illisibles ». Elle ne compte
+> plus qu'une fois.
+
+#### La seule phrase du corpus qui décrive un caniveau en service décrit une panne
+
+`conclusions_style.md`, exemple 4 (30 rue René Appère) :
+
+> « les eaux pluviales réceptionnées par la **grille caniveau** sont **relevées** vers le regard
+> R3. L'altitude d'arrivée de la canalisation n'étant pas assez élevée, les effluents sont
+> susceptibles de **refouler de R3 vers R2** — ce dysfonctionnement peut entraîner une **usure
+> accélérée de la pompe de relevage** et **perturber la séparativité**. »
+
+Tout y est : le relevage, l'altitude d'arrivée trop basse, le refoulement vers l'amont, et ses
+deux conséquences. **Et cela se contrôle** : sur les canalisations qui **arrivent** au regard
+recevant le caniveau, un fil d'eau qui **ne descend pas** est exactement cette signature. Une
+pente **nulle** compte comme refoulement — l'écoulement ne se fait pas, et c'est bien ce que la
+phrase décrit.
+
+Le calcul est **délégué** à `CoupeRules.PenteReelle`, qui le tient déjà.
+
+> **Avec la même réserve qu'au passage précédent.** La phrase parle d'**altitude** d'arrivée ;
+> l'extension travaille en **profondeur** depuis le terrain au point considéré — `SOL` l'a dit
+> pour le niveau de la chaussée. Le signe de la pente reste juste quand le terrain est plan entre
+> les deux ouvrages, et c'est le modèle que `COTATION Pentes` emploie déjà ; il se dégrade sur un
+> terrain en pente. Le verdict est donc un **signal**, pas une mesure de refoulement.
+
+#### Le repère `C` est ambigu, et la maison a déjà choisi quoi en faire
+
+Le même `C` désigne le **caniveau** et la **colonne**. L'import Canalyse de la maison tranche
+ainsi : caniveau **par défaut**, plus un drapeau `type_a_valider` et un badge orange « Type à
+valider — caniveau ou colonne ? » à relire. `CaniveauConfig` le note déjà.
+
+Ce passage adopte **la même posture** : il signale les repères ambigus, il ne décide pas lequel
+est une colonne. Signaler coûte une ligne ; se tromper coûte un mètre.
+
+#### Deux vocabulaires de légende — et ce n'est pas une contradiction
+
+`vocabulaire_controle_arod.json` porte **deux** listes de légendes de photo qui diffèrent, et le
+premier réflexe est de crier à l'incohérence. Elles sont en fait **par trame** :
+
+| Trame | Ce qu'elle écrit |
+|---|---|
+| **T1** (9 entrées) | « Grille avaloir **G** » et « Grille caniveau **C** » |
+| **T10 et T2** (10 entrées) | « Grille **G** » et « **Caniveau** », **sans repère** |
+
+Le repère `C` est donc une convention de **T1**, et le Markdown de la même référence ne donne
+**que** la variante T1 — en la présentant comme générale.
+
+> **À signaler tout de même** : les deux listes JSON écrivent « EP de faç**ace** » là où le
+> Markdown écrit « EP de faç**ade** ». Deux occurrences, un typo, dans les deux trames.
+
+#### Les mêmes questions de règlement que l'avaloir, par lecture du texte
+
+La question de **T2 art. 44** et de **VGP art. 93** porte sur le « raccordement sur **avaloirs
+ou grilles** », et le vocabulaire de la maison nomme cet ouvrage « **grille** caniveau » : la
+question s'y applique donc textuellement. De même, les **onze** territoires du constat
+`gestion_ep_parcelle` visent la collecte du ruissellement, et un caniveau en est l'ouvrage par
+excellence — plus encore qu'un avaloir, puisqu'il intercepte sur une **ligne**.
+
+Mais ni T2 ni VGP ne **nomment** le caniveau : c'est une **lecture, pas une citation**, et elle
+est dite comme telle. Les listes d'articles sont celles de `AValoir`, **non recopiées**.
+
+#### Ce qui reste hors contrôle
+
+Six choses : la **contiguïté** de deux caniveaux — le plan donne un point d'insertion et une
+rotation, pas un chaînage, donc une file de blocs bout à bout et deux caniveaux distincts se
+comptent de la même façon : le total en mètres est juste, le nombre de **files** ne l'est pas ;
+le **relevage** lui-même, dont la pompe n'a ni bloc ni calque et que la phrase du corpus met
+pourtant en cause ; la **section** du caniveau et sa capacité — 0,25 m de largeur dessinée, un
+prix au mètre, et aucun débit nulle part ; la **classe** de la grille (B125, C250, D400), absente
+de toute source dépouillée alors que c'est elle qui conditionne le passage d'un véhicule ;
+l'**état** de la grille, comme pour l'avaloir, le vocabulaire des treize libellés n'en ayant
+aucun ; et le **sens d'écoulement** dans le caniveau, qui suit sa pente de surface — absente du
+plan.
+
+Et ce passage ne dessine rien, **dix-neuvième** de suite : le caniveau est déjà posé par
+`CANIVEAU` — point d'insertion et direction, sans cote, le bloc n'étant pas dynamique — et le
+refoulement est déjà cotable par `COTATION Pentes`, qui dit « le fil d'eau REMONTE ». Ce qui
+manquait, c'était de **relier** les deux : le caniveau, le regard qui le reçoit, et la phrase du
+corpus qui dit ce qui s'y passe quand l'altitude d'arrivée est trop basse. Plus un mètre, celui
+que le classeur tarife et que personne ne comptait.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -4635,7 +4768,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**5661 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**5803 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -5000,7 +5133,18 @@ Ce qu'il couvre :
   visitable, les **deux lectures de l'EU prouvées différentes** entre la grille et le siphon de
   sol, la descente lue différemment selon qu'elle est ou non en aval du RLP, les deux comptes de
   territoires — **2** et **11** — avec chaque entrée vérifiée porteuse de son article, T2 et VGP
-  prouvés présents dans les **deux** listes, et le plafond U+00FF.
+  prouvés présents dans les **deux** listes, et le plafond U+00FF ;
+- **la grille caniveau** : la longueur du bloc **2,4544 m** à l'échelle 1, doublée à 2, mise de
+  moitié à 0,5, et **positive sur une échelle négative** — un miroir n'est pas une longueur
+  négative —, l'échelle **nulle rendue en `NaN` et jamais en zéro**, les illisibles **exclues du
+  total** et comptées à part, le `1 + 1e-12` qui ne déclenche pas l'alerte d'échelle, le **double
+  comptage attrapé par le banc** — une insertion illisible ne figure plus aussi dans les échelles
+  modifiées —, la pente **nulle comptée comme refoulement** et le signe prouvé identique à celui
+  de `CoupeRules.PenteReelle`, les quatre données manquantes qui rendent « non contrôlable » et
+  **jamais** un refoulement, le repère `C1` ambigu mais `C` seul, `C1b` et `Cave` refusés, les
+  trois autres familles de repères non ambiguës, le prix **prouvé identique** à celui qu'`AValoir`
+  avait relevé sans l'employer, le devis **délégué** et prouvé identique à celui du regard, et le
+  plafond U+00FF.
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de

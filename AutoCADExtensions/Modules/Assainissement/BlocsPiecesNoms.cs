@@ -61,5 +61,18 @@ namespace AutoCADExtensions.Modules.Assainissement
 
         /// <summary>Préfixe de repère de la grille avaloir.</summary>
         public const string GrillePrefixeRepere = "G";
+
+        /// <summary>
+        /// Bloc de la grille caniveau. **Non dynamique** et de longueur fixe : relevé dans
+        /// le DXF à 2,4544 × 0,25 m, une LWPOLYLINE et un MTEXT statique
+        /// « caniveau-grille », sans aucun paramètre d'étirement.
+        /// </summary>
+        public const string Caniveau = "G00caniveau";
+
+        /// <summary>
+        /// Préfixe de repère de la grille caniveau. **Le même `C` désigne aussi une
+        /// colonne** à l'import Canalyse — ambiguïté connue et tracée.
+        /// </summary>
+        public const string CaniveauPrefixeRepere = "C";
     }
 }

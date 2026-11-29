@@ -12,14 +12,14 @@ namespace AutoCADExtensions.Modules.Assainissement
     public static class CaniveauConfig
     {
         /// <summary>Bloc du gabarit (non dynamique, longueur fixe ≈ 2,45 m).</summary>
-        public const string BlockCaniveau = "G00caniveau";
+        public const string BlockCaniveau = BlocsPiecesNoms.Caniveau;
 
         /// <summary>
         /// Préfixe de repère d'une grille caniveau : « C » (vocabulaire contrôlé AROD).
         /// ⚠ Le même « C » désigne aussi une colonne à l'import Canalyse — ambiguïté connue
         /// et tracée côté app (`canalyse_std_to_projet.py`), sans effet ici.
         /// </summary>
-        public const string PrefixeRepere = "C";
+        public const string PrefixeRepere = BlocsPiecesNoms.CaniveauPrefixeRepere;
 
         /// <summary>Mémoire de session de la famille « caniveau » (fil d'eau seul).</summary>
         internal static readonly MemoireOuvrage Memoire = new MemoireOuvrage();

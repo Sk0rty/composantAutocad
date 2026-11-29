@@ -19,7 +19,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
     ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/
     ///          REMblai/COMpactage/DEblai/REFection/CHantier/REColement/ESSais/
-    ///          ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/AValoir]
+    ///          ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/AValoir/CANiveau]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -71,7 +71,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
                 + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
                 + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/"
-                + "AValoir]"
+                + "AValoir/CANiveau]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -104,6 +104,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("SIPhon");
             pko.Keywords.Add("SOL");
             pko.Keywords.Add("AValoir");
+            pko.Keywords.Add("CANiveau");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -141,6 +142,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "SIPhon") CoterSiphon(doc, db, ed);
             else if (mode == "SOL") CoterSol(doc, db, ed);
             else if (mode == "AValoir") CoterAvaloir(doc, db, ed);
+            else if (mode == "CANiveau") CoterCaniveau(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -6011,6 +6013,189 @@ namespace AutoCADExtensions.Modules.Assainissement
                         + GrilleAvaloirRules.LeBaremeDAccesNeLaVisePas);
                     ed.WriteMessage("\n  " + GrilleAvaloirRules.HorsControle);
                     ed.WriteMessage("\n  " + GrilleAvaloirRules.PourquoiAucunDessin);
+                    FilEauCommands.Avertit(ed, res);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+
+        /// <summary>
+        /// Contrôle la **grille caniveau** : la longueur posée — le seul métré au mètre de
+        /// toute la série —, et le **refoulement** que `conclusions_style.md` décrit. Ne
+        /// dessine rien, voir <see cref="CaniveauRules.PourquoiAucunDessin"/>.
+        ///
+        /// C'est l'ouvrage le moins couvert par le référentiel : absent des trois
+        /// inventaires de blocs, sans prescription ni famille de pièces. Il a en revanche
+        /// **un prix au mètre**, et un bloc de **longueur fixe** — donc une quantité qui se
+        /// compte.
+        /// </summary>
+        private static void CoterCaniveau(Document doc, Database db, Editor ed)
+        {
+            // Le silence d'abord, puis ce qu'il laisse quand meme calculer.
+            ed.WriteMessage("\n⚠ " + CaniveauRules.AbsentDesTroisInventaires);
+            ed.WriteMessage("\n  " + CaniveauRules.LeSeulMetreAuMetre());
+
+            double rayon = DemandeRayonM(ed);
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    BilanCaniveau bilan = new BilanCaniveau();
+                    bilan.RayonM = rayon;
+
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    int verrous;
+                    List<OuvrageFilEau> ouvrages = res.Ouvrages(tr, out verrous);
+
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId,
+                                                             OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+
+                    foreach (ObjectId id in btr)
+                    {
+                        BlockReference bref = tr.GetObject(id, OpenMode.ForRead)
+                            as BlockReference;
+                        if (bref == null) continue;
+                        if (!CaniveauRules.EstCaniveau(
+                                ReseauLecture.NomBloc(tr, bref))) continue;
+
+                        Caniveau c = new Caniveau();
+                        c.X = bref.Position.X;
+                        c.Y = bref.Position.Y;
+                        c.EchelleX = bref.ScaleFactors.X;
+                        c.Rotation = bref.Rotation;
+                        c.Repere = ReseauLecture.LireAttribut(tr, bref,
+                            RegardConfig.TagNom);
+                        c.RepereAmbigu = CaniveauRules.RepereAmbigu(c.Repere);
+                        bilan.Caniveaux.Add(c);
+                    }
+
+                    // Le regard qui recoit chaque caniveau, puis les canalisations qui y
+                    // ARRIVENT : c'est la que la phrase du corpus se verifie.
+                    double seuil = double.IsNaN(rayon) ? 1e-6 : rayon;
+                    List<string> recepteurs = new List<string>();
+                    foreach (Caniveau c in bilan.Caniveaux)
+                    {
+                        string proche = null;
+                        double meilleure = double.MaxValue;
+                        foreach (string repere in res.Reperes)
+                        {
+                            double x, y;
+                            if (!res.Position(repere, out x, out y)) continue;
+                            double d = TeVisiteRules.Distance(c.X, c.Y, x, y);
+                            if (double.IsNaN(d) || d >= meilleure) continue;
+                            meilleure = d;
+                            proche = repere;
+                        }
+                        if (proche == null) continue;
+                        if (!double.IsNaN(rayon) && meilleure > seuil + 1e-9) continue;
+                        if (!recepteurs.Contains(proche)) recepteurs.Add(proche);
+                    }
+
+                    foreach (string recepteur in recepteurs)
+                    {
+                        foreach (CanalFilEau canal in res.Canaux)
+                        {
+                            if (!string.Equals(canal.AvalId, recepteur,
+                                               StringComparison.OrdinalIgnoreCase))
+                                continue;
+                            string lib = CaniveauRules.LibelleRefoulement(
+                                canal.AmontId, canal.AvalId,
+                                Profondeur(ouvrages, canal.AmontId),
+                                Profondeur(ouvrages, canal.AvalId),
+                                canal.Longueur);
+                            if (lib != null) bilan.Refoulements.Add(lib);
+                        }
+                    }
+
+                    // Rien n'est ecrit dans le dessin.
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + CaniveauRules.Bilan(bilan));
+                    if (double.IsNaN(rayon))
+                        ed.WriteMessage("\n  Aucun rayon donne : le regard le plus proche"
+                            + " de chaque caniveau a ete retenu sans borne de distance.");
+
+                    foreach (Caniveau c in bilan.Caniveaux)
+                    {
+                        string l = CaniveauRules.Libelle(c);
+                        if (l == null) continue;
+                        bool rien = !CaniveauRules.EchelleSuspecte(c.EchelleX)
+                                 && !c.RepereAmbigu;
+                        ed.WriteMessage("\n" + (rien ? "  " : "  ⚠ ") + l);
+                    }
+
+                    // Le metre et son prix : le seul de toute la serie a se compter au
+                    // metre.
+                    List<double> echelles = new List<double>();
+                    foreach (Caniveau c in bilan.Caniveaux) echelles.Add(c.EchelleX);
+                    int ignorees;
+                    double totalM = CaniveauRules.LongueurTotaleM(echelles,
+                                                                  out ignorees);
+                    if (totalM > 0)
+                    {
+                        double revient = CaniveauRules.RevientEuro(totalM);
+                        ed.WriteMessage("\n  "
+                            + totalM.ToString("0.##",
+                                System.Globalization.CultureInfo.InvariantCulture)
+                            + " ml a "
+                            + CaniveauRules.PrixEuroMl.ToString("0.##",
+                                System.Globalization.CultureInfo.InvariantCulture)
+                            + " EUR/ml : "
+                            + revient.ToString("0.##",
+                                System.Globalization.CultureInfo.InvariantCulture)
+                            + " EUR de revient, soit "
+                            + CaniveauRules.PrixDevisEuro(revient).ToString("0",
+                                System.Globalization.CultureInfo.InvariantCulture)
+                            + " EUR au devis.");
+                    }
+                    ed.WriteMessage("\n  "
+                        + CaniveauRules.EchelleSignaleePasCorrigee);
+
+                    // Le refoulement.
+                    ed.WriteMessage("\n  " + CaniveauRules.LaPanneDecriteParLaMaison);
+                    if (bilan.Refoulements.Count > 0)
+                    {
+                        ed.WriteMessage("\n  ⚠ "
+                            + CaniveauRules.NomVerdict(VerdictRefoulement.Refoulement)
+                            + " :");
+                        foreach (string l in bilan.Refoulements)
+                            ed.WriteMessage("\n      " + l);
+                    }
+                    else if (recepteurs.Count > 0)
+                    {
+                        ed.WriteMessage("\n  "
+                            + CaniveauRules.NomVerdict(VerdictRefoulement.Descend)
+                            + ", sur les canalisations lisibles arrivant aux "
+                            + recepteurs.Count + " regard(s) recevant un caniveau.");
+                    }
+                    else if (bilan.Caniveaux.Count > 0)
+                    {
+                        ed.WriteMessage("\n  ⚠ Aucun regard rattache a un caniveau : le"
+                            + " refoulement n'a donc pu etre examine nulle part.");
+                    }
+                    ed.WriteMessage("\n  " + CaniveauRules.ProfondeurEtNonAltitude);
+
+                    ed.WriteMessage("\n  " + CaniveauRules.LeCAmbigu);
+                    ed.WriteMessage("\n  " + CaniveauRules.DeuxTramesDeuxLegendes);
+                    foreach (string e in CaniveauRules.LegendesParTrame)
+                        ed.WriteMessage("\n      " + e);
+
+                    ed.WriteMessage("\n  "
+                        + CaniveauRules.LesMemesQuestionsQueLAvaloir);
+                    foreach (string e in
+                             GrilleAvaloirRules.TerritoiresRaccordementInterdit)
+                        ed.WriteMessage("\n      " + e);
+
+                    ed.WriteMessage("\n  " + CaniveauRules.HorsControle);
+                    ed.WriteMessage("\n  " + CaniveauRules.PourquoiAucunDessin);
                     FilEauCommands.Avertit(ed, res);
                 }
                 catch (Autodesk.AutoCAD.Runtime.Exception ex)

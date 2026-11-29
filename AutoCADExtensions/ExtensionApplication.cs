@@ -119,7 +119,7 @@ namespace AutoCADExtensions
                 + "Regards/Espacement/Direction/Rupture/Couverture/Lit/Grillage/"
                 + "Tranchee/ENrobage/REMblai/COMpactage/DEblai/REFection/"
                 + "CHantier/REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/"
-                + "SIPhon/SOL/AValoir]"
+                + "SIPhon/SOL/AValoir/CANiveau]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -190,6 +190,8 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n     AValoir : la grille avaloir -- fonction EP, descente"
                 + " raccordee dessus, cote public deduit du RLP ; et AUCUN prix au"
                 + " classeur");
+            ed.WriteMessage("\n     CANiveau : la grille caniveau -- le seul METRE au metre"
+                + " (85 EUR/ml), et le refoulement que la maison a elle-meme decrit");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

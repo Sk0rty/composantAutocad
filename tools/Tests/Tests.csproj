@@ -70,6 +70,7 @@
     <Compile Include="TestsSiphonParcours.cs" />
     <Compile Include="TestsSiphonSol.cs" />
     <Compile Include="TestsGrilleAvaloir.cs" />
+    <Compile Include="TestsCaniveau.cs" />
     <Compile Include="TestsOffset.cs" />
     <Compile Include="TestsDefaut.cs" />
     <Compile Include="TestsGuides.cs" />
@@ -122,6 +123,7 @@
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/SiphonParcoursRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/SiphonSolRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/GrilleAvaloirRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/CaniveauRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/AssainissementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Canalisations/CanalisationRules.cs" />
     <Compile Include="..\..\AutoCADExtensions\Modules\Canalisations\DiametresRules.cs" />
