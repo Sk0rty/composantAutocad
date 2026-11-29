@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement, du dispositif de raccordement et de la matérialisation de la limite** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement, du dispositif de raccordement de la matérialisation de la limite et du tracé du branchement** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -314,7 +314,8 @@ AutoCADExtensions/
                                TamponRules ★, PiedDeChuteRules ★,
                                BoiteBranchementRules ★,
                                DispositifRaccordementRules ★,
-                               MaterialisationRules ★, RaccordRules ★,
+                               MaterialisationRules ★,
+                               BranchementRectiligneRules ★, RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
@@ -1505,7 +1506,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **trente-cinq** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **trente-six** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1524,8 +1525,9 @@ EP, `SOL`, le siphon de sol et la grille, `AValoir`, la grille avaloir pour
 elle-même, `CANiveau`, la grille caniveau, `VISite`, la cunette et le rôle
 des regards, `TAMpon`, l'origine des profondeurs, `PIed`, le té de
 visite en pied de chute, `BOIte`, la boîte de branchement sous le nom de son
-territoire, `DISpositif`, l'ouvrage apparié que rien ne définit, et `MATerialisation`,
-la frontière elle-même — les **trente-trois** derniers appuyés sur le référentiel.
+territoire, `DISpositif`, l'ouvrage apparié que rien ne définit, `MATerialisation`,
+la frontière elle-même, et `RECTiligne`, le tracé du branchement — les **trente-quatre**
+derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -5359,6 +5361,141 @@ pas d'un réseau. La déduire d'une clôture, d'un mur ou de l'alignement des re
 un ouvrage pour un titre de propriété. C'est le refus que `LIMite` posait déjà, et il est maintenu
 mot pour mot : ce mode **lit** le fond cadastral, il n'en trace aucun.
 
+### `RECTiligne` : le premier qui se mesure, et deux autorités pour deux objets
+
+```
+COTATION RECTiligne
+  DEUX AUTORITES CHIFFRENT LE TRACE, POUR DEUX OBJETS DIFFERENTS. [...]
+  Type de branchement [Ouvert/Ferme/Canalise] <non renseigne>: Ferme
+  ✓ 1 repere(s) d'egout sur 9 ouvrage(s) : Egout · 1 trace(s) aboutissant
+    a l'egout
+    Brchmt -> Egout · 2 deviation(s) · maxi 90.0 deg · total 135.0 deg
+      · 1 coude(s) a 90 deg
+      NON RECTILIGNE
+```
+
+#### Le premier contrôle de cette série dont l'objet se mesure
+
+Les cinq modes précédents butaient sur des ouvrages sans définition, sans bloc et sans prix.
+Celui-ci est d'une autre nature : la rectilinéarité d'un tracé **se calcule**, et le dépôt a déjà
+la machine — `ChangementDirectionRules.DeviationDeg`, qui mesure la déviation au sommet entre la
+tangente de sortie et celle d'entrée, **arcs compris**, et que
+[`Direction`](#direction--les-coudes-sans-regard) emploie déjà. Rien n'est réécrit : le banc
+rejoue la mesure sur des tracés construits à la main, du coude à 90° au point double.
+
+#### Deux autorités chiffrent le tracé, pour deux objets différents
+
+| Objet | Exigence | Source |
+|---|---|---|
+| **branchement particulier à l'égout** | **rectiligne** — aucune tolérance chiffrée | T1 ART. 4.2, « tracé du branchement » (Q014) |
+| **conduite de raccordement (bâtiment)** | **≤ 10 m**, **max 3 coudes à 90°** hors coude de raccordement, dénivelée **≤ 1,0 m** pour une chute ≥ 45° | DTU 60.11 P2 §6.1 p.16, via `regles_conception.md` §1 **et** `regles_de_l_art.md` §B |
+
+Ce n'est **pas** une contradiction, et il faut le dire plutôt que de choisir : les deux objets ne
+sont pas le même. La conduite de raccordement est la liaison du bâtiment, régie par le DTU
+plomberie ; le branchement particulier court de la limite de propriété à l'égout public. Mais un
+plan dessine les deux comme des polylignes, et appliquer au branchement la tolérance de trois
+coudes serait une faute — comme exiger du bâtiment la rectilinéarité du branchement.
+
+Les trois seuils du DTU sont donc **éprouvés** au banc, aux bornes (9 m / pile 10 m / 10,01 m ;
+deux / pile trois / quatre coudes ; 0,80 m / pile 1,0 m / 1,01 m, le signe de la chute
+n'important pas) — mais ils sont **dits**, jamais appliqués au branchement.
+
+#### Le trou de la lettre du DTU
+
+Son texte dit « max 3 coudes **à 90°** », pas « max 3 changements de direction ». Un tracé fait de
+**six coudes à 45°** n'est donc pas visé par la lettre, alors qu'il tourne de 270° en tout — plus
+que trois coudes à 90°. Le mode compte les deux séparément et ne tranche pas : les coudes proches
+de 90° à 10° près, pour confronter le seuil tel qu'il est écrit, **et** la somme des déviations,
+pour que le trou soit visible. Aucun seuil n'est inventé sur la somme, le DTU n'en donnant pas. Le
+banc tient le témoin : six coudes à 45° → **zéro** au sens du DTU, somme **> 180°**.
+
+#### La précondition est l'inverse de celle du RLP, et les deux ne peuvent jamais coexister
+
+Q014 a pour parent **Q005=Oui** — branchement **fermé**. Or toute la famille du regard de limite de
+propriété, Q015 à Q019, a pour parent **Q004=Oui** — branchement **ouvert**. Et Q004 et Q005 se
+portent mutuellement en exclusivité. **Les deux contrôles ne peuvent donc jamais être actifs
+ensemble** : ce n'est pas une remarque, c'est un fait de structure, et le banc le vérifie sur les
+quatre valeurs du type en confrontant `QuestionActive` à
+`RegardBranchementRules.FamilleRlpActive`.
+
+Autre asymétrie : Q005 a **« Oui » pour défaut** quand Q004 a « Non ». La question de
+rectilinéarité est donc **active dans la configuration par défaut**, là où la famille du RLP dort
+jusqu'à ce qu'un branchement ouvert soit déclaré. Le mode s'arrête net si le type n'est pas
+*fermé*, et dit laquelle des préconditions le veut.
+
+#### T1 seule, onze identiques, et T10 encore à part
+
+Le constat-type `branchement_defaut_modification` couvre **treize** territoires, chacun avec son
+article — tous intitulés « SURVEILLANCE, ENTRETIEN, RÉPARATIONS » ou « CONTRÔLE DES
+INSTALLATIONS ». Et :
+
+- **T1 seule** pose « Branchement non rectiligne jusqu'à l'égout ? » — la **deuxième** question
+  propre à T1 de cette série, après Q019 sur la matérialisation ;
+- **onze** territoires posent exactement les **deux mêmes** questions, mot pour mot : « Modification
+  sur la partie publique du branchement sans autorisation ? » et « Défauts sur le branchement ? » ;
+- **T10** en pose **six** qui n'ont **aucune** en commun avec ces deux-là — ouvrage spécifique sur
+  le domaine public du BPE, modification à effecteur, immeuble édifié postérieurement au réseau,
+  surveillance du domaine public, surveillance du domaine privatif, suppression d'un branchement.
+  Le banc prouve la disjonction paire par paire.
+
+T10 est ainsi, pour le **second constat de suite** après celui du regard de limite, le territoire
+qui remplace le questionnaire standard par le sien.
+
+#### L'égout entre enfin dans un reconnaisseur
+
+[`BOIte`](#boite--sept-noms-pour-un-ouvrage-et-le-code-nen-connaissait-quun) avait **écarté** le
+repère `Égout` de la reconnaissance de la boîte, et motivé ce refus : c'est l'un des **trois**
+repères de **fin de parcours** — `Amont`, `Aval`, `Égout` — sur les **neuf** du plan, et le
+confondre avec la boîte aurait faussé le compte que `LIMite` et `BPE` jugent.
+
+Il trouve ici son emploi : « jusqu'à l'égout » désigne la **fin** du tracé, donc c'est une fonction
+de **parcours** qui en a besoin, pas une fonction d'**ouvrage**. Le refus d'hier et l'usage
+d'aujourd'hui sont la même décision. Le banc vérifie que les deux reconnaisseurs restent
+**disjoints** : `Égout` n'est pas une boîte, `Brchmt` n'est pas l'égout.
+
+> **Au passage, un bug attrapé par le banc.** `EstEgout` dépliait les accents **avant** de passer
+> en minuscules, or la table de `SansAccent` ne couvre que les minuscules : « **É**gout » avec un
+> E accentué majuscule lui échappait. L'ordre est maintenant celui de
+> `BoiteBranchementRules.MotLu` — minuscules d'abord.
+
+#### Pas de poste de devis, et c'est cohérent
+
+Le constat s'appelle « Défaut / modification de branchement — **partie publique**, entretien », ses
+treize articles sont tous des articles de surveillance et d'entretien, et la question que onze
+territoires posent est « modification sur la **partie publique** du branchement sans
+autorisation ? ». Tout ce constat porte donc sur la partie **publique**, dont l'entretien incombe à
+l'EPT — et le bordereau chiffre les travaux du **propriétaire**. Un branchement non rectiligne en
+partie publique se **signale** au service, il ne se chiffre pas ici. C'est pourquoi ce mode, seul
+de la famille, **ne délègue aucun prix**.
+
+#### Deux relevés pour le côté référentiel
+
+- **« branchement » désigne deux choses**, et le dépôt les traite aux deux endroits : ici le
+  branchement **particulier à l'égout** (bloc `BPE`, repère `Brchmt`) ; ailleurs, dans
+  `BranchementRules` et la commande `BRANCHEMENT`, le branchement au sens **ITV** — une arrivée
+  latérale *vue* dans la canalisation, repérée par son heure d'horloge, raccordée par piquage ou
+  par culotte, et chiffrée « +1 raccordement de branchement (u) ». Les deux sont légitimes ; le
+  seul risque est de lire un compte de l'un pour l'autre ;
+- **un motif mort dans le classifieur** : `taxonomie_constats.py` porte pour ce constat le motif
+  `["ouvrage", "spectifique"]` — avec un *T* de trop. Le mot normalisé de la question de T10 est
+  « ouvrage **specifique** … », donc ce motif ne peut jamais correspondre. Sans conséquence, le
+  motif correct existant juste au-dessus — mais c'est du code mort dans un classifieur, et ça se
+  corrige en une frappe.
+
+#### Ce que « rectiligne » ne prouve pas
+
+Un verdict « rectiligne » dit que le tracé est droit **tel qu'il est dessiné**. Un plan de
+récolement approximatif, un tracé saisi en deux points entre deux ouvrages distants, ou une portion
+non relevée rendront « rectiligne » un branchement qui ne l'est pas sur le terrain. Et un tracé de
+moins de trois points n'a **aucun** sommet intérieur : il est droit par *construction*, pas par
+relevé — le mode rend alors « non contrôlable » plutôt que de prendre la pauvreté du dessin pour
+une conformité.
+
+Et ce passage ne dessine rien, **vingt-sixième** de suite, mais la raison lui est propre : il y
+aurait de quoi dessiner — les sommets qui dévient — mais `Direction` les **annote déjà**, un par
+un, et les annoter une seconde fois ferait deux mentions pour un même sommet. Surtout, le verdict
+de rectilinéarité porte sur un **parcours**, pas sur un sommet : il n'a pas d'endroit où se poser.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -5543,7 +5680,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**6700 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**6857 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -5987,6 +6124,19 @@ Ce qu'il couvre :
   territoire **lu chez `DISpositif`** et non recopié, l'absence de boîte qui ne tranche **pas**
   Q019, le bilan qui ne montre aucun compte d'entités quand le calque manque, et les **trois
   passages corrigés chez `LimiteProprieteRules`** vérifiés depuis ce côté ;
+- **le tracé du branchement** : la géométrie **rejouée sur des tracés construits à la main** — trois
+  points alignés à déviation nulle, un coude mesuré à **90,000°**, un à **45,000°**, deux coudes
+  dont la somme fait **180°**, six coudes à 45° qui donnent **zéro** au sens du DTU pour une somme
+  **> 180°** —, le point double qui rend le sommet **indéterminé** et non nul, le tracé de deux
+  points dont la déviation est **NaN** et non zéro, une tolérance nulle ou `NaN` prouvée **retomber
+  sur** celle de `ChangementDirectionRules`, une déviation de 0,29° prouvée **non retenue**, les
+  **neuf seuils du DTU éprouvés aux bornes** (9 / 10 / 10,01 m ; 2 / 3 / 4 coudes ; 0,80 / 1,0 /
+  1,01 m) avec le signe de la chute qui n'importe pas, les **quatre valeurs du type** confrontées à
+  `FamilleRlpActive` pour prouver que les deux préconditions **ne coexistent jamais**, les **dix
+  noms** refusés par le reconnaisseur d'égout dont « Egoutier » et « R3 pres de l'egout », les deux
+  reconnaisseurs prouvés **disjoints** dans les deux sens, la disjonction des six questions de T10
+  et des deux communes **paire par paire**, et le bilan qui écrit « ? » plutôt que d'inventer un
+  repère ;
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de

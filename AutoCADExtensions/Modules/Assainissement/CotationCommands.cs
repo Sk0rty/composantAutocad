@@ -71,7 +71,8 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
                 + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
                 + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/"
-                + "AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/MATerialisation]"
+                + "AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/MATerialisation/"
+                + "RECTiligne]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -111,6 +112,9 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("BOIte");
             pko.Keywords.Add("DISpositif");
             pko.Keywords.Add("MATerialisation");
+            // « RECT » et « REC » coexistent : REColement garde son abreviation exacte,
+            // et il faut taper RECT en entier pour ce mode. C'est deterministe.
+            pko.Keywords.Add("RECTiligne");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -155,6 +159,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "BOIte") CoterBoite(doc, db, ed);
             else if (mode == "DISpositif") CoterDispositif(doc, db, ed);
             else if (mode == "MATerialisation") CoterMaterialisation(doc, db, ed);
+            else if (mode == "RECTiligne") CoterRectiligne(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -6946,6 +6951,160 @@ namespace AutoCADExtensions.Modules.Assainissement
                         + MaterialisationRules.LAppSaitDejaFaireCeQuiManque());
                     ed.WriteMessage("\n" + MaterialisationRules.HorsControle);
                     ed.WriteMessage("\n" + MaterialisationRules.PourquoiAucunDessin);
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Contrôle le **branchement non rectiligne** — Q014, que T1 seule pose, et dont la
+        /// précondition est l'**inverse** de celle de la famille du RLP. Ne dessine rien,
+        /// voir <see cref="BranchementRectiligneRules.PourquoiAucunDessin"/>.
+        ///
+        /// Premier passage de la série dont l'objet se **mesure** : la déviation au sommet
+        /// est déléguée à <see cref="ChangementDirectionRules.DeviationDeg"/>, celle que
+        /// `COTATION Direction` emploie déjà, et le tracé retenu est celui qui **aboutit à
+        /// l'égout** — d'où l'emploi du repère que `COTATION BOIte` avait écarté.
+        /// </summary>
+        private static void CoterRectiligne(Document doc, Database db, Editor ed)
+        {
+            // Les deux autorites d'abord : c'est la confusion a eviter.
+            ed.WriteMessage("\n" + BranchementRectiligneRules.DeuxAutoritesDeuxObjets);
+            ed.WriteMessage("\n  " + BranchementRectiligneRules.UnSeulTerritoireLaPose());
+            ed.WriteMessage("\n  "
+                + BranchementRectiligneRules.LaPreconditionEstLInverse());
+
+            TypeBranchement type = DemandeTypeBranchement(ed);
+            if (!BranchementRectiligneRules.QuestionActive(type))
+            {
+                ed.WriteMessage("\nQ014 n'est PAS active pour un "
+                    + RegardBranchementRules.NomType(type)
+                    + " : son parent est Q005=Oui, le branchement FERME. Le controle"
+                    + " s'arrete ici, et c'est la precondition qui le veut.");
+                ed.WriteMessage("\n  " + RegardBranchementRules.ALaPlace(type));
+                return;
+            }
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    BilanRectiligne bilan = new BilanRectiligne();
+                    bilan.Ouvrages = res.Reperes.Count;
+                    bilan.Type = type;
+
+                    // Les reperes d'EGOUT : la fin du parcours, reconnue par ce mode.
+                    foreach (string repere in res.Reperes)
+                    {
+                        string nomBloc = null;
+                        ObjectId idSym;
+                        if (res.Symboles.TryGetValue(repere, out idSym))
+                        {
+                            BlockReference bref = tr.GetObject(idSym, OpenMode.ForRead)
+                                as BlockReference;
+                            if (bref != null) nomBloc = ReseauLecture.NomBloc(tr, bref);
+                        }
+                        if (BranchementRectiligneRules.EstEgout(repere, nomBloc))
+                            bilan.Egouts.Add(repere);
+                    }
+
+                    // Les canalisations qui ABOUTISSENT a un egout : c'est le branchement
+                    // tel que le plan le donne. Les polylignes sont dans le MEME ordre que
+                    // les canaux, ce que Reseau garantit.
+                    double tol = BranchementRectiligneRules.ToleranceDeLectureDeg();
+                    for (int i = 0; i < res.Canaux.Count; i++)
+                    {
+                        CanalFilEau canal = res.Canaux[i];
+                        if (canal == null) continue;
+                        if (!bilan.Egouts.Contains(canal.AvalId)
+                            && !bilan.Egouts.Contains(canal.AmontId)) continue;
+                        if (i >= res.CanauxIds.Count) continue;
+
+                        Polyline pl = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead)
+                            as Polyline;
+                        if (pl == null) continue;
+
+                        List<double> pts = new List<double>();
+                        List<double> bulges = new List<double>();
+                        for (int k = 0; k < pl.NumberOfVertices; k++)
+                        {
+                            Point2d p = pl.GetPoint2dAt(k);
+                            pts.Add(p.X); pts.Add(p.Y);
+                            if (k < pl.NumberOfVertices - 1) bulges.Add(pl.GetBulgeAt(k));
+                        }
+
+                        int indMax, indTot;
+                        TraceMesure t = new TraceMesure
+                        {
+                            Amont = canal.AmontId,
+                            Aval = canal.AvalId,
+                            LongueurM = canal.Longueur,
+                            DeviationMaxiDeg = BranchementRectiligneRules.DeviationMaxiDeg(
+                                pts, bulges, out indMax),
+                            DeviationTotaleDeg =
+                                BranchementRectiligneRules.DeviationTotaleDeg(
+                                    pts, bulges, out indTot),
+                            Indeterminees = indMax,
+                            Deviations = BranchementRectiligneRules.CompteDesDeviations(
+                                pts, bulges, tol),
+                            CoudesA90 = BranchementRectiligneRules.CompteDesCoudesA90(
+                                pts, bulges)
+                        };
+                        bilan.Traces.Add(t);
+                    }
+
+                    ed.WriteMessage("\n" + BranchementRectiligneRules.Bilan(bilan));
+
+                    if (bilan.Traces.Count == 0)
+                    {
+                        ed.WriteMessage("\n  Aucune canalisation n'aboutit a un repere"
+                            + " d'egout : le branchement n'est pas identifiable sur ce"
+                            + " plan, et rien n'est devine. Le repere attendu est"
+                            + " « Egout », l'un des "
+                            + BranchementRectiligneRules.ReperesDuPlan.Count
+                            + " du referentiel.");
+                    }
+
+                    foreach (TraceMesure t in bilan.Traces)
+                    {
+                        ed.WriteMessage("\n  "
+                            + BranchementRectiligneRules.LigneTrace(t, tol));
+
+                        int sommets = t.Deviations + t.Indeterminees
+                                    + (double.IsNaN(t.DeviationMaxiDeg) ? 0 : 1);
+                        VerdictRectiligne v = BranchementRectiligneRules.JugerRectiligne(
+                            double.IsNaN(t.DeviationMaxiDeg) ? 0 : t.Deviations,
+                            double.IsNaN(t.DeviationMaxiDeg) ? 0 : sommets);
+                        ed.WriteMessage("\n    "
+                            + BranchementRectiligneRules.NomVerdict(v));
+                        ed.WriteMessage("\n    "
+                            + BranchementRectiligneRules.Explication(v));
+                    }
+
+                    // Les trois seuils du DTU, pour l'AUTRE objet -- dits, jamais
+                    // appliques au branchement.
+                    ed.WriteMessage("\n"
+                        + BranchementRectiligneRules.LeDtuCompteDesCoudesA90);
+                    ed.WriteMessage("\n"
+                        + BranchementRectiligneRules.LEgoutTrouveSonEmploi());
+                    ed.WriteMessage("\n"
+                        + BranchementRectiligneRules.LeHomonymeDuBranchement);
+                    ed.WriteMessage("\n"
+                        + BranchementRectiligneRules.AucunPosteDeDevis);
+                    ed.WriteMessage("\n"
+                        + BranchementRectiligneRules.UnMotifMortDansLeClassifieur);
+                    ed.WriteMessage("\n" + BranchementRectiligneRules.HorsControle);
+                    ed.WriteMessage("\n"
+                        + BranchementRectiligneRules.PourquoiAucunDessin);
 
                     tr.Commit();
                 }
