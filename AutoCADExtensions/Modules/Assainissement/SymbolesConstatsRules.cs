@@ -1,0 +1,492 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Globalization;
+
+namespace AutoCADExtensions.Modules.Assainissement
+{
+    /// <summary>
+    /// Les neuf objets que les constats interrogent et dont le gabarit n'a **aucun**
+    /// symbole. Chacun ouvre un constat qui, sans lui, restait hors de portée.
+    /// </summary>
+    public enum ObjetDeConstat
+    {
+        /// <summary>Hors des neuf.</summary>
+        Aucun,
+        /// <summary>Séparateur à graisses — `restaurant_graisses`, 12 territoires.</summary>
+        SeparateurGraisses,
+        /// <summary>
+        /// Séparateur à fécules — **CPS seul** le nomme, à l'ARTICLE 32 : « Activité avec
+        /// éplucheuses à légumes (séparateur à fécules nécessaire) ? ».
+        /// </summary>
+        SeparateurFecules,
+        /// <summary>
+        /// Séparateur à hydrocarbures — `parking_hydrocarbures`, 13 territoires. T5 le
+        /// titre « DÉBOURBEUR - SÉPARATEUR À HYDROCARBURES » : les deux compartiments
+        /// sont dans le même ouvrage, et le symbole les montre.
+        /// </summary>
+        SeparateurHydrocarbures,
+        /// <summary>Broyeur d'évier — `broyeurs`, sous ce nom chez T2, T4 et T12.</summary>
+        BroyeurEvier,
+        /// <summary>
+        /// Dispositif de broyage de toilettes — le **même** constat, un **autre** objet :
+        /// VGP le titre « TOILETTES - DISPOSITIF DE BROYAGE ».
+        /// </summary>
+        SanibroyeurWc,
+        /// <summary>Bassin de natation ou piscine — `vidange_piscine_bassin`, 12.</summary>
+        BassinNatation,
+        /// <summary>
+        /// Cuve de stockage avec sa rétention — `stockage_produits_liquides`, CPS et VGP.
+        /// Le symbole porte les **deux** enveloppes, parce que la question porte sur
+        /// l'absence de la seconde.
+        /// </summary>
+        CuveAvecRetention,
+        /// <summary>
+        /// Clapet anti-refoulement — la famille `Dispositif` de
+        /// `anti_refoulement_contrebas`, 12 territoires. **Le seul des neuf qui ait un
+        /// prix au classeur.**
+        /// </summary>
+        ClapetAntiRefoulement,
+        /// <summary>Poste de relevage — `Q022`, 12 territoires.</summary>
+        PosteDeRelevage
+    }
+
+    /// <summary>La nature d'un trait du symbole. Trois primitives suffisent.</summary>
+    public enum PrimitiveSymbole
+    {
+        /// <summary>Un segment : `x1, y1, x2, y2`.</summary>
+        Segment,
+        /// <summary>Un cercle : `cx, cy` et <see cref="TraitDuSymbole.Rayon"/>.</summary>
+        Cercle,
+        /// <summary>Une polyligne FERMÉE : `x, y, x, y…`, au moins trois sommets.</summary>
+        PolyligneFermee
+    }
+
+    /// <summary>Un trait du symbole, en coordonnées locales, l'origine au point d'insertion.</summary>
+    public sealed class TraitDuSymbole
+    {
+        public PrimitiveSymbole Type;
+        /// <summary>Coordonnées à plat, comme `Reseau.Positions` : `x, y, x, y…`.</summary>
+        public double[] Coords;
+        /// <summary>Rayon, pour un cercle seulement. NaN sinon.</summary>
+        public double Rayon = double.NaN;
+    }
+
+    /// <summary>Ce qu'un symbole de constat est, et ce qu'il ouvre.</summary>
+    public sealed class SpecSymbole
+    {
+        /// <summary>Le nom EXACT du bloc, tel qu'il sera créé et relu.</summary>
+        public string NomDuBloc;
+        /// <summary>Le mot-clé d'invite.</summary>
+        public string MotCle;
+        /// <summary>Largeur hors tout, en unités dessin.</summary>
+        public double LargeurU;
+        /// <summary>Hauteur hors tout, en unités dessin.</summary>
+        public double HauteurU;
+        /// <summary>Le constat que ce symbole ouvre.</summary>
+        public string Constat;
+        /// <summary>Prix de revient au classeur, ou NaN quand il n'y en a pas.</summary>
+        public double PrixEuro = double.NaN;
+        /// <summary>Les traits, en coordonnées locales.</summary>
+        public ReadOnlyCollection<TraitDuSymbole> Traits;
+    }
+
+    /// <summary>
+    /// **Les symboles qui manquaient** — la charte étendue de neuf blocs.
+    ///
+    /// ## Ce que ce fichier est, et ce qu'il n'est pas
+    ///
+    /// Sept constats de `constat_article_index.json` étaient hors de portée pour une
+    /// seule raison : le gabarit n'a **aucun symbole** pour l'objet qu'ils interrogent.
+    /// Ses quatorze blocs réutilisables sont des regards, des tés, des siphons, un départ
+    /// de chute, un dauphin EP, une colonne, un BPE, une flèche, un marqueur de défaut,
+    /// une échelle et un nord — et `FosseRules` avait déjà relevé qu'aucun des **138**
+    /// blocs du gabarit ne porte de fosse ni de bassin.
+    ///
+    /// **Ces neuf blocs sont donc une DÉCISION, prise dans cette session sur instruction
+    /// explicite, et non un fait du référentiel.** C'est la seule fois où ce code pose une
+    /// convention que le corpus n'écrit pas, et elle est rassemblée ici pour qu'elle soit
+    /// relisible, discutable et réversible d'un seul fichier. Voir
+    /// <see cref="LaDecisionDeCharte"/>.
+    ///
+    /// ## Sur quoi la décision s'appuie
+    ///
+    /// Rien n'est inventé au-delà du strict nécessaire :
+    ///
+    /// - **les noms** reprennent les mots du référentiel, pas les miens — « séparateur à
+    ///   graisses » (T5, `ART 3.13.1`), « débourbeur - séparateur à hydrocarbures » (T5,
+    ///   `ART 3.13.3`), « broyeurs d'éviers » (T2, `ARTICLE 43`), « dispositif de
+    ///   broyage » (T10, `ARTICLE 48`), « bassins de natation » (T1, `ARTICLE 3`),
+    ///   « stockage avec rétention » (VGP, `ARTICLE 69`), « clapet anti retour PVC »
+    ///   (`prix_base.json`) ;
+    /// - **le calque** est celui que la charte donne déjà aux éléments ponctuels
+    ///   d'assainissement, `A600-ELEMENT ASSAINISSEMENT` — « tés, siphons, départs de
+    ///   chute… ». Aucun calque nouveau ;
+    /// - **la géométrie** reste dans le registre des blocs existants : segments, cercles
+    ///   et polylignes fermées, aucun texte à l'intérieur, et des dimensions entre 0,2 et
+    ///   1,2 unité dessin, comme les quatorze autres ;
+    /// - **les prix** ne sont PAS inventés. Le classeur n'en porte qu'**un** pour ces neuf
+    ///   objets, et c'est celui du clapet. Voir <see cref="AucunPrixAuClasseur"/>.
+    ///
+    /// ## Pourquoi la géométrie est une donnée
+    ///
+    /// Les traits sont décrits ici en **coordonnées locales**, pas dessinés. Le code qui
+    /// pose les blocs n'est qu'un rendu, et le banc peut vérifier ce qu'aucun banc ne
+    /// vérifiait jusqu'ici : qu'un symbole tient dans son encombrement déclaré, qu'il est
+    /// centré sur son point d'insertion, et qu'aucune coordonnée n'est absurde.
+    ///
+    /// Fichier PUR : aucun type AutoCAD.
+    /// </summary>
+    public static class SymbolesConstatsRules
+    {
+        /// <summary>Le nombre de symboles ajoutés : **neuf**.</summary>
+        public const int NbSymboles = 9;
+
+        /// <summary>Les quatorze blocs réutilisables que le gabarit porte déjà.</summary>
+        public const int BlocsDuGabarit = 14;
+
+        /// <summary>
+        /// Le total de blocs relevés dans le gabarit, toutes familles confondues —
+        /// mobilier, végétation, grilles comprises. Relevé par `FosseRules`.
+        /// </summary>
+        public const int BlocsRelevesAuGabarit = 138;
+
+        /// <summary>Le calque de pose : celui des éléments ponctuels, déjà à la charte.</summary>
+        public static string Calque() { return CalquesArod.ElementAssainissement; }
+
+        /// <summary>Le seul prix que le classeur porte pour ces neuf objets.</summary>
+        public const double ClapetEuro = 220.0;
+
+        // ─────────────────────────────────────────────────────────────────────────────
+
+        private static TraitDuSymbole Seg(double x1, double y1, double x2, double y2)
+        {
+            return new TraitDuSymbole
+            {
+                Type = PrimitiveSymbole.Segment,
+                Coords = new[] { x1, y1, x2, y2 }
+            };
+        }
+
+        private static TraitDuSymbole Cer(double cx, double cy, double r)
+        {
+            return new TraitDuSymbole
+            {
+                Type = PrimitiveSymbole.Cercle,
+                Coords = new[] { cx, cy },
+                Rayon = r
+            };
+        }
+
+        private static TraitDuSymbole Rect(double demiL, double demiH)
+        {
+            return new TraitDuSymbole
+            {
+                Type = PrimitiveSymbole.PolyligneFermee,
+                Coords = new[] { -demiL, -demiH, demiL, -demiH, demiL, demiH,
+                                 -demiL, demiH }
+            };
+        }
+
+        private static ReadOnlyCollection<TraitDuSymbole> Traits(
+            params TraitDuSymbole[] t)
+        {
+            return new ReadOnlyCollection<TraitDuSymbole>(
+                new List<TraitDuSymbole>(t));
+        }
+
+        /// <summary>
+        /// Les neuf spécifications. L'ordre est celui de <see cref="ObjetDeConstat"/>.
+        /// </summary>
+        public static readonly ReadOnlyCollection<SpecSymbole> Specs =
+            new ReadOnlyCollection<SpecSymbole>(new List<SpecSymbole>
+            {
+                // Deux compartiments : le debourbeur puis le separateur. T5 titre son
+                // article « DEBOURBEUR / SEPARATEUR A GRAISSES » -- l'ouvrage est double,
+                // et le symbole le montre par sa cloison.
+                new SpecSymbole
+                {
+                    NomDuBloc = "Separateur graisses", MotCle = "GRAisses",
+                    LargeurU = 0.8, HauteurU = 0.5, Constat = "restaurant_graisses",
+                    Traits = Traits(Rect(0.40, 0.25),
+                                    Seg(-0.10, -0.25, -0.10, 0.25),
+                                    Seg(-0.40, 0.10, -0.10, 0.10),
+                                    Seg(-0.10, -0.10, 0.40, -0.10))
+                },
+                // Plus petit, une seule cloison : CPS ne le demande que pour les
+                // eplucheuses a legumes, et rien ne decrit un double compartiment.
+                new SpecSymbole
+                {
+                    NomDuBloc = "Separateur fecules", MotCle = "FECules",
+                    LargeurU = 0.6, HauteurU = 0.4, Constat = "restaurant_graisses",
+                    Traits = Traits(Rect(0.30, 0.20),
+                                    Seg(0.00, -0.20, 0.00, 0.20))
+                },
+                // Trois compartiments : debourbeur, separateur, obturateur automatique.
+                // Le plus long des neuf, comme l'ouvrage reel.
+                new SpecSymbole
+                {
+                    NomDuBloc = "Separateur hydrocarbures", MotCle = "HYDrocarbures",
+                    LargeurU = 1.0, HauteurU = 0.5, Constat = "parking_hydrocarbures",
+                    Traits = Traits(Rect(0.50, 0.25),
+                                    Seg(-0.17, -0.25, -0.17, 0.25),
+                                    Seg(0.17, -0.25, 0.17, 0.25),
+                                    Cer(0.34, 0.00, 0.08))
+                },
+                // La lame : un cercle et trois rayons. Petit, comme une piece d'evier.
+                new SpecSymbole
+                {
+                    NomDuBloc = "Broyeur evier", MotCle = "BROyeur",
+                    LargeurU = 0.3, HauteurU = 0.3, Constat = "broyeurs",
+                    Traits = Traits(Cer(0.00, 0.00, 0.15),
+                                    Seg(0.00, 0.00, 0.15, 0.00),
+                                    Seg(0.00, 0.00, -0.075, 0.13),
+                                    Seg(0.00, 0.00, -0.075, -0.13))
+                },
+                // La cuvette : un carre et un cercle inscrit. Meme constat, autre objet.
+                new SpecSymbole
+                {
+                    NomDuBloc = "Sanibroyeur WC", MotCle = "SANibroyeur",
+                    LargeurU = 0.3, HauteurU = 0.3, Constat = "broyeurs",
+                    Traits = Traits(Rect(0.15, 0.15),
+                                    Cer(0.00, 0.00, 0.10))
+                },
+                // Le plus grand des neuf : une piscine est un ouvrage de surface.
+                new SpecSymbole
+                {
+                    NomDuBloc = "Bassin natation", MotCle = "BASsin",
+                    LargeurU = 1.2, HauteurU = 0.6,
+                    Constat = "vidange_piscine_bassin",
+                    Traits = Traits(Rect(0.60, 0.30),
+                                    Seg(-0.45, -0.30, -0.45, 0.30),
+                                    Seg(-0.60, 0.00, -0.45, 0.00))
+                },
+                // DEUX enveloppes : la cuve et sa retention. La question porte sur
+                // l'absence de la seconde, donc le symbole la porte explicitement.
+                new SpecSymbole
+                {
+                    NomDuBloc = "Cuve avec retention", MotCle = "CUVe",
+                    LargeurU = 0.7, HauteurU = 0.7,
+                    Constat = "stockage_produits_liquides",
+                    Traits = Traits(Rect(0.35, 0.35),
+                                    Cer(0.00, 0.00, 0.22))
+                },
+                // Le battant, dans son cadre. Le seul des neuf a porter un prix.
+                new SpecSymbole
+                {
+                    NomDuBloc = "Clapet anti-refoulement", MotCle = "CLApet",
+                    LargeurU = 0.25, HauteurU = 0.25,
+                    Constat = "anti_refoulement_contrebas", PrixEuro = ClapetEuro,
+                    Traits = Traits(Rect(0.125, 0.125),
+                                    Seg(-0.125, -0.125, 0.125, 0.125),
+                                    Seg(0.00, 0.00, 0.09, -0.03))
+                },
+                // La pompe et le sens de refoulement : deux fleches vers le haut.
+                new SpecSymbole
+                {
+                    NomDuBloc = "Poste de relevage", MotCle = "RELevage",
+                    LargeurU = 0.6, HauteurU = 0.6,
+                    Constat = "anti_refoulement_contrebas",
+                    Traits = Traits(Cer(0.00, 0.00, 0.30),
+                                    Seg(0.00, -0.20, 0.00, 0.20),
+                                    Seg(-0.09, 0.08, 0.00, 0.20),
+                                    Seg(0.09, 0.08, 0.00, 0.20))
+                }
+            });
+
+        // ─────────────────────────────────────────────────────────────────────────────
+
+        /// <summary>La spécification d'un objet, ou null pour <c>Aucun</c>.</summary>
+        public static SpecSymbole Spec(ObjetDeConstat o)
+        {
+            int i = (int)o - 1;
+            if (i < 0 || i >= Specs.Count) return null;
+            return Specs[i];
+        }
+
+        /// <summary>Les neuf objets, dans l'ordre des spécifications.</summary>
+        public static ObjetDeConstat[] LesNeuf()
+        {
+            ObjetDeConstat[] a = new ObjetDeConstat[Specs.Count];
+            for (int i = 0; i < Specs.Count; i++) a[i] = (ObjetDeConstat)(i + 1);
+            return a;
+        }
+
+        /// <summary>Le nom du bloc d'un objet, ou null.</summary>
+        public static string NomDuBloc(ObjetDeConstat o)
+        {
+            SpecSymbole s = Spec(o);
+            return s == null ? null : s.NomDuBloc;
+        }
+
+        /// <summary>
+        /// L'objet d'un nom de bloc. La casse et les espaces de bord sont ignorés ;
+        /// un nom inconnu rend <c>Aucun</c> — rien n'est supposé.
+        /// </summary>
+        public static ObjetDeConstat Objet(string nomBloc)
+        {
+            string n = (nomBloc ?? string.Empty).Trim();
+            if (n.Length == 0) return ObjetDeConstat.Aucun;
+            for (int i = 0; i < Specs.Count; i++)
+            {
+                if (string.Equals(Specs[i].NomDuBloc, n,
+                                  StringComparison.OrdinalIgnoreCase))
+                    return (ObjetDeConstat)(i + 1);
+            }
+            return ObjetDeConstat.Aucun;
+        }
+
+        /// <summary>Ce nom de bloc est-il l'un des neuf ?</summary>
+        public static bool EstSymboleDeConstat(string nomBloc)
+        {
+            return Objet(nomBloc) != ObjetDeConstat.Aucun;
+        }
+
+        /// <summary>L'objet nommé par un mot-clé d'invite. <c>Aucun</c> par défaut.</summary>
+        public static ObjetDeConstat ObjetDepuisMotCle(string motCle)
+        {
+            string m = (motCle ?? string.Empty).Trim();
+            if (m.Length == 0) return ObjetDeConstat.Aucun;
+            for (int i = 0; i < Specs.Count; i++)
+            {
+                if (string.Equals(Specs[i].MotCle, m,
+                                  StringComparison.OrdinalIgnoreCase))
+                    return (ObjetDeConstat)(i + 1);
+            }
+            return ObjetDeConstat.Aucun;
+        }
+
+        /// <summary>Les objets qui ouvrent ce constat.</summary>
+        public static ObjetDeConstat[] PourLeConstat(string constat)
+        {
+            List<ObjetDeConstat> l = new List<ObjetDeConstat>();
+            for (int i = 0; i < Specs.Count; i++)
+            {
+                if (string.Equals(Specs[i].Constat, constat,
+                                  StringComparison.OrdinalIgnoreCase))
+                    l.Add((ObjetDeConstat)(i + 1));
+            }
+            return l.ToArray();
+        }
+
+        /// <summary>Les constats distincts que les neuf symboles ouvrent.</summary>
+        public static string[] ConstatsOuverts()
+        {
+            List<string> vus = new List<string>();
+            foreach (SpecSymbole s in Specs)
+            {
+                if (!vus.Contains(s.Constat)) vus.Add(s.Constat);
+            }
+            return vus.ToArray();
+        }
+
+        /// <summary>
+        /// L'encombrement réel des traits d'un symbole : `largeur, hauteur`. Sert au banc
+        /// à confronter la géométrie à l'encombrement **déclaré**.
+        /// </summary>
+        public static double[] EncombrementReel(ObjetDeConstat o)
+        {
+            SpecSymbole s = Spec(o);
+            if (s == null) return null;
+            double minX = double.MaxValue, maxX = double.MinValue;
+            double minY = double.MaxValue, maxY = double.MinValue;
+            foreach (TraitDuSymbole t in s.Traits)
+            {
+                if (t.Type == PrimitiveSymbole.Cercle)
+                {
+                    Borner(t.Coords[0] - t.Rayon, ref minX, ref maxX);
+                    Borner(t.Coords[0] + t.Rayon, ref minX, ref maxX);
+                    Borner(t.Coords[1] - t.Rayon, ref minY, ref maxY);
+                    Borner(t.Coords[1] + t.Rayon, ref minY, ref maxY);
+                    continue;
+                }
+                for (int i = 0; i + 1 < t.Coords.Length; i += 2)
+                {
+                    Borner(t.Coords[i], ref minX, ref maxX);
+                    Borner(t.Coords[i + 1], ref minY, ref maxY);
+                }
+            }
+            return new[] { maxX - minX, maxY - minY };
+        }
+
+        private static void Borner(double v, ref double mini, ref double maxi)
+        {
+            if (v < mini) mini = v;
+            if (v > maxi) maxi = v;
+        }
+
+        // ─────────────────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// La décision de charte, dite en clair et produite à chaque pose. C'est le seul
+        /// endroit de tout ce code où une convention est posée sans source.
+        /// </summary>
+        public static string LaDecisionDeCharte()
+        {
+            return "CES " + NbSymboles.ToString(CultureInfo.InvariantCulture)
+                 + " SYMBOLES SONT UNE DECISION DE CHARTE, PAS UN FAIT DU REFERENTIEL."
+                 + " Le gabarit n'en a aucun : ses " + BlocsDuGabarit
+                       .ToString(CultureInfo.InvariantCulture) + " blocs reutilisables"
+                 + " sont des regards, des tes, des siphons, un depart de chute, un"
+                 + " dauphin EP, une colonne, un BPE, une fleche, un marqueur de defaut,"
+                 + " une echelle et un nord, et aucun de ses "
+                 + BlocsRelevesAuGabarit.ToString(CultureInfo.InvariantCulture)
+                 + " blocs releves ne porte ces objets. Les NOMS reprennent les mots du"
+                 + " reglement -- separateur a graisses, debourbeur, dispositif de"
+                 + " broyage, bassin de natation, stockage avec retention --, le CALQUE"
+                 + " est celui que la charte donne deja aux elements ponctuels"
+                 + " d'assainissement, et la GEOMETRIE reste dans le registre des blocs"
+                 + " existants : segments, cercles, polylignes fermees, aucun texte"
+                 + " interieur. Rien d'autre n'est pose. Si la charte en decide autrement,"
+                 + " un seul fichier est a reprendre.";
+        }
+
+        /// <summary>
+        /// Les prix : un seul des neuf objets en a un. Produit par les modes qui
+        /// chiffrent.
+        /// </summary>
+        public static string AucunPrixAuClasseur()
+        {
+            List<string> sans = new List<string>();
+            foreach (SpecSymbole s in Specs)
+            {
+                if (double.IsNaN(s.PrixEuro)) sans.Add(s.NomDuBloc);
+            }
+            return "UN SEUL DES " + NbSymboles.ToString(CultureInfo.InvariantCulture)
+                 + " OBJETS A UN PRIX AU CLASSEUR. prix_base.json porte « Clapet anti"
+                 + " retour PVC » a "
+                 + ClapetEuro.ToString("0.00", CultureInfo.InvariantCulture)
+                 + " EUR, sans unite renseignee, et c'est tout. Les "
+                 + sans.Count.ToString(CultureInfo.InvariantCulture) + " autres -- "
+                 + string.Join(", ", sans.ToArray()) + " -- n'y figurent pas, ni au"
+                 + " bordereau. Poser le symbole permet de LIRE l'ouvrage au plan ; le"
+                 + " CHIFFRER demande un prix, et ce prix est a trancher au classeur."
+                 + " Ce passage n'en invente aucun.";
+        }
+
+        /// <summary>Ce que les neuf symboles ouvrent, et ce qu'ils n'ouvrent pas.</summary>
+        public static string CeQueLesSymbolesOuvrent()
+        {
+            string[] c = ConstatsOuverts();
+            return "LES " + NbSymboles.ToString(CultureInfo.InvariantCulture)
+                 + " SYMBOLES OUVRENT " + c.Length
+                       .ToString(CultureInfo.InvariantCulture) + " CONSTATS -- "
+                 + string.Join(", ", c) + " -- et ils n'en ouvrent pas un dixieme. Un"
+                 + " symbole rend l'objet LISIBLE au plan : il ne rend lisible ni"
+                 + " l'activite qui l'exige (restaurant, garage, station-service), ni"
+                 + " l'anciennete du batiment dont depend l'interdiction des broyeurs, ni"
+                 + " la conformite de l'ouvrage, ni son entretien. Ces questions restent"
+                 + " hors du dessin, et les modes le disent chacun a sa place.";
+        }
+
+        /// <summary>Le libellé d'un objet, pour les invites et les bilans.</summary>
+        public static string Libelle(ObjetDeConstat o)
+        {
+            SpecSymbole s = Spec(o);
+            if (s == null) return "aucun objet";
+            return s.NomDuBloc + " (" + s.LargeurU.ToString("0.0#",
+                       CultureInfo.InvariantCulture) + " x "
+                 + s.HauteurU.ToString("0.0#", CultureInfo.InvariantCulture) + " u)";
+        }
+    }
+}

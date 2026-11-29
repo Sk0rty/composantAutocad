@@ -73,7 +73,8 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/"
                 + "AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/MATerialisation/"
                 + "RECTiligne/EQUipement/MODification/DEFauts/ETUde/"
-                + "CONtrebas/ANTirefoulement/NOMbre/CLAndestin/EMPrise]"
+                + "CONtrebas/ANTirefoulement/NOMbre/CLAndestin/EMPrise/"
+                + "SYMbole]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -137,6 +138,9 @@ namespace AutoCADExtensions.Modules.Assainissement
             // « EMPrise » : EMP est distinct de EN (ENrobage), ENT (ENTretien),
             // EQU, ESS, ETU et du E d'Espacement. Aucune collision.
             pko.Keywords.Add("EMPrise");
+            // « SYMbole » : SYM est unique. C'est le seul mode de cette serie qui
+            // DESSINE -- il pose les neuf symboles que la charte n'avait pas.
+            pko.Keywords.Add("SYMbole");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -191,6 +195,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "NOMbre") CoterNombre(doc, db, ed);
             else if (mode == "CLAndestin") CoterClandestin(doc, db, ed);
             else if (mode == "EMPrise") CoterEmprise(doc, db, ed);
+            else if (mode == "SYMbole") PoserSymbole(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -8286,6 +8291,134 @@ namespace AutoCADExtensions.Modules.Assainissement
             }
         }
 
+        /// <summary>
+        /// Pose l'un des **neuf symboles** que la charte n'avait pas — séparateurs,
+        /// broyeurs, bassin, cuve, clapet, poste de relevage.
+        ///
+        /// **Ce mode DESSINE**, et c'est le premier depuis `FOSSE` : les trente-cinq
+        /// derniers contrôles ne dessinaient rien parce que leur objet était déjà au
+        /// plan. Ici, il n'y était pas — c'est tout le sujet.
+        ///
+        /// Le bloc est **créé à la première pose** depuis la géométrie déclarée dans
+        /// <see cref="SymbolesConstatsRules"/>, puis réinséré. Les traits sont une donnée
+        /// vérifiée au banc ; ce passage n'est qu'un rendu.
+        ///
+        /// La décision de charte est dite à chaque pose, voir
+        /// <see cref="SymbolesConstatsRules.LaDecisionDeCharte"/>.
+        /// </summary>
+        private static void PoserSymbole(Document doc, Database db, Editor ed)
+        {
+            ed.WriteMessage("\n" + SymbolesConstatsRules.LaDecisionDeCharte());
+
+            PromptKeywordOptions pko = new PromptKeywordOptions("\nSymbole a poser [");
+            List<string> mots = new List<string>();
+            foreach (ObjetDeConstat o in SymbolesConstatsRules.LesNeuf())
+                mots.Add(SymbolesConstatsRules.Spec(o).MotCle);
+            pko.Message = "\nSymbole a poser [" + string.Join("/", mots.ToArray()) + "]: ";
+            foreach (string m in mots) pko.Keywords.Add(m);
+
+            PromptResult r = ed.GetKeywords(pko);
+            if (r.Status != PromptStatus.OK) return;
+            ObjetDeConstat objet = SymbolesConstatsRules.ObjetDepuisMotCle(r.StringResult);
+            SpecSymbole spec = SymbolesConstatsRules.Spec(objet);
+            if (spec == null) return;
+
+            ed.WriteMessage("\n" + SymbolesConstatsRules.Libelle(objet)
+                + " -- ouvre le constat " + spec.Constat
+                + (double.IsNaN(spec.PrixEuro)
+                   ? ", et il n'a AUCUN prix au classeur."
+                   : ", au prix de " + spec.PrixEuro.ToString("0.00",
+                         System.Globalization.CultureInfo.InvariantCulture) + " EUR."));
+
+            PromptPointResult ppr = ed.GetPoint("\nPoint d'insertion du symbole: ");
+            if (ppr.Status != PromptStatus.OK) return;
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    CreerCalque(tr, db, SymbolesConstatsRules.Calque());
+                    ObjectId idBloc = AssurerBlocDeConstat(tr, db, spec);
+                    if (idBloc.IsNull)
+                    {
+                        ed.WriteMessage("\nLe bloc n'a pas pu etre cree.");
+                        tr.Abort();
+                        return;
+                    }
+
+                    BlockTableRecord ms = (BlockTableRecord)tr.GetObject(
+                        db.CurrentSpaceId, OpenMode.ForWrite);
+                    BlockReference bref = new BlockReference(ppr.Value, idBloc);
+                    bref.Layer = SymbolesConstatsRules.Calque();
+                    ms.AppendEntity(bref);
+                    tr.AddNewlyCreatedDBObject(bref, true);
+
+                    ed.WriteMessage("\n✓ " + spec.NomDuBloc + " pose sur "
+                        + SymbolesConstatsRules.Calque() + ".");
+                    ed.WriteMessage("\n" + SymbolesConstatsRules.CeQueLesSymbolesOuvrent());
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Rend l'identifiant du bloc, en le **créant** depuis sa géométrie déclarée s'il
+        /// n'est pas encore dans le dessin. Un bloc déjà présent n'est jamais redéfini :
+        /// un dessin peut l'avoir ajusté, et l'écraser serait perdre ce travail.
+        /// </summary>
+        private static ObjectId AssurerBlocDeConstat(Transaction tr, Database db,
+                                                     SpecSymbole spec)
+        {
+            BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+            if (bt.Has(spec.NomDuBloc)) return bt[spec.NomDuBloc];
+
+            bt.UpgradeOpen();
+            BlockTableRecord btr = new BlockTableRecord
+            {
+                Name = spec.NomDuBloc,
+                Origin = Point3d.Origin
+            };
+            bt.Add(btr);
+            tr.AddNewlyCreatedDBObject(btr, true);
+
+            foreach (TraitDuSymbole t in spec.Traits)
+            {
+                Entity ent = null;
+                if (t.Type == PrimitiveSymbole.Cercle)
+                {
+                    ent = new Circle(new Point3d(t.Coords[0], t.Coords[1], 0.0),
+                                     Vector3d.ZAxis, t.Rayon);
+                }
+                else if (t.Type == PrimitiveSymbole.Segment)
+                {
+                    ent = new Line(new Point3d(t.Coords[0], t.Coords[1], 0.0),
+                                   new Point3d(t.Coords[2], t.Coords[3], 0.0));
+                }
+                else
+                {
+                    Polyline pl = new Polyline();
+                    for (int i = 0; i + 1 < t.Coords.Length; i += 2)
+                        pl.AddVertexAt(i / 2, new Point2d(t.Coords[i], t.Coords[i + 1]),
+                                       0.0, 0.0, 0.0);
+                    pl.Closed = true;
+                    ent = pl;
+                }
+                // Le trait suit le calque du bloc : « ByBlock » n'est pas employe, parce
+                // que la charte attache la couleur au CALQUE, et EtageRules dit deja
+                // pourquoi inventer une correspondance de couleur serait une invention.
+                ent.Layer = "0";
+                btr.AppendEntity(ent);
+                tr.AddNewlyCreatedDBObject(ent, true);
+            }
+            return btr.ObjectId;
+        }
+
         private static void CoterPiedDeChute(Document doc, Database db, Editor ed)
         {
             // La correction d'abord : c'est l'apport principal.
@@ -8557,6 +8690,20 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// déclare (ACI 5). C'est le seul calque de l'extension absent du gabarit, et la
         /// raison est documentée sur <see cref="CalquesArod.CotesOuvrages"/>.
         /// </summary>
+        /// <summary>
+        /// Crée un calque s'il manque, sans couleur imposée. Un calque déjà présent n'est
+        /// jamais retouché : sa couleur appartient au dessin.
+        /// </summary>
+        private static void CreerCalque(Transaction tr, Database db, string nom)
+        {
+            LayerTable lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
+            if (lt.Has(nom)) return;
+            lt.UpgradeOpen();
+            LayerTableRecord ltr = new LayerTableRecord { Name = nom };
+            lt.Add(ltr);
+            tr.AddNewlyCreatedDBObject(ltr, true);
+        }
+
         private static void CreerCalqueCotes(Transaction tr, Database db)
         {
             LayerTable lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);

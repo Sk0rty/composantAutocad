@@ -323,7 +323,7 @@ AutoCADExtensions/
                                ContrebasEgoutRules ★, AntiRefoulementRules ★,
                                NombreBranchementsRules ★,
                                BranchementClandestinRules ★, EmprisePriveeRules ★,
-                               RaccordRules ★,
+                               SymbolesConstatsRules ★, RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
@@ -1514,7 +1514,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **quarante-cinq** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **quarante-six** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1540,8 +1540,8 @@ ce qui se trouve en aval de la limite, `MODification`, les traces d'une reprise,
 `CONtrebas`, le fil d'eau privé face à celui de l'égout, `ANTirefoulement`, la
 protection contre le reflux, `NOMbre`, le compte des branchements rapporté à l'unité du
 territoire, `CLAndestin`, les candidats que le plan peut désigner sans jamais les qualifier, et
-`EMPrise`, le tiers de question que la charte autorise — les **quarante-trois** derniers appuyés
-sur le référentiel.
+`EMPrise`, le tiers de question que la charte autorise, et `SYMbole`, qui pose les neuf symboles
+que la charte n'avait pas — les **quarante-quatre** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -6380,6 +6380,96 @@ Et ce passage ne dessine rien, **trente-cinquième** de suite : il n'a qu'un tie
 répondre, ce tiers est une appartenance — un point dans une emprise — qui ne se cote pas, et
 annoter « sous emprise privée » laisserait croire que les deux autres tiers sont établis.
 
+### `SYMbole` : les neuf symboles que la charte n'avait pas
+
+```
+COTATION SYMbole
+  CES 9 SYMBOLES SONT UNE DECISION DE CHARTE, PAS UN FAIT DU REFERENTIEL. [...]
+  Symbole a poser [GRAisses/FECules/HYDrocarbures/BROyeur/SANibroyeur/BASsin/
+    CUVe/CLApet/RELevage]: HYDrocarbures
+  Separateur hydrocarbures (1 x 0.5 u) -- ouvre le constat
+    parking_hydrocarbures, et il n'a AUCUN prix au classeur.
+  Point d'insertion du symbole:
+  ✓ Separateur hydrocarbures pose sur A600-ELEMENT ASSAINISSEMENT.
+```
+
+Sept constats étaient hors de portée pour une seule raison : **le gabarit n'a aucun symbole
+pour l'objet qu'ils interrogent.** Ses quatorze blocs réutilisables sont des regards, des tés,
+des siphons, un départ de chute, un dauphin EP, une colonne, un BPE, une flèche, un marqueur de
+défaut, une échelle et un nord — et [`FOSSE`](#les-fosses-et-les-bassins--une-question-mal-posée)
+avait déjà relevé qu'aucun des **138** blocs du gabarit ne porte de fosse ni de bassin.
+
+> **C'est une décision, pas un relevé.** Ces neuf blocs sont la **seule** convention que ce code
+> pose sans source, et elle est rassemblée dans un seul fichier pour être relisible, discutable
+> et réversible. Le mode la dit en clair à chaque pose.
+
+#### Ce sur quoi la décision s'appuie
+
+Rien n'est inventé au-delà du nécessaire :
+
+- **les noms** reprennent les mots du règlement — « séparateur à graisses » (T5, `ART 3.13.1`),
+  « débourbeur - séparateur à hydrocarbures » (T5, `ART 3.13.3`), « broyeurs d'éviers » (T2,
+  `ARTICLE 43`), « dispositif de broyage » (T10, `ARTICLE 48`), « bassins de natation » (T1,
+  `ARTICLE 3`), « stockage avec rétention » (VGP, `ARTICLE 69`), « clapet anti retour PVC »
+  (`prix_base.json`) ;
+- **le calque** est celui que la charte donne déjà aux éléments ponctuels d'assainissement,
+  `A600-ELEMENT ASSAINISSEMENT`. **Aucun calque nouveau** — le banc vérifie que la charte en
+  compte toujours 27 ;
+- **la géométrie** reste dans le registre des quatorze autres : segments, cercles, polylignes
+  fermées, aucun texte à l'intérieur, dimensions entre 0,2 et 1,2 unité dessin ;
+- **les prix** ne sont pas inventés.
+
+#### Les neuf
+
+| Bloc | Encombrement | Constat ouvert | Prix |
+|---|---|---|---|
+| `Separateur graisses` | 0,8 × 0,5 u | `restaurant_graisses` | — |
+| `Separateur fecules` | 0,6 × 0,4 u | `restaurant_graisses` | — |
+| `Separateur hydrocarbures` | 1,0 × 0,5 u | `parking_hydrocarbures` | — |
+| `Broyeur evier` | 0,3 × 0,3 u | `broyeurs` | — |
+| `Sanibroyeur WC` | 0,3 × 0,3 u | `broyeurs` | — |
+| `Bassin natation` | 1,2 × 0,6 u | `vidange_piscine_bassin` | — |
+| `Cuve avec retention` | 0,7 × 0,7 u | `stockage_produits_liquides` | — |
+| `Clapet anti-refoulement` | 0,25 × 0,25 u | `anti_refoulement_contrebas` | **220 €** |
+| `Poste de relevage` | 0,6 × 0,6 u | `anti_refoulement_contrebas` | — |
+
+Trois constats reçoivent **deux** objets, et c'est le relevé qui le veut : le restaurant demande
+un séparateur à graisses **et** — CPS seul, pour les éplucheuses à légumes — un séparateur à
+fécules ; les broyeurs couvrent deux objets différents, le broyeur d'évier de T2/T4/T12 et le
+**dispositif de broyage de toilettes** que VGP range sous « TOILETTES » ; le reflux demande le
+clapet **et** le poste de relevage.
+
+**Un seul des neuf a un prix.** `prix_base.json` porte « Clapet anti retour PVC » à 220 €, sans
+unité renseignée, et c'est tout — le même prix que [`SOL`](#sol--la-maison-nen-prescrit-rien-les-territoires-si)
+portait déjà, donc une seule source. Poser le symbole permet de **lire** l'ouvrage ; le
+**chiffrer** demande un prix, à trancher au classeur.
+
+#### La géométrie est une donnée, donc elle se vérifie
+
+Les traits sont déclarés en coordonnées locales, et le code qui pose n'est qu'un rendu. C'est le
+premier banc de ce code à vérifier une **géométrie** — parce que c'est la première fois qu'une
+convention est posée sans source. Il tient : que chaque symbole a au moins deux traits, qu'aucune
+coordonnée n'est `NaN` ni infinie, qu'un cercle a un rayon positif, qu'une polyligne fermée a
+trois sommets au moins, que l'encombrement **réel** ne dépasse pas l'encombrement **déclaré** —
+ni ne lui est inférieur de moitié, pour que le déclaré décrive au lieu de majorer —, et que les
+neuf noms de bloc sont en **ASCII pur**, parce qu'ils s'écrivent dans le dessin et se tapent à la
+main.
+
+> **Le banc m'a corrigé trois fois sur ce fichier.** J'avais annoncé « cinq constats ouverts » en
+> en énumérant six juste en dessous. Et mon témoin ASCII portait sur la prose produite au lieu des
+> noms de bloc : il tombait sur ses propres guillemets français, que le gabarit admet pourtant.
+
+#### Ce que les symboles n'ouvrent pas
+
+Un symbole rend l'objet **lisible** ; il ne rend lisible ni l'activité qui l'exige (restaurant,
+garage, station-service), ni l'ancienneté du bâtiment dont dépend l'interdiction des broyeurs, ni
+la conformité de l'ouvrage, ni son entretien. Ces questions restent hors du dessin, et les six
+modes qui suivent le disent chacun à sa place.
+
+Et ce passage **dessine** — le premier depuis `FOSSE`, après trente-cinq contrôles qui ne
+dessinaient rien. La raison est symétrique : les trente-cinq ne dessinaient pas parce que leur
+objet était déjà au plan ; celui-ci dessine parce qu'il n'y était pas.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -6564,7 +6654,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**8231 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**8704 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

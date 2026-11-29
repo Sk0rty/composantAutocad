@@ -122,7 +122,7 @@ namespace AutoCADExtensions
                 + "SIPhon/SOL/AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/"
                 + "MATerialisation/RECTiligne/EQUipement/"
                 + "MODification/DEFauts/ETUde/CONtrebas/ANTirefoulement/NOMbre/"
-                + "CLAndestin/EMPrise]"
+                + "CLAndestin/EMPrise/SYMbole]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -227,6 +227,10 @@ namespace AutoCADExtensions
                 + " et un plan ne peut designer que des CANDIDATS, jamais le verdict");
             ed.WriteMessage("\n     EMPrise : les reseaux publics sous emprise privee -- UN seul"
                 + " territoire, et la charte ne classe JAMAIS par propriete");
+            ed.WriteMessage("\n     SYMbole : pose les NEUF symboles que la charte n'avait pas"
+                + " (separateurs, broyeurs, bassin, cuve, clapet, relevage) -- le seul mode");
+            ed.WriteMessage("\n       de la serie qui DESSINE ; les blocs sont crees a la"
+                + " premiere pose, et la decision de charte est dite a chaque fois");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");
