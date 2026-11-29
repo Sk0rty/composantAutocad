@@ -321,7 +321,8 @@ AutoCADExtensions/
                                DefautsBranchementRules ★,
                                EtudeJusquAuBranchementRules ★,
                                ContrebasEgoutRules ★, AntiRefoulementRules ★,
-                               NombreBranchementsRules ★, RaccordRules ★,
+                               NombreBranchementsRules ★,
+                               BranchementClandestinRules ★, RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
@@ -1512,7 +1513,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **quarante-trois** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **quarante-quatre** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1536,8 +1537,9 @@ la frontière elle-même, `RECTiligne`, le tracé du branchement, `EQUipement`,
 ce qui se trouve en aval de la limite, `MODification`, les traces d'une reprise, et
 `DEFauts`, ce qui rend un désordre chiffrable, `ETUde`, le bord du dessin, et
 `CONtrebas`, le fil d'eau privé face à celui de l'égout, `ANTirefoulement`, la
-protection contre le reflux, et `NOMbre`, le compte des branchements rapporté à l'unité du
-territoire — les **quarante et un** derniers appuyés sur le référentiel.
+protection contre le reflux, `NOMbre`, le compte des branchements rapporté à l'unité du
+territoire, et `CLAndestin`, les candidats que le plan peut désigner sans jamais les qualifier
+— les **quarante-deux** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -6258,6 +6260,62 @@ Et ce passage ne dessine rien, **trente-troisième** de suite : les boîtes qu'i
 cotées par `BPE`, et une unité de compte ne se dessine pas — six des huit ne sont même pas des
 objets du plan.
 
+### `CLAndestin` : des candidats, jamais un verdict
+
+```
+COTATION CLAndestin
+  « CLANDESTIN » N'EST PAS UNE GEOMETRIE, ET AUCUN PLAN NE LE DIRA. [...]
+  DEUX CONSTATS POUR UNE MEME ABSENCE, A DEUX ECHELLES. [...]
+  Code du territoire (T1..T12, CPS, VGP) <non renseigne>: CPS
+  CPS pose « Branchement clandestin ? » sous ARTICLE 9 (« LES BRANCHEMENTS
+    CLANDESTINS »).
+  2 raccordement(s) au reseau public - 1 boite(s) - 1 sans boite a l'amont
+    -- CANDIDAT A VERIFIER AU DOSSIER -- raccordement sans boite (CPS, ARTICLE 9)
+  LA BOITE EST L'INDICE, PAS LA PREUVE. [...]
+```
+
+Le constat `branchement_clandestin` est l'un des plus rares de l'index : **deux** territoires
+sur treize. Et les deux lui consacrent un article dont le **titre porte le mot** — CPS
+`ARTICLE 9`, « LES BRANCHEMENTS CLANDESTINS » au pluriel, VGP `ARTICLE 26`, « BRANCHEMENT
+CLANDESTIN » au singulier. Les onze autres ne posent pas la question, ce qui ne veut pas dire
+qu'ils l'autorisent : leur règlement la traite ailleurs, hors du questionnaire.
+
+#### Le plan ne peut pas répondre, et il ne le fera jamais
+
+« Clandestin » ne décrit pas une géométrie mais l'**absence d'une autorisation**. Un
+branchement clandestin et un branchement régulier peuvent être, au trait près, **le même
+dessin** : la différence est dans un dossier — une demande, un accord, une convention —, jamais
+dans un plan.
+
+Le mode ne rend donc **aucun** verdict de clandestinité. Le banc le vérifie d'une façon
+inhabituelle : il passe sur les quatre noms de verdict et exige qu'**aucun ne contienne le
+mot**.
+
+#### Ce qu'il peut faire : désigner des candidats
+
+Un branchement régulier passe par la **boîte de branchement** — c'est l'ouvrage de la limite, et
+cinq modes en ont déjà écrit la reconnaissance. Un raccordement qui atteint le réseau public
+**sans boîte à son amont** est donc un candidat : l'ouvrage obligatoire manque. Un compte de
+raccordements supérieur au compte de boîtes l'est aussi.
+
+Mais l'indice se retourne de deux façons, et le texte produit le dit : une boîte peut exister
+sur le terrain sans être au dessin — [`LIMite`](#limite--la-limite-nest-pas-dessinée-le-regard-oui)
+l'a établi dès le départ — et un branchement régulier peut avoir été autorisé sans que le plan
+le montre. **Un candidat n'est pas une anomalie : c'est une ligne de vérification.**
+
+#### Deux échelles d'une même absence
+
+[`MODification`](#modification--huit-types-et-le-plus-suspect-est-le-défaut) traite
+« modification de la partie publique du branchement sans autorisation ? », posée par **onze**
+territoires. Ce mode traite le branchement **entier** sans autorisation, posé par **deux**. Même
+absence, deux échelles — donc les **huit** types de raccordement que `MODification` sait lire
+servent ici aussi, et ce fichier les réemploie sans les réécrire : le banc vérifie que la
+lecture et la force de trace sont identiques sur les huit types et sur sept libellés d'essai.
+
+Et ce passage ne dessine rien, **trente-quatrième** de suite — ici pour une raison de fond :
+annoter un raccordement « clandestin » sur un plan inscrirait au dessin une qualification que le
+dessin ne peut pas établir, **et un plan annoté circule**.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -6442,7 +6500,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**8094 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**8161 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

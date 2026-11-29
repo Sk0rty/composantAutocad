@@ -73,7 +73,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/"
                 + "AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/MATerialisation/"
                 + "RECTiligne/EQUipement/MODification/DEFauts/ETUde/"
-                + "CONtrebas/ANTirefoulement/NOMbre]"
+                + "CONtrebas/ANTirefoulement/NOMbre/CLAndestin]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -131,6 +131,9 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("ANTirefoulement");
             // « NOMbre » : l'abreviation NOM n'est portee par aucun autre mode.
             pko.Keywords.Add("NOMbre");
+            // « CLAndestin » : CLA est distinct de CAN (Canalisation, CANiveau),
+            // CH (CHantier), COM, CON, COU et CU. Aucune collision.
+            pko.Keywords.Add("CLAndestin");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -183,6 +186,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "CONtrebas") CoterContrebas(doc, db, ed);
             else if (mode == "ANTirefoulement") CoterAntiRefoulement(doc, db, ed);
             else if (mode == "NOMbre") CoterNombre(doc, db, ed);
+            else if (mode == "CLAndestin") CoterClandestin(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -8035,6 +8039,112 @@ namespace AutoCADExtensions.Modules.Assainissement
 
                     ed.WriteMessage("\n" + NombreBranchementsRules.LaTensionQ038SeDissout());
                     ed.WriteMessage("\n" + NombreBranchementsRules.PourquoiAucunDessin());
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Contrôle le **branchement clandestin** — le constat `branchement_clandestin`,
+        /// que **deux** territoires seulement posent, CPS et VGP, chacun avec un article
+        /// dont le titre porte le mot.
+        ///
+        /// Le mode ne rend **jamais** un verdict de clandestinité : « clandestin » est
+        /// l'absence d'une autorisation, et deux branchements, l'un régulier et l'autre
+        /// non, peuvent être le même dessin. Il **désigne des candidats** — un
+        /// raccordement qui atteint le réseau public sans boîte à son amont — à vérifier
+        /// au dossier. Voir
+        /// <see cref="BranchementClandestinRules.ClandestinNEstPasUneGeometrie"/>.
+        ///
+        /// Ne dessine rien, et ici la raison est de fond : annoter « clandestin » sur un
+        /// plan inscrirait au dessin une qualification qu'il ne peut pas établir.
+        /// </summary>
+        private static void CoterClandestin(Document doc, Database db, Editor ed)
+        {
+            ed.WriteMessage("\n"
+                + BranchementClandestinRules.ClandestinNEstPasUneGeometrie());
+            ed.WriteMessage("\n"
+                + BranchementClandestinRules.DeuxEchellesDUneMemeAbsence());
+
+            string code = DemandeTerritoire(ed);
+            TerritoireClandestin t = BranchementClandestinRules.Territoire(code);
+            if (t == null)
+                ed.WriteMessage("\n" + BranchementClandestinRules.HorsDesDeux(code));
+            else
+                ed.WriteMessage("\n" + t.Code + " pose « "
+                    + BranchementClandestinRules.LibelleUnique + " » sous " + t.Article
+                    + " (« " + t.Titre + " »).");
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    BilanClandestin bilan = new BilanClandestin { Territoire = t };
+
+                    // Les boites et les reperes de reseau public : les DEUX
+                    // reconnaissances sont deleguees -- LIMite pour l'une, RECTiligne
+                    // pour l'autre, via ContrebasEgoutRules.
+                    List<string> boites = new List<string>();
+                    List<string> publics = new List<string>();
+                    foreach (string repere in res.Reperes)
+                    {
+                        string nomBloc = null;
+                        ObjectId id;
+                        if (res.Symboles.TryGetValue(repere, out id))
+                        {
+                            BlockReference bref = tr.GetObject(id, OpenMode.ForRead)
+                                as BlockReference;
+                            if (bref != null) nomBloc = ReseauLecture.NomBloc(tr, bref);
+                        }
+                        if (ContrebasEgoutRules.EstLaConduitePublique(repere, nomBloc))
+                            publics.Add(repere);
+                        else if (LimiteProprieteRules.EstLimite(repere, nomBloc))
+                            boites.Add(repere);
+                    }
+                    bilan.Boites = boites.Count;
+
+                    // Chaque canalisation qui aboutit au reseau public : la boite est-elle
+                    // a son autre bout, ou a defaut quelque part sur le parcours amont ?
+                    foreach (CanalFilEau c in res.Canaux)
+                    {
+                        if (c == null) continue;
+                        bool versPublic = publics.Contains(c.AvalId ?? string.Empty)
+                                       || publics.Contains(c.AmontId ?? string.Empty);
+                        if (!versPublic) continue;
+                        bilan.RaccordementsAuPublic++;
+
+                        string autreBout = publics.Contains(c.AvalId ?? string.Empty)
+                            ? c.AmontId : c.AvalId;
+                        if (!boites.Contains(autreBout ?? string.Empty))
+                            bilan.SansBoiteEnAmont++;
+                    }
+
+                    bilan.Verdict = BranchementClandestinRules.Juger(
+                        bilan.Boites, bilan.RaccordementsAuPublic,
+                        bilan.SansBoiteEnAmont);
+                    ed.WriteMessage("\n" + BranchementClandestinRules.Bilan(bilan));
+
+                    if (BranchementClandestinRules.DesigneUnCandidat(bilan.Verdict))
+                        ed.WriteMessage("\n"
+                            + BranchementClandestinRules.PourquoiLaBoiteSertDIndice());
+                    else if (bilan.Verdict == VerdictClandestin.AucunRaccordementLu)
+                        ed.WriteMessage("\n  Aucun repere de reseau public au plan : il"
+                            + " n'y a donc aucun raccordement a qualifier, et ce n'est"
+                            + " pas une absence de branchement sur le terrain -- c'est"
+                            + " une absence au dessin. COTATION ETUde dit jusqu'ou le"
+                            + " trait va.");
+
+                    ed.WriteMessage("\n"
+                        + BranchementClandestinRules.PourquoiAucunDessin());
 
                     tr.Commit();
                 }

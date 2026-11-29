@@ -78,6 +78,7 @@
     <Compile Include="TestsContrebas.cs" />
     <Compile Include="TestsAntiRefoulement.cs" />
     <Compile Include="TestsNombreBranchements.cs" />
+    <Compile Include="TestsClandestin.cs" />
     <Compile Include="TestsDispositifRaccordement.cs" />
     <Compile Include="TestsMaterialisation.cs" />
     <Compile Include="TestsRectiligne.cs" />
@@ -148,6 +149,7 @@
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/ContrebasEgoutRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/AntiRefoulementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/NombreBranchementsRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/BranchementClandestinRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/EquipementPrivatifRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/ModificationPubliqueRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/DefautsBranchementRules.cs" />
