@@ -4857,6 +4857,13 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// `regles_conception.md` §7 écrit qu'il « dépend du territoire » et renvoie au
         /// règlement de l'EPT. C'est lui qui fixe le nombre de regards attendus — un en
         /// unitaire, deux en séparatif — et jusqu'où la séparativité est due.
+        ///
+        /// **Trois choix, et non deux.** L'invite n'offrait que l'unitaire et le
+        /// séparatif : sur un plan de **T2**, qui pose « Réseau pseudo-séparatif ? » comme
+        /// troisième question exclusive de son ARTICLE 5.1, l'opérateur devait **mal
+        /// déclarer** le réseau ou le laisser non renseigné. Le troisième mot-clé est
+        /// désormais là, et il n'apporte **aucun attendu** : voir
+        /// <see cref="RegardBranchementRules.PourquoiPasDAttendu"/>.
         /// </summary>
         private static ReseauPublic DemandeReseauPublic(Editor ed)
         {
@@ -4864,11 +4871,18 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + " il fixe l'attendu, " + RegardBranchementRules.QuantiteUnitaire
                 + " regard en unitaire et " + RegardBranchementRules.QuantiteSeparatif
                 + " en separatif.");
+            ed.WriteMessage("\n  PSeudo = pseudo-separatif, la 3e question de "
+                + RegardBranchementRules.TerritoirePseudoSeparatif
+                + " (ARTICLE 5.1) : « " + RegardBranchementRules.DefinitionPseudoSeparatif
+                + " ». Le corpus n'y chiffre AUCUN attendu -- le compte sera dit, pas"
+                + " juge.");
 
             PromptKeywordOptions pko = new PromptKeywordOptions(
-                "\nReseau public [Unitaire/Separatif] <non renseigne>: ");
+                "\nReseau public [Unitaire/Separatif/PSeudo] <non renseigne>: ");
             pko.Keywords.Add(RegardBranchementRules.MotCle(ReseauPublic.Unitaire));
             pko.Keywords.Add(RegardBranchementRules.MotCle(ReseauPublic.Separatif));
+            pko.Keywords.Add(
+                RegardBranchementRules.MotCle(ReseauPublic.PseudoSeparatif));
             pko.AllowNone = true;
 
             PromptResult r = ed.GetKeywords(pko);

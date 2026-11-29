@@ -25,6 +25,16 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// <summary>
     /// Le type du réseau **public** — Q001 / Q002, exclusifs. Il ne se lit pas sur le
     /// plan : `regles_conception.md` §7 dit qu'il « dépend du territoire ».
+    ///
+    /// **Troisième valeur ajoutée après le relevé des 33 constats.** Le questionnaire de
+    /// **T2** pose une **troisième** question dans le même groupe d'exclusivité, sous le
+    /// même ARTICLE 5.1 : « Réseau pseudo-séparatif ? ». Elle était **inatteignable** —
+    /// <see cref="MotCle"/> rendait `null` hors des deux valeurs connues, donc l'invite
+    /// n'offrait pas le mot et <see cref="ReseauDepuisMotCle"/> ne pouvait jamais la
+    /// produire. Sur un plan T2 en pseudo-séparatif, l'opérateur n'avait que deux
+    /// issues : **mal déclarer** le réseau, ou le laisser non renseigné — et le passage
+    /// expliquait alors son silence par « le reseau public n'est pas renseigne », alors
+    /// qu'il l'était.
     /// </summary>
     public enum ReseauPublic
     {
@@ -33,7 +43,14 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// <summary>Q002 — réseau unitaire.</summary>
         Unitaire,
         /// <summary>Q001 — réseau séparatif.</summary>
-        Separatif
+        Separatif,
+        /// <summary>
+        /// Réseau **pseudo-séparatif** — la troisième question de T2, sous ARTICLE 5.1.
+        /// Elle n'est **pas** Q001 : le jeu canonique T1 ne la contient pas, et aucune
+        /// clé `Qxxx` ne lui est attribuée. Voir
+        /// <see cref="DefinitionPseudoSeparatif"/>.
+        /// </summary>
+        PseudoSeparatif
     }
 
     /// <summary>Le compte de regards de branchement, confronté à l'attendu.</summary>
@@ -202,6 +219,30 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// </summary>
         public const int QuantiteSeparatif = 2;
 
+        /// <summary>
+        /// La **seule** définition du pseudo-séparatif au corpus, relevée telle quelle
+        /// dans `vocabulaire_controle_arod.json` (entrée n° 3, territoires `["T2"]`) :
+        /// « eaux usées et eaux pluviales **issues de la voirie** mélangées ».
+        ///
+        /// La source écrit « de la voiries » — faute de frappe du référentiel, non
+        /// reproduite ici ; c'est la seule retouche, le sens est intact.
+        ///
+        /// Le mélange y est donc le fait de la **voirie**, du côté **public**. Le corpus
+        /// n'en tire **aucune** conséquence pour le branchement privatif : ni nombre de
+        /// regards attendu, ni diamètre, ni portée de séparativité. Ce fichier n'en
+        /// invente pas — voir <see cref="QuantiteDeterminable"/>.
+        /// </summary>
+        public const string DefinitionPseudoSeparatif =
+            "eaux usees et eaux pluviales issues de la voirie melangees";
+
+        /// <summary>
+        /// Le **seul** territoire qui pose la question, sur treize : **T2** (Vallée Sud
+        /// Grand Paris), ARTICLE 5.1, titré « SYSTÈME SÉPARATIF », chapitre
+        /// « DISPOSITIONS GENERALES » (`constat_article_index.json`, constat
+        /// `systeme_reseau`). Les douze autres n'offrent que les deux valeurs.
+        /// </summary>
+        public const string TerritoirePseudoSeparatif = "T2";
+
         /// <summary>Prix de revient du tampon à sceller : **73,17 EUR** (`prix_base.md`).</summary>
         public const double TamponAScellerEuro = 73.17;
 
@@ -287,6 +328,9 @@ namespace AutoCADExtensions.Modules.Assainissement
             {
                 case ReseauPublic.Unitaire: return "Unitaire";
                 case ReseauPublic.Separatif: return "Separatif";
+                // « PSeudo » et non « Pseudo » : l'abreviation AutoCAD est PS, distincte
+                // du S de Separatif et du U d'Unitaire. Aucune collision dans l'invite.
+                case ReseauPublic.PseudoSeparatif: return "PSeudo";
                 case ReseauPublic.Inconnu: return "Inconnu";
                 default: return null;
             }
@@ -299,6 +343,8 @@ namespace AutoCADExtensions.Modules.Assainissement
             {
                 case ReseauPublic.Unitaire: return "reseau public unitaire";
                 case ReseauPublic.Separatif: return "reseau public separatif";
+                case ReseauPublic.PseudoSeparatif:
+                    return "reseau public pseudo-separatif";
                 case ReseauPublic.Inconnu: return "reseau public non renseigne";
                 default: return null;
             }
@@ -328,7 +374,8 @@ namespace AutoCADExtensions.Modules.Assainissement
         {
             string m = (motCle ?? string.Empty).Trim();
             foreach (ReseauPublic r in new[] { ReseauPublic.Unitaire,
-                                               ReseauPublic.Separatif })
+                                               ReseauPublic.Separatif,
+                                               ReseauPublic.PseudoSeparatif })
             {
                 if (string.Equals(MotCle(r), m, StringComparison.OrdinalIgnoreCase))
                     return r;
@@ -395,6 +442,13 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// Le nombre de regards de branchement attendus : **1** en unitaire, **2** en
         /// séparatif, **0** quand le réseau public n'est pas renseigné — et 0 veut alors
         /// dire « pas d'attendu », non « aucun ».
+        ///
+        /// **Le pseudo-séparatif rend 0 lui aussi, et par une raison tout autre.** Le cas
+        /// est écrit en clair plutôt que laissé au `default` : `regles_conception.md` §7
+        /// ne chiffre l'attendu que pour deux types de réseau, et
+        /// `vocabulaire_controle_arod.json` ne fait que **définir** le troisième. Aucune
+        /// source ne dit si un pseudo-séparatif attend une antenne comme l'unitaire ou
+        /// deux comme le séparatif, et ce passage **ne choisit pas** : il le dit.
         /// </summary>
         public static int QuantiteAttendue(ReseauPublic reseau)
         {
@@ -402,8 +456,48 @@ namespace AutoCADExtensions.Modules.Assainissement
             {
                 case ReseauPublic.Unitaire: return QuantiteUnitaire;
                 case ReseauPublic.Separatif: return QuantiteSeparatif;
+                case ReseauPublic.PseudoSeparatif: return 0;
                 default: return 0;
             }
+        }
+
+        /// <summary>
+        /// Le corpus fixe-t-il un attendu sous ce réseau ? Faux pour `Inconnu` **et** pour
+        /// `PseudoSeparatif` — deux zéros qui ne disent pas la même chose, ce que
+        /// <see cref="PourquoiPasDAttendu"/> sépare.
+        /// </summary>
+        public static bool QuantiteDeterminable(ReseauPublic reseau)
+        {
+            return QuantiteAttendue(reseau) > 0;
+        }
+
+        /// <summary>
+        /// Pourquoi il n'y a pas d'attendu sous ce réseau. Null quand il y en a un.
+        ///
+        /// Les deux cas étaient confondus : <see cref="ExplicationQuantite"/> expliquait
+        /// tout zéro par « le type du reseau PUBLIC n'est pas sur le plan », ce qui est
+        /// **faux** d'un pseudo-séparatif — il est renseigné, c'est le corpus qui se tait.
+        /// </summary>
+        public static string PourquoiPasDAttendu(ReseauPublic reseau)
+        {
+            if (QuantiteDeterminable(reseau)) return null;
+            if (reseau == ReseauPublic.PseudoSeparatif)
+            {
+                return "AUCUN ATTENDU CHIFFRE EN PSEUDO-SEPARATIF, ET LE RESEAU EST"
+                     + " POURTANT RENSEIGNE. C'est la troisieme question de T2 (ARTICLE"
+                     + " 5.1), et le corpus ne la definit qu'en un endroit :"
+                     + " vocabulaire_controle_arod.json, entree n. 3, « "
+                     + DefinitionPseudoSeparatif + " ». Le melange y est le fait de la"
+                     + " VOIRIE, du cote PUBLIC. regles_conception.md S7 ne chiffre"
+                     + " l'attendu que pour l'unitaire (" + QuantiteUnitaire + ") et le"
+                     + " separatif (" + QuantiteSeparatif + ") : rien ne dit lequel des"
+                     + " deux vaut ici, et ce passage n'en choisit pas un. Le compte est"
+                     + " DIT, pas juge -- et la question « combien de regards attendus en"
+                     + " pseudo-separatif ? » est a trancher au reglement de T2.";
+            }
+            return "Le type du reseau PUBLIC n'est pas renseigne :"
+                 + " regles_conception.md S7 dit qu'il « depend du territoire » et renvoie"
+                 + " au reglement de l'EPT. Sans lui, le compte est dit mais pas juge.";
         }
 
         /// <summary>
@@ -455,10 +549,10 @@ namespace AutoCADExtensions.Modules.Assainissement
                          + " l'affirmation que COTATION LIMite portait a tort, et que ce"
                          + " passage corrige.";
                 case VerdictQuantite.NonDeterminee:
-                    return "Le type du reseau PUBLIC n'est pas sur le plan :"
-                         + " regles_conception.md S7 dit qu'il « depend du territoire » et"
-                         + " renvoie au reglement de l'EPT. Sans lui, le compte est dit"
-                         + " mais pas juge.";
+                    // CORRIGE AVEC L'AJOUT DU PSEUDO-SEPARATIF : ce cas expliquait TOUT
+                    // compte non juge par un type « pas sur le plan ». C'etait faux du
+                    // pseudo-separatif, ou le type est su et c'est le corpus qui se tait.
+                    return PourquoiPasDAttendu(reseau);
                 default: return null;
             }
         }
@@ -466,6 +560,12 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// <summary>
         /// Jusqu'où la séparativité est due, selon le réseau public
         /// (`conclusions_style.md`). Null si le réseau n'est pas renseigné.
+        ///
+        /// **Null aussi en pseudo-séparatif**, et volontairement : `conclusions_style.md`
+        /// n'écrit la portée que pour les deux types qu'il connaît. Le null fait alors
+        /// retomber <see cref="ExplicationMelange"/> sur son plancher — « au moins
+        /// jusqu'au regard de limite de propriete » —, qui vaut dans **tous** les cas de
+        /// figure. C'est la réponse prudente, pas une portée inventée.
         /// </summary>
         public static string SeparativiteJusquA(ReseauPublic reseau)
         {
@@ -474,6 +574,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 case ReseauPublic.Unitaire:
                     return "jusqu'au regard de limite de propriete";
                 case ReseauPublic.Separatif: return "jusqu'a l'egout";
+                case ReseauPublic.PseudoSeparatif: return null;
                 default: return null;
             }
         }
@@ -535,6 +636,12 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// minimum, et annoncer « Ø110 &lt; 160 mm » y serait appliquer un seuil qu'il
         /// n'établit pas.
         /// </summary>
+        /// <remarks>
+        /// Reste `== Separatif` apres l'ajout du **pseudo-separatif** : celui-ci n'est pas
+        /// Q001, donc le parent de Q009 et Q010 n'y est pas satisfait non plus. Le verdict
+        /// ne change pas ; c'est la RAISON qui le disait mal, voir
+        /// <see cref="PourquoiPasDeDiametre"/>.
+        /// </remarks>
         public static bool DiametresActifs(ReseauPublic reseau)
         {
             return reseau == ReseauPublic.Separatif;
@@ -546,6 +653,18 @@ namespace AutoCADExtensions.Modules.Assainissement
         public static string PourquoiPasDeDiametre(ReseauPublic reseau)
         {
             if (DiametresActifs(reseau)) return null;
+            if (reseau == ReseauPublic.PseudoSeparatif)
+            {
+                return "DIAMETRES NON JUGES EN PSEUDO-SEPARATIF, ET CE N'EST PAS UN"
+                     + " MANQUE NON PLUS. Q009 et Q010 ont pour parent Q001=Oui --"
+                     + " reseau SEPARATIF (questions_canoniques.md, colonnes J/K/L). Or le"
+                     + " pseudo-separatif N'EST PAS Q001 : c'est une TROISIEME question,"
+                     + " exclusive des deux autres, que T2 pose seul sous son ARTICLE 5.1"
+                     + " et que le jeu canonique T1 ne contient pas -- aucune cle Qxxx ne"
+                     + " lui est attribuee. Le parent de Q009 et Q010 n'est donc pas"
+                     + " satisfait, les deux questions ne sont pas posees, et le corpus ne"
+                     + " fixe aucun minimum de remplacement.";
+            }
             if (reseau == ReseauPublic.Unitaire)
             {
                 return "DIAMETRES NON JUGES EN UNITAIRE, ET CE N'EST PAS UN MANQUE."

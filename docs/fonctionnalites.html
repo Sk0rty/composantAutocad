@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 7492 vérifications · 2026-11-29</p>
+  <p class="meta">31 commandes · 27 calques · 7529 vérifications · 2026-11-29</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>7492</b><span>vérifications au banc</span></div>
+    <div><b>7529</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -6854,6 +6854,87 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   propre : il mesure le <strong>bord</strong> du dessin, il serait absurde qu'il le déplace — et on
   n'annote pas une étendue d'intervention sur un plan d'ouvrages.</p>
 
+  <h3 id="pseudo">Le pseudo-séparatif : une valeur qu'on ne pouvait pas saisir</h3>
+
+  <p>Le relevé des <strong>33 constats types</strong> de <code>constat_article_index.json</code> a
+  livré autre chose qu'un inventaire : un défaut. Le constat <code>systeme_reseau</code> montre que
+  <strong>T2</strong> pose <strong>trois</strong> questions exclusives sous un seul article —
+  <code>ARTICLE 5.1</code>, titré « SYSTÈME SÉPARATIF », chapitre « DISPOSITIONS GENERALES » :</p>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>Question</th><th>Clé canonique</th></tr></thead>
+    <tbody>
+      <tr><td>Réseau séparatif ?</td><td><code>Q001</code></td></tr>
+      <tr><td>Réseau unitaire ?</td><td><code>Q002</code></td></tr>
+      <tr><td><strong>Réseau pseudo-séparatif ?</strong></td><td><strong>aucune</strong></td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Les douze autres territoires n'en posent que deux. L'énumération <code>ReseauPublic</code>
+  n'avait que <code>Inconnu</code>, <code>Unitaire</code>, <code>Separatif</code> — et le mot-clé de
+  la troisième valeur <strong>n'existait pas</strong> : <code>MotCle</code> rendait <code>null</code>
+  hors des deux connues, donc l'invite affichait <code>[Unitaire/Separatif]</code> et
+  <code>ReseauDepuisMotCle</code> ne pouvait <strong>jamais</strong> produire la valeur. Sur un plan
+  T2 en pseudo-séparatif, l'opérateur avait deux issues : <strong>mal déclarer</strong> le réseau, ou
+  le laisser non renseigné.</p>
+
+  <div class="warn">
+    <p><strong>Je me suis trompé en annonçant ce défaut.</strong> J'avais dit que la valeur
+    « tombait dans la branche unitaire — un ouvrage attendu au lieu de deux ». C'est faux :
+    <code>QuantiteAttendue</code> rend <code>0</code> par son <code>default</code>, et
+    <code>JugerQuantite</code> en fait un <code>NonDeterminee</code>. Le compte n'était donc
+    <strong>pas</strong> mal jugé. Le défaut est plus étroit et porte ailleurs : la valeur était
+    <strong>inatteignable</strong>, et le texte qui expliquait le silence donnait une
+    <strong>raison fausse</strong>.</p>
+  </div>
+
+  <h4>Les deux zéros qui ne disaient pas la même chose</h4>
+
+  <p><code>ExplicationQuantite</code> expliquait <strong>tout</strong> compte non jugé par une seule
+  phrase : « Le type du reseau PUBLIC n'est pas sur le plan ». Vraie du réseau non renseigné,
+  <strong>fausse</strong> du pseudo-séparatif, où le type est parfaitement su — c'est le
+  <strong>corpus</strong> qui se tait. Les deux cas rendent <code>0</code>, et c'est maintenant
+  <code>PourquoiPasDAttendu</code> qui les sépare, chacun avec sa raison.</p>
+
+  <h4>Ce qui n'a pas été inventé</h4>
+
+  <p>Le corpus définit le pseudo-séparatif en <strong>un seul endroit</strong>,
+  <code>vocabulaire_controle_arod.json</code>, entrée n° 3, territoires <code>["T2"]</code> :</p>
+
+  <div class="note">
+    <p>« pseudo-séparatif : eaux usées et eaux pluviales <strong>issues de la voiries</strong>
+    mélangées »</p>
+  </div>
+
+  <p>La faute de frappe est celle de la source ; la constante écrit « de la voirie », seule retouche,
+  le sens intact. Le mélange y est le fait de la <strong>voirie</strong>, du côté
+  <strong>public</strong> — et le corpus n'en tire <strong>aucune</strong> conséquence pour le
+  branchement privatif. <code>regles_conception.md</code> §7 ne chiffre l'attendu que pour deux types
+  de réseau, <code>conclusions_style.md</code> n'écrit la portée de séparativité que pour ces deux-là,
+  et <code>questions_canoniques.md</code> donne à Q009 et Q010 le parent <code>Q001=Oui</code>, que le
+  pseudo-séparatif ne satisfait pas davantage que l'unitaire. Donc :</p>
+
+  <ul>
+    <li><strong>aucun attendu</strong> de regards — et le banc le prouve par les deux cas qui
+      auraient trahi une recopie : <strong>un</strong> regard n'est pas déclaré conforme comme il le
+      serait en unitaire, <strong>deux</strong> ne le sont pas non plus comme en séparatif. Les deux
+      rendent <code>NonDeterminee</code> ;</li>
+    <li><strong>aucun minimum de diamètre</strong>, avec une raison qui lui est propre — le
+      pseudo-séparatif n'est pas <code>Q001</code>, et <strong>aucune clé <code>Qxxx</code> ne lui
+      est attribuée</strong> ;</li>
+    <li><strong>aucune portée de séparativité</strong>, ce qui fait retomber le constat de mélange
+      sur son plancher — « au moins jusqu'au regard de limite de propriété » — qui vaut dans tous les
+      cas de figure.</li>
+  </ul>
+
+  <p>L'absence, elle, reste constatée : zéro regard rend <code>Absent</code>, parce que Q017 et Q018
+  portent sur l'<strong>absence</strong> de l'ouvrage et ne dépendent d'aucun compte attendu.</p>
+
+  <p>Ce qui reste ouvert est dit en clair dans le texte produit : <strong>combien de regards sont
+  attendus en pseudo-séparatif est à trancher au règlement de T2.</strong> Trente-sept vérifications
+  nouvelles au banc, dont celle qui relit l'énumération : elle porte désormais
+  <strong>quatre</strong> valeurs.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -7322,7 +7403,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>7492 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>7529 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner

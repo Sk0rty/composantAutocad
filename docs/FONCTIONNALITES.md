@@ -5931,6 +5931,68 @@ Et ce passage ne dessine rien, **trentième** de suite, pour une raison qui lui 
 mesure le **bord** du dessin, il serait absurde qu'il le déplace — et on n'annote pas une étendue
 d'intervention sur un plan d'ouvrages.
 
+### Le pseudo-séparatif : une valeur qu'on ne pouvait pas saisir
+
+Le relevé des **33 constats types** de `constat_article_index.json` a livré autre chose qu'un
+inventaire : un défaut. Le constat `systeme_reseau` montre que **T2** pose **trois** questions
+exclusives sous un seul article — `ARTICLE 5.1`, titré « SYSTÈME SÉPARATIF », chapitre
+« DISPOSITIONS GENERALES » :
+
+| Question | Clé canonique |
+|---|---|
+| Réseau séparatif ? | `Q001` |
+| Réseau unitaire ? | `Q002` |
+| **Réseau pseudo-séparatif ?** | **aucune** |
+
+Les douze autres territoires n'en posent que deux. L'énumération `ReseauPublic` n'avait que
+`Inconnu`, `Unitaire`, `Separatif` — et le mot-clé de la troisième valeur **n'existait pas** :
+`MotCle` rendait `null` hors des deux connues, donc l'invite affichait
+`[Unitaire/Separatif]` et `ReseauDepuisMotCle` ne pouvait **jamais** produire la valeur. Sur un
+plan T2 en pseudo-séparatif, l'opérateur avait deux issues : **mal déclarer** le réseau, ou le
+laisser non renseigné.
+
+> **Je me suis trompé en annonçant ce défaut.** J'avais dit que la valeur « tombait dans la branche
+> unitaire — un ouvrage attendu au lieu de deux ». C'est faux : `QuantiteAttendue` rend `0` par son
+> `default`, et `JugerQuantite` en fait un `NonDeterminee`. Le compte n'était donc **pas** mal jugé.
+> Le défaut est plus étroit et porte ailleurs : la valeur était **inatteignable**, et le texte qui
+> expliquait le silence donnait une **raison fausse**.
+
+#### Les deux zéros qui ne disaient pas la même chose
+
+`ExplicationQuantite` expliquait **tout** compte non jugé par une seule phrase : « Le type du reseau
+PUBLIC n'est pas sur le plan ». Vraie du réseau non renseigné, **fausse** du pseudo-séparatif, où le
+type est parfaitement su — c'est le **corpus** qui se tait. Les deux cas rendent `0`, et c'est
+maintenant `PourquoiPasDAttendu` qui les sépare, chacun avec sa raison.
+
+#### Ce qui n'a pas été inventé
+
+Le corpus définit le pseudo-séparatif en **un seul endroit**, `vocabulaire_controle_arod.json`,
+entrée n° 3, territoires `["T2"]` :
+
+> « pseudo-séparatif : eaux usées et eaux pluviales **issues de la voiries** mélangées »
+
+La faute de frappe est celle de la source ; la constante écrit « de la voirie », seule retouche, le
+sens intact. Le mélange y est le fait de la **voirie**, du côté **public** — et le corpus n'en tire
+**aucune** conséquence pour le branchement privatif. `regles_conception.md` §7 ne chiffre l'attendu
+que pour deux types de réseau, `conclusions_style.md` n'écrit la portée de séparativité que pour
+ces deux-là, et `questions_canoniques.md` donne à Q009 et Q010 le parent `Q001=Oui`, que le
+pseudo-séparatif ne satisfait pas davantage que l'unitaire. Donc :
+
+- **aucun attendu** de regards — et le banc le prouve par les deux cas qui auraient trahi une
+  recopie : **un** regard n'est pas déclaré conforme comme il le serait en unitaire, **deux** ne
+  le sont pas non plus comme en séparatif. Les deux rendent `NonDeterminee` ;
+- **aucun minimum de diamètre**, avec une raison qui lui est propre — le pseudo-séparatif n'est pas
+  `Q001`, et **aucune clé `Qxxx` ne lui est attribuée** ;
+- **aucune portée de séparativité**, ce qui fait retomber le constat de mélange sur son plancher —
+  « au moins jusqu'au regard de limite de propriété » — qui vaut dans tous les cas de figure.
+
+L'absence, elle, reste constatée : zéro regard rend `Absent`, parce que Q017 et Q018 portent sur
+l'**absence** de l'ouvrage et ne dépendent d'aucun compte attendu.
+
+Ce qui reste ouvert est dit en clair dans le texte produit : **combien de regards sont attendus en
+pseudo-séparatif est à trancher au règlement de T2.** Trente-sept vérifications nouvelles au banc,
+dont celle qui relit l'énumération : elle porte désormais **quatre** valeurs.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -6115,7 +6177,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**7492 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**7529 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

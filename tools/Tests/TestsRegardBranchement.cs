@@ -26,6 +26,7 @@ namespace ArodTests
             Prix();
             Bilans();
             Textes();
+            PseudoSeparatif();
             Plafond();
         }
 
@@ -622,6 +623,165 @@ namespace ArodTests
                          a.Contains("travail de DEFAUT"), true);
         }
 
+        /// <summary>
+        /// Le PSEUDO-SEPARATIF : la troisieme valeur, et les deux zeros qui ne disent pas
+        /// la meme chose.
+        ///
+        /// Le releve des 33 constats a montre que T2 pose « Reseau pseudo-separatif ? »
+        /// comme troisieme question exclusive de son ARTICLE 5.1, et que l'extension ne
+        /// savait pas la representer : MotCle rendait null, donc l'invite n'offrait pas le
+        /// mot et ReseauDepuisMotCle ne pouvait JAMAIS produire la valeur. Ce groupe tient
+        /// trois choses : que la valeur est desormais atteignable, que rien n'a ete
+        /// INVENTE pour elle (ni attendu, ni diametre, ni portee de separativite), et que
+        /// la raison du silence n'est plus celle, fausse, du reseau non renseigne.
+        /// </summary>
+        private static void PseudoSeparatif()
+        {
+            Banc.Groupe("Regard de branchement : le pseudo-separatif de T2");
+
+            // ── la valeur est atteignable ──────────────────────────────────────────
+            Banc.Verifie("l'enumeration porte quatre valeurs",
+                         Enum.GetValues(typeof(ReseauPublic)).Length, 4);
+            Banc.Verifie("le mot-cle du pseudo-separatif",
+                         RegardBranchementRules.MotCle(
+                             ReseauPublic.PseudoSeparatif), "PSeudo");
+            Banc.Verifie("l'invite le rend depuis son mot-cle",
+                         RegardBranchementRules.ReseauDepuisMotCle("PSeudo"),
+                         ReseauPublic.PseudoSeparatif);
+            Banc.Verifie("la casse n'y change rien",
+                         RegardBranchementRules.ReseauDepuisMotCle("pseudo"),
+                         ReseauPublic.PseudoSeparatif);
+            // L'abreviation AutoCAD est la tete en MAJUSCULES du mot-cle : U, S, PS.
+            Banc.Verifie("les trois abreviations sont distinctes",
+                         Abrege(RegardBranchementRules.MotCle(ReseauPublic.Unitaire))
+                         + "/" + Abrege(RegardBranchementRules.MotCle(
+                             ReseauPublic.Separatif))
+                         + "/" + Abrege(RegardBranchementRules.MotCle(
+                             ReseauPublic.PseudoSeparatif)),
+                         "U/S/PS");
+            Banc.Verifie("le territoire qui la pose",
+                         RegardBranchementRules.TerritoirePseudoSeparatif, "T2");
+
+            // ── rien n'a ete invente ──────────────────────────────────────────────
+            Banc.Verifie("aucun attendu chiffre",
+                         RegardBranchementRules.QuantiteAttendue(
+                             ReseauPublic.PseudoSeparatif), 0);
+            Banc.Verifie("l'attendu n'est pas determinable",
+                         RegardBranchementRules.QuantiteDeterminable(
+                             ReseauPublic.PseudoSeparatif), false);
+            Banc.Verifie("il l'est en unitaire",
+                         RegardBranchementRules.QuantiteDeterminable(
+                             ReseauPublic.Unitaire), true);
+            Banc.Verifie("il l'est en separatif",
+                         RegardBranchementRules.QuantiteDeterminable(
+                             ReseauPublic.Separatif), true);
+            // Les deux temoins qui prouvent qu'aucun des deux types connus n'a ete
+            // recopie : UN regard ne devient pas conforme comme en unitaire, DEUX non
+            // plus comme en separatif.
+            Banc.Verifie("un regard n'est pas dit conforme (unitaire recopie ?)",
+                         RegardBranchementRules.JugerQuantite(
+                             1, ReseauPublic.PseudoSeparatif),
+                         VerdictQuantite.NonDeterminee);
+            Banc.Verifie("deux regards non plus (separatif recopie ?)",
+                         RegardBranchementRules.JugerQuantite(
+                             2, ReseauPublic.PseudoSeparatif),
+                         VerdictQuantite.NonDeterminee);
+            Banc.Verifie("un regard EST conforme en unitaire",
+                         RegardBranchementRules.JugerQuantite(1, ReseauPublic.Unitaire),
+                         VerdictQuantite.Conforme);
+            Banc.Verifie("deux regards SONT conformes en separatif",
+                         RegardBranchementRules.JugerQuantite(2, ReseauPublic.Separatif),
+                         VerdictQuantite.Conforme);
+            // L'absence, elle, reste constatee : Q017 et Q018 ne dependent pas du compte.
+            Banc.Verifie("zero regard reste une ABSENCE",
+                         RegardBranchementRules.JugerQuantite(
+                             0, ReseauPublic.PseudoSeparatif),
+                         VerdictQuantite.Absent);
+
+            // ── les deux zeros ne disent pas la meme chose ────────────────────────
+            string ps = RegardBranchementRules.PourquoiPasDAttendu(
+                ReseauPublic.PseudoSeparatif);
+            string inc = RegardBranchementRules.PourquoiPasDAttendu(
+                ReseauPublic.Inconnu);
+            Banc.Verifie("le pseudo-separatif a sa raison", ps != null, true);
+            Banc.Verifie("le non renseigne a la sienne", inc != null, true);
+            Banc.Verifie("et ce ne sont pas les memes", ps == inc, false);
+            Banc.Verifie("l'unitaire n'en a aucune",
+                         RegardBranchementRules.PourquoiPasDAttendu(
+                             ReseauPublic.Unitaire) == null, true);
+            Banc.Verifie("le pseudo dit que le reseau EST renseigne",
+                         ps.Contains("POURTANT RENSEIGNE"), true);
+            Banc.Verifie("il cite la definition relevee",
+                         ps.Contains(
+                             RegardBranchementRules.DefinitionPseudoSeparatif), true);
+            Banc.Verifie("il cite les deux attendus qu'il ne choisit pas",
+                         ps.Contains("l'unitaire (1)") && ps.Contains("separatif (2)"),
+                         true);
+            Banc.Verifie("le non renseigne, lui, dit le contraire",
+                         inc.Contains("n'est pas renseigne"), true);
+
+            // ── la raison corrigee ────────────────────────────────────────────────
+            // ExplicationQuantite expliquait TOUT compte non juge par « le type du reseau
+            // PUBLIC n'est pas sur le plan ». Faux du pseudo-separatif : il est su.
+            string expl = RegardBranchementRules.ExplicationQuantite(
+                VerdictQuantite.NonDeterminee, ReseauPublic.PseudoSeparatif);
+            Banc.Verifie("la raison ne dit plus « pas sur le plan »",
+                         expl.Contains("n'est pas sur le plan"), false);
+            Banc.Verifie("elle est bien celle du pseudo-separatif", expl, ps);
+            Banc.Verifie("celle du non renseigne est restee la sienne",
+                         RegardBranchementRules.ExplicationQuantite(
+                             VerdictQuantite.NonDeterminee, ReseauPublic.Inconnu),
+                         inc);
+
+            // ── le diametre : meme verdict, raison distincte ──────────────────────
+            Banc.Verifie("les diametres ne sont pas actifs",
+                         RegardBranchementRules.DiametresActifs(
+                             ReseauPublic.PseudoSeparatif), false);
+            string dps = RegardBranchementRules.PourquoiPasDeDiametre(
+                ReseauPublic.PseudoSeparatif);
+            Banc.Verifie("la raison du diametre est propre au pseudo",
+                         dps != RegardBranchementRules.PourquoiPasDeDiametre(
+                             ReseauPublic.Unitaire)
+                         && dps != RegardBranchementRules.PourquoiPasDeDiametre(
+                             ReseauPublic.Inconnu),
+                         true);
+            Banc.Verifie("elle dit que le pseudo n'est PAS Q001",
+                         dps.Contains("N'EST PAS Q001"), true);
+            Banc.Verifie("et qu'aucune cle Qxxx ne lui est attribuee",
+                         dps.Contains("aucune cle Qxxx"), true);
+
+            // ── la separativite : le plancher prudent, pas une portee inventee ────
+            Banc.Verifie("aucune portee n'est ecrite",
+                         RegardBranchementRules.SeparativiteJusquA(
+                             ReseauPublic.PseudoSeparatif) == null, true);
+            string mel = RegardBranchementRules.ExplicationMelange(
+                VerdictSeparativite.Melange, ReseauPublic.PseudoSeparatif);
+            Banc.Verifie("le melange retombe sur le plancher",
+                         mel.Contains(
+                             "au moins jusqu'au regard de limite de propriete"), true);
+            Banc.Verifie("et ne parle pas d'egout",
+                         mel.Contains("jusqu'a l'egout"), false);
+
+            // ── la definition : relevee, et la faute de frappe non reproduite ─────
+            Banc.Verifie("la definition ne reproduit pas « voiries »",
+                         RegardBranchementRules.DefinitionPseudoSeparatif
+                             .Contains("voiries"), false);
+            Banc.Verifie("elle porte bien la voirie",
+                         RegardBranchementRules.DefinitionPseudoSeparatif
+                             .Contains("issues de la voirie melangees"), true);
+        }
+
+        /// <summary>La tete en MAJUSCULES d'un mot-cle : l'abreviation que l'invite accepte.</summary>
+        private static string Abrege(string motCle)
+        {
+            string a = string.Empty;
+            foreach (char c in motCle ?? string.Empty)
+            {
+                if (c >= 'A' && c <= 'Z') a += c; else break;
+            }
+            return a;
+        }
+
         private static void Plafond()
         {
             Banc.Groupe("Regard de branchement : le plafond U+00FF");
@@ -653,6 +813,8 @@ namespace ArodTests
                 textes.Add(RegardBranchementRules.NomReseau(r));
                 textes.Add(RegardBranchementRules.MotCle(r));
                 textes.Add(RegardBranchementRules.SeparativiteJusquA(r));
+                textes.Add(RegardBranchementRules.PourquoiPasDAttendu(r));
+                textes.Add(RegardBranchementRules.PourquoiPasDeDiametre(r));
                 foreach (VerdictQuantite v in Enum.GetValues(typeof(VerdictQuantite)))
                 {
                     textes.Add(RegardBranchementRules.NomVerdictQuantite(v));
