@@ -182,8 +182,14 @@ namespace AutoCADExtensions.Modules.Assainissement
             });
 
         /// <summary>
-        /// Les onze territoires qui posent Q012 mot pour mot. Relevés dans
+        /// Les onze territoires qui posent **la question** mot pour mot. Relevés dans
         /// `constat_article_index.json`, constat `branchement_defaut_modification`.
+        ///
+        /// **Corrigé par `COTATION DEFauts` : ce sont LE TEXTE et non la clé qu'ils
+        /// partagent.** « Q012 » est le numéro du modèle canonique T1 ; il ne vaut hors de
+        /// T1 que pour T3, dont l'onglet reprend les clés de T1 verbatim. T5 et T12, qui
+        /// sont tous deux dans cette liste, ont leurs propres numérotations — voir
+        /// <see cref="DefautsBranchementRules.LesClesNeSontPasPortables"/>.
         /// </summary>
         public static readonly ReadOnlyCollection<string> LesOnzeQuiLaPosent =
             new ReadOnlyCollection<string>(new List<string>
@@ -545,7 +551,10 @@ namespace AutoCADExtensions.Modules.Assainissement
                  + string.Join(", ", Tableau(LesOnzeQuiLaPosent))
                  + ". C'est l'une des deux que les onze GARDENT quand ils laissent tomber"
                  + " celle de l'equipement. T10 fait exception avec son propre libelle, et"
-                 + " T1 l'inclut dans ses sept questions.";
+                 + " T1 l'inclut dans ses sept questions. PRECISION APPORTEE PAR COTATION"
+                 + " DEFauts : ce que ces onze partagent est LE TEXTE, pas la cle. « Q012 »"
+                 + " est le numero du modele canonique T1, et il ne vaut hors de T1 que"
+                 + " pour T3, seul onglet a reprendre les cles de T1 verbatim.";
         }
 
         /// <summary>Deux sources, deux libelles.</summary>

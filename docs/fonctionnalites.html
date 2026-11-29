@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 7182 vérifications · 2026-11-29</p>
+  <p class="meta">31 commandes · 27 calques · 7354 vérifications · 2026-11-29</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>7182</b><span>vérifications au banc</span></div>
+    <div><b>7354</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -199,7 +199,7 @@
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
-      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement, du dispositif de raccordement de la matérialisation de la limite, du tracé du branchement, de l'équipement privatif et de la modification de la partie publique</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement, du dispositif de raccordement de la matérialisation de la limite, du tracé du branchement, de l'équipement privatif de la modification de la partie publique et des défauts sur le branchement</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>trente-huit</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>trente-neuf</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -1630,8 +1630,9 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
   branchement sous le nom de son territoire, <code>DISpositif</code>, l'ouvrage apparié que
   rien ne définit, <code>MATerialisation</code>, la frontière elle-même, et
   <code>RECTiligne</code>, le tracé du branchement, <code>EQUipement</code>, ce qui se trouve
-  en aval de la limite, et <code>MODification</code>, les traces d'une reprise — les
-  <strong>trente-six</strong> derniers appuyés sur le référentiel.</p>
+  en aval de la limite, <code>MODification</code>, les traces d'une reprise, et
+  <code>DEFauts</code>, ce qui rend un désordre chiffrable — les <strong>trente-sept</strong>
+  derniers appuyés sur le référentiel.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -6604,6 +6605,129 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   ajouter une mention serait doubler ce qui est écrit, et surtout ce serait poser sur le plan un
   constat de modification non autorisée : la chose même que ce passage refuse de conclure.</p>
 
+  <h3 id="defauts"><code>DEFauts</code> : la frontière décide si un désordre est chiffrable</h3>
+
+<pre><code>COTATION DEFauts
+  LA FRONTIERE DECIDE SI UN DESORDRE EST CHIFFRABLE, ET C'EST LA LE FOND
+  DE Q013. [...]
+    ONZE DES TREIZE DESORDRES SE LOCALISENT, UN NE PEUT PAS. [...]
+  &#10003; 3 desordre(s) du catalogue sur 5 ligne(s), dans 2 annotation(s)
+    - dont 1 ABSENCE(S) de regard de limite -- la frontiere elle-meme
+    2 desordre sur un parcours [...] (situable, si la limite etait appariee)
+    1 absence d'ouvrage -- aucun metrage (non situable)
+  Q013 : des desordres LUS, mais NON SITUES par rapport a la limite</code></pre>
+
+  <h4>Ce que l'article 10 décide vraiment</h4>
+
+  <p>Q013 — « Défauts sur le branchement ? », défaut <strong>Non</strong>, <strong>sans
+  parent</strong>, exclusivité <strong>Q008</strong>, <strong>Art. 10 — entretien partie
+  publique</strong> — ferme la chaîne des trois questions sans parent : Q011 tient l'article 4.1,
+  <a href="#modification">Q012</a> les deux, Q013 l'article 10 seul.</p>
+
+  <div class="warn">
+    <p>Et l'article 10 ne parle pas du désordre : il parle de <strong>qui entretient</strong>. D'où
+    la conséquence pratique, et c'est elle qui compte — <strong>la même annotation « fissures » est
+    une ligne de devis d'un côté de la limite, et un signalement au service de
+    l'autre.</strong></p>
+  </div>
+
+  <p>Le tableau des déclencheurs de <code>comprehension_devis_travaux.md</code> le confirme à
+  l'envers : il porte <strong>neuf</strong> lignes « élément du plan → poste du devis », et
+  <strong>aucune</strong> n'est une réparation en partie publique. Il chiffre le réseau
+  <strong>privatif</strong>, et la <strong>création</strong> du regard de limite — qui est, elle, du
+  propriétaire. C'est le même constat que <a href="#rectiligne"><code>RECTiligne</code></a> avait
+  fait sur l'absence de poste, vu cette fois <strong>depuis le devis</strong> plutôt que depuis le
+  règlement.</p>
+
+  <h4>Onze des treize désordres se localisent, un ne peut pas</h4>
+
+  <p>Le vocabulaire contrôlé tient <strong>treize</strong> désordres, déjà au dépôt dans
+  <code>DefautRules.Catalogue</code> — une seule liste, que <code>ItvRules</code> lit déjà. Mais ils
+  ne sont pas de même nature :</p>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>Portée</th><th>Combien</th><th>Lesquels</th></tr></thead>
+    <tbody>
+      <tr><td><strong>sur un parcours</strong> — un métrage, donc une position</td>
+          <td><strong>onze</strong></td>
+          <td>fissures, casse, dépôt dur incrusté, rétention d'effluents, flache, corrosion,
+          corrosion perforante, ovalisation, radicelles, racines, emboîtement incomplet</td></tr>
+      <tr><td><strong>liée à un ouvrage nommé</strong></td><td><strong>un</strong></td>
+          <td>té de visite fuyard</td></tr>
+      <tr><td><strong>absence non localisable</strong></td><td><strong>un</strong></td>
+          <td>absence de regard de limite de propriété</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Et le treizième est le plus intéressant : <strong>l'absence de regard de limite de propriété
+  n'a pas de position, et c'est elle qui définit la frontière</strong> par laquelle les onze autres
+  deviendraient situables. Quand elle est vraie, il n'y a plus de côté privé ni de côté public à
+  distinguer — et la question de savoir qui répare <strong>perd son point d'appui</strong>.</p>
+
+  <h4>Pourquoi ce mode ne situe pas</h4>
+
+  <p>Une annotation de <code>DEFAUT</code> est posée à un <strong>métrage</strong> sur un tronçon,
+  et son texte ne <strong>nomme pas</strong> ce tronçon. Les apparier demanderait une tolérance de
+  proximité que le corpus ne donne pas — la même qui manquait pour les pièces de pied. Le mode lit,
+  classe par portée et par sévérité, et dit que le côté de la limite reste <strong>non
+  déterminable</strong>, plutôt que de le deviner.</p>
+
+  <p>Et il ne <strong>remplace pas</strong> la commande <code>DEFAUT</code>, qui pose les
+  annotations : il les <strong>relit</strong>, comme <a href="#modification"><code>MODification</code></a>
+  relit celles de <code>BRANCHEMENT</code>. Toute la lecture est déléguée à <code>ItvRules</code> —
+  découpage des lignes, retrait de la sévérité, appartenance au vocabulaire, familles — et rien n'en
+  est réécrit. Il écarte au passage les libellés de branchement, qui sont sur le
+  <strong>même</strong> calque et ne sont pas des désordres.</p>
+
+  <h4>Et un constat qui porte sur toute cette série : les clés <code>Qxxx</code> ne sont pas
+  portables</h4>
+
+  <p>C'est le relevé du T5 qui l'a fait surgir. <code>taxonomie_constats.py</code> l'écrit dans son
+  en-tête :</p>
+
+  <blockquote>
+    <p>« les clés Qxxx ne sont <strong>PAS alignées</strong> entre territoires. On regroupe donc les
+    questions par THÈME/CONSTAT en s'appuyant sur le <strong>texte</strong> de la question »</p>
+  </blockquote>
+
+  <p>Et <code>maj_classeur_T3_T5.md</code> le montre. L'onglet <strong>T5</strong>, qui
+  <strong>existait déjà</strong> avec 36 questions, a ses propres clés :</p>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>Clé T5</th><th>Ce qu'elle désigne en T5</th>
+      <th>Ce qu'elle désigne dans le modèle T1</th></tr></thead>
+    <tbody>
+      <tr><td>Q008</td><td><strong>nombre</strong> de branchements</td>
+          <td>EU non raccordées (assainissement autonome)</td></tr>
+      <tr><td>Q014</td><td>dispositif <strong>anti-retour</strong></td>
+          <td>branchement non rectiligne</td></tr>
+      <tr><td>Q018 / Q019</td><td>contrebas, relevage</td>
+          <td>absences de dispositif et de matérialisation</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Tandis que l'onglet <strong>T3</strong>, lui, est « intégralement repris de T1 (<strong>clés
+  Qxxx</strong>, sections, libellés, réponses par défaut, <strong>parents J/K/L</strong>,
+  <strong>exclusivités M</strong>) — recopiés verbatim ».</p>
+
+  <div class="note">
+    <p><strong>Conséquence, et elle vaut rétroactivement pour les six modes précédents :</strong>
+    chaque fois qu'ils citent un numéro — Q011, Q012, Q013, Q014, Q019 —, c'est celui du
+    <strong>modèle canonique T1</strong>, qui vaut aussi pour <strong>T3</strong> et pour personne
+    d'autre à coup sûr. Ce qui identifie une question d'un territoire à l'autre est son
+    <strong>texte</strong>, et c'est précisément pourquoi le classifieur de la maison travaille par
+    mots-clés et non par clé.</p>
+  </div>
+
+  <p><strong><code>MODification</code> est corrigé en conséquence</strong> : il disait que onze
+  territoires « posent Q012 mot pour mot ». Ce qu'ils partagent est <strong>le texte</strong>, pas
+  la clé — et T5 comme T12, tous deux dans ces onze, ont leurs propres numérotations.</p>
+
+  <p>Et ce passage ne dessine rien, <strong>vingt-neuvième</strong> de suite, pour la même raison
+  que <code>MODification</code> : les annotations existent <strong>déjà</strong>, posées par
+  <code>DEFAUT</code>, et le seul résultat qu'il produise est un <strong>classement</strong> — qui
+  se lit en console, pas sur un plan.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -6960,6 +7084,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                BoiteBranchementRules ★, DispositifRaccordementRules ★,
                                MaterialisationRules ★, BranchementRectiligneRules ★,
                                EquipementPrivatifRules ★, ModificationPubliqueRules ★,
+                               DefautsBranchementRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -7071,7 +7196,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>7182 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>7354 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner

@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement, du dispositif de raccordement de la matérialisation de la limite, du tracé du branchement, de l'équipement privatif et de la modification de la partie publique** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien, de la limite de propriété, du regard de branchement, du té de visite, du siphon de parcours, du siphon de sol, de la grille avaloir, de la grille caniveau, de la cunette des regards, du tampon, du pied de chute, de la boîte de branchement, du dispositif de raccordement de la matérialisation de la limite, du tracé du branchement, de l'équipement privatif de la modification de la partie publique et des défauts sur le branchement** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -317,7 +317,8 @@ AutoCADExtensions/
                                MaterialisationRules ★,
                                BranchementRectiligneRules ★,
                                EquipementPrivatifRules ★,
-                               ModificationPubliqueRules ★, RaccordRules ★,
+                               ModificationPubliqueRules ★,
+                               DefautsBranchementRules ★, RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
     Assainissement/            ColonneRules ★, RegardRules ★, AssainissementRules ★,
@@ -1508,7 +1509,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **trente-huit** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **trente-neuf** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1529,8 +1530,9 @@ des regards, `TAMpon`, l'origine des profondeurs, `PIed`, le té de
 visite en pied de chute, `BOIte`, la boîte de branchement sous le nom de son
 territoire, `DISpositif`, l'ouvrage apparié que rien ne définit, `MATerialisation`,
 la frontière elle-même, `RECTiligne`, le tracé du branchement, `EQUipement`,
-ce qui se trouve en aval de la limite, et `MODification`, les traces d'une reprise — les
-**trente-six** derniers appuyés sur le référentiel.
+ce qui se trouve en aval de la limite, `MODification`, les traces d'une reprise, et
+`DEFauts`, ce qui rend un désordre chiffrable — les **trente-sept** derniers appuyés sur le
+référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -5734,6 +5736,100 @@ fait que les **relire**. Y ajouter une mention serait doubler ce qui est écrit,
 poser sur le plan un constat de modification non autorisée : la chose même que ce passage refuse de
 conclure.
 
+### `DEFauts` : la frontière décide si un désordre est chiffrable
+
+```
+COTATION DEFauts
+  LA FRONTIERE DECIDE SI UN DESORDRE EST CHIFFRABLE, ET C'EST LA LE FOND
+  DE Q013. [...]
+    ONZE DES TREIZE DESORDRES SE LOCALISENT, UN NE PEUT PAS. [...]
+  ✓ 3 desordre(s) du catalogue sur 5 ligne(s), dans 2 annotation(s)
+    · dont 1 ABSENCE(S) de regard de limite -- la frontiere elle-meme
+    2 desordre sur un parcours [...] (situable, si la limite etait appariee)
+    1 absence d'ouvrage -- aucun metrage (non situable)
+  Q013 : des desordres LUS, mais NON SITUES par rapport a la limite
+```
+
+#### Ce que l'article 10 décide vraiment
+
+Q013 — « Défauts sur le branchement ? », défaut **Non**, **sans parent**, exclusivité
+**Q008**, **Art. 10 — entretien partie publique** — ferme la chaîne des trois questions sans
+parent : Q011 tient l'article 4.1, [`Q012`](#modification--huit-types-et-le-plus-suspect-est-le-défaut)
+les deux, Q013 l'article 10 seul.
+
+Et l'article 10 ne parle pas du désordre : il parle de **qui entretient**. D'où la conséquence
+pratique, et c'est elle qui compte — **la même annotation « fissures » est une ligne de devis d'un
+côté de la limite, et un signalement au service de l'autre.**
+
+Le tableau des déclencheurs de `comprehension_devis_travaux.md` le confirme à l'envers : il porte
+**neuf** lignes « élément du plan → poste du devis », et **aucune** n'est une réparation en partie
+publique. Il chiffre le réseau **privatif**, et la **création** du regard de limite — qui est, elle,
+du propriétaire. C'est le même constat que
+[`RECTiligne`](#rectiligne--le-premier-qui-se-mesure-et-deux-autorités-pour-deux-objets) avait fait
+sur l'absence de poste, vu cette fois **depuis le devis** plutôt que depuis le règlement.
+
+#### Onze des treize désordres se localisent, un ne peut pas
+
+Le vocabulaire contrôlé tient **treize** désordres, déjà au dépôt dans `DefautRules.Catalogue` —
+une seule liste, que `ItvRules` lit déjà. Mais ils ne sont pas de même nature :
+
+| Portée | Combien | Lesquels |
+|---|---|---|
+| **sur un parcours** — un métrage, donc une position | **onze** | fissures, casse, dépôt dur incrusté, rétention d'effluents, flache, corrosion, corrosion perforante, ovalisation, radicelles, racines, emboîtement incomplet |
+| **liée à un ouvrage nommé** | **un** | té de visite fuyard |
+| **absence non localisable** | **un** | absence de regard de limite de propriété |
+
+Et le treizième est le plus intéressant : **l'absence de regard de limite de propriété n'a pas de
+position, et c'est elle qui définit la frontière** par laquelle les onze autres deviendraient
+situables. Quand elle est vraie, il n'y a plus de côté privé ni de côté public à distinguer — et la
+question de savoir qui répare **perd son point d'appui**.
+
+#### Pourquoi ce mode ne situe pas
+
+Une annotation de `DEFAUT` est posée à un **métrage** sur un tronçon, et son texte ne **nomme pas**
+ce tronçon. Les apparier demanderait une tolérance de proximité que le corpus ne donne pas — la
+même qui manquait pour les pièces de pied. Le mode lit, classe par portée et par sévérité, et dit
+que le côté de la limite reste **non déterminable**, plutôt que de le deviner.
+
+Et il ne **remplace pas** la commande `DEFAUT`, qui pose les annotations : il les **relit**, comme
+[`MODification`](#modification--huit-types-et-le-plus-suspect-est-le-défaut) relit celles de
+`BRANCHEMENT`. Toute la lecture est déléguée à `ItvRules` — découpage des lignes `\P`, retrait de la
+sévérité, appartenance au vocabulaire, familles — et rien n'en est réécrit. Il écarte au passage les
+libellés de branchement, qui sont sur le **même** calque et ne sont pas des désordres.
+
+#### Et un constat qui porte sur toute cette série : les clés `Qxxx` ne sont pas portables
+
+C'est le relevé du T5 qui l'a fait surgir. `taxonomie_constats.py` l'écrit dans son en-tête :
+
+> « les clés Qxxx ne sont **PAS alignées** entre territoires. On regroupe donc les questions par
+> THÈME/CONSTAT en s'appuyant sur le **texte** de la question »
+
+Et `maj_classeur_T3_T5.md` le montre. L'onglet **T5**, qui **existait déjà** avec 36 questions, a
+ses propres clés :
+
+| Clé T5 | Ce qu'elle désigne en T5 | Ce qu'elle désigne dans le modèle T1 |
+|---|---|---|
+| Q008 | **nombre** de branchements | EU non raccordées (assainissement autonome) |
+| Q014 | dispositif **anti-retour** | branchement non rectiligne |
+| Q018 / Q019 | contrebas, relevage | absences de dispositif et de matérialisation |
+
+Tandis que l'onglet **T3**, lui, est « intégralement repris de T1 (**clés Qxxx**, sections,
+libellés, réponses par défaut, **parents J/K/L**, **exclusivités M**) — recopiés verbatim ».
+
+**Conséquence, et elle vaut rétroactivement pour les six modes précédents :** chaque fois qu'ils
+citent un numéro — Q011, Q012, Q013, Q014, Q019 —, c'est celui du **modèle canonique T1**, qui vaut
+aussi pour **T3** et pour personne d'autre à coup sûr. Ce qui identifie une question d'un territoire
+à l'autre est son **texte**, et c'est précisément pourquoi le classifieur de la maison travaille par
+mots-clés et non par clé.
+
+**`MODification` est corrigé en conséquence** : il disait que onze territoires « posent Q012 mot
+pour mot ». Ce qu'ils partagent est **le texte**, pas la clé — et T5 comme T12, tous deux dans ces
+onze, ont leurs propres numérotations.
+
+Et ce passage ne dessine rien, **vingt-neuvième** de suite, pour la même raison que `MODification` :
+les annotations existent **déjà**, posées par `DEFAUT`, et le seul résultat qu'il produise est un
+**classement** — qui se lit en console, pas sur un plan.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -5918,7 +6014,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**7182 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**7354 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -6395,6 +6491,14 @@ Ce qu'il couvre :
   reprise, les numéros nommés avec un doublon **compté trois et listé deux**, un numéro vide qui
   n'encombre pas, et l'ordre du bilan — reprise délibérée en capitales **avant** le piquage en
   minuscules ;
+- **les défauts sur le branchement** : les **treize désordres du catalogue classés un par un** avec
+  la preuve que 11 + 1 + 1 fait bien treize, chacun retrouvé **par son mot-clé et par son libellé**,
+  le mot-clé prouvé **insensible à la casse**, les onze **nommés** et pas seulement comptés, la
+  sévérité prouvée **retirée avant** le classement — sans quoi la portée tomberait —, les familles
+  qui ne comptent **pas** comme désordres, le découpage `\P` délégué à `ItvRules`, les **treize
+  relus un par un** sans retomber sur indéterminé, le verdict qui s'arrête à « non situés » avec son
+  refus chiffré, l'absence de regard annoncée **à part** comme étant la frontière elle-même, et la
+  correction apportée à `MODification` vérifiée **dans son texte** ;
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de

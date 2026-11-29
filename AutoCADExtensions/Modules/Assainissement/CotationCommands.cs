@@ -72,7 +72,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
                 + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/"
                 + "AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/MATerialisation/"
-                + "RECTiligne/EQUipement/MODification]"
+                + "RECTiligne/EQUipement/MODification/DEFauts]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -117,6 +117,9 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("RECTiligne");
             pko.Keywords.Add("EQUipement");
             pko.Keywords.Add("MODification");
+            // « DEF » et « DEblai » coexistent : DEblai garde « DE », et il faut taper
+            // DEF en entier pour ce mode. Meme situation que RECT contre REC.
+            pko.Keywords.Add("DEFauts");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -164,6 +167,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "RECTiligne") CoterRectiligne(doc, db, ed);
             else if (mode == "EQUipement") CoterEquipement(doc, db, ed);
             else if (mode == "MODification") CoterModification(doc, db, ed);
+            else if (mode == "DEFauts") CoterDefauts(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -7340,6 +7344,103 @@ namespace AutoCADExtensions.Modules.Assainissement
                     ed.WriteMessage("\n" + ModificationPubliqueRules.HorsControle);
                     ed.WriteMessage("\n"
                         + ModificationPubliqueRules.PourquoiAucunDessin);
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Contrôle les **défauts sur le branchement** — Q013, Art. 10. Ne dessine rien,
+        /// voir <see cref="DefautsBranchementRules.PourquoiAucunDessin"/>.
+        ///
+        /// Ce passage ne **remplace pas** la commande `DEFAUT`, qui pose les annotations :
+        /// il les **relit**, en déléguant entièrement la lecture à `ItvRules`, et classe
+        /// les treize désordres par **portée** — onze situables, un lié à un ouvrage, et
+        /// l'absence qui définit la frontière. Il ne les **situe** pas, et dit pourquoi.
+        /// </summary>
+        private static void CoterDefauts(Document doc, Database db, Editor ed)
+        {
+            // Le fond d'abord : ce que l'article 10 decide vraiment.
+            ed.WriteMessage("\n"
+                + DefautsBranchementRules.LaFrontiereDecideSiCEstChiffrable());
+            ed.WriteMessage("\n  "
+                + DefautsBranchementRules.OnzeSeLocalisentUnNePeutPas());
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    BilanDefauts bilan = new BilanDefauts();
+
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId,
+                                                             OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+
+                    foreach (ObjectId id in btr)
+                    {
+                        Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                        if (ent == null) continue;
+                        if (!string.Equals(ent.Layer, CalquesArod.Observations,
+                                           StringComparison.OrdinalIgnoreCase)) continue;
+
+                        string texte = null;
+                        MText mt = ent as MText;
+                        if (mt != null) texte = mt.Text;
+                        else
+                        {
+                            DBText dt = ent as DBText;
+                            if (dt != null) texte = dt.TextString;
+                            else
+                            {
+                                MLeader ml = ent as MLeader;
+                                if (ml != null && ml.MText != null) texte = ml.MText.Text;
+                            }
+                        }
+                        if (string.IsNullOrWhiteSpace(texte)) continue;
+
+                        // Les libelles de BRANCHEMENT sont sur le MEME calque : ils ne
+                        // sont pas des desordres, et COTATION MODification les traite.
+                        if (ModificationPubliqueRules.EstLibelleDeBranchement(texte))
+                            continue;
+
+                        bilan.Annotations++;
+                        bilan.Lignes.AddRange(
+                            DefautsBranchementRules.LireAnnotation(texte));
+                    }
+
+                    ed.WriteMessage("\n" + DefautsBranchementRules.Bilan(bilan));
+                    foreach (string ligne in DefautsBranchementRules.LignesParPortee(
+                                 bilan))
+                    {
+                        ed.WriteMessage("\n  " + ligne);
+                    }
+
+                    VerdictDefauts v = DefautsBranchementRules.Juger(
+                        bilan.Annotations, bilan.Lignes);
+                    ed.WriteMessage("\nQ013 : " + DefautsBranchementRules.NomVerdict(v));
+                    ed.WriteMessage("\n  " + DefautsBranchementRules.Explication(v));
+
+                    // Le cote de la limite reste non determinable, et c'est dit.
+                    ed.WriteMessage("\n  " + DefautsBranchementRules.NomCote(
+                        CoteDeLaLimite.NonDeterminable));
+                    ed.WriteMessage("\n    Ce qui serait chiffrable : "
+                        + DefautsBranchementRules.NomCote(CoteDeLaLimite.Privee));
+                    ed.WriteMessage("\n    Ce qui ne l'est pas : "
+                        + DefautsBranchementRules.NomCote(CoteDeLaLimite.Publique));
+
+                    // Le constat de fond sur les cles, et la frontiere avec les autres.
+                    ed.WriteMessage("\n"
+                        + DefautsBranchementRules.LesClesNeSontPasPortables);
+                    ed.WriteMessage("\n" + DefautsBranchementRules.HorsControle);
+                    ed.WriteMessage("\n"
+                        + DefautsBranchementRules.PourquoiAucunDessin);
 
                     tr.Commit();
                 }
