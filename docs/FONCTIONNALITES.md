@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement et des essais de réception** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception et du vocabulaire d'ITV** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -284,7 +284,7 @@ AutoCADExtensions/
                                GrillageRules ★, TrancheeRules ★,
                                EnrobageRules ★, RemblaiRules ★, CompactageRules ★,
                                DeblaiRules ★, RefectionRules ★, ChantierRules ★,
-                               RecolementRules ★, EssaisRules ★,
+                               RecolementRules ★, EssaisRules ★, ItvRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1476,7 +1476,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **dix-neuf** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **vingt** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1487,8 +1487,8 @@ zone d'enrobage et son volume, `REMblai`, le remblai proprement dit au-dessus d'
 `COMpactage`, le nombre de couches et la méthode à préciser, et `DEblai`, l'évacuation des
 déblais, `REFection`, la réfection de surface, et `CHantier`, les habilitations et
 l'installation de chantier, et `REColement`, l'inventaire des données manquantes, et
-`ESSais`, le périmètre des essais de réception — les **dix-sept** derniers appuyés sur le
-référentiel.
+`ESSais`, le périmètre des essais de réception, et `ITV`, le
+vocabulaire des observations — les **dix-huit** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -3305,6 +3305,109 @@ manqué, la nature du fluide d'épreuve, le matériel, et qui les réalise. Ce p
 quoi** les essais porteront et **ce qu'ils coûtent** à l'intervention ; il ne dit ni combien
 ni comment. Et il ne dessine rien, neuvième de suite.
 
+### `ITV` : le référentiel abonde, et c'est un autre problème
+
+```
+COTATION ITV
+```
+
+Contrairement à la signalisation ou aux essais, l'ITV est le **cœur du métier AROD** : le
+vocabulaire contrôlé, la codification NF EN 13508-2 de `canalyse_codes_defauts.json`, les
+trames de rapport, le poste 2.2 du devis. Mais tout cela vit dans le **dossier
+d'inspection**, pas dans le dessin. Ce que le dessin porte, ce sont les **observations**
+posées sur `A700-OBSERVATIONS` par la commande `DEFAUT` — et c'est de cela, et de cela
+seulement, que ce passage parle.
+
+#### Le vocabulaire est aligné, et prouvé plutôt que supposé
+
+Les **treize** libellés de défaut et les **trois** familles que l'extension pose sont
+exactement ceux du vocabulaire contrôlé (`vocabulaire_controle_arod.md` §3), **dans son
+ordre**. Le banc recopie la liste du référentiel et la confronte **libellé par libellé** —
+seize assertions, pas une supposition.
+
+> C'est la condition pour que `arod-redaction-rapport` lise le plan, et le référentiel le
+> demande en propres termes : « → aligner … sur ce lexique ». Une ligne hors vocabulaire est
+> **muette pour la chaîne de rédaction** : elle sera sur le plan et absente du rapport.
+
+Le banc vérifie aussi la double contrainte des deux formes : les **mots-clés** restent
+tapables dans une invite AutoCAD (ni espace ni accent, tous distincts), et les **libellés**
+portent bien leurs accents tout en tenant sous le plafond U+00FF du gabarit.
+
+#### Le contrôle : ce qui est écrit, pas ce qui est juste
+
+`DEFAUT` pose des libellés du catalogue, mais rien n'empêche un MTEXT tapé à la main sur le
+calque des observations. Chaque ligne est donc confrontée au lexique, sévérité retirée :
+
+| Écrit sur le plan | Verdict |
+|---|---|
+| `fissures`, `fissures (4/5)`, `Fissures`, `CASSE` | **au vocabulaire** |
+| `dépôt dur incrusté` | **au vocabulaire** |
+| `depot dur incruste` *(sans accents)* | **hors vocabulaire** |
+| `fissure` *(singulier)*, `tuyau casse`, `RAS` | **hors vocabulaire** |
+
+> La **casse** est ignorée — un plan ancien peut porter une capitale initiale — mais **pas
+> les accents** : « depot dur incruste » n'est pas le libellé du vocabulaire, et le laisser
+> passer rendrait le contrôle inutile. Et la sévérité n'est retirée que sous la forme exacte
+> que `DEFAUT` écrit (`(3/5)`) : `casse (amont)` garde sa parenthèse, parce que l'effacer
+> masquerait ce que l'analyste a écrit.
+
+#### Ce que ce passage ne peut pas faire, et pourquoi
+
+La **couverture par tronçon** n'est pas contrôlable. `DEFAUT` pose ses annotations mais ne
+les **marque pas** : aucune XData ne relie une observation au tronçon qu'elle concerne.
+
+> Deviner par **proximité géométrique** serait une invention — une observation posée entre
+> deux tracés appartiendrait au plus proche, ce qui n'est pas un critère. Le mécanisme de
+> marquage existe pourtant déjà (`AssainissementDraw.Marquer`, employé par **toutes** les
+> cotes) : marquer les annotations de `DEFAUT` du handle de leur tronçon rendrait la
+> couverture contrôlable, et c'est **quelques lignes**.
+
+#### La réserve capitale
+
+Un tronçon **sans observation** est soit **sain**, soit **non inspecté**, et *le plan ne sait
+pas lequel*. L'absence d'observation n'est pas un constat de conformité — et elle l'est
+d'autant moins que la couverture par tronçon n'est pas contrôlable ici.
+
+> Le dessin ne porte pas la trace du **passage de la caméra** : seulement celle de ce qu'elle
+> a trouvé. C'est au dossier d'inspection de dire ce qui a été vu.
+
+#### Trois manques du référentiel, dont un nouveau
+
+| Manque | État |
+|---|---|
+| la correspondance **défaut → famille** | absente : le vocabulaire donne les deux listes et pas le lien, et prévoit même la « **combinaison** » — donc un défaut peut en porter plusieurs. La famille reste **saisie** et facultative |
+| la **sévérité** 1–5 selon EN 13508-2 | son catalogue (`obsSev`) n'est pas porté dans l'extension : elle est **saisie** à la pose et seulement **relue** ici |
+| la **table des codes EN 13508-2** | **nouveau** : la codification existe en propre, le modèle de données de Canalyse porte bien un champ `code` — mais **rien ne dit quel code va avec lequel des treize libellés AROD** |
+
+Ce passage ne code donc **aucune** observation : il vérifie le **libellé**, pas le code. Une
+table de correspondance, même partielle, rendrait le codage automatique — elle est à écrire
+du côté du référentiel, pas à deviner ici.
+
+#### Une référence cassée, trouvée en chemin
+
+Le `SKILL.md` de `canalyse-entrainement` renvoie, pour le « vocabulaire défauts /
+EN 13508-2 », à `data/lexique_defauts_en13508.md`.
+
+> **Ce fichier n'existe pas** — le dossier `data/` du skill n'existe pas non plus, il ne
+> contient que son `SKILL.md`. La référence est morte, et c'est peut-être la table de
+> correspondance qui manque ci-dessus. À corriger du côté du référentiel.
+
+```
+  ✓ 5 annotations · 9 lignes au vocabulaire · 2 hors vocabulaire
+  ── hors vocabulaire controle ──
+      2 lignes hors vocabulaire sur 11 · « tuyau casse », « RAS »
+  4 observation(s) portent une severite, 3 une famille. Les deux sont
+  FACULTATIVES et SAISIES : leur absence n'est pas un defaut du plan.
+  PERIMETRE DE L'ITV : 7 troncons enterres sur 62.00 m developpes. C'est ce
+  qui alimente le poste 2.2 « Inspection televisee » du devis d'inspection.
+```
+
+Reste hors de portée tout ce qui vit au dossier : la vidéo, les photos, les métrages
+d'observation, le code de chaque défaut, la qualification de l'opérateur, le rapport. Le plan
+ne dit pas non plus si l'observation est **juste** : il vérifie qu'elle est **dicible** par la
+chaîne de rédaction. Et il ne dessine rien, dixième de suite — poser une observation est le
+travail de `DEFAUT` ; vérifier qu'elle sera lue est celui-ci.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -3489,7 +3592,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**4176 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**4343 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -3739,7 +3842,18 @@ Ce qu'il couvre :
   ses deux formes, la **source tronquée** du nota météo dite sans être complétée, le témoin
   arithmétique du pavé à **223 €/m²** et de ses 44 % d'écart, et la preuve que les deux
   passages précédents **gardent** leurs chiffres de revient — seule l'étiquette était
-  manquante.
+  manquante ;
+- **le vocabulaire d'ITV** : les **treize libellés et trois familles** confrontés **un par
+  un** à la liste du référentiel recopiée au banc, dans son ordre, les seize mots-clés
+  tapables et distincts, les libellés qui portent leurs accents **tout en** tenant sous
+  U+00FF, la casse ignorée mais **pas les accents** (« depot dur incruste » refusé,
+  « dépôt dur incrusté » accepté), le singulier « fissure » qui ne passe pas pour
+  « fissures », la sévérité lue aux seules formes 1 à 5 et **toute autre parenthèse
+  conservée** (`casse (amont)`, `casse (3/4)`), ce que `DEFAUT` pose vérifié **entièrement
+  conforme** et sa sévérité relue, la découpe `\P` / retours / lignes vides, les six lignes
+  fautives citées avant comptage avec les accords de nombre, le périmètre sans mètres
+  inventés, et le constat que la couverture par tronçon n'est **pas** contrôlable avec sa
+  cause, son refus de deviner et son remède.
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de

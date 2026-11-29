@@ -18,7 +18,8 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// <code>
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
     ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/
-    ///          REMblai/COMpactage/DEblai/REFection/CHantier/REColement/ESSais]
+    ///          REMblai/COMpactage/DEblai/REFection/CHantier/REColement/ESSais/
+    ///          ITV]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -69,7 +70,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
                 + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
-                + "REColement/ESSais] <Points>: ");
+                + "REColement/ESSais/ITV] <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
             pko.Keywords.Add("Branche");
@@ -92,6 +93,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("CHantier");
             pko.Keywords.Add("REColement");
             pko.Keywords.Add("ESSais");
+            pko.Keywords.Add("ITV");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -120,6 +122,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "CHantier") CoterChantier(doc, db, ed);
             else if (mode == "REColement") CoterRecolement(doc, db, ed);
             else if (mode == "ESSais") CoterEssais(doc, db, ed);
+            else if (mode == "ITV") CoterItv(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -4150,6 +4153,142 @@ namespace AutoCADExtensions.Modules.Assainissement
                     ed.WriteMessage("\n  " + EssaisRules.MeteoTronquee);
                     ed.WriteMessage("\n  " + EssaisRules.HorsControle);
                     ed.WriteMessage("\n  " + EssaisRules.PourquoiAucunDessin);
+                    FilEauCommands.Avertit(ed, res);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+
+        /// <summary>
+        /// Contrôle les observations d'ITV portées au plan : leur vocabulaire, et le
+        /// périmètre à inspecter. Ne dessine rien — voir
+        /// <see cref="ItvRules.PourquoiAucunDessin"/>.
+        ///
+        /// Lit les textes du calque <see cref="CalquesArod.Observations"/> et confronte
+        /// chaque ligne au vocabulaire contrôlé. Une ligne qui n'y est pas sera sur le plan
+        /// et **absente du rapport** : c'est tout l'objet du contrôle.
+        ///
+        /// La **couverture par tronçon** n'est pas contrôlée, et la raison est affichée :
+        /// `DEFAUT` ne marque pas ses annotations, donc rien ne relie une observation à son
+        /// tronçon — voir <see cref="ItvRules.LienObservationTronconAbsent"/>.
+        /// </summary>
+        private static void CoterItv(Document doc, Database db, Editor ed)
+        {
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    BilanItv bilan = new BilanItv();
+
+                    for (int i = 0; i < res.Canaux.Count && i < res.CanauxIds.Count; i++)
+                    {
+                        CanalFilEau c = res.Canaux[i];
+                        Polyline pl = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead) as Polyline;
+                        if (pl == null || pl.NumberOfVertices < 2) continue;
+
+                        PipeType t;
+                        double diametre;
+                        string materiau;
+                        Situation sit;
+                        double pente;
+                        if (!PipeCommands.LireXData(pl, out t, out diametre, out materiau,
+                                                    out sit, out pente)) continue;
+                        if (!PenteRules.EstEnterree(sit)) continue;
+
+                        bilan.Troncons++;
+                        if (!double.IsNaN(c.Longueur) && c.Longueur > 0)
+                            bilan.LongueurM += c.Longueur;
+                    }
+
+                    // Les observations : tout texte du calque du gabarit. On lit le texte
+                    // BRUT d'un MTEXT -- codes de mise en forme exclus, voir
+                    // ItvRules.LimiteDeLecture.
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+
+                    foreach (ObjectId id in btr)
+                    {
+                        Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                        if (ent == null) continue;
+                        if (!string.Equals(ent.Layer, CalquesArod.Observations,
+                                           StringComparison.OrdinalIgnoreCase)) continue;
+
+                        string texte = null;
+                        MText mt = ent as MText;
+                        if (mt != null) texte = mt.Text;
+                        else
+                        {
+                            DBText dt = ent as DBText;
+                            if (dt != null) texte = dt.TextString;
+                            else
+                            {
+                                MLeader ml = ent as MLeader;
+                                if (ml != null && ml.MText != null) texte = ml.MText.Text;
+                            }
+                        }
+                        if (string.IsNullOrWhiteSpace(texte)) continue;
+
+                        bilan.Annotations++;
+                        bool severite = false, famille = false;
+                        foreach (string ligne in ItvRules.Lignes(texte))
+                        {
+                            if (ItvRules.AuVocabulaire(ligne))
+                            {
+                                bilan.AuVocabulaire++;
+                                if (ItvRules.EstFamille(ligne)) famille = true;
+                                else if (ItvRules.Severite(ligne) > 0) severite = true;
+                            }
+                            else
+                            {
+                                bilan.HorsVocabulaire++;
+                                if (bilan.Fautives.Count < 12
+                                    && !bilan.Fautives.Contains(ligne))
+                                    bilan.Fautives.Add(ligne);
+                            }
+                        }
+                        if (severite) bilan.AvecSeverite++;
+                        if (famille) bilan.AvecFamille++;
+                    }
+
+                    // Rien n'est ecrit dans le dessin.
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + ItvRules.Bilan(bilan));
+
+                    string hors = ItvRules.LigneHorsVocabulaire(
+                        bilan.HorsVocabulaire,
+                        bilan.AuVocabulaire + bilan.HorsVocabulaire, bilan.Fautives);
+                    if (hors != null)
+                    {
+                        ed.WriteMessage("\n  ── hors vocabulaire controle ──");
+                        ed.WriteMessage("\n      " + hors);
+                    }
+
+                    string facultatifs = ItvRules.Facultatifs(bilan);
+                    if (facultatifs != null) ed.WriteMessage("\n  " + facultatifs);
+
+                    string perimetre = ItvRules.Perimetre(bilan);
+                    if (perimetre != null) ed.WriteMessage("\n  " + perimetre);
+
+                    ed.WriteMessage("\n  " + ItvRules.VocabulaireAligne);
+                    ed.WriteMessage("\n  ⚠ " + ItvRules.AbsenceNestPasConformite);
+                    ed.WriteMessage("\n  " + ItvRules.LienObservationTronconAbsent);
+                    ed.WriteMessage("\n  " + ItvRules.CorrespondanceFamilleAbsente);
+                    ed.WriteMessage("\n  " + ItvRules.SeveriteJamaisDeduite);
+                    ed.WriteMessage("\n  " + ItvRules.CodesEn13508SansTable);
+                    ed.WriteMessage("\n  " + ItvRules.ReferenceCassee);
+                    ed.WriteMessage("\n  " + ItvRules.LimiteDeLecture);
+                    ed.WriteMessage("\n  " + ItvRules.HorsControle);
+                    ed.WriteMessage("\n  " + ItvRules.PourquoiAucunDessin);
                     FilEauCommands.Avertit(ed, res);
                 }
                 catch (Autodesk.AutoCAD.Runtime.Exception ex)

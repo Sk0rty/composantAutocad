@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 4176 vérifications · 2026-11-28</p>
+  <p class="meta">31 commandes · 27 calques · 4343 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>4176</b><span>vérifications au banc</span></div>
+    <div><b>4343</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -199,7 +199,7 @@
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
-      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement et des essais de réception</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception et du vocabulaire d'ITV</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>dix-neuf</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>vingt</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -1619,8 +1619,8 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
   <code>DEblai</code>, l'évacuation des déblais, <code>REFection</code>, la réfection de
   surface, <code>CHantier</code>, les habilitations et l'installation de chantier, et
   <code>REColement</code>, l'inventaire des données manquantes, et <code>ESSais</code>, le
-  périmètre des essais de réception — les <strong>dix-sept</strong> derniers appuyés sur le
-  référentiel.</p>
+  périmètre des essais de réception, et <code>ITV</code>, le vocabulaire des observations —
+  les <strong>dix-huit</strong> derniers appuyés sur le référentiel.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -3686,6 +3686,132 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   l'intervention ; il ne dit ni combien ni comment. Et il ne dessine rien, neuvième de
   suite.</p>
 
+  <h3><code>ITV</code> : le référentiel abonde, et c'est un autre problème</h3>
+
+<pre><code>COTATION ITV</code></pre>
+
+  <p>Contrairement à la signalisation ou aux essais, l'ITV est le <strong>cœur du métier
+  AROD</strong> : le vocabulaire contrôlé, la codification NF EN 13508-2 de
+  <code>canalyse_codes_defauts.json</code>, les trames de rapport, le poste 2.2 du devis. Mais
+  tout cela vit dans le <strong>dossier d'inspection</strong>, pas dans le dessin. Ce que le
+  dessin porte, ce sont les <strong>observations</strong> posées sur
+  <code>A700-OBSERVATIONS</code> par la commande <code>DEFAUT</code> — et c'est de cela, et de
+  cela seulement, que ce passage parle.</p>
+
+  <h4>Le vocabulaire est aligné, et prouvé plutôt que supposé</h4>
+
+  <p>Les <strong>treize</strong> libellés de défaut et les <strong>trois</strong> familles que
+  l'extension pose sont exactement ceux du vocabulaire contrôlé
+  (<code>vocabulaire_controle_arod.md</code> §3), <strong>dans son ordre</strong>. Le banc
+  recopie la liste du référentiel et la confronte <strong>libellé par libellé</strong> — seize
+  assertions, pas une supposition.</p>
+
+  <div class="note">
+    <p>C'est la condition pour que <code>arod-redaction-rapport</code> lise le plan, et le
+    référentiel le demande en propres termes : « → aligner … sur ce lexique ». Une ligne hors
+    vocabulaire est <strong>muette pour la chaîne de rédaction</strong> : elle sera sur le plan
+    et absente du rapport.</p>
+  </div>
+
+  <p>Le banc vérifie aussi la double contrainte des deux formes : les <strong>mots-clés</strong>
+  restent tapables dans une invite AutoCAD (ni espace ni accent, tous distincts), et les
+  <strong>libellés</strong> portent bien leurs accents tout en tenant sous le plafond U+00FF du
+  gabarit.</p>
+
+  <h4>Le contrôle : ce qui est écrit, pas ce qui est juste</h4>
+
+  <p><code>DEFAUT</code> pose des libellés du catalogue, mais rien n'empêche un MTEXT tapé à la
+  main sur le calque des observations. Chaque ligne est donc confrontée au lexique, sévérité
+  retirée :</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Écrit sur le plan</th><th>Verdict</th></tr></thead>
+    <tbody>
+      <tr><td><code>fissures</code>, <code>fissures (4/5)</code>, <code>Fissures</code>, <code>CASSE</code></td><td><strong>au vocabulaire</strong></td></tr>
+      <tr><td><code>dépôt dur incrusté</code></td><td><strong>au vocabulaire</strong></td></tr>
+      <tr><td><code>depot dur incruste</code> <em>(sans accents)</em></td><td><strong>hors vocabulaire</strong></td></tr>
+      <tr><td><code>fissure</code> <em>(singulier)</em>, <code>tuyau casse</code>, <code>RAS</code></td><td><strong>hors vocabulaire</strong></td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="warn">
+    <p>La <strong>casse</strong> est ignorée — un plan ancien peut porter une capitale initiale
+    — mais <strong>pas les accents</strong> : « depot dur incruste » n'est pas le libellé du
+    vocabulaire, et le laisser passer rendrait le contrôle inutile. Et la sévérité n'est retirée
+    que sous la forme exacte que <code>DEFAUT</code> écrit (<code>(3/5)</code>) :
+    <code>casse (amont)</code> garde sa parenthèse, parce que l'effacer masquerait ce que
+    l'analyste a écrit.</p>
+  </div>
+
+  <h4>Ce que ce passage ne peut pas faire, et pourquoi</h4>
+
+  <p>La <strong>couverture par tronçon</strong> n'est pas contrôlable. <code>DEFAUT</code> pose
+  ses annotations mais ne les <strong>marque pas</strong> : aucune XData ne relie une
+  observation au tronçon qu'elle concerne.</p>
+
+  <div class="warn">
+    <p>Deviner par <strong>proximité géométrique</strong> serait une invention — une observation
+    posée entre deux tracés appartiendrait au plus proche, ce qui n'est pas un critère. Le
+    mécanisme de marquage existe pourtant déjà (<code>AssainissementDraw.Marquer</code>, employé
+    par <strong>toutes</strong> les cotes) : marquer les annotations de <code>DEFAUT</code> du
+    handle de leur tronçon rendrait la couverture contrôlable, et c'est <strong>quelques
+    lignes</strong>.</p>
+  </div>
+
+  <h4>La réserve capitale</h4>
+
+  <p>Un tronçon <strong>sans observation</strong> est soit <strong>sain</strong>, soit
+  <strong>non inspecté</strong>, et <em>le plan ne sait pas lequel</em>. L'absence d'observation
+  n'est pas un constat de conformité — et elle l'est d'autant moins que la couverture par
+  tronçon n'est pas contrôlable ici.</p>
+
+  <div class="note">
+    <p>Le dessin ne porte pas la trace du <strong>passage de la caméra</strong> : seulement
+    celle de ce qu'elle a trouvé. C'est au dossier d'inspection de dire ce qui a été vu.</p>
+  </div>
+
+  <h4>Trois manques du référentiel, dont un nouveau</h4>
+
+  <div class="tw"><table>
+    <thead><tr><th>Manque</th><th>État</th></tr></thead>
+    <tbody>
+      <tr><td>la correspondance <strong>défaut → famille</strong></td><td>absente : le vocabulaire donne les deux listes et pas le lien, et prévoit même la « <strong>combinaison</strong> » — donc un défaut peut en porter plusieurs. La famille reste <strong>saisie</strong> et facultative</td></tr>
+      <tr><td>la <strong>sévérité</strong> 1–5 selon EN 13508-2</td><td>son catalogue (<code>obsSev</code>) n'est pas porté dans l'extension : elle est <strong>saisie</strong> à la pose et seulement <strong>relue</strong> ici</td></tr>
+      <tr><td>la <strong>table des codes EN 13508-2</strong></td><td><strong>nouveau</strong> : la codification existe en propre, le modèle de données de Canalyse porte bien un champ <code>code</code> — mais <strong>rien ne dit quel code va avec lequel des treize libellés AROD</strong></td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Ce passage ne code donc <strong>aucune</strong> observation : il vérifie le
+  <strong>libellé</strong>, pas le code. Une table de correspondance, même partielle, rendrait
+  le codage automatique — elle est à écrire du côté du référentiel, pas à deviner ici.</p>
+
+  <h4>Une référence cassée, trouvée en chemin</h4>
+
+  <p>Le <code>SKILL.md</code> de <code>canalyse-entrainement</code> renvoie, pour le
+  « vocabulaire défauts / EN 13508-2 », à <code>data/lexique_defauts_en13508.md</code>.</p>
+
+  <div class="warn">
+    <p><strong>Ce fichier n'existe pas</strong> — le dossier <code>data/</code> du skill
+    n'existe pas non plus, il ne contient que son <code>SKILL.md</code>. La référence est morte,
+    et c'est peut-être la table de correspondance qui manque ci-dessus. À corriger du côté du
+    référentiel.</p>
+  </div>
+
+<pre><code>  ✓ 5 annotations · 9 lignes au vocabulaire · 2 hors vocabulaire
+  ── hors vocabulaire controle ──
+      2 lignes hors vocabulaire sur 11 · « tuyau casse », « RAS »
+  4 observation(s) portent une severite, 3 une famille. Les deux sont
+  FACULTATIVES et SAISIES : leur absence n'est pas un defaut du plan.
+  PERIMETRE DE L'ITV : 7 troncons enterres sur 62.00 m developpes. C'est ce
+  qui alimente le poste 2.2 « Inspection televisee » du devis d'inspection.</code></pre>
+
+  <p>Reste hors de portée tout ce qui vit au dossier : la vidéo, les photos, les métrages
+  d'observation, le code de chaque défaut, la qualification de l'opérateur, le rapport. Le plan
+  ne dit pas non plus si l'observation est <strong>juste</strong> : il vérifie qu'elle est
+  <strong>dicible</strong> par la chaîne de rédaction. Et il ne dessine rien, dixième de suite —
+  poser une observation est le travail de <code>DEFAUT</code> ; vérifier qu'elle sera lue est
+  celui-ci.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -4005,7 +4131,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                GrillageRules ★, TrancheeRules ★,
                                EnrobageRules ★, RemblaiRules ★, CompactageRules ★,
                                DeblaiRules ★, RefectionRules ★, ChantierRules ★,
-                               RecolementRules ★, EssaisRules ★,
+                               RecolementRules ★, EssaisRules ★, ItvRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -4117,7 +4243,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>4176 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>4343 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -4418,7 +4544,19 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     source signalé avec ses deux formes, la <strong>source tronquée</strong> du nota météo dite
     sans être complétée, le témoin arithmétique du pavé à <strong>223 €/m²</strong> et de ses
     44 % d'écart, et la preuve que les deux passages précédents <strong>gardent</strong> leurs
-    chiffres de revient — seule l'étiquette était manquante.</li>
+    chiffres de revient — seule l'étiquette était manquante ;</li>
+    <li><strong>le vocabulaire d'ITV</strong> : les <strong>treize libellés et trois
+    familles</strong> confrontés <strong>un par un</strong> à la liste du référentiel recopiée
+    au banc, dans son ordre, les seize mots-clés tapables et distincts, les libellés qui portent
+    leurs accents <strong>tout en</strong> tenant sous U+00FF, la casse ignorée mais <strong>pas
+    les accents</strong> (« depot dur incruste » refusé, « dépôt dur incrusté » accepté), le
+    singulier « fissure » qui ne passe pas pour « fissures », la sévérité lue aux seules formes
+    1 à 5 et <strong>toute autre parenthèse conservée</strong> (<code>casse (amont)</code>,
+    <code>casse (3/4)</code>), ce que <code>DEFAUT</code> pose vérifié <strong>entièrement
+    conforme</strong> et sa sévérité relue, la découpe <code>\P</code> / retours / lignes vides,
+    les six lignes fautives citées avant comptage avec les accords de nombre, le périmètre sans
+    mètres inventés, et le constat que la couverture par tronçon n'est <strong>pas</strong>
+    contrôlable avec sa cause, son refus de deviner et son remède.</li>
     <li><strong>la largeur de tranchée</strong> : les <strong>quinze valeurs du Tableau
       11</strong> une par une et ses <strong>dix bornes</strong> — hautes pour le Dext, basses
       pour la profondeur —, les deux cases vides rendues en <code>NaN</code> et <strong>jamais
