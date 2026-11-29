@@ -324,7 +324,7 @@ AutoCADExtensions/
                                NombreBranchementsRules ★,
                                BranchementClandestinRules ★, EmprisePriveeRules ★,
                                SymbolesConstatsRules ★, PreTraitementRules ★,
-                               BroyeurRules ★,
+                               BroyeurRules ★, PiscineRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1516,7 +1516,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **quarante-huit** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **quarante-neuf** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1544,8 +1544,8 @@ protection contre le reflux, `NOMbre`, le compte des branchements rapporté à l
 territoire, `CLAndestin`, les candidats que le plan peut désigner sans jamais les qualifier, et
 `EMPrise`, le tiers de question que la charte autorise, et `SYMbole`, qui pose les neuf symboles
 que la charte n'avait pas, et `PREtraitement`, les trois constats que CPS range sous un seul
-article, et `BROyeur`, les deux objets d'un seul constat — les **quarante-six** derniers appuyés
-sur le référentiel.
+article, et `BROyeur`, les deux objets d'un seul constat, et `PIScine`, les cinq conditions d'une seule
+question — les **quarante-sept** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -6583,6 +6583,79 @@ l'impose par construction : **aucun** des trois noms de verdict ne contient le m
 question**, T10 conditionnant au neuf et T12 non. Le titre ne prédit donc pas le libellé, et le
 banc le vérifie sur cette paire.
 
+### `PIScine` : cinq conditions qui ne s'impliquent pas, et une coquille d'OCR
+
+```
+COTATION PIScine
+  CINQ CONDITIONS POUR UNE QUESTION, ET ELLES NE S'IMPLIQUENT PAS. [...]
+  Code du territoire (T1..T12, CPS, VGP) <non renseigne>: T10
+  T10 pose sous ARTICLE 2O (« CAS PARTICULIERS DES EAUX DE PISCINES PRIVEES
+    (RESERVEES A L'USAGE FAMILIAL) ») la vidange UNE CLASSIFICATION, pas un
+    reproche :
+    « Piscine circuit ferme ? »
+    « Piscine a evacuation ? »
+    « Piscine public ? »
+  T10 NE REPROCHE RIEN : IL CLASSE. [...]
+  L'ARTICLE DE T10 PORTE UNE COQUILLE, ET ELLE EST RELEVEE TELLE QUELLE. [...]
+```
+
+Le constat `vidange_piscine_bassin`, clé **Q023** : **douze** territoires sur treize, T5 seul
+absent.
+
+#### Cinq conditions, et elles ne s'impliquent pas
+
+| Condition | Territoires |
+|---|---|
+| interdite sans condition | T1, T2 |
+| « au réseau d'**eaux usées** » | T6, T7, T8, T9 |
+| « sans **autorisation** » | T4, T11 |
+| « sans prétraitement (**déchloration**) » | T12 |
+| « **non conforme** » | CPS, VGP |
+
+Elles ne se déduisent pas l'une de l'autre : une vidange **autorisée mais non déchlorée** est en
+défaut chez T12 et pas chez T4 ; une vidange **au réseau pluvial** est en défaut chez T1 et pas
+chez T6. La condition se lit au territoire, jamais au plan — et le banc vérifie que la somme des
+cinq groupes plus T10 retombe bien sur les douze.
+
+#### T10 ne reproche rien : il classe
+
+Ses trois questions — « Piscine circuit fermé ? », « Piscine à évacuation ? », « Piscine
+public ? » — **trient** l'ouvrage au lieu de constater un déversement. Aucune ne contient le mot
+« vidange », alors que les onze autres territoires n'ont qu'un libellé et que **tous les onze**
+le portent : le banc le compte.
+
+Et c'est le seul dont le plan puisse répondre à **une** des trois : l'évacuation se voit, si une
+canalisation part du bassin. Les deux autres — mode d'exploitation, statut public — ne sont pas
+des traits.
+
+#### L'article de T10 porte une coquille, et elle est relevée telle quelle
+
+L'index écrit **« ARTICLE 2O »** : la seconde lettre est un **O majuscule**, pas un zéro. Une
+confusion de caractère, celle que fait un OCR. Et elle surprend d'autant plus que le journal des
+territoires donne T10 pour l'**étalon** du corpus — 62 questions, « étalon (Besquel) » — là où
+c'est l'onglet de T3 qu'il marque « brouillon (40q/38art, OCR) ». Une coquille se trouve donc
+aussi dans la référence.
+
+Le fichier ne la corrige **pas** : corriger « 2O » en « 20 » serait réécrire la source, et un
+numéro d'article faux se signale mieux qu'il ne se devine. Le banc en fait une preuve — le
+dernier caractère de l'article est une **lettre**, et un seul autre article du relevé finit par
+une lettre, celui de T12, parce que c'est une annexe nommée.
+
+#### Le symbole ouvre la précondition, pas la question
+
+Une **vidange est un événement**, et un plan montre un **état**. Le bassin a désormais un
+symbole, donc le plan peut dire qu'il y a un bassin et s'il en part une canalisation — en
+réutilisant la tolérance de raccord de `FilEauRules`, sans en inventer une seconde. Il ne dira
+jamais qu'on l'a vidangé, ni quand, ni vers quel réseau, ni si c'était autorisé — pas plus que
+[`NOMbre`](#nombre--huit-unités-de-compte-et-deux-seulement-au-plan) ne pouvait voir une division
+de propriété.
+
+Dernier détail du relevé : **CPS et VGP partagent le numéro d'article** — tous deux `ARTICLE 60`
+— et pas le titre, « PISCINES FAMILIALES » chez l'un, « CAS DES EAUX DE PISCINE » chez l'autre.
+Le mot « familiales » n'est pas un ornement : CPS restreint sa question, VGP non, et T10 fait de
+même dans son titre. Un bassin collectif relève donc ailleurs chez ces trois-là, et le plan ne
+dit pas si un bassin est familial.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -6767,7 +6840,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**8956 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**9093 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

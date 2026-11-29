@@ -74,7 +74,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/MATerialisation/"
                 + "RECTiligne/EQUipement/MODification/DEFauts/ETUde/"
                 + "CONtrebas/ANTirefoulement/NOMbre/CLAndestin/EMPrise/"
-                + "SYMbole/PREtraitement/BROyeur]"
+                + "SYMbole/PREtraitement/BROyeur/PIScine]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -147,6 +147,9 @@ namespace AutoCADExtensions.Modules.Assainissement
             // « BROyeur » : BRO est distinct du B de Branche, du BPE et du BOI de
             // BOIte. Aucune collision.
             pko.Keywords.Add("BROyeur");
+            // « PIScine » cote « PIed » : PIS contre PI, deterministe comme
+            // RECTiligne cote REColement. Note ici pour qu'on ne s'en etonne pas.
+            pko.Keywords.Add("PIScine");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -204,6 +207,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "SYMbole") PoserSymbole(doc, db, ed);
             else if (mode == "PREtraitement") CoterPretraitement(doc, db, ed);
             else if (mode == "BROyeur") CoterBroyeur(doc, db, ed);
+            else if (mode == "PIScine") CoterPiscine(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -8592,6 +8596,107 @@ namespace AutoCADExtensions.Modules.Assainissement
 
                     ed.WriteMessage("\n" + BroyeurRules.CinqTitresPourSix());
                     ed.WriteMessage("\n" + BroyeurRules.PourquoiAucunDessin());
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Contrôle la **vidange de piscine ou de bassin** — le constat
+        /// `vidange_piscine_bassin`, douze territoires sur treize, sous **cinq**
+        /// conditions distinctes qui ne s'impliquent pas.
+        ///
+        /// Le symbole ouvre la **précondition** — y a-t-il un bassin, et en part-il une
+        /// canalisation — sans ouvrir la question : une vidange est un événement, et un
+        /// plan montre un état. Voir
+        /// <see cref="PiscineRules.UneVidangeEstUnEvenement"/>.
+        /// </summary>
+        private static void CoterPiscine(Document doc, Database db, Editor ed)
+        {
+            ed.WriteMessage("\n" + PiscineRules.CinqConditionsPourUneQuestion());
+
+            string code = DemandeTerritoire(ed);
+            TerritoireVidange t = PiscineRules.Territoire(code);
+            if (t == null)
+                ed.WriteMessage("\n« " + (string.IsNullOrEmpty(code) ? "aucun" : code)
+                    + " » ne pose pas cette question : "
+                    + PiscineRules.NbQuiPosent + " des "
+                    + PiscineRules.NbTerritoiresAuTotal
+                    + " territoires la posent, et T5 est le seul absent. Le releve du"
+                    + " bassin suit quand meme ; aucun article ne sera cite.");
+            else
+            {
+                ed.WriteMessage("\n" + t.Code + " pose sous " + t.Article + " (« "
+                    + t.Titre + " ») la vidange " + PiscineRules.NomCondition(t.Condition)
+                    + " :");
+                foreach (string l in t.Libelles)
+                    ed.WriteMessage("\n  « " + l + " »");
+                if (t.Condition == ConditionDeVidange.UneClassification)
+                    ed.WriteMessage("\n" + PiscineRules.T10ClasseAuLieuDeReprocher());
+                if (t.Article == PiscineRules.ArticleDeT10AvecSaCoquille)
+                    ed.WriteMessage("\n" + PiscineRules.LaCoquilleDOcrDeT10());
+                if (t.Condition == ConditionDeVidange.NonConforme)
+                    ed.WriteMessage("\n" + PiscineRules.DeuxFoisLArticleSoixante());
+            }
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    BilanVidange bilan = new BilanVidange { Territoire = t };
+                    List<Point3d> centres = new List<Point3d>();
+
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId,
+                                                             OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+                    foreach (ObjectId id in btr)
+                    {
+                        BlockReference bref = tr.GetObject(id, OpenMode.ForRead)
+                            as BlockReference;
+                        if (bref == null) continue;
+                        if (SymbolesConstatsRules.Objet(ReseauLecture.NomBloc(tr, bref))
+                            == ObjetDeConstat.BassinNatation)
+                        {
+                            bilan.Bassins++;
+                            centres.Add(bref.Position);
+                        }
+                    }
+
+                    // Une canalisation part-elle du bassin ? On la cherche a portee du
+                    // symbole, avec la MEME tolerance de raccord que FilEauRules emploie
+                    // pour apparier un ouvrage a une polyligne : aucune seconde tolerance
+                    // n'est inventee.
+                    if (bilan.Bassins > 0)
+                    {
+                        Reseau res = ReseauLecture.Lire(tr, db);
+                        foreach (Point3d c in centres)
+                        {
+                            int proche = FilEauRules.OuvrageLePlusProche(
+                                res.Positions, c.X, c.Y, FilEauRules.ToleranceRaccord);
+                            if (proche >= 0) bilan.BassinsAvecCanalisation++;
+                        }
+                    }
+
+                    bilan.Verdict = PiscineRules.Juger(
+                        bilan.Bassins, bilan.BassinsAvecCanalisation);
+                    ed.WriteMessage("\n" + PiscineRules.Bilan(bilan));
+
+                    if (bilan.Verdict == VerdictVidange.AucunBassinAuPlan)
+                        ed.WriteMessage("\n  Aucun bassin au plan, et ce n'est pas une"
+                            + " absence sur le terrain : le symbole vient d'entrer a la"
+                            + " charte. COTATION SYMbole le pose, et COTATION FOSSE releve"
+                            + " l'emprise d'un bassin de retention existant.");
+                    else
+                        ed.WriteMessage("\n" + PiscineRules.UneVidangeEstUnEvenement());
+
+                    ed.WriteMessage("\n" + PiscineRules.PourquoiAucunDessin());
 
                     tr.Commit();
                 }

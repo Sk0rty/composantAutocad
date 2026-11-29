@@ -86,6 +86,7 @@ namespace ArodTests
             TestsSymbolesConstats.Tout();
             TestsPretraitement.Tout();
             TestsBroyeur.Tout();
+            TestsPiscine.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();

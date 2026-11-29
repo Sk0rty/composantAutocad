@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 8956 vérifications · 2026-11-29</p>
+  <p class="meta">31 commandes · 27 calques · 9093 vérifications · 2026-11-29</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>8956</b><span>vérifications au banc</span></div>
+    <div><b>9093</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>quarante-huit</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>quarante-neuf</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -7593,6 +7593,84 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   question</strong>, T10 conditionnant au neuf et T12 non. Le titre ne prédit donc pas le libellé,
   et le banc le vérifie sur cette paire.</p>
 
+  <h3 id="piscine"><code>PIScine</code> : cinq conditions qui ne s'impliquent pas, et une
+  coquille d'OCR</h3>
+
+<pre><code>COTATION PIScine
+  CINQ CONDITIONS POUR UNE QUESTION, ET ELLES NE S'IMPLIQUENT PAS. [...]
+  Code du territoire (T1..T12, CPS, VGP) &lt;non renseigne&gt;: T10
+  T10 pose sous ARTICLE 2O (« CAS PARTICULIERS DES EAUX DE PISCINES PRIVEES
+    (RESERVEES A L'USAGE FAMILIAL) ») la vidange UNE CLASSIFICATION, pas un
+    reproche :
+    « Piscine circuit ferme ? »
+    « Piscine a evacuation ? »
+    « Piscine public ? »
+  T10 NE REPROCHE RIEN : IL CLASSE. [...]
+  L'ARTICLE DE T10 PORTE UNE COQUILLE, ET ELLE EST RELEVEE TELLE QUELLE. [...]</code></pre>
+
+  <p>Le constat <code>vidange_piscine_bassin</code>, clé <strong>Q023</strong> :
+  <strong>douze</strong> territoires sur treize, T5 seul absent.</p>
+
+  <h4>Cinq conditions, et elles ne s'impliquent pas</h4>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>Condition</th><th>Territoires</th></tr></thead>
+    <tbody>
+      <tr><td>interdite sans condition</td><td>T1, T2</td></tr>
+      <tr><td>« au réseau d'<strong>eaux usées</strong> »</td><td>T6, T7, T8, T9</td></tr>
+      <tr><td>« sans <strong>autorisation</strong> »</td><td>T4, T11</td></tr>
+      <tr><td>« sans prétraitement (<strong>déchloration</strong>) »</td><td>T12</td></tr>
+      <tr><td>« <strong>non conforme</strong> »</td><td>CPS, VGP</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Elles ne se déduisent pas l'une de l'autre : une vidange <strong>autorisée mais non
+  déchlorée</strong> est en défaut chez T12 et pas chez T4 ; une vidange <strong>au réseau
+  pluvial</strong> est en défaut chez T1 et pas chez T6. La condition se lit au territoire, jamais
+  au plan — et le banc vérifie que la somme des cinq groupes plus T10 retombe bien sur les
+  douze.</p>
+
+  <h4>T10 ne reproche rien : il classe</h4>
+
+  <p>Ses trois questions — « Piscine circuit fermé ? », « Piscine à évacuation ? », « Piscine
+  public ? » — <strong>trient</strong> l'ouvrage au lieu de constater un déversement. Aucune ne
+  contient le mot « vidange », alors que les onze autres territoires n'ont qu'un libellé et que
+  <strong>tous les onze</strong> le portent : le banc le compte.</p>
+
+  <p>Et c'est le seul dont le plan puisse répondre à <strong>une</strong> des trois : l'évacuation
+  se voit, si une canalisation part du bassin. Les deux autres — mode d'exploitation, statut
+  public — ne sont pas des traits.</p>
+
+  <h4>L'article de T10 porte une coquille, et elle est relevée telle quelle</h4>
+
+  <div class="warn">
+    <p>L'index écrit <strong>« ARTICLE 2O »</strong> : la seconde lettre est un <strong>O
+    majuscule</strong>, pas un zéro. Une confusion de caractère, celle que fait un OCR. Et elle
+    surprend d'autant plus que le journal des territoires donne T10 pour l'<strong>étalon</strong>
+    du corpus — 62 questions, « étalon (Besquel) » — là où c'est l'onglet de T3 qu'il marque
+    « brouillon (40q/38art, OCR) ». Une coquille se trouve donc aussi dans la référence.</p>
+  </div>
+
+  <p>Le fichier ne la corrige <strong>pas</strong> : corriger « 2O » en « 20 » serait réécrire la
+  source, et un numéro d'article faux se signale mieux qu'il ne se devine. Le banc en fait une
+  preuve — le dernier caractère de l'article est une <strong>lettre</strong>, et un seul autre
+  article du relevé finit par une lettre, celui de T12, parce que c'est une annexe nommée.</p>
+
+  <h4>Le symbole ouvre la précondition, pas la question</h4>
+
+  <p>Une <strong>vidange est un événement</strong>, et un plan montre un <strong>état</strong>. Le
+  bassin a désormais un symbole, donc le plan peut dire qu'il y a un bassin et s'il en part une
+  canalisation — en réutilisant la tolérance de raccord de <code>FilEauRules</code>, sans en
+  inventer une seconde. Il ne dira jamais qu'on l'a vidangé, ni quand, ni vers quel réseau, ni si
+  c'était autorisé — pas plus que <a href="#nombre"><code>NOMbre</code></a> ne pouvait voir une
+  division de propriété.</p>
+
+  <p>Dernier détail du relevé : <strong>CPS et VGP partagent le numéro d'article</strong> — tous
+  deux <code>ARTICLE 60</code> — et pas le titre, « PISCINES FAMILIALES » chez l'un, « CAS DES EAUX
+  DE PISCINE » chez l'autre. Le mot « familiales » n'est pas un ornement : CPS restreint sa
+  question, VGP non, et T10 fait de même dans son titre. Un bassin collectif relève donc ailleurs
+  chez ces trois-là, et le plan ne dit pas si un bassin est familial.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -7954,6 +8032,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                NombreBranchementsRules ★, BranchementClandestinRules ★,
                                EmprisePriveeRules ★, SymbolesConstatsRules ★,
                                PreTraitementRules ★, BroyeurRules ★,
+                               PiscineRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -8065,7 +8144,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>8956 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>9093 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner

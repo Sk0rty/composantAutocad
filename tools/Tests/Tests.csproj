@@ -83,6 +83,7 @@
     <Compile Include="TestsSymbolesConstats.cs" />
     <Compile Include="TestsPretraitement.cs" />
     <Compile Include="TestsBroyeur.cs" />
+    <Compile Include="TestsPiscine.cs" />
     <Compile Include="TestsDispositifRaccordement.cs" />
     <Compile Include="TestsMaterialisation.cs" />
     <Compile Include="TestsRectiligne.cs" />
@@ -158,6 +159,7 @@
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/SymbolesConstatsRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/PreTraitementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/BroyeurRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/PiscineRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/EquipementPrivatifRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/ModificationPubliqueRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/DefautsBranchementRules.cs" />

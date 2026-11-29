@@ -123,7 +123,7 @@ namespace AutoCADExtensions
                 + "MATerialisation/RECTiligne/EQUipement/"
                 + "MODification/DEFauts/ETUde/CONtrebas/ANTirefoulement/NOMbre/"
                 + "CLAndestin/EMPrise/SYMbole/"
-                + "PREtraitement/BROyeur]"
+                + "PREtraitement/BROyeur/PIScine]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -236,6 +236,8 @@ namespace AutoCADExtensions
                 + " TROIS constats en un, parce que CPS les range sous un seul article");
             ed.WriteMessage("\n     BROyeur : le dispositif de broyage -- DEUX objets sous un"
                 + " constat, et l'interdiction depend de l'age du batiment, hors du plan");
+            ed.WriteMessage("\n     PIScine : la vidange de bassin -- CINQ conditions qui ne"
+                + " s'impliquent pas, et une vidange est un EVENEMENT, pas un etat");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");
