@@ -232,8 +232,12 @@ namespace AutoCADExtensions.Modules.Assainissement
                  + " -- ne figure dans aucun des quatorze blocs reutilisables, qui sont"
                  + " des regards, des tes, des siphons, un depart de chute, un dauphin EP,"
                  + " une colonne, un BPE, une fleche, un marqueur de defaut, une echelle"
-                 + " et un nord. Comme le relevage de COTATION ANTirefoulement, sa"
-                 + " presence se constate SUR SITE. Ce passage n'ecrira donc JAMAIS"
+                 + " et un nord. Et le parallele avec le relevage, que ce passage"
+                 + " tirait, ne tient plus : COTATION SYMbole a pose un symbole pour le"
+                 + " relevage, pas pour la protection d'un reseau sous emprise privee."
+                 + " Celle-ci se constate donc SUR SITE, et il y faudrait un symbole de"
+                 + " plus -- une decision de charte, comme les neuf precedentes. Ce"
+                 + " passage n'ecrira donc JAMAIS"
                  + " « non protege » : il etablit la premiere moitie de la question et"
                  + " laisse la seconde a la visite.";
         }

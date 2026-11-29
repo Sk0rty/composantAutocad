@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 9093 vérifications · 2026-11-29</p>
+  <p class="meta">31 commandes · 27 calques · 9157 vérifications · 2026-11-29</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>9093</b><span>vérifications au banc</span></div>
+    <div><b>9157</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>quarante-neuf</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>cinquante</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -7671,6 +7671,58 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   question, VGP non, et T10 fait de même dans son titre. Un bassin collectif relève donc ailleurs
   chez ces trois-là, et le plan ne dit pas si un bassin est familial.</p>
 
+  <h3 id="stockage"><code>STOckage</code> : le symbole affirme ce que la question nie</h3>
+
+<pre><code>COTATION STOckage
+  DEUX TERRITOIRES, UN SEUL LIBELLE, DEUX RANGEMENTS. [...]
+  Code du territoire (T1..T12, CPS, VGP) &lt;non renseigne&gt;: VGP
+  VGP pose « Defaut de stockage produits liquides (absence retention) ? »
+    sous ARTICLE 69 (« STOCKAGE AVEC RETENTION »).
+  LE SYMBOLE AFFIRME EXACTEMENT CE QUE LA QUESTION NIE [...]
+  1 cuve(s) au plan - 0 annotation(s) de retention -- CUVE AU PLAN, retention
+    AFFIRMEE par le symbole (VGP, ARTICLE 69)</code></pre>
+
+  <p>Le constat <code>stockage_produits_liquides</code> : <strong>deux</strong> territoires, et un
+  <strong>libellé identique</strong> mot pour mot. CPS le range dans son <code>ARTICLE 32</code> —
+  ce fourre-tout qui porte quatre constats — et VGP l'isole à l'<code>ARTICLE 69</code>, « STOCKAGE
+  AVEC RÉTENTION ».</p>
+
+  <div class="warn">
+    <p><strong>Et ce mode constate une limite de la charte que je venais de poser.</strong> Le
+    symbole <code>Cuve avec retention</code> porte <strong>deux</strong> enveloppes, la cuve et sa
+    rétention, parce que la question porte sur la seconde. Mais le dessiner <strong>affirme</strong>
+    que la rétention est là — et l'absence d'une enveloppe dans un symbole qui l'inclut n'est pas
+    représentable. Les neuf symboles ne suffisent donc <strong>pas</strong> à ce constat : il y
+    manque un <strong>dixième</strong> symbole, « cuve sans rétention », ou une propriété dynamique
+    sur celui-ci. C'est la décision de charte qu'il faudrait reprendre, pas le code.</p>
+  </div>
+
+  <p>En attendant, la seule voie du défaut est l'<strong>annotation</strong> sur
+  <code>A700-OBSERVATIONS</code> — celle que <code>DEFAUT</code> pose et que
+  <a href="#defauts"><code>DEFauts</code></a> lit. Le mode y cherche les mots du libellé lui-même,
+  et une annotation d'absence <strong>l'emporte</strong> sur une cuve dessinée : l'opérateur a
+  constaté sur site ce que le symbole ne sait pas dire, et c'est son constat qui vaut.</p>
+
+  <h3 id="relevage-charte">Le relevage est entré à la charte, et j'avais dit le contraire</h3>
+
+  <p><a href="#reflux"><code>ANTirefoulement</code></a> écrivait que « deux des cinq ne se lisent
+  pas au plan » et que le relevage n'avait aucun symbole au gabarit. <strong>C'était exact quand je
+  l'ai écrit.</strong> <a href="#symbole"><code>SYMbole</code></a> a depuis posé le
+  <code>Poste de relevage</code> et le <code>Clapet anti-refoulement</code> : la famille
+  <code>Q022</code> passe de « aucun symbole au gabarit » à « le plan répond », dès que l'un des
+  deux est dessiné.</p>
+
+  <p>Ce n'est pas le règlement qui a changé, <strong>c'est la charte</strong> — une question peut
+  devenir contrôlable sans qu'un seul article bouge. Les deux fichiers sont corrigés, et le banc
+  atteste désormais qu'il ne reste qu'<strong>une</strong> famille hors du plan : l'étanchéité, qui
+  est un résultat d'essai et qu'aucun symbole ne rendra lisible. C'est ce qui la distingue du
+  relevage — le relevage <strong>manquait</strong> au gabarit, l'étanchéité n'y a pas sa place.</p>
+
+  <p>La même correction valait pour <a href="#emprise"><code>EMPrise</code></a>, qui tirait un
+  parallèle entre la protection d'un réseau sous emprise privée et le relevage. Le parallèle est
+  <strong>retiré</strong> : le relevage a reçu un symbole, la protection non — et il y faudrait un
+  symbole de plus.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -8032,7 +8084,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                NombreBranchementsRules ★, BranchementClandestinRules ★,
                                EmprisePriveeRules ★, SymbolesConstatsRules ★,
                                PreTraitementRules ★, BroyeurRules ★,
-                               PiscineRules ★,
+                               PiscineRules ★, StockageRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -8144,7 +8196,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>9093 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>9157 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner

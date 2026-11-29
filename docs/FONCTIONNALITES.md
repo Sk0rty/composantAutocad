@@ -324,7 +324,7 @@ AutoCADExtensions/
                                NombreBranchementsRules ★,
                                BranchementClandestinRules ★, EmprisePriveeRules ★,
                                SymbolesConstatsRules ★, PreTraitementRules ★,
-                               BroyeurRules ★, PiscineRules ★,
+                               BroyeurRules ★, PiscineRules ★, StockageRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1516,7 +1516,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **quarante-neuf** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **cinquante** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1545,7 +1545,8 @@ territoire, `CLAndestin`, les candidats que le plan peut désigner sans jamais l
 `EMPrise`, le tiers de question que la charte autorise, et `SYMbole`, qui pose les neuf symboles
 que la charte n'avait pas, et `PREtraitement`, les trois constats que CPS range sous un seul
 article, et `BROyeur`, les deux objets d'un seul constat, et `PIScine`, les cinq conditions d'une seule
-question — les **quarante-sept** derniers appuyés sur le référentiel.
+question, et `STOckage`, la limite de la charte que je venais de poser — les
+**quarante-huit** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -6656,6 +6657,56 @@ Le mot « familiales » n'est pas un ornement : CPS restreint sa question, VGP n
 même dans son titre. Un bassin collectif relève donc ailleurs chez ces trois-là, et le plan ne
 dit pas si un bassin est familial.
 
+### `STOckage` : le symbole affirme ce que la question nie
+
+```
+COTATION STOckage
+  DEUX TERRITOIRES, UN SEUL LIBELLE, DEUX RANGEMENTS. [...]
+  Code du territoire (T1..T12, CPS, VGP) <non renseigne>: VGP
+  VGP pose « Defaut de stockage produits liquides (absence retention) ? »
+    sous ARTICLE 69 (« STOCKAGE AVEC RETENTION »).
+  LE SYMBOLE AFFIRME EXACTEMENT CE QUE LA QUESTION NIE [...]
+  1 cuve(s) au plan - 0 annotation(s) de retention -- CUVE AU PLAN, retention
+    AFFIRMEE par le symbole (VGP, ARTICLE 69)
+```
+
+Le constat `stockage_produits_liquides` : **deux** territoires, et un **libellé identique** mot
+pour mot. CPS le range dans son `ARTICLE 32` — ce fourre-tout qui porte quatre constats — et VGP
+l'isole à l'`ARTICLE 69`, « STOCKAGE AVEC RÉTENTION ».
+
+> **Et ce mode constate une limite de la charte que je venais de poser.** Le symbole
+> `Cuve avec retention` porte **deux** enveloppes, la cuve et sa rétention, parce que la question
+> porte sur la seconde. Mais le dessiner **affirme** que la rétention est là — et l'absence d'une
+> enveloppe dans un symbole qui l'inclut n'est pas représentable. Les neuf symboles ne suffisent
+> donc **pas** à ce constat : il y manque un **dixième** symbole, « cuve sans rétention », ou une
+> propriété dynamique sur celui-ci. C'est la décision de charte qu'il faudrait reprendre, pas le
+> code.
+
+En attendant, la seule voie du défaut est l'**annotation** sur `A700-OBSERVATIONS` — celle que
+`DEFAUT` pose et que [`DEFauts`](#defauts--la-frontière-décide-si-un-désordre-est-chiffrable)
+lit. Le mode y cherche les mots du libellé lui-même, et une annotation d'absence **l'emporte** sur
+une cuve dessinée : l'opérateur a constaté sur site ce que le symbole ne sait pas dire, et c'est
+son constat qui vaut.
+
+### Le relevage est entré à la charte, et j'avais dit le contraire
+
+[`ANTirefoulement`](#antirefoulement--cinq-questions-et-un-seul-territoire-les-pose-toutes)
+écrivait que « deux des cinq ne se lisent pas au plan » et que le relevage n'avait aucun symbole
+au gabarit. **C'était exact quand je l'ai écrit.** `SYMbole` a depuis posé le `Poste de relevage`
+et le `Clapet anti-refoulement` : la famille `Q022` passe de « aucun symbole au gabarit » à « le
+plan répond », dès que l'un des deux est dessiné.
+
+Ce n'est pas le règlement qui a changé, **c'est la charte** — une question peut devenir
+contrôlable sans qu'un seul article bouge. Les deux fichiers sont corrigés, et le banc atteste
+désormais qu'il ne reste qu'**une** famille hors du plan : l'étanchéité, qui est un résultat
+d'essai et qu'aucun symbole ne rendra lisible. C'est ce qui la distingue du relevage — le
+relevage **manquait** au gabarit, l'étanchéité n'y a pas sa place.
+
+La même correction valait pour [`EMPrise`](#emprise--un-tiers-de-question-et-la-charte-ne-classe-pas-par-propriété),
+qui tirait un parallèle entre la protection d'un réseau sous emprise privée et le relevage. Le
+parallèle est **retiré** : le relevage a reçu un symbole, la protection non — et il y faudrait un
+symbole de plus.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -6840,7 +6891,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**9093 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**9157 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

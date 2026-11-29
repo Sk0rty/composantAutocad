@@ -74,7 +74,8 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/MATerialisation/"
                 + "RECTiligne/EQUipement/MODification/DEFauts/ETUde/"
                 + "CONtrebas/ANTirefoulement/NOMbre/CLAndestin/EMPrise/"
-                + "SYMbole/PREtraitement/BROyeur/PIScine]"
+                + "SYMbole/PREtraitement/BROyeur/PIScine/"
+                + "STOckage]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -150,6 +151,8 @@ namespace AutoCADExtensions.Modules.Assainissement
             // « PIScine » cote « PIed » : PIS contre PI, deterministe comme
             // RECTiligne cote REColement. Note ici pour qu'on ne s'en etonne pas.
             pko.Keywords.Add("PIScine");
+            // « STOckage » : STO est unique.
+            pko.Keywords.Add("STOckage");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -208,6 +211,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "PREtraitement") CoterPretraitement(doc, db, ed);
             else if (mode == "BROyeur") CoterBroyeur(doc, db, ed);
             else if (mode == "PIScine") CoterPiscine(doc, db, ed);
+            else if (mode == "STOckage") CoterStockage(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -7866,13 +7870,18 @@ namespace AutoCADExtensions.Modules.Assainissement
                         Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
                         if (ent == null) continue;
 
-                        // 2. Les ouvrages de sol, par la reconnaissance de SOL.
+                        // 2. Les ouvrages de sol, par la reconnaissance de SOL -- et
+                        // les dispositifs de refoulement, par la charte etendue.
                         BlockReference bref = ent as BlockReference;
                         if (bref != null)
                         {
-                            if (SiphonSolRules.EstOuvrageDeSol(
-                                    ReseauLecture.NomBloc(tr, bref)))
+                            string nb = ReseauLecture.NomBloc(tr, bref);
+                            if (SiphonSolRules.EstOuvrageDeSol(nb))
                                 bilan.OuvragesDeSol++;
+                            ObjetDeConstat oc = SymbolesConstatsRules.Objet(nb);
+                            if (oc == ObjetDeConstat.PosteDeRelevage
+                                || oc == ObjetDeConstat.ClapetAntiRefoulement)
+                                bilan.DispositifsDeRefoulement++;
                             continue;
                         }
 
@@ -7919,9 +7928,12 @@ namespace AutoCADExtensions.Modules.Assainissement
                         ed.WriteMessage("\n  " + bilan.NiveauxSousLaVoirie
                             + " niveau(x) sous la voirie : le declencheur de la question"
                             + " du dispositif est LA. Ce qui y repond -- le clapet ou le"
-                            + " relevage -- n'a pas de symbole au gabarit.");
+                            + " relevage -- se lit desormais au plan : "
+                            + bilan.DispositifsDeRefoulement + " dispositif(s) lu(s).");
 
-                    ed.WriteMessage("\n" + AntiRefoulementRules.DeuxFamillesHorsDuPlan());
+                    ed.WriteMessage("\n"
+                        + AntiRefoulementRules.LeRelevageEstEntreALaCharte());
+                    ed.WriteMessage("\n" + AntiRefoulementRules.UneFamilleHorsDuPlan());
                     ed.WriteMessage("\n"
                         + AntiRefoulementRules.TroisReconnaissancesDeleguees());
                     ed.WriteMessage("\n" + AntiRefoulementRules.PourquoiAucunDessin());
@@ -8697,6 +8709,99 @@ namespace AutoCADExtensions.Modules.Assainissement
                         ed.WriteMessage("\n" + PiscineRules.UneVidangeEstUnEvenement());
 
                     ed.WriteMessage("\n" + PiscineRules.PourquoiAucunDessin());
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Contrôle le **stockage de produits liquides** — le constat
+        /// `stockage_produits_liquides`, deux territoires, un libellé identique.
+        ///
+        /// Et il constate une **limite de la charte posée dans cette session** : le
+        /// symbole de la cuve porte sa rétention, donc le dessiner l'**affirme**, alors
+        /// que la question porte sur son absence. La seule voie du défaut est
+        /// l'annotation. Voir
+        /// <see cref="StockageRules.LeSymboleAffirmeCeQueLaQuestionNie"/>.
+        /// </summary>
+        private static void CoterStockage(Document doc, Database db, Editor ed)
+        {
+            ed.WriteMessage("\n" + StockageRules.DeuxTerritoiresDeuxRangements());
+
+            string code = DemandeTerritoire(ed);
+            TerritoireStockage t = StockageRules.Territoire(code);
+            if (t == null)
+                ed.WriteMessage("\n« " + (string.IsNullOrEmpty(code) ? "aucun" : code)
+                    + " » ne pose pas cette question : seuls CPS et VGP la posent. Le"
+                    + " releve suit quand meme ; aucun article ne sera cite.");
+            else
+                ed.WriteMessage("\n" + t.Code + " pose « " + StockageRules.LibelleUnique
+                    + " » sous " + t.Article + " (« " + t.Titre + " »).");
+
+            ed.WriteMessage("\n" + StockageRules.LeSymboleAffirmeCeQueLaQuestionNie());
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    BilanStockage bilan = new BilanStockage { Territoire = t };
+
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId,
+                                                             OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+                    foreach (ObjectId id in btr)
+                    {
+                        Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                        if (ent == null) continue;
+
+                        BlockReference bref = ent as BlockReference;
+                        if (bref != null)
+                        {
+                            if (SymbolesConstatsRules.Objet(
+                                    ReseauLecture.NomBloc(tr, bref))
+                                == ObjetDeConstat.CuveAvecRetention) bilan.Cuves++;
+                            continue;
+                        }
+
+                        if (!string.Equals(ent.Layer, CalquesArod.Observations,
+                                           StringComparison.OrdinalIgnoreCase)) continue;
+                        string texte = null;
+                        MText mt = ent as MText;
+                        if (mt != null) texte = mt.Text;
+                        else
+                        {
+                            DBText dt = ent as DBText;
+                            if (dt != null) texte = dt.TextString;
+                            else
+                            {
+                                MLeader ml = ent as MLeader;
+                                if (ml != null && ml.MText != null) texte = ml.MText.Text;
+                            }
+                        }
+                        if (string.IsNullOrWhiteSpace(texte)) continue;
+                        if (StockageRules.ParleDeRetention(texte))
+                            bilan.AnnotationsDAbsence++;
+                    }
+
+                    bilan.Verdict = StockageRules.Juger(
+                        bilan.Cuves, bilan.AnnotationsDAbsence);
+                    ed.WriteMessage("\n" + StockageRules.Bilan(bilan));
+                    ed.WriteMessage("\n" + StockageRules.LAnnotationEstLaSeuleVoie());
+
+                    if (bilan.Verdict == VerdictStockage.CuveAvecRetentionAffirmee)
+                        ed.WriteMessage("\n  Une cuve est au plan et AUCUNE annotation ne"
+                            + " parle de retention : le dessin affirme donc la retention."
+                            + " Si elle manque sur site, c'est DEFAUT qui doit l'ecrire --"
+                            + " le symbole, lui, ne sait pas la nier.");
+
+                    ed.WriteMessage("\n" + StockageRules.PourquoiAucunDessin());
 
                     tr.Commit();
                 }

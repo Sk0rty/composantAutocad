@@ -227,20 +227,46 @@ namespace ArodTests
             BilanReflux riche = new BilanReflux
             {
                 NiveauxDeclares = 3, NiveauxSousLaVoirie = 1,
-                OuvragesDeSol = 2, AnnotationsDeFuite = 1, Territoire = vgp
+                OuvragesDeSol = 2, AnnotationsDeFuite = 1,
+                DispositifsDeRefoulement = 1, Territoire = vgp
             };
 
-            // Les deux qui n'ont pas de symbole : la reponse ne depend d'AUCUN bilan.
-            foreach (QuestionDuReflux q in new[] { QuestionDuReflux.Relevage,
-                                                   QuestionDuReflux.EtancheiteInterieure })
-            {
-                Banc.Verifie(q + " : aucun symbole, bilan riche",
-                             AntiRefoulementRules.Repondre(vgp, q, riche),
-                             ReponseDuPlan.AucunSymboleAuGabarit);
-                Banc.Verifie(q + " : aucun symbole, bilan nul",
-                             AntiRefoulementRules.Repondre(vgp, q, null),
-                             ReponseDuPlan.AucunSymboleAuGabarit);
-            }
+            // CORRIGE AVEC L'ENTREE DES SYMBOLES A LA CHARTE. Ces deux familles
+            // rendaient toutes deux AucunSymboleAuGabarit, et c'etait exact : ni le
+            // relevage ni l'etancheite n'avaient d'objet dessinable. COTATION SYMbole a
+            // pose le poste de relevage et le clapet -- il n'en reste qu'UNE.
+            Banc.Verifie("l'etancheite n'a toujours aucun symbole, bilan riche",
+                         AntiRefoulementRules.Repondre(
+                             vgp, QuestionDuReflux.EtancheiteInterieure, riche),
+                         ReponseDuPlan.AucunSymboleAuGabarit);
+            Banc.Verifie("ni avec un bilan nul",
+                         AntiRefoulementRules.Repondre(
+                             vgp, QuestionDuReflux.EtancheiteInterieure, null),
+                         ReponseDuPlan.AucunSymboleAuGabarit);
+            Banc.Verifie("et elle est la SEULE dans ce cas",
+                         CombienSansSymbole(vgp, riche), 1);
+            // Le relevage, lui, se lit maintenant -- des qu'un dispositif est dessine.
+            Banc.Verifie("le relevage se lit si un dispositif est au plan",
+                         AntiRefoulementRules.Repondre(
+                             vgp, QuestionDuReflux.Relevage, riche),
+                         ReponseDuPlan.LePlanRepond);
+            Banc.Verifie("et la donnee manque s'il n'y en a aucun",
+                         AntiRefoulementRules.Repondre(
+                             vgp, QuestionDuReflux.Relevage, new BilanReflux()),
+                         ReponseDuPlan.DonneeAbsenteDuDessin);
+            Banc.Verifie("sans bilan du tout, la donnee manque aussi",
+                         AntiRefoulementRules.Repondre(
+                             vgp, QuestionDuReflux.Relevage, null),
+                         ReponseDuPlan.DonneeAbsenteDuDessin);
+            // Les deux dispositifs sont bien ceux de la charte etendue.
+            Banc.Verifie("le poste de relevage ouvre ce constat",
+                         SymbolesConstatsRules.Spec(
+                             ObjetDeConstat.PosteDeRelevage).Constat,
+                         "anti_refoulement_contrebas");
+            Banc.Verifie("le clapet aussi",
+                         SymbolesConstatsRules.Spec(
+                             ObjetDeConstat.ClapetAntiRefoulement).Constat,
+                         "anti_refoulement_contrebas");
 
             // Les trois qui se lisent, quand la donnee est la.
             Banc.Verifie("le dispositif : le plan repond si des niveaux sont declares",
@@ -289,6 +315,17 @@ namespace ArodTests
             }
         }
 
+        private static int CombienSansSymbole(TerritoireReflux t, BilanReflux b)
+        {
+            int n = 0;
+            foreach (QuestionDuReflux q in AntiRefoulementRules.LesCinq())
+            {
+                if (AntiRefoulementRules.Repondre(t, q, b)
+                    == ReponseDuPlan.AucunSymboleAuGabarit) n++;
+            }
+            return n;
+        }
+
         private static void LesDelegations()
         {
             Banc.Groupe("Reflux : les trois lectures sont deleguees");
@@ -335,9 +372,12 @@ namespace ArodTests
             Banc.Verifie("et DEFauts emploie le meme",
                          DefautsBranchementRules.MotCleLieAUnOuvrage(),
                          TeVisiteRules.MotCleFuyard);
-            Banc.Verifie("le texte des delegations nomme les trois",
+            Banc.Verifie("le texte des delegations nomme le mot-cle des fuites",
                          AntiRefoulementRules.TroisReconnaissancesDeleguees()
                              .Contains("TeFuyard"), true);
+            Banc.Verifie("et la charte etendue des dispositifs",
+                         AntiRefoulementRules.TroisReconnaissancesDeleguees()
+                             .Contains("SymbolesConstatsRules.Objet"), true);
         }
 
         private static void Textes()
@@ -358,15 +398,26 @@ namespace ArodTests
             Banc.Verifie("et le contraste avec CONtrebas",
                          c.Contains("COTATION CONtrebas"), true);
 
-            string h = AntiRefoulementRules.DeuxFamillesHorsDuPlan();
-            Banc.Verifie("deux familles hors du plan",
-                         h.Contains("DEUX DES CINQ NE SE LISENT PAS"), true);
-            Banc.Verifie("le symbole est une decision de charte",
-                         h.Contains("decision de"), true);
+            string h = AntiRefoulementRules.UneFamilleHorsDuPlan();
+            Banc.Verifie("une seule famille hors du plan",
+                         h.Contains("UNE DES CINQ NE SE LIT TOUJOURS PAS"), true);
             Banc.Verifie("l'etancheite est un resultat, pas un objet",
                          h.Contains("RESULTAT"), true);
             Banc.Verifie("et un plan ne montre jamais l'etancheite",
                          h.Contains("jamais"), true);
+            Banc.Verifie("elle se distingue du relevage, qui MANQUAIT",
+                         h.Contains("le relevage MANQUAIT au gabarit"), true);
+
+            string r = AntiRefoulementRules.LeRelevageEstEntreALaCharte();
+            Banc.Verifie("la correction est dite en clair",
+                         r.Contains("CE PASSAGE AVAIT DIT LE CONTRAIRE"), true);
+            Banc.Verifie("et que c'etait exact a l'epoque",
+                         r.Contains("c'etait exact"), true);
+            Banc.Verifie("les deux blocs sont nommes",
+                         r.Contains("Poste de relevage")
+                         && r.Contains("Clapet anti-refoulement"), true);
+            Banc.Verifie("ce n'est pas le reglement qui a change",
+                         r.Contains("c'est la charte"), true);
 
             Banc.Verifie("un bilan nul se dit",
                          AntiRefoulementRules.Bilan(null), "aucun bilan");
@@ -392,7 +443,8 @@ namespace ArodTests
                 AntiRefoulementRules.T1NePosePasLaQuestionDeSonTitre(),
                 AntiRefoulementRules.LeConstatVingtSeptEstVide(),
                 AntiRefoulementRules.OnzeTitresConvergent(),
-                AntiRefoulementRules.DeuxFamillesHorsDuPlan(),
+                AntiRefoulementRules.UneFamilleHorsDuPlan(),
+                AntiRefoulementRules.LeRelevageEstEntreALaCharte(),
                 AntiRefoulementRules.TroisReconnaissancesDeleguees(),
                 AntiRefoulementRules.PourquoiAucunDessin(),
                 AntiRefoulementRules.Bilan(null),

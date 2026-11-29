@@ -62,6 +62,12 @@ namespace AutoCADExtensions.Modules.Assainissement
         public int OuvragesDeSol;
         /// <summary>Annotations de fuite lues sur `A700`.</summary>
         public int AnnotationsDeFuite;
+        /// <summary>
+        /// Clapets anti-refoulement et postes de relevage lus au plan. **Ajouté quand
+        /// les symboles sont entrés à la charte** : avant, ce compte n'existait pas,
+        /// faute de bloc à compter.
+        /// </summary>
+        public int DispositifsDeRefoulement;
         public TerritoireReflux Territoire;
     }
 
@@ -96,9 +102,11 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// <see cref="ContrebasEgoutRules.JugerParLEtage"/>), et le joint non étanche, par
     /// les annotations de fuite (délégué à <see cref="TeVisiteRules.MotCleFuyard"/>).
     /// Une troisième est **déjà** répondue par `COTATION SOL`, dont la liste de douze
-    /// territoires est réemployée telle quelle. Les deux dernières ne se lisent pas :
-    /// le relevage n'a **aucun symbole** au gabarit, et l'étanchéité est un résultat
-    /// d'essai, pas un trait.
+    /// territoires est réemployée telle quelle. Une quatrième — le **relevage** — ne se
+    /// lisait pas quand ce fichier a été écrit, et se lit depuis que `COTATION SYMbole` a
+    /// posé le poste de relevage et le clapet ; **ce fichier l'a donc dit, puis corrigé**,
+    /// voir <see cref="LeRelevageEstEntreALaCharte"/>. La dernière ne se lira jamais :
+    /// l'étanchéité est un résultat d'essai, pas un trait.
     ///
     /// Fichier PUR : aucun type AutoCAD.
     /// </summary>
@@ -303,7 +311,14 @@ namespace AutoCADExtensions.Modules.Assainissement
                         return ReponseDuPlan.DonneeAbsenteDuDessin;
                     return ReponseDuPlan.LePlanRepond;
                 case QuestionDuReflux.Relevage:
-                    return ReponseDuPlan.AucunSymboleAuGabarit;
+                    // CORRIGE : cette famille rendait AucunSymboleAuGabarit, et c'etait
+                    // vrai quand ce fichier a ete ecrit. COTATION SYMbole a depuis pose
+                    // le « Poste de relevage » et le « Clapet anti-refoulement » : la
+                    // question se lit, et c'est le dessin qui a change, pas le reglement.
+                    if (bilan == null) return ReponseDuPlan.DonneeAbsenteDuDessin;
+                    return bilan.DispositifsDeRefoulement > 0
+                        ? ReponseDuPlan.LePlanRepond
+                        : ReponseDuPlan.DonneeAbsenteDuDessin;
                 case QuestionDuReflux.SiphonEnSousSol:
                     if (bilan == null || bilan.OuvragesDeSol == 0)
                         return ReponseDuPlan.DonneeAbsenteDuDessin;
@@ -389,23 +404,43 @@ namespace AutoCADExtensions.Modules.Assainissement
         }
 
         /// <summary>
-        /// Les deux familles que le plan ne peut pas lire, et pourquoi.
+        /// La famille que le plan ne peut **toujours pas** lire, et pourquoi.
+        ///
+        /// **Ce passage disait « DEUX DES CINQ », et il avait raison de le dire.** Le
+        /// relevage n'avait alors aucun symbole au gabarit, et l'étanchéité n'en est pas
+        /// un objet. `COTATION SYMbole` a depuis posé le « Poste de relevage » et le
+        /// « Clapet anti-refoulement » : il n'en reste qu'**une**. Voir
+        /// <see cref="LeRelevageEstEntreALaCharte"/>.
         /// </summary>
-        public static string DeuxFamillesHorsDuPlan()
+        public static string UneFamilleHorsDuPlan()
         {
-            return "DEUX DES CINQ NE SE LISENT PAS AU PLAN, ET POUR DEUX RAISONS"
-                 + " DIFFERENTES. Le RELEVAGE n'a aucun symbole au gabarit : ses"
-                 + " quatorze blocs reutilisables sont des regards, des tes, des siphons,"
-                 + " un depart de chute, un dauphin EP, une colonne, un BPE, une fleche,"
-                 + " un marqueur de defaut, une echelle et un nord -- pas un poste de"
-                 + " relevage, pas un clapet. Sa presence se constate SUR SITE, et le"
-                 + " dire au plan demanderait d'abord un symbole, qui est une decision de"
-                 + " charte, pas une invention de ce passage. L'ETANCHEITE, elle, n'est"
-                 + " pas un objet mais un RESULTAT : elle se prouve par un essai -- NF EN"
-                 + " 1610, dont COTATION ESSais dit deja que le protocole n'est pas aux"
-                 + " sources -- et aucun trait ne la porte. Un plan peut montrer qu'un"
-                 + " ouvrage FUIT, quand l'annotation est posee ; il ne peut jamais"
-                 + " montrer qu'il est etanche.";
+            return "UNE DES CINQ NE SE LIT TOUJOURS PAS, ET ELLE NE SE LIRA JAMAIS."
+                 + " L'ETANCHEITE n'est pas un objet mais un RESULTAT : elle se prouve"
+                 + " par un essai -- NF EN 1610, dont COTATION ESSais dit deja que le"
+                 + " protocole n'est pas aux sources -- et aucun trait ne la porte. Un"
+                 + " plan peut montrer qu'un ouvrage FUIT, quand l'annotation est posee ;"
+                 + " il ne peut jamais montrer qu'il est etanche. Aucun symbole n'y"
+                 + " changerait rien, et c'est ce qui la distingue du relevage : le"
+                 + " relevage MANQUAIT au gabarit, l'etancheite n'y a pas sa place.";
+        }
+
+        /// <summary>
+        /// Le relevage est entré à la charte, et ce fichier avait dit le contraire.
+        /// </summary>
+        public static string LeRelevageEstEntreALaCharte()
+        {
+            return "LE RELEVAGE SE LIT DESORMAIS, ET CE PASSAGE AVAIT DIT LE CONTRAIRE."
+                 + " Il ecrivait que « deux des cinq ne se lisent pas au plan » et que le"
+                 + " relevage n'avait aucun symbole au gabarit : c'etait exact. COTATION"
+                 + " SYMbole a depuis pose « "
+                 + SymbolesConstatsRules.NomDuBloc(ObjetDeConstat.PosteDeRelevage)
+                 + " » et « "
+                 + SymbolesConstatsRules.NomDuBloc(
+                       ObjetDeConstat.ClapetAntiRefoulement)
+                 + " », et la famille " + CleDuRelevage + " passe donc de « aucun symbole"
+                 + " au gabarit » a « le plan repond » -- des que l'un des deux est"
+                 + " dessine. Ce n'est pas le reglement qui a change, c'est la charte :"
+                 + " une question peut devenir controlable sans qu'un seul article bouge.";
         }
 
         /// <summary>
@@ -422,7 +457,10 @@ namespace AutoCADExtensions.Modules.Assainissement
                  + " ecrite : SiphonSolRules.TerritoiresSousSol, reemployee telle quelle."
                  + " Les fuites se lisent par le mot-cle de TeVisiteRules, « "
                  + TeVisiteRules.MotCleFuyard + " », celui-la meme que COTATION DEFauts"
-                 + " emploie. Le banc verifie les trois en passant par les deux voies.";
+                 + " emploie. Et les DISPOSITIFS -- clapet, poste de relevage -- se"
+                 + " reconnaissent par SymbolesConstatsRules.Objet, la charte etendue que"
+                 + " COTATION SYMbole pose. Le banc verifie les quatre en passant par les"
+                 + " deux voies.";
         }
 
         /// <summary>Le bilan en une ligne. Jamais null.</summary>
@@ -444,13 +482,13 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// <summary>Pourquoi ce mode ne dessine rien.</summary>
         public static string PourquoiAucunDessin()
         {
-            return "CE PASSAGE NE DESSINE RIEN. Des cinq questions, deux n'ont pas"
-                 + " d'objet au gabarit -- on ne dessine pas ce dont on n'a pas le"
-                 + " symbole --, une est deja repondue par COTATION SOL, et les deux"
-                 + " autres se lisent sur ce qui est DEJA pose : les niveaux par ETAGE,"
-                 + " les fuites par DEFAUT. Le seul resultat propre a ce mode est un"
-                 + " TABLEAU de ce que le territoire demande et de ce que le plan peut en"
-                 + " dire, et un tableau se lit en console.";
+            return "CE PASSAGE NE DESSINE RIEN. Des cinq questions, une n'a pas d'objet"
+                 + " dessinable -- l'etancheite est un resultat d'essai --, une est deja"
+                 + " repondue par COTATION SOL, et les trois autres se lisent sur ce qui"
+                 + " est DEJA pose : les niveaux par ETAGE, les fuites par DEFAUT, les"
+                 + " dispositifs par COTATION SYMbole. Le seul resultat propre a ce mode"
+                 + " est un TABLEAU de ce que le territoire demande et de ce que le plan"
+                 + " peut en dire, et un tableau se lit en console.";
         }
     }
 }

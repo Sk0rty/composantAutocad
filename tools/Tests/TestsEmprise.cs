@@ -184,8 +184,15 @@ namespace ArodTests
             string p = EmprisePriveeRules.LaProtectionNaPasDeSymbole();
             Banc.Verifie("la protection n'a pas de symbole",
                          p.Contains("AUCUN SYMBOLE AU GABARIT"), true);
-            Banc.Verifie("le parallele avec le relevage est fait",
-                         p.Contains("COTATION ANTirefoulement"), true);
+            // Ce temoin attestait que le parallele avec le relevage etait FAIT. Il ne
+            // l'est plus : COTATION SYMbole a donne un symbole au relevage et pas a la
+            // protection, donc le texte retire le parallele au lieu de le tirer.
+            Banc.Verifie("le parallele avec le relevage est RETIRE",
+                         p.Contains("ne tient plus"), true);
+            Banc.Verifie("et il dit lequel des deux a recu un symbole",
+                         p.Contains("pas pour la protection"), true);
+            Banc.Verifie("il faudrait un symbole de plus",
+                         p.Contains("un symbole de plus"), true);
             Banc.Verifie("et le mode ne l'ecrira jamais",
                          p.Contains("JAMAIS"), true);
 
