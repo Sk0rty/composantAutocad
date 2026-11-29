@@ -19,7 +19,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// COTATION [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/
     ///          Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/
     ///          REMblai/COMpactage/DEblai/REFection/CHantier/REColement/ESSais/
-    ///          ITV/CUrage/ENTretien]
+    ///          ITV/CUrage/ENTretien/LIMite]
     /// </code>
     ///
     /// - `Points` pose une **vraie cote AutoCAD** (`AlignedDimension`) entre deux points,
@@ -70,7 +70,8 @@ namespace AutoCADExtensions.Modules.Assainissement
                 "\nCoter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/"
                 + "Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/"
                 + "ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/"
-                + "REColement/ESSais/ITV/CUrage/ENTretien] <Points>: ");
+                + "REColement/ESSais/ITV/CUrage/ENTretien/LIMite]"
+                + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
             pko.Keywords.Add("Branche");
@@ -96,6 +97,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("ITV");
             pko.Keywords.Add("CUrage");
             pko.Keywords.Add("ENTretien");
+            pko.Keywords.Add("LIMite");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -127,6 +129,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "ITV") CoterItv(doc, db, ed);
             else if (mode == "CUrage") CoterCurage(doc, db, ed);
             else if (mode == "ENTretien") CoterEntretien(doc, db, ed);
+            else if (mode == "LIMite") CoterLimite(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -4637,6 +4640,139 @@ namespace AutoCADExtensions.Modules.Assainissement
                     ed.WriteMessage("\n  " + EntretienRules.Concordance());
                     ed.WriteMessage("\n  " + EntretienRules.HorsControle);
                     ed.WriteMessage("\n  " + EntretienRules.PourquoiAucunDessin);
+                    FilEauCommands.Avertit(ed, res);
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                {
+                    tr.Abort();
+                    ed.WriteMessage($"\n✗ Erreur: {ex.Message}");
+                }
+            }
+        }
+
+
+        /// <summary>
+        /// Contrôle le regard de limite de propriété : sa **présence**, son **unicité**, et
+        /// **ce qui se trouve en aval** de lui. Ne dessine rien — voir
+        /// <see cref="LimiteProprieteRules.PourquoiAucunDessin"/>.
+        ///
+        /// **La limite elle-même n'est pas dessinée** — le gabarit n'a ni calque ni bloc
+        /// pour elle — et le passage l'annonce avant tout résultat : « en limite, au plus
+        /// près » n'est pas mesurable, et aucune limite n'est devinée depuis une clôture.
+        ///
+        /// L'absence relevée à l'ITV est rapprochée de ce que le plan porte : les deux
+        /// peuvent se contredire, et c'est alors à lever.
+        /// </summary>
+        private static void CoterLimite(Document doc, Database db, Editor ed)
+        {
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    // Le refus d'abord : ce que le gabarit ne porte pas.
+                    ed.WriteMessage("\n⚠ " + LimiteProprieteRules.LimiteNonDessinee);
+
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    BilanLimite bilan = new BilanLimite();
+                    bilan.Ouvrages = res.Reperes.Count;
+
+                    // Les RLP : par le repere ou par le nom de bloc, les deux voies de
+                    // reconnaissance etant essayees.
+                    foreach (string repere in res.Reperes)
+                    {
+                        string nomBloc = null;
+                        ObjectId id;
+                        if (res.Symboles.TryGetValue(repere, out id))
+                        {
+                            BlockReference bref = tr.GetObject(id, OpenMode.ForRead)
+                                as BlockReference;
+                            if (bref != null) nomBloc = ReseauLecture.NomBloc(tr, bref);
+                        }
+                        if (LimiteProprieteRules.EstLimite(repere, nomBloc))
+                            bilan.Rlp.Add(repere);
+                    }
+
+                    // Ce qui se trouve en aval de chaque RLP, d'apres les liaisons lues.
+                    List<string> amonts = new List<string>();
+                    List<string> avals = new List<string>();
+                    foreach (CanalFilEau c in res.Canaux)
+                    {
+                        amonts.Add(c.AmontId);
+                        avals.Add(c.AvalId);
+                    }
+                    foreach (string rlp in bilan.Rlp)
+                    {
+                        foreach (string a in LimiteProprieteRules.EnAval(rlp, amonts, avals))
+                        {
+                            if (!bilan.EnAval.Contains(a)) bilan.EnAval.Add(a);
+                        }
+                    }
+
+                    // L'absence relevee a l'ITV : le libelle du vocabulaire controle.
+                    string libelleAbsence = DefautRules.LibelleDe("AbsenceRegard");
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+
+                    foreach (ObjectId id in btr)
+                    {
+                        Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                        if (ent == null) continue;
+                        if (!string.Equals(ent.Layer, CalquesArod.Observations,
+                                           StringComparison.OrdinalIgnoreCase)) continue;
+
+                        string texte = null;
+                        MText mt = ent as MText;
+                        if (mt != null) texte = mt.Text;
+                        else
+                        {
+                            DBText dt = ent as DBText;
+                            if (dt != null) texte = dt.TextString;
+                            else
+                            {
+                                MLeader ml = ent as MLeader;
+                                if (ml != null && ml.MText != null) texte = ml.MText.Text;
+                            }
+                        }
+                        if (string.IsNullOrWhiteSpace(texte)) continue;
+
+                        foreach (string ligne in ItvRules.Lignes(texte))
+                        {
+                            if (string.Equals(ItvRules.SansSeverite(ligne).Trim(),
+                                              libelleAbsence,
+                                              StringComparison.OrdinalIgnoreCase))
+                            {
+                                bilan.AbsencesRelevees++;
+                                break;
+                            }
+                        }
+                    }
+
+                    // Rien n'est ecrit dans le dessin.
+                    tr.Commit();
+
+                    ed.WriteMessage("\n✓ " + LimiteProprieteRules.Bilan(bilan));
+
+                    VerdictLimite v = LimiteProprieteRules.Juger(bilan.Rlp.Count);
+                    string expl = LimiteProprieteRules.Explication(v);
+                    if (expl != null) ed.WriteMessage("\n  " + expl);
+
+                    string aval = LimiteProprieteRules.Aval(bilan);
+                    if (aval != null) ed.WriteMessage("\n  ⚠ " + aval);
+
+                    string rapprochement = LimiteProprieteRules.Rapprochement(bilan);
+                    if (rapprochement != null)
+                        ed.WriteMessage("\n  " + rapprochement);
+
+                    ed.WriteMessage("\n  " + LimiteProprieteRules.TroisPointsControlables);
+                    ed.WriteMessage("\n  "
+                        + LimiteProprieteRules.LocaliserNestPasQualifier);
+                    ed.WriteMessage("\n  " + LimiteProprieteRules.TamponEtModele);
+                    ed.WriteMessage("\n  " + LimiteProprieteRules.CeQuiRendraitMesurable);
+                    ed.WriteMessage("\n  " + LimiteProprieteRules.HorsControle);
+                    ed.WriteMessage("\n  " + LimiteProprieteRules.PourquoiAucunDessin);
                     FilEauCommands.Avertit(ed, res);
                 }
                 catch (Autodesk.AutoCAD.Runtime.Exception ex)

@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 4654 vérifications · 2026-11-28</p>
+  <p class="meta">31 commandes · 27 calques · 4775 vérifications · 2026-11-28</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>4654</b><span>vérifications au banc</span></div>
+    <div><b>4775</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -199,7 +199,7 @@
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
       <tr><td><code>FOSSE</code></td><td>Assainissement</td><td>ancienne fosse (<strong>constat</strong>) ou bassin relevé</td><td><code>A600</code> + <code>A700-OBSERVATIONS</code></td><td><span class="pill ok">fait</span></td></tr>
-      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage et de l'ordre d'entretien</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
+      <tr><td><code>COTATION</code></td><td>Outils</td><td>cote AutoCAD, <code>L</code> / <code>dH</code> / <code>p</code>, <strong>étiquetage automatique des Ø</strong>, <strong>cotation automatique des profondeurs, pentes et dimensions</strong>, <strong>contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien et de la limite de propriété</strong></td><td><code>A610</code> et calque d'origine</td><td>✅</td></tr>
       <tr><td><code>OFFSETAROD</code></td><td>Outils</td><td>mur ou canalisation <strong>parallèle</strong></td><td>celui de l'élément d'origine</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>DEFAUT</code></td><td>Outils</td><td>ligne de repère annotant un défaut</td><td><code>A700-OBSERVATIONS</code></td><td><span class="pill ok">OK</span></td></tr>
     </tbody>
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>vingt-deux</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>vingt-trois</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -1620,9 +1620,9 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
   surface, <code>CHantier</code>, les habilitations et l'installation de chantier, et
   <code>REColement</code>, l'inventaire des données manquantes, <code>ESSais</code>, le
   périmètre des essais de réception, <code>ITV</code>, le vocabulaire des observations, et
-  <code>CUrage</code>, l'auto-curage et l'hydrocurage, et <code>ENTretien</code>, le
-  classement par besoin d'entretien — les <strong>vingt</strong> derniers appuyés sur le
-  référentiel.</p>
+  <code>CUrage</code>, l'auto-curage et l'hydrocurage, <code>ENTretien</code>, le
+  classement par besoin d'entretien, et <code>LIMite</code>, le regard de limite de propriété
+  — les <strong>vingt et un</strong> derniers appuyés sur le référentiel.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -4071,6 +4071,108 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   et dans le contrat. Les causes qu'il invoque, elles, sont déjà dessinées : la pente par
   <code>COTATION Pentes</code>, les dépôts par <code>DEFAUT</code>.</p>
 
+  <h3><code>LIMite</code> : la limite n'est pas dessinée, le regard oui</h3>
+
+<pre><code>COTATION LIMite
+  ⚠ LA LIMITE DE PROPRIETE N'EST PAS DESSINEE.</code></pre>
+
+  <h4>Le refus, et ce qu'il interdit de faire</h4>
+
+  <p>Le gabarit n'a <strong>ni calque ni bloc</strong> pour la limite de propriété. Le
+  dépouillement de <code>logique_metier_plan_arod.md</code> ne trouve le mot « limite »
+  qu'<strong>une seule fois</strong> — dans le <strong>libellé de défaut</strong> « absence de
+  regard de limite de propriété ».</p>
+
+  <p>Conséquence directe : la prescription « <strong>en limite de propriété, le plus près
+  possible de celle-ci</strong> » (<code>regles_conception.md</code> §6.1) n'est <strong>pas
+  mesurable</strong>.</p>
+
+  <div class="warn">
+    <p><strong>Et surtout : aucune limite n'est devinée depuis une clôture ou un mur.</strong>
+    Ce serait prendre un ouvrage pour une donnée foncière. Une limite de propriété se relève ou
+    se lit au cadastre ; elle ne se déduit pas d'un réseau.</p>
+  </div>
+
+  <h4>Trois points restent contrôlables</h4>
+
+  <div class="tw"><table>
+    <thead><tr><th>Point</th><th>Fondement</th></tr></thead>
+    <tbody>
+      <tr><td><strong>la présence</strong></td><td>prescription réglementaire (règle AROD, confirmée Règl. EPT T1 Paris art. 4–5) — et son absence est l'un des <strong>treize libellés</strong> du vocabulaire contrôlé</td></tr>
+      <tr><td><strong>l'unicité</strong></td><td>le bordereau porte ce regard à l'unité, quantité « <strong>0 ou 1</strong> » : il n'y a qu'une limite</td></tr>
+      <tr><td><strong>ce qui est en aval</strong></td><td>le RLP marque la limite de responsabilité, et le règlement <strong>interdit l'équipement privé en partie publique</strong> (<code>questions_canoniques.md</code> Q011 → art. 4.1)</td></tr>
+    </tbody>
+  </table></div>
+
+  <h4>Localiser n'est pas qualifier</h4>
+
+  <p>Le plan sait ce qu'il y a en aval du RLP ; il ne sait pas si c'est <strong>légitime</strong>.
+  Un branchement particulier et l'égout lui-même le sont — c'est précisément ce à quoi le RLP se
+  raccorde. Un regard, un siphon ou un té en aval le sont beaucoup moins.</p>
+
+  <div class="note">
+    <p>C'est l'article du territoire qui tranche, et <code>constat_article_index.md</code> le
+    donne territoire par territoire. <strong>Rien n'est donc déclaré non conforme ici</strong> :
+    ce qui est en aval est <strong>nommé</strong>, pour être soumis au règlement.</p>
+  </div>
+
+  <h4>Le rapprochement plan / ITV</h4>
+
+  <p>L'absence relevée à l'ITV est confrontée à ce que le plan porte, et les trois cas sont
+  distingués :</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Plan</th><th>ITV</th><th>Verdict</th></tr></thead>
+    <tbody>
+      <tr><td>aucun RLP</td><td>absence relevée</td><td><strong>accord</strong> — c'est le poste « création de regard » du bordereau qui suit</td></tr>
+      <tr><td>un RLP</td><td>absence relevée</td><td><strong>contradiction à lever</strong> — repère mal nommé, regard non conforme, ou observation mal placée</td></tr>
+      <tr><td>aucun RLP</td><td>rien relevé</td><td>à lever au relevé : soit il n'y en a pas et personne ne l'a dit, soit il n'est pas dessiné</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Le passage <strong>ne tranche pas</strong> la contradiction : il la signale.</p>
+
+  <h4>Une divergence trouvée au banc, et signalée</h4>
+
+  <p>La reconnaissance du RLP n'est pas réécrite : elle délègue à
+  <code>CoupeRules.EstLimiteProp</code>, qui sert déjà au profil en long. Mais le banc a révélé
+  que ce recogniseur traite le <strong>type</strong> et le <strong>nom</strong> différemment —
+  le type contre une liste exacte (<code>RLP</code>, <code>BPE</code>, <code>limiteProp</code>…),
+  le nom contre des motifs.</p>
+
+  <div class="warn">
+    <p>Un repère littéralement nommé <code>RLP</code> n'est donc reconnu <strong>que</strong> par
+    la voie du type. Et <code>COUPE</code> ne passe les chaînes que comme <strong>noms</strong> :
+    <strong>il laisserait filer ce cas</strong>, et le profil en long ne signalerait pas un RLP
+    ainsi nommé. Ce passage-ci essaie <strong>les deux voies</strong>. La divergence est
+    <strong>dite plutôt que corrigée en passant</strong> — changer <code>COUPE</code> sort de ce
+    qui était demandé.</p>
+  </div>
+
+  <h4>Ce que le référentiel demande d'autre n'est pas du dessin</h4>
+
+  <p>Le regard doit être « de visite <strong>et de curage</strong> », fermé par <strong>tampon
+  hermétique</strong>, « modèle <strong>agréé par le service</strong> ». Le modèle et
+  l'emplacement précis sont fixés par le règlement de <strong>chaque</strong> territoire — une
+  donnée du dossier, pas du plan, et le référentiel renvoie lui-même au skill
+  <code>arod-formulaire-reglement</code>.</p>
+
+  <h4>Ce qui rendrait la mesure possible</h4>
+
+  <p>Un <strong>calque de limite de propriété</strong> dans le gabarit. La distance du RLP à la
+  limite deviendrait calculable, « au plus près » vérifiable — et, en prime, la séparation
+  privé/public serait disponible pour tout le reste du réseau.</p>
+
+  <div class="note">
+    <p>C'est le même genre d'ajout que le marquage des annotations de <code>DEFAUT</code>, et il
+    est du côté du <strong>gabarit</strong>, pas du code : donnez-lui un nom de calque et le
+    contrôle suit.</p>
+  </div>
+
+  <p>Et ce passage ne dessine rien, treizième de suite — il ne va <strong>surtout pas</strong>
+  dessiner la limite. La seule non-conformité qu'il pourrait poser, l'absence du regard, est un
+  <strong>libellé</strong> du vocabulaire : c'est le travail de <code>DEFAUT</code>.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -4418,6 +4520,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                DeblaiRules ★, RefectionRules ★, ChantierRules ★,
                                RecolementRules ★, EssaisRules ★, ItvRules ★,
                                CurageRules ★, EntretienRules ★,
+                               LimiteProprieteRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -4529,7 +4632,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>4654 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>4775 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -4878,7 +4981,20 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     classement dit <strong>incomplet</strong> dès qu'une observation de dépôt n'est pas marquée —
     avec le risque dit dans le bon sens, « classé trop bas » —, et l'inventaire de preuve du
     refus : les <strong>trois seules</strong> quantités de temps du corpus, dont le « tous les
-    80 m » désamorcé comme distance.</li>
+    80 m » désamorcé comme distance ;</li>
+    <li><strong>la limite de propriété</strong> : la <strong>divergence d'appel</strong> du
+    recogniseur trouvée au banc et prouvée dans les deux sens (<code>RLP</code> reconnu comme
+    <strong>type</strong> et pas comme <strong>nom</strong>, <code>BPE</code> par les deux
+    voies), un nom qui <em>contient</em> <code>BPE</code> sans commencer par lui et qui est donc
+    refusé, les deux voies essayées ici contre la seule de <code>COUPE</code>, le verdict
+    « 0 ou 1 » du bordereau et le compte négatif qui ne plante pas, l'aval trouvé sur des listes
+    parallèles avec casse et espaces ignorés, <strong>sans doublon</strong> quand deux canaux
+    visent le même aval, des listes de longueurs différentes qui ne plantent pas, un aval vide
+    non retenu, le RLP <strong>terminus</strong> qui n'a rien en aval — le cas attendu —, les
+    <strong>trois</strong> cas du rapprochement plan/ITV dont la <strong>contradiction</strong>
+    qui est signalée sans être tranchée, l'exception « un branchement et l'égout ne sont pas un
+    équipement privé », le refus explicite de deviner la limite depuis une clôture, et le plafond
+    U+00FF.</li>
     <li><strong>la largeur de tranchée</strong> : les <strong>quinze valeurs du Tableau
       11</strong> une par une et ses <strong>dix bornes</strong> — hautes pour le Dext, basses
       pour la profondeur —, les deux cases vides rendues en <code>NaN</code> et <strong>jamais

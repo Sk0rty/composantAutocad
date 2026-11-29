@@ -52,7 +52,7 @@ Trois règles qui gouvernent tout le reste :
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
 | `FOSSE` | Assainissement | ancienne fosse (**constat**) ou bassin relevé | `A600` + `A700-OBSERVATIONS` | ✅ |
-| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage et de l'ordre d'entretien** | `A610` et calque d'origine | ✅ |
+| `COTATION` | Outils | cote AutoCAD, `L` / `dH` / `p`, **étiquetage automatique des Ø**, **cotation automatique des profondeurs, pentes et dimensions**, **contrôle de l'espacement, des coudes, des ruptures de pente, de la couverture, du lit de pose, du grillage, de la largeur de tranchée, de l'enrobage, du remblai, du compactage, de l'évacuation, de la réfection de surface, de l'installation de chantier, du récolement, des essais de réception, du vocabulaire d'ITV, du curage, de l'ordre d'entretien et de la limite de propriété** | `A610` et calque d'origine | ✅ |
 | `OFFSETAROD` | Outils | mur ou canalisation **parallèle** | celui de l'élément d'origine | ✅ |
 | `DEFAUT` | Outils | ligne de repère annotant un défaut | `A700-OBSERVATIONS` | ✅ |
 
@@ -306,6 +306,7 @@ AutoCADExtensions/
                                DeblaiRules ★, RefectionRules ★, ChantierRules ★,
                                RecolementRules ★, EssaisRules ★, ItvRules ★,
                                CurageRules ★, EntretienRules ★,
+                               LimiteProprieteRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1497,7 +1498,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **vingt-deux** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **vingt-trois** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1510,7 +1511,8 @@ déblais, `REFection`, la réfection de surface, et `CHantier`, les habilitation
 l'installation de chantier, et `REColement`, l'inventaire des données manquantes, et
 `ESSais`, le périmètre des essais de réception, et `ITV`, le
 vocabulaire des observations, et `CUrage`, l'auto-curage et l'hydrocurage, et `ENTretien`, le
-classement par besoin d'entretien — les **vingt** derniers appuyés sur le référentiel.
+classement par besoin d'entretien, et `LIMite`, le regard de limite de propriété — les
+**vingt et un** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -3646,6 +3648,90 @@ d'entretien n'est pas une donnée du plan de récolement, il vit dans le rapport
 contrat. Les causes qu'il invoque, elles, sont déjà dessinées : la pente par `COTATION
 Pentes`, les dépôts par `DEFAUT`.
 
+### `LIMite` : la limite n'est pas dessinée, le regard oui
+
+```
+COTATION LIMite
+  ⚠ LA LIMITE DE PROPRIETE N'EST PAS DESSINEE.
+```
+
+#### Le refus, et ce qu'il interdit de faire
+
+Le gabarit n'a **ni calque ni bloc** pour la limite de propriété. Le dépouillement de
+`logique_metier_plan_arod.md` ne trouve le mot « limite » qu'**une seule fois** — dans le
+**libellé de défaut** « absence de regard de limite de propriété ».
+
+Conséquence directe : la prescription « **en limite de propriété, le plus près possible de
+celle-ci** » (`regles_conception.md` §6.1) n'est **pas mesurable**.
+
+> **Et surtout : aucune limite n'est devinée depuis une clôture ou un mur.** Ce serait
+> prendre un ouvrage pour une donnée foncière. Une limite de propriété se relève ou se lit
+> au cadastre ; elle ne se déduit pas d'un réseau.
+
+#### Trois points restent contrôlables
+
+| Point | Fondement |
+|---|---|
+| **la présence** | prescription réglementaire (règle AROD, confirmée Règl. EPT T1 Paris art. 4–5) — et son absence est l'un des **treize libellés** du vocabulaire contrôlé |
+| **l'unicité** | le bordereau porte ce regard à l'unité, quantité « **0 ou 1** » : il n'y a qu'une limite |
+| **ce qui est en aval** | le RLP marque la limite de responsabilité, et le règlement **interdit l'équipement privé en partie publique** (`questions_canoniques.md` Q011 → art. 4.1) |
+
+#### Localiser n'est pas qualifier
+
+Le plan sait ce qu'il y a en aval du RLP ; il ne sait pas si c'est **légitime**. Un
+branchement particulier et l'égout lui-même le sont — c'est précisément ce à quoi le RLP se
+raccorde. Un regard, un siphon ou un té en aval le sont beaucoup moins.
+
+> C'est l'article du territoire qui tranche, et `constat_article_index.md` le donne
+> territoire par territoire. **Rien n'est donc déclaré non conforme ici** : ce qui est en
+> aval est **nommé**, pour être soumis au règlement.
+
+#### Le rapprochement plan / ITV
+
+L'absence relevée à l'ITV est confrontée à ce que le plan porte, et les trois cas sont
+distingués :
+
+| Plan | ITV | Verdict |
+|---|---|---|
+| aucun RLP | absence relevée | **accord** — c'est le poste « création de regard » du bordereau qui suit |
+| un RLP | absence relevée | **contradiction à lever** — repère mal nommé, regard non conforme, ou observation mal placée |
+| aucun RLP | rien relevé | à lever au relevé : soit il n'y en a pas et personne ne l'a dit, soit il n'est pas dessiné |
+
+Le passage **ne tranche pas** la contradiction : il la signale.
+
+#### Une divergence trouvée au banc, et signalée
+
+La reconnaissance du RLP n'est pas réécrite : elle délègue à `CoupeRules.EstLimiteProp`, qui
+sert déjà au profil en long. Mais le banc a révélé que ce recogniseur traite le **type** et
+le **nom** différemment — le type contre une liste exacte (`RLP`, `BPE`, `limiteProp`…), le
+nom contre des motifs.
+
+> Un repère littéralement nommé `RLP` n'est donc reconnu **que** par la voie du type. Et
+> `COUPE` ne passe les chaînes que comme **noms** : **il laisserait filer ce cas**, et le
+> profil en long ne signalerait pas un RLP ainsi nommé. Ce passage-ci essaie **les deux
+> voies**. La divergence est **dite plutôt que corrigée en passant** — changer `COUPE` sort
+> de ce qui était demandé.
+
+#### Ce que le référentiel demande d'autre n'est pas du dessin
+
+Le regard doit être « de visite **et de curage** », fermé par **tampon hermétique**, « modèle
+**agréé par le service** ». Le modèle et l'emplacement précis sont fixés par le règlement de
+**chaque** territoire — une donnée du dossier, pas du plan, et le référentiel renvoie
+lui-même au skill `arod-formulaire-reglement`.
+
+#### Ce qui rendrait la mesure possible
+
+Un **calque de limite de propriété** dans le gabarit. La distance du RLP à la limite
+deviendrait calculable, « au plus près » vérifiable — et, en prime, la séparation
+privé/public serait disponible pour tout le reste du réseau.
+
+> C'est le même genre d'ajout que le marquage des annotations de `DEFAUT`, et il est du côté
+> du **gabarit**, pas du code : donnez-lui un nom de calque et le contrôle suit.
+
+Et ce passage ne dessine rien, treizième de suite — il ne va **surtout pas** dessiner la
+limite. La seule non-conformité qu'il pourrait poser, l'absence du regard, est un **libellé**
+du vocabulaire : c'est le travail de `DEFAUT`.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -3830,7 +3916,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**4654 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**4775 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
@@ -4121,7 +4207,18 @@ Ce qu'il couvre :
   pour l'entretien courant, les six tronçons nommés avant comptage, le classement dit
   **incomplet** dès qu'une observation de dépôt n'est pas marquée — avec le risque dit dans
   le bon sens, « classé trop bas » —, et l'inventaire de preuve du refus : les **trois seules**
-  quantités de temps du corpus, dont le « tous les 80 m » désamorcé comme distance.
+  quantités de temps du corpus, dont le « tous les 80 m » désamorcé comme distance ;
+- **la limite de propriété** : la **divergence d'appel** du recogniseur trouvée au banc et
+  prouvée dans les deux sens (`RLP` reconnu comme **type** et pas comme **nom**, `BPE` par
+  les deux voies), un nom qui *contient* `BPE` sans commencer par lui et qui est donc refusé,
+  les deux voies essayées ici contre la seule de `COUPE`, le verdict « 0 ou 1 » du bordereau
+  et le compte négatif qui ne plante pas, l'aval trouvé sur des listes parallèles avec casse
+  et espaces ignorés, **sans doublon** quand deux canaux visent le même aval, des listes de
+  longueurs différentes qui ne plantent pas, un aval vide non retenu, le RLP **terminus** qui
+  n'a rien en aval — le cas attendu —, les **trois** cas du rapprochement plan/ITV dont la
+  **contradiction** qui est signalée sans être tranchée, l'exception « un branchement et
+  l'égout ne sont pas un équipement privé », le refus explicite de deviner la limite depuis
+  une clôture, et le plafond U+00FF.
 - **la largeur de tranchée** : les **quinze valeurs du Tableau 11** une par une et ses
   **dix bornes** — hautes pour le Dext, basses pour la profondeur —, les deux cases vides
   rendues en `NaN` et **jamais en zéro**, la colonne du fond non blindé qui ne dépend pas de

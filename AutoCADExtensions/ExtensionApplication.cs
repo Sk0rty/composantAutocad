@@ -118,7 +118,7 @@ namespace AutoCADExtensions
                 + " [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/"
                 + "Regards/Espacement/Direction/Rupture/Couverture/Lit/Grillage/"
                 + "Tranchee/ENrobage/REMblai/COMpactage/DEblai/REFection/"
-                + "CHantier/REColement/ESSais/ITV/CUrage/ENTretien]"
+                + "CHantier/REColement/ESSais/ITV/CUrage/ENTretien/LIMite]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -172,6 +172,8 @@ namespace AutoCADExtensions
                 + " debit), et les troncons a hydrocurer d'apres les depots releves");
             ed.WriteMessage("\n     ENTretien : classe les troncons par besoin d'entretien ;"
                 + " la FREQUENCE n'est dans aucune source -- l'ordre, oui");
+            ed.WriteMessage("\n     LIMite : le regard de limite de propriete -- presence,"
+                + " unicite, et ce qui est en AVAL ; la limite n'est pas dessinee");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");
