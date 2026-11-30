@@ -47,17 +47,20 @@ namespace ArodTests
             Banc.Groupe("Emprise : trois termes, un seul lisible");
 
             Banc.Verifie("trois termes", EmprisePriveeRules.LesTroisTermes.Count, 3);
-            // DEUX se lisent desormais. Ce temoin exigeait UN SEUL, et c'etait exact :
-            // c'est ce mode qui a signale que « non proteges » n'avait pas d'objet, et le
-            // fourreau est entre a la charte.
-            Banc.Verifie("deux se lisent",
-                         EmprisePriveeRules.CombienDeTermesLisibles(), 2);
+            // LES TROIS se lisent desormais. Ce temoin a exige UN SEUL, puis DEUX, et il
+            // avait raison chaque fois : les trois remedes sont venus de ce mode-ci, qui
+            // butait dessus -- le fond cadastral etait deja la, puis le fourreau, puis le
+            // calque de propriete.
+            Banc.Verifie("les trois se lisent",
+                         EmprisePriveeRules.CombienDeTermesLisibles(), 3);
             Banc.Verifie("« sous emprise privee » se lit",
                          EmprisePriveeRules.TermeLisible("sous emprise privee"), true);
-            Banc.Verifie("« non proteges » se lit desormais",
+            Banc.Verifie("« non proteges » se lit",
                          EmprisePriveeRules.TermeLisible("non proteges"), true);
-            Banc.Verifie("« reseaux publics » ne se lit toujours pas",
-                         EmprisePriveeRules.TermeLisible("reseaux publics"), false);
+            Banc.Verifie("« reseaux publics » se lit desormais",
+                         EmprisePriveeRules.TermeLisible("reseaux publics"), true);
+            Banc.Verifie("et un terme inconnu ne se lit pas pour autant",
+                         EmprisePriveeRules.TermeLisible("autre chose"), false);
             // Et c'est bien le fourreau qui l'ouvre.
             Banc.Verifie("le fourreau ouvre ce constat",
                          SymbolesConstatsRules.Spec(ObjetDeConstat.Fourreau).Constat,
@@ -72,8 +75,14 @@ namespace ArodTests
                     || c.IndexOf("PRIVE", StringComparison.OrdinalIgnoreCase) >= 0)
                     proprietaires++;
             }
-            Banc.Verifie("aucun calque ne classe par propriete", proprietaires, 0);
-            Banc.Verifie("alors que la charte en compte 27", CalquesArod.Tous.Count, 27);
+            // Toujours zero SUR LE RELEVE : le gabarit n'a pas gagne de calque, c'est
+            // l'extension qui en cree un. La distinction est le sujet de TestsCalquePublic.
+            Banc.Verifie("aucun calque de propriete au releve du gabarit",
+                         proprietaires, 0);
+            Banc.Verifie("le releve en compte toujours 27", CalquesArod.Tous.Count, 27);
+            Banc.Verifie("mais l'extension en ajoute un qui classe par propriete",
+                         CalquesArod.AjoutsDeLExtension.Contains(
+                             CalquePublicRules.Calque()), true);
             // Le calque cadastral, lui, existe bien -- et c'est MATerialisation qui l'a
             // etabli. La delegation passe par lui.
             Banc.Verifie("le calque du fond est celui de MATerialisation",
@@ -176,17 +185,23 @@ namespace ArodTests
         {
             Banc.Groupe("Emprise : ce que les textes disent");
 
-            string g = EmprisePriveeRules.LeGabaritNeDistinguePasLePublicDuPrive();
-            Banc.Verifie("la charte ne distingue pas",
-                         g.Contains("NE DISTINGUE PAS LE PUBLIC DU PRIVE"), true);
-            Banc.Verifie("les 27 calques y sont comptes", g.Contains("27 calques"), true);
-            Banc.Verifie("les trois calques de nature sont nommes",
-                         g.Contains("A510") && g.Contains("A530") && g.Contains("A550"),
-                         true);
-            Banc.Verifie("et les marques du public sont dites PONCTUELLES",
-                         g.Contains("des POINTS, pas des lineaires"), true);
-            Banc.Verifie("un calque de propriete serait une decision de charte",
-                         g.Contains("decision de charte"), true);
+            // Ce temoin attestait que la charte NE DISTINGUE PAS le public du prive.
+            // C'etait exact, et c'est ce mode qui l'a etabli -- le calque A590-CANA
+            // PUBLIC existe depuis, et le texte dit desormais le contraire de ce qu'il
+            // disait. Le RELEVE du gabarit, lui, n'a pas bouge.
+            string g = EmprisePriveeRules.LeTroisiemeTermeAUnCalqueDesormais();
+            Banc.Verifie("la charte classe desormais par propriete",
+                         g.Contains("CLASSE DESORMAIS PAR PROPRIETE"), true);
+            Banc.Verifie("et le passage avait dit le contraire",
+                         g.Contains("AVAIT DIT"), true);
+            Banc.Verifie("les 27 calques y sont toujours comptes",
+                         g.Contains("27"), true);
+            Banc.Verifie("le nom du calque est cite",
+                         g.Contains("A590-CANA PUBLIC"), true);
+            Banc.Verifie("un TRACE peut desormais etre declare public",
+                         g.Contains("Un TRACE peut desormais"), true);
+            Banc.Verifie("et le releve du gabarit reste a 27",
+                         g.Contains("reste a 27"), true);
 
             string p = EmprisePriveeRules.LaProtectionAUnSymboleDesormais();
             Banc.Verifie("la protection se lit desormais",
@@ -212,21 +227,29 @@ namespace ArodTests
             Banc.Verifie("le mode ne dit plus « jamais » de la protection",
                          p.IndexOf("JAMAIS", StringComparison.Ordinal) >= 0, false);
 
-            string t = EmprisePriveeRules.TroisTermesDeuxLisibles();
-            Banc.Verifie("deux termes sur trois", t.Contains("2 termes sur 3"), true);
+            string t = EmprisePriveeRules.LesTroisTermesSeLisent();
+            Banc.Verifie("les trois termes sur trois", t.Contains("3 termes sur 3"), true);
             Banc.Verifie("MATerialisation est cite", t.Contains("MATerialisation"), true);
-            Banc.Verifie("et le mode repond a ces deux tiers-la",
-                         t.Contains("ces deux tiers-la"), true);
+            Banc.Verifie("et le mode couvre la question entiere",
+                         t.Contains("il la couvre entiere"), true);
+            Banc.Verifie("les trois remedes sont venus de lui",
+                         t.Contains("sont tous venus de ce qu'il butait dessus"), true);
+            Banc.Verifie("et la reserve est renvoyee au bon endroit",
+                         t.Contains("CeQueLeCalqueNeDitPas"), true);
 
             // La moitie etablie, selon le compte de fourreaux.
             Banc.Verifie("sans public sous l'emprise, la question ne se pose pas",
                          EmprisePriveeRules.QuelleMoitieEstEtablie(
                              VerdictEmprise.PublicHorsEmprise, 2)
                              .Contains("ne se pose pas"), true);
-            Banc.Verifie("public sous l'emprise et un fourreau : les deux etablis",
+            Banc.Verifie("public sous l'emprise et un fourreau : les TROIS etablis",
                          EmprisePriveeRules.QuelleMoitieEstEtablie(
                              VerdictEmprise.PublicSousEmprise, 1)
-                             .Contains("LES DEUX TERMES MESURABLES SONT ETABLIS"), true);
+                             .Contains("LES TROIS TERMES SONT ETABLIS"), true);
+            Banc.Verifie("et ce qui reste est une RESERVE, pas un terme",
+                         EmprisePriveeRules.QuelleMoitieEstEtablie(
+                             VerdictEmprise.PublicSousEmprise, 1)
+                             .Contains("une RESERVE"), true);
             Banc.Verifie("public sous l'emprise sans fourreau : le defaut est lisible",
                          EmprisePriveeRules.QuelleMoitieEstEtablie(
                              VerdictEmprise.PublicSousEmprise, 0)
@@ -238,11 +261,11 @@ namespace ArodTests
             Banc.Verifie("un compte negatif ne fait rien planter",
                          EmprisePriveeRules.QuelleMoitieEstEtablie(
                              VerdictEmprise.PublicSousEmprise, -3) != null, true);
-            // Le terme qui reste illisible est nomme dans les deux cas.
-            Banc.Verifie("le terme restant est nomme",
+            // Il n'y a plus de terme illisible : la reserve porte sur la DECLARATION.
+            Banc.Verifie("la reserve porte sur la declaration",
                          EmprisePriveeRules.QuelleMoitieEstEtablie(
-                             VerdictEmprise.PublicSousEmprise, 1).Contains("PUBLIC"),
-                         true);
+                             VerdictEmprise.PublicSousEmprise, 1)
+                             .Contains("l'operateur a declare"), true);
 
             string r = EmprisePriveeRules.LePlusRareDeLIndex();
             Banc.Verifie("le plus rare de l'index",
@@ -275,9 +298,9 @@ namespace ArodTests
 
             List<string> textes = new List<string>
             {
-                EmprisePriveeRules.LeGabaritNeDistinguePasLePublicDuPrive(),
+                EmprisePriveeRules.LeTroisiemeTermeAUnCalqueDesormais(),
                 EmprisePriveeRules.LaProtectionAUnSymboleDesormais(),
-                EmprisePriveeRules.TroisTermesDeuxLisibles(),
+                EmprisePriveeRules.LesTroisTermesSeLisent(),
                 EmprisePriveeRules.QuelleMoitieEstEtablie(
                     VerdictEmprise.PublicSousEmprise, 0),
                 EmprisePriveeRules.QuelleMoitieEstEtablie(

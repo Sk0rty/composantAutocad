@@ -325,6 +325,7 @@ AutoCADExtensions/
                                BranchementClandestinRules ★, EmprisePriveeRules ★,
                                SymbolesConstatsRules ★, PreTraitementRules ★,
                                BroyeurRules ★, PiscineRules ★, StockageRules ★,
+                               CalquePublicRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1516,7 +1517,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **cinquante** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **cinquante et un** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1545,8 +1546,8 @@ territoire, `CLAndestin`, les candidats que le plan peut désigner sans jamais l
 `EMPrise`, le tiers de question que la charte autorise, et `SYMbole`, qui pose les neuf symboles
 que la charte n'avait pas, et `PREtraitement`, les trois constats que CPS range sous un seul
 article, et `BROyeur`, les deux objets d'un seul constat, et `PIScine`, les cinq conditions d'une seule
-question, et `STOckage`, la limite de la charte que je venais de poser — les
-**quarante-huit** derniers appuyés sur le référentiel.
+question, `STOckage`, la limite de la charte que je venais de poser, et `PUBlic`, le critère
+qu'elle n'avait pas — les **quarante-neuf** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -6769,6 +6770,90 @@ Le troisième a eu trois états successifs, tous justes à leur heure : le paral
 était **fait**, puis **retiré** quand le relevage seul a reçu un symbole, et il n'a plus lieu
 d'être — les deux en ont un.
 
+### `A590-CANA PUBLIC` : le critère que la charte n'avait pas
+
+```
+COTATION PUBlic
+  LA CHARTE CLASSAIT PAR 4 CRITERES, ET LA PROPRIETE N'EN ETAIT PAS [...]
+  UN SEUL CALQUE, ET NON DEUX : LE PUBLIC EST MARQUE, LE PRIVE NE L'EST PAS. [...]
+  LE NUMERO SUIT LA REGLE DU GABARIT, LA COULEUR EST UNE DECISION. [...]
+  LE RELEVE DU GABARIT RESTE A 27 CALQUES, ET CE CALQUE N'Y ENTRE PAS. [...]
+  Choisir des objets: 3 trouve(s)
+    Calque « A590-CANA PUBLIC » cree, ACI 252.
+  ✓ 3 trace(s) declare(s) public(s).
+  LE CALQUE DIT CE QUE L'OPERATEUR A DECLARE, PAS CE QUE LE CADASTRE ETABLIT. [...]
+```
+
+C'était le dernier obstacle de la série, et le seul dont le remède ne fût pas un symbole.
+[`EMPrise`](#emprise--un-tiers-de-question-et-la-charte-ne-classe-pas-par-propriété) avait
+établi que la charte classe par **quatre** critères — la nature de l'effluent, la situation, le
+bâti, l'annotation — et **jamais par propriété**. Son banc le comptait : zéro occurrence des mots
+« public » et « privé » sur les 27 calques.
+
+#### Un seul calque, et non deux
+
+Le public est marqué, le privé ne l'est pas. Ce n'est pas une économie : le gabarit est le relevé
+d'un **branchement particulier**, donc tout ce qu'il porte est privé **par défaut**, et le public
+n'y apparaissait que par le repère `Egout` et le bloc `BPE` — des **points**.
+
+Marquer les deux côtés aurait doublé les huit calques de canalisation en **seize**, et aurait
+demandé de reclasser tout plan existant. Marquer le seul côté exceptionnel ne demande rien : un
+plan antérieur **reste juste**, et il dit ce qu'il a toujours dit. D'où deux états non
+symétriques — `DeclarePublic` est une **déclaration** de l'opérateur, `PriveParDefaut` est un
+**défaut** du gabarit — et un troisième, `NonClasse`, pour tout ce qui n'est pas une canalisation :
+un texte ou une hachure sur `A590` ne voudraient rien dire, et le mode refuse de les y mettre.
+
+#### Le numéro suit la règle, la couleur est une décision
+
+`format_plan_arod.md` écrit « CANA : `A5x0` ; x0 pair = ELEV, impair = ENT ». **`A590` est donc
+ENT** — ce qui convient, un réseau public d'assainissement étant enterré sous voirie, jamais en
+élévation. Et il **épuise la série** : après lui, `A600` est déjà l'élément d'assainissement. Le
+banc vérifie le chiffre des dizaines et sa parité.
+
+La couleur, elle, n'avait pas de place libre. La charte veut que **la couleur porte le sens** et
+elle a déjà EU 170, EP 140, unitaire 86, supposé 6, observations 1, cadastre 251, cotes 5. **ACI
+252 est une décision**, prise sur un raisonnement : le réseau public appartient à la même
+catégorie que le fond cadastral — un **contexte**, pas l'objet du relevé — donc il prend l'index
+voisin du sien dans la même rampe de gris, lisible contre lui sans revendiquer une couleur de
+nature. Le banc vérifie qu'il ne reprend aucune des sept.
+
+#### Le relevé du gabarit ne gagne pas de calque
+
+C'est la distinction la plus importante de ce travail. `CalquesArod.Tous` est un **relevé** — ce
+que le gabarit contient — **pas une liste de permissions**. Y ajouter `A590` lui ferait dire que
+le gabarit porte ce qu'il ne porte pas, et c'est exactement l'erreur que
+[`LIMite`](#limite--la-limite-nest-pas-dessinée-le-regard-oui) avait commise en affirmant que le
+calque cadastral n'existait pas.
+
+Les calques que l'extension **crée** sont donc listés à part, dans `AjoutsDeLExtension` :
+`A610-COTES OUVRAGES` y était depuis les premières cotations, `A590-CANA PUBLIC` s'y ajoute. Deux
+listes, deux sens — et le banc vérifie que **les deux sont disjointes** et que la première est
+toujours à 27.
+
+#### Ce que le calque ne dit pas
+
+Un tracé sur `A590` est public parce que **quelqu'un l'y a mis**. C'est une déclaration, et elle
+vaut ce que vaut le relevé. Le plan ne la vérifie pas et ne peut pas : la domanialité se lit à un
+acte, à une servitude ou au plan du concessionnaire, pas à un trait. Le calque rend donc la
+question **contrôlable**, il ne la rend pas **vraie**.
+
+#### `EMPrise` couvre maintenant ses trois termes
+
+| Terme | Remède | Venu de |
+|---|---|---|
+| « sous emprise privée » | `A002-CADASTRE` | déjà là, établi par `MATerialisation` |
+| « non protégés » | symbole `Fourreau` | `EMPrise`, qui butait dessus |
+| « réseaux publics » | calque `A590-CANA PUBLIC` | `EMPrise`, qui butait dessus |
+
+Le mode a commencé par répondre à **un tiers** de sa question ; il la couvre entière. Et il peut
+dire ce qu'aucun plan ne pouvait dire avant : qu'un **tracé** traverse l'emprise, et non seulement
+qu'un point y tombe. Ce qui reste n'est plus un terme sans objet mais une **réserve**.
+
+> **Trois témoins retournés de plus.** « La charte ne distingue pas le public du privé » → elle le
+> fait. « Deux termes sur trois » → **les trois**. Et le témoin qui comptait zéro calque de
+> propriété compte toujours zéro **au relevé** — ce qui est juste — mais **un** si l'on compte les
+> ajouts de l'extension. C'est la même distinction, et elle valait d'être écrite au banc.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -6953,7 +7038,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**9261 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**9353 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

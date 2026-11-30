@@ -123,7 +123,8 @@ namespace AutoCADExtensions
                 + "MATerialisation/RECTiligne/EQUipement/"
                 + "MODification/DEFauts/ETUde/CONtrebas/ANTirefoulement/NOMbre/"
                 + "CLAndestin/EMPrise/SYMbole/"
-                + "PREtraitement/BROyeur/PIScine/STOckage]"
+                + "PREtraitement/BROyeur/PIScine/STOckage/"
+                + "PUBlic]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -239,8 +240,10 @@ namespace AutoCADExtensions
                 + " constat, et l'interdiction depend de l'age du batiment, hors du plan");
             ed.WriteMessage("\n     PIScine : la vidange de bassin -- CINQ conditions qui ne"
                 + " s'impliquent pas, et une vidange est un EVENEMENT, pas un etat");
-            ed.WriteMessage("\n     STOckage : les produits liquides -- le symbole AFFIRME la"
-                + " retention que la question nie, et l'annotation est la seule voie");
+            ed.WriteMessage("\n     STOckage : les produits liquides -- trois voies pour dire"
+                + " l'absence de retention, depuis que le dixieme symbole existe");
+            ed.WriteMessage("\n     PUBlic : declare des traces PUBLICS sur A590-CANA PUBLIC --"
+                + " le calque que la charte n'avait pas, elle ne classait pas par propriete");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

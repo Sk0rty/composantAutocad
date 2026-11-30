@@ -116,6 +116,37 @@ namespace AutoCADExtensions.Modules
         /// <summary>Tracé supposé, en élévation.</summary>
         public const string CanaElevSuppose = "A580-CANA ELEV SUPPOSE";
 
+        /// <summary>
+        /// **Réseau PUBLIC** — le calque que le gabarit n'a pas, et qui manquait à
+        /// `COTATION EMPrise` : ses 27 calques classent par nature d'effluent, par
+        /// situation, par bâti, par annotation, **jamais par propriété**.
+        ///
+        /// Il n'est **pas** dans <see cref="Tous"/>, et c'est voulu : cette liste est le
+        /// **relevé** du gabarit, pas la liste des calques permis. Le précédent existe —
+        /// <see cref="CotesOuvrages"/> est lui aussi créé par l'extension sans être au
+        /// gabarit.
+        ///
+        /// **Le numéro suit la règle du gabarit**, et il n'en reste qu'un : `format_plan_arod.md`
+        /// écrit « CANA : `A5x0` ; x0 pair = ELEV, impair = ENT ». `A590` est donc ENT, ce
+        /// qui convient — un réseau public d'assainissement est enterré sous voirie, jamais
+        /// en élévation —, et après lui la série `A5x0` est **épuisée** : `A600` est déjà
+        /// l'élément d'assainissement. Voir `CalquePublicRules`.
+        /// </summary>
+        public const string CanaPublic = "A590-CANA PUBLIC";
+
+        /// <summary>
+        /// Couleur ACI de <see cref="CanaPublic"/> : **252**.
+        ///
+        /// La charte veut que « la couleur porte le sens » — EU 170, EP 140, unitaire 86,
+        /// supposé 6, observations 1, cadastre 251, cotes 5. Aucune n'est libre pour le
+        /// public, et le corpus n'en fixe pas : **252 est une décision**, prise sur le même
+        /// raisonnement que le reste. Le réseau public appartient à la même catégorie que
+        /// le fond cadastral — un **contexte**, pas l'objet du relevé — donc il prend
+        /// l'index voisin du sien dans la même rampe de gris, lisible contre lui sans
+        /// revendiquer une couleur de nature.
+        /// </summary>
+        public const short CanaPublicAci = 252;
+
         // ── Ouvrages, textes, divers ────────────────────────────────────────────
         /// <summary>Symboles d'ouvrage et étiquettes de canalisation.</summary>
         public const string ElementAssainissement = "A600-ELEMENT ASSAINISSEMENT";
@@ -140,6 +171,11 @@ namespace AutoCADExtensions.Modules
         /// Les 27 calques du gabarit, dans l'ordre où AutoCAD les liste. Les deux qui
         /// n'ont pas de constante ci-dessus (image, cartouche) sont là en clair pour que la
         /// vérification d'appartenance soit complète.
+        ///
+        /// **C'est un RELEVÉ, pas une liste de permissions.** Deux calques que l'extension
+        /// crée n'y sont donc pas, et ne doivent pas y entrer : <see cref="CotesOuvrages"/>
+        /// et <see cref="CanaPublic"/>. Les y ajouter ferait dire au relevé ce que le
+        /// gabarit ne contient pas — voir <see cref="AjoutsDeLExtension"/>.
         /// </summary>
         public static readonly ReadOnlyCollection<string> Tous =
             new ReadOnlyCollection<string>(new List<string>
@@ -157,6 +193,22 @@ namespace AutoCADExtensions.Modules
                 HachMursRdc, HachMursSs, HachMursCloisons, EspacesVerts,
                 Texte,
                 "Defpoints"
+            });
+
+        /// <summary>
+        /// Les calques que l'**extension** crée et que le gabarit n'a pas. Ils sont ici et
+        /// non dans <see cref="Tous"/>, qui est un relevé : la distinction compte, parce
+        /// qu'un contrôle qui confondrait les deux affirmerait que le gabarit porte ce
+        /// qu'il ne porte pas.
+        ///
+        /// `A610-COTES OUVRAGES` y était depuis les premières cotations ; `A590-CANA
+        /// PUBLIC` s'y ajoute pour le classement par propriété, que `COTATION EMPrise`
+        /// avait trouvé manquant.
+        /// </summary>
+        public static readonly ReadOnlyCollection<string> AjoutsDeLExtension =
+            new ReadOnlyCollection<string>(new List<string>
+            {
+                CotesOuvrages, CanaPublic
             });
 
         /// <summary>

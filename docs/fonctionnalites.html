@@ -107,7 +107,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 9261 vérifications · 2026-11-29</p>
+  <p class="meta">31 commandes · 27 calques · 9353 vérifications · 2026-11-29</p>
 </header>
 
 <nav>
@@ -147,7 +147,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>31</b><span>calques du gabarit</span></div>
-    <div><b>9261</b><span>vérifications au banc</span></div>
+    <div><b>9353</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -1605,7 +1605,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>cinquante</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>cinquante et un</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -7796,6 +7796,106 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   relevage était <strong>fait</strong>, puis <strong>retiré</strong> quand le relevage seul a reçu
   un symbole, et il n'a plus lieu d'être — les deux en ont un.</p>
 
+  <h3 id="calque-public"><code>A590-CANA PUBLIC</code> : le critère que la charte n'avait
+  pas</h3>
+
+<pre><code>COTATION PUBlic
+  LA CHARTE CLASSAIT PAR 4 CRITERES, ET LA PROPRIETE N'EN ETAIT PAS [...]
+  UN SEUL CALQUE, ET NON DEUX : LE PUBLIC EST MARQUE, LE PRIVE NE L'EST PAS. [...]
+  LE NUMERO SUIT LA REGLE DU GABARIT, LA COULEUR EST UNE DECISION. [...]
+  LE RELEVE DU GABARIT RESTE A 27 CALQUES, ET CE CALQUE N'Y ENTRE PAS. [...]
+  Choisir des objets: 3 trouve(s)
+    Calque « A590-CANA PUBLIC » cree, ACI 252.
+  &#10003; 3 trace(s) declare(s) public(s).
+  LE CALQUE DIT CE QUE L'OPERATEUR A DECLARE, PAS CE QUE LE CADASTRE ETABLIT. [...]</code></pre>
+
+  <p>C'était le dernier obstacle de la série, et le seul dont le remède ne fût pas un symbole.
+  <a href="#emprise"><code>EMPrise</code></a> avait établi que la charte classe par
+  <strong>quatre</strong> critères — la nature de l'effluent, la situation, le bâti, l'annotation —
+  et <strong>jamais par propriété</strong>. Son banc le comptait : zéro occurrence des mots
+  « public » et « privé » sur les 27 calques.</p>
+
+  <h4>Un seul calque, et non deux</h4>
+
+  <p>Le public est marqué, le privé ne l'est pas. Ce n'est pas une économie : le gabarit est le
+  relevé d'un <strong>branchement particulier</strong>, donc tout ce qu'il porte est privé
+  <strong>par défaut</strong>, et le public n'y apparaissait que par le repère <code>Egout</code>
+  et le bloc <code>BPE</code> — des <strong>points</strong>.</p>
+
+  <p>Marquer les deux côtés aurait doublé les huit calques de canalisation en <strong>seize</strong>,
+  et aurait demandé de reclasser tout plan existant. Marquer le seul côté exceptionnel ne demande
+  rien : un plan antérieur <strong>reste juste</strong>, et il dit ce qu'il a toujours dit. D'où
+  deux états non symétriques — <code>DeclarePublic</code> est une <strong>déclaration</strong> de
+  l'opérateur, <code>PriveParDefaut</code> est un <strong>défaut</strong> du gabarit — et un
+  troisième, <code>NonClasse</code>, pour tout ce qui n'est pas une canalisation : un texte ou une
+  hachure sur <code>A590</code> ne voudraient rien dire, et le mode refuse de les y mettre.</p>
+
+  <h4>Le numéro suit la règle, la couleur est une décision</h4>
+
+  <p><code>format_plan_arod.md</code> écrit « CANA : <code>A5x0</code> ; x0 pair = ELEV, impair =
+  ENT ». <strong><code>A590</code> est donc ENT</strong> — ce qui convient, un réseau public
+  d'assainissement étant enterré sous voirie, jamais en élévation. Et il <strong>épuise la
+  série</strong> : après lui, <code>A600</code> est déjà l'élément d'assainissement. Le banc
+  vérifie le chiffre des dizaines et sa parité.</p>
+
+  <div class="warn">
+    <p>La couleur, elle, n'avait pas de place libre. La charte veut que <strong>la couleur porte le
+    sens</strong> et elle a déjà EU 170, EP 140, unitaire 86, supposé 6, observations 1, cadastre
+    251, cotes 5. <strong>ACI 252 est une décision</strong>, prise sur un raisonnement : le réseau
+    public appartient à la même catégorie que le fond cadastral — un <strong>contexte</strong>, pas
+    l'objet du relevé — donc il prend l'index voisin du sien dans la même rampe de gris, lisible
+    contre lui sans revendiquer une couleur de nature. Le banc vérifie qu'il ne reprend aucune des
+    sept.</p>
+  </div>
+
+  <h4>Le relevé du gabarit ne gagne pas de calque</h4>
+
+  <p>C'est la distinction la plus importante de ce travail. <code>CalquesArod.Tous</code> est un
+  <strong>relevé</strong> — ce que le gabarit contient — <strong>pas une liste de
+  permissions</strong>. Y ajouter <code>A590</code> lui ferait dire que le gabarit porte ce qu'il ne
+  porte pas, et c'est exactement l'erreur que <a href="#limite"><code>LIMite</code></a> avait
+  commise en affirmant que le calque cadastral n'existait pas.</p>
+
+  <p>Les calques que l'extension <strong>crée</strong> sont donc listés à part, dans
+  <code>AjoutsDeLExtension</code> : <code>A610-COTES OUVRAGES</code> y était depuis les premières
+  cotations, <code>A590-CANA PUBLIC</code> s'y ajoute. Deux listes, deux sens — et le banc vérifie
+  que <strong>les deux sont disjointes</strong> et que la première est toujours à 27.</p>
+
+  <h4>Ce que le calque ne dit pas</h4>
+
+  <p>Un tracé sur <code>A590</code> est public parce que <strong>quelqu'un l'y a mis</strong>. C'est
+  une déclaration, et elle vaut ce que vaut le relevé. Le plan ne la vérifie pas et ne peut pas : la
+  domanialité se lit à un acte, à une servitude ou au plan du concessionnaire, pas à un trait. Le
+  calque rend donc la question <strong>contrôlable</strong>, il ne la rend pas
+  <strong>vraie</strong>.</p>
+
+  <h4><code>EMPrise</code> couvre maintenant ses trois termes</h4>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>Terme</th><th>Remède</th><th>Venu de</th></tr></thead>
+    <tbody>
+      <tr><td>« sous emprise privée »</td><td><code>A002-CADASTRE</code></td>
+          <td>déjà là, établi par <code>MATerialisation</code></td></tr>
+      <tr><td>« non protégés »</td><td>symbole <code>Fourreau</code></td>
+          <td><code>EMPrise</code>, qui butait dessus</td></tr>
+      <tr><td>« réseaux publics »</td><td>calque <code>A590-CANA PUBLIC</code></td>
+          <td><code>EMPrise</code>, qui butait dessus</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Le mode a commencé par répondre à <strong>un tiers</strong> de sa question ; il la couvre
+  entière. Et il peut dire ce qu'aucun plan ne pouvait dire avant : qu'un <strong>tracé</strong>
+  traverse l'emprise, et non seulement qu'un point y tombe. Ce qui reste n'est plus un terme sans
+  objet mais une <strong>réserve</strong>.</p>
+
+  <div class="note">
+    <p><strong>Trois témoins retournés de plus.</strong> « La charte ne distingue pas le public du
+    privé » → elle le fait. « Deux termes sur trois » → <strong>les trois</strong>. Et le témoin qui
+    comptait zéro calque de propriété compte toujours zéro <strong>au relevé</strong> — ce qui est
+    juste — mais <strong>un</strong> si l'on compte les ajouts de l'extension. C'est la même
+    distinction, et elle valait d'être écrite au banc.</p>
+  </div>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -8158,6 +8258,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                EmprisePriveeRules ★, SymbolesConstatsRules ★,
                                PreTraitementRules ★, BroyeurRules ★,
                                PiscineRules ★, StockageRules ★,
+                               CalquePublicRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -8269,7 +8370,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">27</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>9261 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>9353 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner

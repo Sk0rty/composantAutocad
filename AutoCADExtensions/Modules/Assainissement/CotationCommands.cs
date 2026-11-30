@@ -75,7 +75,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "RECTiligne/EQUipement/MODification/DEFauts/ETUde/"
                 + "CONtrebas/ANTirefoulement/NOMbre/CLAndestin/EMPrise/"
                 + "SYMbole/PREtraitement/BROyeur/PIScine/"
-                + "STOckage]"
+                + "STOckage/PUBlic]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -153,6 +153,9 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("PIScine");
             // « STOckage » : STO est unique.
             pko.Keywords.Add("STOckage");
+            // « PUBlic » : PUB est distinct du P de Points/Pentes/Profondeurs, du
+            // PI de PIed, du PIS de PIScine et du PRE de PREtraitement.
+            pko.Keywords.Add("PUBlic");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -212,6 +215,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "BROyeur") CoterBroyeur(doc, db, ed);
             else if (mode == "PIScine") CoterPiscine(doc, db, ed);
             else if (mode == "STOckage") CoterStockage(doc, db, ed);
+            else if (mode == "PUBlic") DeclarerPublic(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -8205,7 +8209,7 @@ namespace AutoCADExtensions.Modules.Assainissement
         private static void CoterEmprise(Document doc, Database db, Editor ed)
         {
             ed.WriteMessage("\n" + EmprisePriveeRules.LePlusRareDeLIndex());
-            ed.WriteMessage("\n" + EmprisePriveeRules.TroisTermesDeuxLisibles());
+            ed.WriteMessage("\n" + EmprisePriveeRules.LesTroisTermesSeLisent());
 
             string code = DemandeTerritoire(ed);
             if (!EmprisePriveeRules.Pose(code))
@@ -8269,6 +8273,36 @@ namespace AutoCADExtensions.Modules.Assainissement
                             == ObjetDeConstat.Fourreau) fourreaux++;
                     }
 
+                    // Les TRACES declares publics, par le calque que ce mode a
+                    // reclame. C'est la nouveaute : avant, seuls des POINTS -- le repere
+                    // Egout, le bloc BPE -- marquaient le public.
+                    int tracesPublics = 0, tracesPublicsDansLEmprise = 0;
+                    foreach (ObjectId id in btr)
+                    {
+                        Entity e = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                        if (e == null) continue;
+                        if (!CalquePublicRules.EstPublic(e.Layer)) continue;
+                        tracesPublics++;
+                        Polyline pp = e as Polyline;
+                        if (pp == null) continue;
+                        // Un trace traverse l'emprise des qu'UN de ses sommets y tombe.
+                        for (int k = 0; k < pp.NumberOfVertices; k++)
+                        {
+                            Point2d v = pp.GetPoint2dAt(k);
+                            if (EmprisePriveeRules.DansLEmprise(sommets, v.X, v.Y))
+                            {
+                                tracesPublicsDansLEmprise++;
+                                break;
+                            }
+                        }
+                    }
+                    if (tracesPublics > 0)
+                        ed.WriteMessage("\n  " + tracesPublics + " trace(s) declare(s)"
+                            + " public(s) sur " + CalquePublicRules.Calque() + ", dont "
+                            + tracesPublicsDansLEmprise + " qui traverse(nt) l'emprise"
+                            + " cadastrale. C'est ce qu'aucun plan ne pouvait dire avant"
+                            + " ce calque : un TRACE, et non un point.");
+
                     // Les reperes du reseau public, par la reconnaissance DELEGUEE.
                     Reseau res = ReseauLecture.Lire(tr, db);
                     for (int i = 0; i < res.Reperes.Count; i++)
@@ -8310,7 +8344,9 @@ namespace AutoCADExtensions.Modules.Assainissement
                         bilan.Verdict, fourreaux));
 
                     ed.WriteMessage("\n"
-                        + EmprisePriveeRules.LeGabaritNeDistinguePasLePublicDuPrive());
+                        + EmprisePriveeRules.LeTroisiemeTermeAUnCalqueDesormais());
+                    ed.WriteMessage("\n" + CalquePublicRules.UnSeulCoteEstMarque());
+                    ed.WriteMessage("\n" + CalquePublicRules.CeQueLeCalqueNeDitPas());
                     ed.WriteMessage("\n"
                         + EmprisePriveeRules.LaProtectionAUnSymboleDesormais());
                     ed.WriteMessage("\n" + EmprisePriveeRules.PourquoiAucunDessin());
@@ -8822,6 +8858,91 @@ namespace AutoCADExtensions.Modules.Assainissement
                             + " symbole entre a la charte.");
 
                     ed.WriteMessage("\n" + StockageRules.PourquoiAucunDessin());
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Déclare des tracés **publics** — les place sur `A590-CANA PUBLIC`, le calque
+        /// que `COTATION EMPrise` avait trouvé manquant.
+        ///
+        /// **Ce mode dessine**, au sens où il change le calque d'entités existantes : il
+        /// ne crée aucun trait. C'est le seul geste qui donne un emploi au calque, et
+        /// c'est une **déclaration** de l'opérateur — le plan ne la vérifie pas, voir
+        /// <see cref="CalquePublicRules.CeQueLeCalqueNeDitPas"/>.
+        /// </summary>
+        private static void DeclarerPublic(Document doc, Database db, Editor ed)
+        {
+            ed.WriteMessage("\n" + CalquePublicRules.LeCritereQuiManquait());
+            ed.WriteMessage("\n" + CalquePublicRules.UnSeulCoteEstMarque());
+            ed.WriteMessage("\n" + CalquePublicRules.LaCouleurEstUneDecision());
+            ed.WriteMessage("\n" + CalquePublicRules.LeReleveNeGagnePasDeCalque());
+
+            PromptSelectionResult psr = ed.GetSelection();
+            if (psr.Status != PromptStatus.OK) return;
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    LayerTable lt = (LayerTable)tr.GetObject(db.LayerTableId,
+                                                             OpenMode.ForRead);
+                    if (!lt.Has(CalquePublicRules.Calque()))
+                    {
+                        lt.UpgradeOpen();
+                        LayerTableRecord ltr = new LayerTableRecord
+                        {
+                            Name = CalquePublicRules.Calque(),
+                            Color = Autodesk.AutoCAD.Colors.Color.FromColorIndex(
+                                Autodesk.AutoCAD.Colors.ColorMethod.ByAci,
+                                CalquePublicRules.Aci())
+                        };
+                        lt.Add(ltr);
+                        tr.AddNewlyCreatedDBObject(ltr, true);
+                        ed.WriteMessage("\n  Calque « " + CalquePublicRules.Calque()
+                            + " » cree, ACI " + CalquePublicRules.Aci() + ".");
+                    }
+
+                    int deplaces = 0, dejaPublics = 0, nonClasses = 0;
+                    foreach (SelectedObject so in psr.Value)
+                    {
+                        if (so == null) continue;
+                        Entity ent = tr.GetObject(so.ObjectId, OpenMode.ForRead)
+                            as Entity;
+                        if (ent == null) continue;
+
+                        CoteDuTrace cote = CalquePublicRules.Cote(ent.Layer);
+                        if (cote == CoteDuTrace.DeclarePublic) { dejaPublics++; continue; }
+                        if (cote == CoteDuTrace.NonClasse)
+                        {
+                            // On ne deplace QUE des canalisations : un texte ou une
+                            // hachure sur A590 ne voudrait rien dire, et le calque
+                            // perdrait son sens.
+                            nonClasses++;
+                            ed.WriteMessage("\n  ignore : une entite du calque « "
+                                + ent.Layer + " », qui n'est pas une canalisation du"
+                                + " gabarit -- " + CalquePublicRules.NomCote(cote) + ".");
+                            continue;
+                        }
+
+                        ent.UpgradeOpen();
+                        ent.Layer = CalquePublicRules.Calque();
+                        deplaces++;
+                    }
+
+                    ed.WriteMessage("\n✓ " + deplaces + " trace(s) declare(s)"
+                        + " public(s)" + (dejaPublics > 0
+                            ? ", " + dejaPublics + " l'etait(aient) deja" : string.Empty)
+                        + (nonClasses > 0
+                            ? ", " + nonClasses + " ignore(s)" : string.Empty) + ".");
+                    ed.WriteMessage("\n" + CalquePublicRules.CeQueLeCalqueNeDitPas());
 
                     tr.Commit();
                 }

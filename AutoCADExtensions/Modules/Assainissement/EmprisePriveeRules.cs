@@ -53,22 +53,24 @@ namespace AutoCADExtensions.Modules.Assainissement
     ///    l'emprise se calcule, et ce fichier la calcule — voir
     ///    <see cref="DansLEmprise"/>.
     ///
-    /// 2. *« réseaux publics »* — **non lisible comme tracé**. Les **27** calques de la
+    /// 2. *« réseaux publics »* — **lisible depuis peu**, par le calque
+    ///    `A590-CANA PUBLIC` que ce mode a réclamé. Les **27** calques de la
     ///    charte classent par **nature d'effluent** (EU, EP, unitaire), par **situation**
     ///    (enterré, élévation, supposé), par bâti, par annotation — **jamais par
     ///    propriété**. Aucun calque ne dit « public ». Les seules marques du public sont
     ///    le repère `Egout` et le bloc `BPE`, qui sont des **points**, pas des linéaires.
     ///    Voir <see cref="LeGabaritNeDistinguePasLePublicDuPrive"/>.
     ///
-    /// 3. *« non protégés »* — **lisible depuis peu**. Une protection n'avait aucun
+    /// 3. *« non protégés »* — **lisible depuis peu** aussi. Une protection n'avait aucun
     ///    symbole parmi les quatorze blocs réutilisables, et ce passage l'écrivait.
     ///    `COTATION SYMbole` a depuis posé le **fourreau**, dont le nom vient du classeur
     ///    de prix. Voir <see cref="LaProtectionAUnSymboleDesormais"/>.
     ///
-    /// **Ce que le mode fait donc.** Il établit ce qui est établissable : un repère du
-    /// réseau public qui tombe dans l'emprise cadastrale, et la présence ou l'absence d'un
-    /// fourreau. Il reste **un** terme qu'il ne lira jamais — « réseaux publics » —, faute
-    /// d'un classement par propriété à la charte.
+    /// **Ce que le mode fait donc.** Les trois termes de sa question ont maintenant leur
+    /// objet, et les **trois remèdes sont venus de lui** : le fond cadastral était déjà
+    /// là, le fourreau et le calque de propriété ont été posés parce qu'il butait dessus.
+    /// Ce qui reste n'est plus un terme sans objet mais une **réserve** : le calque dit ce
+    /// que l'opérateur a déclaré, pas ce que le cadastre établit.
     ///
     /// Fichier PUR : aucun type AutoCAD.
     /// </summary>
@@ -108,21 +110,26 @@ namespace AutoCADExtensions.Modules.Assainissement
         }
 
         /// <summary>
-        /// Ce terme de la question se lit-il au plan ? **Deux sur trois** desormais : a
-        /// « sous emprise privee », que le fond cadastral portait deja, s'ajoute « non
-        /// proteges », depuis que `COTATION SYMbole` a pose le **fourreau**. Ce passage
-        /// disait « un sur trois », et il avait raison de le dire — voir
-        /// <see cref="LaProtectionAUnSymboleDesormais"/>.
+        /// Ce terme de la question se lit-il au plan ? **Les trois**, désormais. Ce
+        /// passage a dit « un sur trois », puis « deux sur trois », et il avait raison
+        /// chaque fois : le fond cadastral portait « sous emprise privée », `COTATION
+        /// SYMbole` a posé le **fourreau** pour « non protégés », et le calque
+        /// `A590-CANA PUBLIC` classe enfin « réseaux publics ». Les trois remèdes sont
+        /// venus de ce mode-ci, qui butait dessus. Voir
+        /// <see cref="LeTroisiemeTermeAUnCalqueDesormais"/>.
         /// </summary>
         public static bool TermeLisible(string terme)
         {
             string t = (terme ?? string.Empty).Trim();
-            return string.Equals(t, LesTroisTermes[1], StringComparison.OrdinalIgnoreCase)
-                || string.Equals(t, LesTroisTermes[2],
-                                 StringComparison.OrdinalIgnoreCase);
+            foreach (string connu in LesTroisTermes)
+            {
+                if (string.Equals(t, connu, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
         }
 
-        /// <summary>Combien des trois termes se lisent : **deux**.</summary>
+        /// <summary>Combien des trois termes se lisent : **les trois**.</summary>
         public static int CombienDeTermesLisibles()
         {
             int n = 0;
@@ -197,11 +204,13 @@ namespace AutoCADExtensions.Modules.Assainissement
                      + fourreaux.ToString(CultureInfo.InvariantCulture)
                      + ") ne la poserait pas davantage.";
             return fourreaux > 0
-                ? "LES DEUX TERMES MESURABLES SONT ETABLIS : le public est sous l'emprise,"
-                  + " et " + fourreaux.ToString(CultureInfo.InvariantCulture)
-                  + " fourreau(x) sont dessines -- donc une protection EXISTE. Reste le"
-                  + " terme qui ne se lit pas : savoir si ce reseau-la est PUBLIC, ce"
-                  + " qu'aucun calque ne dit."
+                ? "LES TROIS TERMES SONT ETABLIS : le reseau est declare public par son"
+                  + " calque, il est sous l'emprise, et "
+                  + fourreaux.ToString(CultureInfo.InvariantCulture)
+                  + " fourreau(x) sont dessines -- donc une protection EXISTE. La question"
+                  + " est couverte, et ce qui reste n'est plus un terme mais une RESERVE :"
+                  + " le calque dit ce que l'operateur a declare, pas ce que le cadastre"
+                  + " etablit."
                 : "LE PUBLIC EST SOUS L'EMPRISE ET AUCUN FOURREAU N'EST DESSINE. Le defaut"
                   + " que la question vise est donc LISIBLE pour la premiere fois -- mais"
                   + " une absence au dessin n'est pas une absence sur le terrain, et le"
@@ -241,22 +250,28 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// La charte ne distingue pas le public du privé. C'est la raison de fond pour
         /// laquelle ce constat reste à moitié hors de portée.
         /// </summary>
-        public static string LeGabaritNeDistinguePasLePublicDuPrive()
+        public static string LeTroisiemeTermeAUnCalqueDesormais()
         {
-            return "LA CHARTE NE DISTINGUE PAS LE PUBLIC DU PRIVE, ET C'EST LA LE FOND."
-                 + " Ses " + CalquesArod.Tous.Count
-                       .ToString(CultureInfo.InvariantCulture) + " calques classent par"
-                 + " NATURE D'EFFLUENT -- A510 EU, A530 EP, A550 unitaire --, par"
-                 + " SITUATION -- enterre, elevation, suppose --, par bati, par"
-                 + " annotation. Aucun ne classe par PROPRIETE : il n'existe pas de"
-                 + " calque « public » ni de calque « prive ». Or ce constat porte"
-                 + " precisement sur un reseau PUBLIC, et un reseau public dessine sur"
-                 + " A510 est, au dessin, indiscernable d'un reseau prive. Les seules"
-                 + " marques du public sont le repere « Egout » et le bloc BPE, et ce sont"
-                 + " des POINTS, pas des lineaires : on peut dire qu'un point du public"
-                 + " tombe dans l'emprise, jamais qu'un TRACE la traverse sur tant de"
-                 + " metres. Un calque de propriete serait une decision de charte -- ce"
-                 + " passage ne l'invente pas.";
+            return "LA CHARTE CLASSE DESORMAIS PAR PROPRIETE, ET CE PASSAGE AVAIT DIT"
+                 + " QU'ELLE NE LE FAISAIT PAS. Il ecrivait que ses "
+                 + CalquesArod.Tous.Count.ToString(CultureInfo.InvariantCulture)
+                 + " calques classent par NATURE D'EFFLUENT, par SITUATION, par bati et"
+                 + " par annotation, qu'aucun ne classait par PROPRIETE, et qu'un reseau"
+                 + " public dessine sur A510 etait au dessin indiscernable d'un reseau"
+                 + " prive. C'etait exact, et le banc le comptait : zero occurrence des"
+                 + " mots « public » et « prive » sur les "
+                 + CalquesArod.Tous.Count.ToString(CultureInfo.InvariantCulture)
+                 + ". Il concluait qu'un calque de propriete serait une DECISION DE"
+                 + " CHARTE, et qu'il ne l'inventerait pas. Cette decision est prise : « "
+                 + CalquePublicRules.Calque() + " », ACI "
+                 + CalquePublicRules.Aci().ToString(CultureInfo.InvariantCulture)
+                 + ". Un TRACE peut desormais etre declare public, et non seulement un"
+                 + " point -- donc on peut dire qu'il traverse l'emprise, ce qu'aucun plan"
+                 + " ne pouvait dire avant. Le releve du gabarit, lui, reste a "
+                 + CalquePublicRules.CalquesDuGabarit
+                       .ToString(CultureInfo.InvariantCulture)
+                 + " calques : c'est l'extension qui cree celui-la, pas le gabarit qui le"
+                 + " porte.";
         }
 
         /// <summary>Le troisième terme de la question n'a pas de symbole.</summary>
@@ -280,21 +295,24 @@ namespace AutoCADExtensions.Modules.Assainissement
         }
 
         /// <summary>Trois termes, un seul lisible. Texte produit.</summary>
-        public static string TroisTermesDeuxLisibles()
+        public static string LesTroisTermesSeLisent()
         {
-            return "LA QUESTION A TROIS TERMES, ET DEUX SE LISENT AU PLAN. « "
+            return "LA QUESTION A TROIS TERMES, ET LES TROIS SE LISENT AU PLAN. « "
                  + LibelleUnique + " » se decompose en « " + LesTroisTermes[0]
                  + " », « " + LesTroisTermes[1] + " » et « " + LesTroisTermes[2]
                  + " ». Le deuxieme se calcule -- le calque A002-CADASTRE porte l'emprise,"
                  + " et COTATION MATerialisation a etabli qu'il existe et ce qu'il"
                  + " contient. Le troisieme se lit depuis que COTATION SYMbole a pose le"
-                 + " fourreau. Le PREMIER, lui, n'a toujours pas de representation : aucun"
-                 + " calque ne classe par propriete. "
+                 + " fourreau. Et le PREMIER se lit depuis que le calque « "
+                 + CalquePublicRules.Calque() + " » existe. "
                  + CombienDeTermesLisibles().ToString(CultureInfo.InvariantCulture)
                  + " termes sur " + LesTroisTermes.Count
-                       .ToString(CultureInfo.InvariantCulture) + ", et le mode ne pretend"
-                 + " toujours pas repondre a la question entiere : il repond a ces deux"
-                 + " tiers-la.";
+                       .ToString(CultureInfo.InvariantCulture) + " : ce mode a commence"
+                 + " par repondre a un tiers de sa question, et il la couvre entiere. Les"
+                 + " trois remedes -- le fond cadastral deja la, le fourreau, le calque de"
+                 + " propriete -- sont tous venus de ce qu'il butait dessus. Ce qu'il ne"
+                 + " dira jamais, en revanche, c'est si la DECLARATION est juste : voir"
+                 + " CalquePublicRules.CeQueLeCalqueNeDitPas.";
         }
 
         /// <summary>Le constat le plus rare de l'index.</summary>

@@ -503,7 +503,9 @@ namespace AutoCADExtensions.Modules.Assainissement
                  + " reglement -- separateur a graisses, debourbeur, dispositif de"
                  + " broyage, bassin de natation, stockage avec retention --, le CALQUE"
                  + " est celui que la charte donne deja aux elements ponctuels"
-                 + " d'assainissement, et la GEOMETRIE reste dans le registre des blocs"
+                 + " d'assainissement -- aucun calque nouveau pour EUX, le seul ajoute"
+                 + " depuis l'est pour le reseau public et vient d'ailleurs --, et la"
+                 + " GEOMETRIE reste dans le registre des blocs"
                  + " existants : segments, cercles, polylignes fermees, aucun texte"
                  + " interieur. Rien d'autre n'est pose. Si la charte en decide autrement,"
                  + " un seul fichier est a reprendre.";
