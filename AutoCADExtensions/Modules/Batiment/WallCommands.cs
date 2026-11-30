@@ -121,15 +121,22 @@ namespace AutoCADExtensions.Modules.Batiment
         }
 
         /// <summary>
-        /// Trace un mur. Pendant la saisie des points, six options restent accessibles
-        /// sans quitter la commande — c'est le geste de l'outil Mur de l'app, ramené à la
-        /// ligne de commande AutoCAD :
+        /// Trace un mur. Pendant la saisie des points, **neuf** options restent
+        /// accessibles sans quitter la commande — c'est le geste de l'outil Mur de
+        /// l'app, ramené à la ligne de commande AutoCAD :
         ///
+        ///   [T]ype      cycle sous-sol -> RDC -> cloison : calque, hauteur et hachure
+        ///               de TOUT le mur, et la largeur que ce type avait en mémoire.
+        ///               Pas offert au muret, qui est un `kind` et non un `type` ;
         ///   [L]argeur   change la largeur POUR LES SEGMENTS SUIVANTS, puis demande
         ///               quelle face reste affleurante (un clic du côté voulu, ou [A]xe,
         ///               ou Entrée pour reconduire la justification courante) ;
+        ///   [D]euxFaces le `[F]2Faces` de l'app : l'épaisseur et le départ relevés sur
+        ///               un mur existant. Avant le premier point seulement ;
         ///   [J]ustif    cycle axe -> face extérieure -> face intérieure ;
         ///   [I]nverser  échange les deux faces ;
+        ///   [A]rc       bascule en mode courbe ;
+        ///   [G]uides    aperçu dynamique et accrochages ;
         ///   [F]ermer    referme le contour sur le premier point ;
         ///   [U] annuler retire le dernier point.
         ///
@@ -151,7 +158,8 @@ namespace AutoCADExtensions.Modules.Batiment
 
             ed.WriteMessage($"\n=== Création de {WallConfig.GetDisplayName(wallType)} ===");
             ed.WriteMessage($"\nCalque : {layerName} | hauteur {hauteur} m");
-            Resume(ed, largeur, justification, inverse, false, guides);
+            Resume(ed, largeur, justification, inverse, false, guides,
+                   MotsDOptions(wallType, 0));
 
             List<Point3d> points = new List<Point3d>();
             // Une largeur PAR SEGMENT : c'est ce qui permet de la changer en route.
@@ -174,15 +182,7 @@ namespace AutoCADExtensions.Modules.Batiment
 
             while (true)
             {
-                List<string> mots = new List<string> { "Largeur", "Justification", "Inverser", "Arc", "Guides" };
-                // Les deux dernieres touches du HUD de l'app. « Type » ne s'offre que
-                // pour les trois types qui cyclent -- le muret est un kind, pas un type.
-                if (MurRules.TypeCyclable(wallType)) mots.Add("Type");
-                // « F » est deja pris par Fermer, et AutoCAD refuse un mot-cle qui
-                // commence par un chiffre : le [F]2Faces de l'app devient [D]euxFaces.
-                if (MurRules.DeuxFacesPossible(points.Count)) mots.Add("DeuxFaces");
-                if (points.Count >= 3) mots.Add("Fermer");
-                if (points.Count >= 1) mots.Add("Undo");
+                List<string> mots = MotsDOptions(wallType, points.Count);
 
                 string invite = points.Count == 0 ? "Point de départ"
                                                   : (modeArc ? "Point suivant (arc)" : "Point suivant");
@@ -202,7 +202,8 @@ namespace AutoCADExtensions.Modules.Batiment
                         guides = ctx.Basculer(ed, db);
                         WallConfig.Guides = guides;
                         ctx.Annoncer(ed);
-                        Resume(ed, largeur, justification, inverse, modeArc, guides);
+                        Resume(ed, largeur, justification, inverse, modeArc, guides,
+                            MotsDOptions(wallType, points.Count));
                         continue;
                     }
 
@@ -256,7 +257,8 @@ namespace AutoCADExtensions.Modules.Batiment
                                 + MurRules.LaMemoireDeLargeurEstParType());
                             porteeDuTypeDite = true;
                         }
-                        Resume(ed, largeur, justification, inverse, modeArc, guides);
+                        Resume(ed, largeur, justification, inverse, modeArc, guides,
+                            MotsDOptions(wallType, points.Count));
                         continue;
                     }
 
@@ -280,7 +282,8 @@ namespace AutoCADExtensions.Modules.Batiment
                             + " justification forcee sur l'AXE.");
                         ed.WriteMessage("\n  "
                             + MurRules.PourquoiDeuxFacesAvantLePremierPoint());
-                        Resume(ed, largeur, justification, inverse, modeArc, guides);
+                        Resume(ed, largeur, justification, inverse, modeArc, guides,
+                            MotsDOptions(wallType, points.Count));
                         continue;
                     }
 
@@ -288,13 +291,15 @@ namespace AutoCADExtensions.Modules.Batiment
                     {
                         justification = MurRules.Suivante(justification);
                         WallConfig.Justification = justification;
-                        Resume(ed, largeur, justification, inverse, modeArc, guides);
+                        Resume(ed, largeur, justification, inverse, modeArc, guides,
+                            MotsDOptions(wallType, points.Count));
                     }
                     else if (k == "Inverser")
                     {
                         inverse = !inverse;
                         WallConfig.Inverse = inverse;
-                        Resume(ed, largeur, justification, inverse, modeArc, guides);
+                        Resume(ed, largeur, justification, inverse, modeArc, guides,
+                            MotsDOptions(wallType, points.Count));
                     }
                     else if (k == "Arc")
                     {
@@ -303,7 +308,8 @@ namespace AutoCADExtensions.Modules.Batiment
                             ? "\n  Mode ARC : chaque point suivant trace un arc TANGENT au"
                               + " segment précédent (le premier demande un point intermédiaire)."
                             : "\n  Mode DROIT.");
-                        Resume(ed, largeur, justification, inverse, modeArc, guides);
+                        Resume(ed, largeur, justification, inverse, modeArc, guides,
+                            MotsDOptions(wallType, points.Count));
                     }
                     else if (k == "Fermer")
                     {
@@ -338,7 +344,8 @@ namespace AutoCADExtensions.Modules.Batiment
                         {
                             // Avant le premier point : rien à raccorder.
                             largeur = nouvelle;
-                            Resume(ed, largeur, justification, inverse, modeArc, guides);
+                            Resume(ed, largeur, justification, inverse, modeArc, guides,
+                            MotsDOptions(wallType, points.Count));
                         }
                         else
                         {
@@ -608,16 +615,27 @@ namespace AutoCADExtensions.Modules.Batiment
             return true;
         }
 
+        /// <summary>
+        /// Les options offertes à cet instant — **déléguées à la couche pure**, qui en
+        /// décide et que le banc rejoue. L'invite et le rappel d'état partagent cette
+        /// seule source : l'audit avait trouvé un rappel qui promettait `[T]ype` sur un
+        /// muret et `[D]euxFaces` après le premier point.
+        /// </summary>
+        private static List<string> MotsDOptions(WallType wallType, int nbPoints)
+        {
+            return MurRules.OptionsDuTrace(wallType, nbPoints);
+        }
+
         /// <summary>Rappelle l'état courant après chaque bascule d'option.</summary>
         private static void Resume(Editor ed, double largeur, Justification justification,
-                                   bool inverse, bool modeArc, bool guides)
+                                   bool inverse, bool modeArc, bool guides,
+                                   List<string> mots)
         {
             ed.WriteMessage($"\n  Largeur {largeur * 100:0.#} cm · justification {MurRules.Libelle(justification)}"
                 + (inverse ? " (inversée)" : "")
                 + (modeArc ? " · ARC" : "")
                 + (guides ? " · guides" : "")
-                + "  [T]ype [L]argeur [D]euxFaces [J]ustification [I]nverser [A]rc"
-                + " [G]uides [F]ermer [U]ndo");
+                + "  " + MurRules.Raccourcis(mots));
         }
 
         /// <summary>Saisie d'une largeur, refusée en dessous de <see cref="MurRules.LargeurMin"/>.</summary>

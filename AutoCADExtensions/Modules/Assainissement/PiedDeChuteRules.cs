@@ -123,6 +123,15 @@ namespace AutoCADExtensions.Modules.Assainissement
     public static class PiedDeChuteRules
     {
         /// <summary>
+        /// La clé canonique de la colonne mixte : **Q032**, « EP non conforme (colonne
+        /// mixte EU+EP) ? », `Art. 35 -- separation EU/EP en elevation`. La nature
+        /// d'une colonne est dans ses XData ; une colonne qui porterait les deux
+        /// natures est donc lisible, et c'est le seul des trois défauts de
+        /// `descentes_gouttieres` qui le soit.
+        /// </summary>
+        public const string CleDeLaColonneMixte = "Q032";
+
+        /// <summary>
         /// DN mini d'une colonne de chute : **100 mm**. Deux autorités indépendantes le
         /// donnent — `regles_conception.md` §8 via le DTU 60.11 P2 §5.4, et les constats
         /// de territoire (CPS art. 57/58, VGP art. 35, T4).

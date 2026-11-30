@@ -254,6 +254,34 @@ namespace ArodTests
                          e.Contains("NOMbre") && e.Contains("PIScine")
                          && e.Contains("MISe"), true);
 
+            // Le questionnaire canonique le disait dans une colonne : Q034 est la
+            // SEULE des quarante dont la reponse par defaut soit « Toujours ».
+            Banc.Verifie("la cle canonique", EntretienReparationRules.CleCanonique,
+                         "Q034");
+            Banc.Verifie("et son defaut est Toujours",
+                         EntretienReparationRules.DefautCanonique, "Toujours");
+            string tj = EntretienReparationRules.LeSeulDefautToujours();
+            Banc.Verifie("le banc tient le compte des quarante",
+                         tj.Contains("trente et une") && tj.Contains("six")
+                         && tj.Contains("deux"), true);
+
+            // Les deux questions que l'index laisse sans famille.
+            Banc.Verifie("Q025 est nommee",
+                         EffluentsNonDomestiquesRules.CleDeLaPresence, "Q025");
+            Banc.Verifie("Q026 aussi",
+                         EffluentsNonDomestiquesRules.CleDuRejetNonAutorise, "Q026");
+            Banc.Verifie("et le trou est impute au classement",
+                         EffluentsNonDomestiquesRules.LesDeuxQuestionsSansFamille()
+                             .Contains("_non_classes"), true);
+
+            // Les trois cles des descentes, et celle de la colonne mixte.
+            Banc.Verifie("trois cles recoupees par l'avaloir",
+                         GrilleAvaloirRules.ClesCanoniquesRecoupees.Length, 3);
+            Banc.Verifie("dont Q031", Array.IndexOf(
+                         GrilleAvaloirRules.ClesCanoniquesRecoupees, "Q031") >= 0, true);
+            Banc.Verifie("la colonne mixte est Q032",
+                         PiedDeChuteRules.CleDeLaColonneMixte, "Q032");
+
             string a = EntretienReparationRules.LArticleEtaitLeManque();
             Banc.Verifie("ce qui manquait est nomme",
                          a.Contains("il ne le choisit pas"), true);

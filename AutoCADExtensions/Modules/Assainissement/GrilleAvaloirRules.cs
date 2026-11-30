@@ -113,6 +113,22 @@ namespace AutoCADExtensions.Modules.Assainissement
     public static class GrilleAvaloirRules
     {
         /// <summary>
+        /// Les clés canoniques que ce passage recoupe, relevées verbatim :
+        ///
+        /// - **Q003** « Reseau non separatif pour immeuble dont PC delivre apres
+        ///   03/08/1998 ? » (`separation_eu_ep`) — la DATE du permis de construire
+        ///   n'est pas une donnée du dessin, et rien ici ne la devine ;
+        /// - **Q031** « EP non conforme (piquee dans le sol) ? », `Art. 34`
+        ///   (`descentes_gouttieres`) — l'une des **six** questions sur quarante dont
+        ///   la réponse par défaut est « Oui » : le défaut y est présumé ;
+        /// - **Q033** « Barbacanes sur le domaine public ? », `Art. 34` — aucune
+        ///   barbacane n'a de bloc ni de calque, et ce n'est pas un ouvrage
+        ///   d'assainissement.
+        /// </summary>
+        public static readonly string[] ClesCanoniquesRecoupees =
+            { "Q003", "Q031", "Q033" };
+
+        /// <summary>
         /// Les quatre tailles de grille du gabarit, côté en cm. Relevé DXF : il n'y a
         /// **pas** de 20x20, bien que l'étiquette interne du bloc dynamique en montre une
         /// (cf. <see cref="GrilleConfig"/>).

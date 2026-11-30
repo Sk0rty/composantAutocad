@@ -529,6 +529,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)
 | « aucun symbole de clapet » | le commentaire de la famille `Dispositif` d'`AntiRefoulementRules` le disait encore. Le clapet a son symbole : un clapet posé **répond** désormais à la question, même sans étage déclaré |
 | « aucun bloc, aucun calque » (gestion EP) | item (4) du hors-contrôle de `GrilleAvaloirRules`. Les trois dispositifs ont leur symbole ; ce qui reste hors contrôle est le **dimensionnement** |
 | « AUCUN SYMBOLE » (prétraitement) | `EntretienRules` le disait du bac à graisse et du séparateur. `COTATION SYMbole` les pose, et `REParation` les compte |
+| Le rappel promettait trop | pendant un tracé de mur, la ligne de rappel annonçait `[T]ype` sur un **muret** — qui n'a pas de type à cycler — et `[D]euxFaces` **après** le premier point, alors que l'invite refusait les deux. L'invite et le rappel partagent désormais une seule liste, décidée dans `MurRules.OptionsDuTrace` et rejouée au banc |
 | Ligne `Défauts` non barrée | le tableau des portages de l'app la donnait encore à faire, alors que `DEFAUT` existe depuis longtemps — la page HTML, elle, l'avait barrée |
 
 ### Encore faux
@@ -7247,6 +7248,20 @@ pas**. » `COTATION ENTretien` ne demande en effet pas le territoire. `COTATION 
 demande, et choisit l'article parmi les douze relevés. C'est la seule chose vraiment neuve, et
 elle comble un manque que le code avait lui-même documenté.
 
+
+Et le référentiel le disait **avant** le libellé, dans une colonne que je n'avais pas lue. Des
+**quarante** questions canoniques, `Q034` est la **seule** dont la réponse par défaut soit
+« **Toujours** » — trente et une répondent « Non », six « Oui », deux « inconnu ». Une question
+dont la réponse est toujours la même n'est pas une observation : c'est un rappel d'obligation.
+Le point d'exclamation du libellé et cette colonne disent la même chose, et aucun des deux n'avait
+été relevé.
+
+Deux questions du classeur n'ont par ailleurs **aucun constat** : `constat_article_index.json`
+range « Présence d'EUND » (T1, soit `Q025`) et « EUND ? » (T10) dans `_non_classes`. Elles
+portent pourtant sur l'objet des trois constats de `EUNd`. Ce n'est pas un trou du code mais du
+**classement**, et il est à combler côté référentiel ; les deux clés sont désormais nommées dans
+les règles pour qu'elles ne se perdent pas.
+
 Deux détails du relevé, portés tels quels :
 
 - **Deux orthographes.** Dix territoires écrivent « Entretien et réparation **!** » avec une
@@ -7453,7 +7468,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**9824 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**9869 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

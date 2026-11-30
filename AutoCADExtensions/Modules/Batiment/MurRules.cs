@@ -852,5 +852,52 @@ namespace AutoCADExtensions.Modules.Batiment
                 + " SetWidth tenaient deja cette memoire par type ; la touche [T]ype s'y"
                 + " branche sans rien ajouter.";
         }
+
+        /// <summary>
+        /// Les options offertes pendant le tracé, dans l'ordre de l'invite. C'est une
+        /// DÉCISION — quelle touche existe à quel moment —, donc elle est ici et le banc
+        /// la rejoue. `Type` manque au muret, `DeuxFaces` disparaît au premier point,
+        /// `Fermer` n'apparaît qu'à trois points, `Undo` qu'à un.
+        /// </summary>
+        public static List<string> OptionsDuTrace(WallType type, int nbPoints)
+        {
+            List<string> mots = new List<string>();
+            if (TypeCyclable(type)) mots.Add("Type");
+            mots.Add("Largeur");
+            if (DeuxFacesPossible(nbPoints)) mots.Add("DeuxFaces");
+            mots.Add("Justification");
+            mots.Add("Inverser");
+            mots.Add("Arc");
+            mots.Add("Guides");
+            if (nbPoints >= 3) mots.Add("Fermer");
+            if (nbPoints >= 1) mots.Add("Undo");
+            return mots;
+        }
+
+        /// <summary>
+        /// `Largeur` → `[L]argeur`, `DeuxFaces` → `[D]euxFaces` : l'abréviation d'un
+        /// mot-clé AutoCAD est sa suite de MAJUSCULES de tête, et c'est elle qu'on
+        /// encadre. Un mot sans majuscule de tête garde au moins sa première lettre.
+        /// </summary>
+        public static string Raccourci(string mot)
+        {
+            if (string.IsNullOrEmpty(mot)) return string.Empty;
+            int i = 0;
+            while (i < mot.Length && char.IsUpper(mot[i])) i++;
+            if (i == 0) i = 1;
+            return "[" + mot.Substring(0, i) + "]" + mot.Substring(i);
+        }
+
+        /// <summary>La ligne de rappel : les mêmes mots, encadrés.</summary>
+        public static string Raccourcis(IList<string> mots)
+        {
+            if (mots == null) return string.Empty;
+            List<string> sortie = new List<string>();
+            foreach (string m in mots)
+            {
+                if (!string.IsNullOrEmpty(m)) sortie.Add(Raccourci(m));
+            }
+            return string.Join(" ", sortie.ToArray());
+        }
     }
 }

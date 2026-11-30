@@ -414,6 +414,72 @@ namespace ArodTests
             Banc.Verifie("plus a un point", MurRules.DeuxFacesPossible(1), false);
             Banc.Verifie("ni a trois", MurRules.DeuxFacesPossible(3), false);
 
+            Banc.Groupe("Mur : les options offertes, et le rappel qui les repete");
+
+            // L'audit avait trouve un rappel d'etat qui promettait [T]ype sur un muret
+            // et [D]euxFaces apres le premier point : les deux viennent desormais de
+            // la MEME liste, et c'est elle qu'on mesure ici.
+            List<string> depart = MurRules.OptionsDuTrace(WallType.Basement, 0);
+            Banc.Verifie("au depart, Type est offert",
+                         depart.Contains("Type"), true);
+            Banc.Verifie("et DeuxFaces aussi", depart.Contains("DeuxFaces"), true);
+            Banc.Verifie("mais ni Fermer", depart.Contains("Fermer"), false);
+            Banc.Verifie("ni Undo", depart.Contains("Undo"), false);
+
+            List<string> unPoint = MurRules.OptionsDuTrace(WallType.Basement, 1);
+            Banc.Verifie("au premier point, DeuxFaces disparait",
+                         unPoint.Contains("DeuxFaces"), false);
+            Banc.Verifie("et Undo apparait", unPoint.Contains("Undo"), true);
+            Banc.Verifie("Fermer attend trois points",
+                         MurRules.OptionsDuTrace(WallType.Basement, 2)
+                             .Contains("Fermer"), false);
+            Banc.Verifie("et apparait au troisieme",
+                         MurRules.OptionsDuTrace(WallType.Basement, 3)
+                             .Contains("Fermer"), true);
+
+            // Le muret n'a pas de type a cycler : la touche ne lui est pas offerte.
+            Banc.Verifie("le muret n'a pas de Type",
+                         MurRules.OptionsDuTrace(WallType.Muret, 0).Contains("Type"),
+                         false);
+            Banc.Verifie("mais il a DeuxFaces",
+                         MurRules.OptionsDuTrace(WallType.Muret, 0)
+                             .Contains("DeuxFaces"), true);
+
+            // Aucune abreviation en double dans une meme invite : AutoCAD refuserait.
+            foreach (WallType wt in new[] { WallType.Basement, WallType.GroundFloor,
+                                            WallType.Partition, WallType.Muret })
+            {
+                for (int n2 = 0; n2 <= 4; n2++)
+                {
+                    List<string> l = MurRules.OptionsDuTrace(wt, n2);
+                    List<string> abr = new List<string>();
+                    bool collision = false;
+                    foreach (string m in l)
+                    {
+                        string a = MurRules.Raccourci(m);
+                        a = a.Substring(1, a.IndexOf(']') - 1);
+                        foreach (string d in abr)
+                        {
+                            if (a.StartsWith(d) || d.StartsWith(a)) collision = true;
+                        }
+                        abr.Add(a);
+                    }
+                    Banc.Verifie(wt + " a " + n2 + " point(s) : aucune abreviation"
+                                 + " ambigue", collision, false);
+                }
+            }
+
+            Banc.Verifie("l'encadrement prend les majuscules de tete",
+                         MurRules.Raccourci("DeuxFaces"), "[D]euxFaces");
+            Banc.Verifie("un mot d'une seule majuscule aussi",
+                         MurRules.Raccourci("Largeur"), "[L]argeur");
+            Banc.Verifie("un mot sans majuscule garde sa premiere lettre",
+                         MurRules.Raccourci("undo"), "[u]ndo");
+            Banc.Verifie("null ne casse rien", MurRules.Raccourci(null), "");
+            Banc.Verifie("une liste nulle non plus", MurRules.Raccourcis(null), "");
+            Banc.Verifie("le rappel reprend MOT POUR MOT les options",
+                         MurRules.Raccourcis(depart).Split(' ').Length, depart.Count);
+
             // Le plafond du gabarit sur les trois textes produits.
             string[] textes = {
                 MurRules.PourquoiDeuxFacesAvantLePremierPoint(),

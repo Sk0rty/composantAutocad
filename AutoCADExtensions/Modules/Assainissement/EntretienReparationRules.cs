@@ -75,6 +75,22 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// </summary>
     public static class EntretienReparationRules
     {
+        /// <summary>
+        /// La clé canonique de T1 : **Q034**, « Entretien et reparation ! (rappel,
+        /// defaut « Toujours ») », `Art. 35 -- entretien des canalisations`.
+        /// </summary>
+        public const string CleCanonique = "Q034";
+
+        /// <summary>
+        /// La réponse par défaut de Q034 au questionnaire canonique :
+        /// **« Toujours »** — et c'est la **seule** des quarante à la porter. Trente et
+        /// une répondent « Non » par défaut, six « Oui », deux « inconnu ». Le
+        /// référentiel dit donc de lui-même ce que ce fichier a conclu du libellé : la
+        /// question n'attend pas une observation, elle énonce une obligation qui vaut
+        /// en tout temps. Voir <see cref="LeSeulDefautToujours"/>.
+        /// </summary>
+        public const string DefautCanonique = "Toujours";
+
         /// <summary>Les territoires qui posent la question : **douze**.</summary>
         public const int NbQuiPosent = 12;
 
@@ -281,6 +297,21 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + " a en citer trois. Et T12 les ecrit A L'ENVERS : ARTICLE 51 / 33. Ces"
                 + " trois releves sont portes tels quels ; l'ordre d'un renvoi n'est pas"
                 + " une donnee a normaliser.";
+        }
+
+        /// <summary>
+        /// Le questionnaire canonique le dit avant nous, et autrement.
+        /// </summary>
+        public static string LeSeulDefautToujours()
+        {
+            return "LE QUESTIONNAIRE CANONIQUE LE DIT DEJA, ET AUTREMENT. Des quarante"
+                + " questions de questions_canoniques.md, " + CleCanonique + " est la"
+                + " SEULE dont la reponse par defaut soit « " + DefautCanonique
+                + " » -- trente et une repondent « Non », six « Oui », deux"
+                + " « inconnu ». Une question dont la reponse est toujours la meme"
+                + " n'est pas une observation : c'est un rappel d'obligation, et le"
+                + " referentiel l'avait ecrit dans une colonne avant que le libelle ne"
+                + " le montre par son point d'exclamation.";
         }
 
         /// <summary>Ce qui est délégué, et à qui.</summary>

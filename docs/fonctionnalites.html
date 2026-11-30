@@ -138,7 +138,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 9824 vérifications · 2026-11-30</p>
+  <p class="meta">31 commandes · 27 calques · 9869 vérifications · 2026-11-30</p>
 </header>
 
 <nav>
@@ -179,7 +179,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>27</b><span>calques du gabarit</span></div>
-    <div><b>9824</b><span>vérifications au banc</span></div>
+    <div><b>9869</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -828,7 +828,7 @@ LES 14 SYMBOLES OUVRENT 9 CONSTATS -- restaurant_graisses, parking_hydrocarbures
 
 <section id="mur">
   <h2><span class="n">04</span>Tracer un mur : les options en cours de saisie</h2>
-  <p><code>MURSOUSOL</code>, <code>MURRDC</code> et <code>CLOISON</code> gardent sept options
+  <p><code>MURSOUSOL</code>, <code>MURRDC</code> et <code>CLOISON</code> gardent neuf options
   accessibles <strong>sans quitter la commande</strong>, comme l'outil Mur de l'app :</p>
   <div class="tw"><table>
     <thead><tr><th>Touche</th><th>Effet</th></tr></thead>
@@ -8862,6 +8862,22 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   C'est la seule chose vraiment neuve, et elle comble un manque que le code avait lui-même
   documenté.</p>
 
+
+  <p>Et le référentiel le disait <strong>avant</strong> le libellé, dans une colonne que je
+  n'avais pas lue. Des <strong>quarante</strong> questions canoniques, <code>Q034</code> est la
+  <strong>seule</strong> dont la réponse par défaut soit « <strong>Toujours</strong> » — trente
+  et une répondent « Non », six « Oui », deux « inconnu ». Une question dont la réponse est
+  toujours la même n'est pas une observation : c'est un rappel d'obligation. Le point
+  d'exclamation du libellé et cette colonne disent la même chose, et aucun des deux n'avait été
+  relevé.</p>
+
+  <p>Deux questions du classeur n'ont par ailleurs <strong>aucun constat</strong> :
+  <code>constat_article_index.json</code> range « Présence d'EUND » (T1, soit <code>Q025</code>)
+  et « EUND ? » (T10) dans <code>_non_classes</code>. Elles portent pourtant sur l'objet des
+  trois constats de <code>EUNd</code>. Ce n'est pas un trou du code mais du
+  <strong>classement</strong>, et il est à combler côté référentiel ; les deux clés sont
+  désormais nommées dans les règles pour qu'elles ne se perdent pas.</p>
+
   <p>Deux détails du relevé, portés tels quels :</p>
 
   <ul>
@@ -9296,6 +9312,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       <tr><td>« aucun symbole de clapet »</td><td>le commentaire de la famille <code>Dispositif</code> d'<code>AntiRefoulementRules</code> le disait encore. Le clapet a son symbole : un clapet posé <strong>répond</strong> désormais à la question, même sans étage déclaré</td></tr>
       <tr><td>« aucun bloc, aucun calque » (gestion EP)</td><td>item (4) du hors-contrôle de <code>GrilleAvaloirRules</code>. Les trois dispositifs ont leur symbole ; ce qui reste hors contrôle est le <strong>dimensionnement</strong></td></tr>
       <tr><td>« AUCUN SYMBOLE » (prétraitement)</td><td><code>EntretienRules</code> le disait du bac à graisse et du séparateur. <code>COTATION SYMbole</code> les pose, et <code>REParation</code> les compte</td></tr>
+      <tr><td>Le rappel promettait trop</td><td>pendant un tracé de mur, la ligne de rappel annonçait <code>[T]ype</code> sur un <strong>muret</strong> — qui n'a pas de type à cycler — et <code>[D]euxFaces</code> <strong>après</strong> le premier point, alors que l'invite refusait les deux. L'invite et le rappel partagent désormais une seule liste, décidée dans <code>MurRules.OptionsDuTrace</code> et rejouée au banc</td></tr>
       <tr><td>Ligne <code>Défauts</code> non barrée</td><td>le tableau des portages de l'app la donnait encore à faire dans le jumeau Markdown, alors que <code>DEFAUT</code> existe depuis longtemps</td></tr>
     </tbody>
   </table></div>
@@ -9373,7 +9390,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">28</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>9824 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>9869 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner

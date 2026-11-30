@@ -67,6 +67,24 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// </summary>
     public static class EffluentsNonDomestiquesRules
     {
+        /// <summary>
+        /// La clé canonique de la présence d'EUND : **Q025**, « Presence d'EUND ? »,
+        /// `Art. 14 -- definition EUND`.
+        ///
+        /// Elle n'a **aucun constat** dans `constat_article_index.json` : l'index la
+        /// range dans `_non_classes`, avec « EUND ? » de T10. Deux questions du
+        /// classeur sans famille, et ce mode est le seul endroit où elles sont
+        /// nommées. Voir <see cref="LesDeuxQuestionsSansFamille"/>.
+        /// </summary>
+        public const string CleDeLaPresence = "Q025";
+
+        /// <summary>
+        /// La clé canonique du rejet non autorisé : **Q026**, « Rejet nappe/riviere
+        /// sans autorisation dans EP ? », dont le parent est `Q025=Oui`. Elle
+        /// correspond au constat `eaux_claires`, que ce mode traite.
+        /// </summary>
+        public const string CleDuRejetNonAutorise = "Q026";
+
         /// <summary>Le total de territoires de l'index.</summary>
         public const int NbTerritoiresAuTotal = 13;
 
@@ -248,6 +266,21 @@ namespace AutoCADExtensions.Modules.Assainissement
                  + " par l'ACTIVITE : commerce de detail, laverie, coiffure, hotellerie,"
                  + " centre penitencier. C'est la meme limite que COTATION PREtraitement"
                  + " avait nommee pour le restaurant, au premier de ses deux temps.";
+        }
+
+        /// <summary>
+        /// Les deux questions que l'index laisse sans famille.
+        /// </summary>
+        public static string LesDeuxQuestionsSansFamille()
+        {
+            return "DEUX QUESTIONS DU CLASSEUR N'ONT AUCUN CONSTAT."
+                + " constat_article_index.json les range dans _non_classes : «"
+                + " Presence d'EUND » pour T1 -- la " + CleDeLaPresence + " du"
+                + " questionnaire canonique -- et « EUND ? » pour T10. Elles portent"
+                + " pourtant sur le meme objet que les trois constats de ce mode. Ce"
+                + " n'est pas un trou du code mais du CLASSEMENT, et il est a combler"
+                + " cote referentiel ; ce mode les nomme pour qu'elles ne se perdent"
+                + " pas.";
         }
 
         /// <summary>
