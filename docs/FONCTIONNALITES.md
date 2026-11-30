@@ -21,6 +21,103 @@ Trois règles qui gouvernent tout le reste :
    (aucun type AutoCAD) et donc testables hors AutoCAD ; les `*Commands.cs` dialoguent et
    dessinent. Le banc de test tient exactement cette frontière.
 
+## Guide d'utilisation
+
+Ce document sert deux lectures. Celle-ci est la première : **comment on s'en sert** — installer,
+taper, répondre aux invites, lire ce qui revient. Les sections suivantes expliquent *pourquoi*
+chaque règle est ce qu'elle est, et ce qu'elle refuse de faire.
+
+> La page jumelle [`fonctionnalites.html`](fonctionnalites.html) porte le même guide **avec les
+> onze symboles dessinés** et la transcription d'une séance. Les deux sont engendrés depuis le
+> code par `tools/GuideSymboles` : ni l'un ni l'autre ne peut dériver de ce que l'extension fait.
+
+### Installer : copier un dossier, redémarrer AutoCAD
+
+Il n'y a **pas de `NETLOAD`**. Le dossier `AutoCADExtensions.bundle` se copie dans l'un de ces
+deux emplacements, et AutoCAD le charge seul au démarrage suivant :
+
+```
+%APPDATA%\Autodesk\ApplicationPlugins\        (pour vous seul)
+%PROGRAMDATA%\Autodesk\ApplicationPlugins\    (pour tous les comptes)
+```
+
+`PackageContents.xml` lit le numéro de série de la version qui démarre et ne charge **qu'un
+seul** des trois composants : `net48` pour AutoCAD 2021 à 2024, `net8` pour 2025 et 2026,
+`net10` pour 2027. Le script `installer-bundle.cmd` du dépôt compile puis fait cette copie.
+
+**Le seul point incertain**, écrit dans le manifeste : une mise à jour récente fait passer
+AutoCAD 2025/2026 à .NET 10. Si le composant « .NET 8 » ne se charge pas, remplacez `net8` par
+`net10` dans *son* `ModuleName` — rien d'autre ne change.
+
+### La grammaire : une commande, des invites, des mots-clés
+
+- **Les majuscules d'un mot-clé sont son abréviation.** `SIPhon` s'obtient en tapant `SIP`,
+  `ANTirefoulement` par `ANT`, `PREtraitement` par `PRE`. C'est pour cela que les mots-clés de
+  `COTATION` sont écrits ainsi : trois lettres suffisent toujours, et aucune abréviation n'est
+  ambiguë.
+- **Ce qui est entre chevrons est la valeur par défaut** : `<Points>` à la fin d'une invite
+  signifie qu'<kbd>Entrée</kbd> seul choisit `Points`.
+- **Les options entre crochets pendant un tracé** se tapent sans interrompre la saisie : pendant
+  `CANALISATION`, `D` change le diamètre et `U` annule le dernier point.
+- **<kbd>Échap</kbd> annule** à n'importe quelle invite, et rien n'est écrit : chaque commande
+  travaille dans une transaction, abandonnée en entier à la moindre erreur.
+
+`AIDE` liste les 31 commandes et les 55 modes de `COTATION`, chacun avec sa phrase — la page
+HTML reproduit ce texte intégralement, extrait du code de la commande.
+
+### Les onze symboles de constat
+
+Le gabarit n'avait **aucun symbole** pour les objets que ces constats interrogent. Ces onze
+blocs sont une **décision de charte**, rassemblée dans un seul fichier pour rester discutable et
+réversible — et non un fait du référentiel. Tous se posent par `COTATION SYMbole`, tous sur
+`A600-ELEMENT ASSAINISSEMENT` : **aucun calque nouveau** n'a été créé pour eux.
+
+<!-- Tableau ENGENDRE par tools/GuideSymboles. Ne pas editer a la main. -->
+
+| Symbole | Mot-clé | Encombrement | Traits | Constat ouvert | Prix au classeur |
+|---|---|---|---|---|---|
+| `Separateur graisses` | `GRAisses` | 0.8 × 0.5 u | 1 polyl. fermee, 3 segments | `restaurant_graisses` | aucun |
+| `Separateur fecules` | `FECules` | 0.6 × 0.4 u | 1 polyl. fermee, 1 segment | `restaurant_graisses` | aucun |
+| `Separateur hydrocarbures` | `HYDrocarbures` | 1 × 0.5 u | 1 polyl. fermee, 1 cercle, 2 segments | `parking_hydrocarbures` | aucun |
+| `Broyeur evier` | `BROyeur` | 0.3 × 0.3 u | 1 cercle, 3 segments | `broyeurs` | aucun |
+| `Sanibroyeur WC` | `SANibroyeur` | 0.3 × 0.3 u | 1 polyl. fermee, 1 cercle | `broyeurs` | aucun |
+| `Bassin natation` | `BASsin` | 1.2 × 0.6 u | 1 polyl. fermee, 2 segments | `vidange_piscine_bassin` | aucun |
+| `Cuve avec retention` | `CUVe` | 0.7 × 0.7 u | 1 polyl. fermee, 1 cercle | `stockage_produits_liquides` | aucun |
+| `Clapet anti-refoulement` | `CLApet` | 0.25 × 0.25 u | 1 polyl. fermee, 2 segments | `anti_refoulement_contrebas` | 220 EUR *(unité non renseignée)* |
+| `Poste de relevage` | `RELevage` | 0.6 × 0.6 u | 1 cercle, 3 segments | `anti_refoulement_contrebas` | aucun |
+| `Cuve sans retention` | `SSRetention` | 0.7 × 0.7 u | 1 cercle, 2 segments | `stockage_produits_liquides` | aucun |
+| `Fourreau` | `FOUrreau` | 0.4 × 0.4 u | 2 cercles | `reseaux_publics_emprise_privee` | 2 EUR *(unité non renseignée)* |
+
+Deux seulement portent un prix, et **aucun des deux n'a d'unité renseignée** au classeur. Les
+onze ouvrent **sept** constats ; ils ne rendent lisible ni l'activité qui exige l'ouvrage, ni
+l'âge du bâtiment, ni l'entretien.
+
+### Six exemples
+
+1. **Tracer une canalisation en changeant de Ø en route.** `CANALISATION`, puis les points ;
+   pendant le tracé, `[D]iametre [M]ateriau [P]ente [A]rc [G]uides [U]ndo`. Chaque changement
+   ouvre une **portion** : sa polyligne, sa flèche, son étiquette. Pour une canalisation **déjà
+   tracée**, c'est `CANALMODIF`, pas un retracé.
+2. **Caler les profondeurs, puis couper.** `FILEAU` propage les profondeurs depuis les ouvrages
+   cotés ; `COUPE` en tire le profil en long, avec les niveaux déclarés par `ETAGE`. L'ordre
+   compte : `COUPE` ne dessine que ce que `FILEAU` a établi.
+3. **Coter une canalisation.** `COTATION` puis <kbd>Entrée</kbd> donne `Points`, une vraie cote
+   AutoCAD associative. Le mode `Canalisation` écrit `L = 12.50 m  dH = -0.45 m  p = 2.0 %` —
+   longueur **développée**, dénivelé, pente réelle, couronne contre couronne (fascicule 70).
+4. **Contrôler tout le plan d'un coup.** `Diametres`, `Profondeurs` et `Pentes` ne demandent
+   aucune sélection. Les modes de contrôle rendent un rapport et n'écrivent que ce qu'ils ont
+   mesuré.
+5. **Poser un symbole de constat.** `COTATION SYMbole`, un mot-clé, un point. Le mode annonce
+   d'abord que les symboles sont une décision de charte, puis ce que celui-ci ouvre et ce qu'il
+   coûte — la page HTML en donne la transcription exacte.
+6. **Déclarer un tracé public.** `COTATION PUBlic` bascule une sélection sur
+   `A590-CANA PUBLIC`. Ce calque n'a qu'**un** côté : un tracé qui n'y est pas n'est pas
+   « privé », il est **non classé**.
+
+**Ce que l'extension ne fera pas à votre place** : un tracé est public parce que *quelqu'un l'y
+a mis*. La domanialité se lit à un acte, à une servitude ou au plan du concessionnaire, jamais à
+un trait. Chaque mode énonce ses réserves à l'exécution — elles font partie du résultat.
+
 ## Les 31 commandes
 
 | Commande | Module | Ce qu'elle pose | Calque | État |
@@ -341,6 +438,7 @@ AutoCADExtensions/
 tools/
   Tests/                       banc de test des règles (lie les fichiers ★)
   InventaireCommandes/         vérifie que les [CommandMethod] existent dans la DLL
+  GuideSymboles/               dessine la planche du guide DEPUIS la charte ★
 AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)
 ```
 
@@ -7737,6 +7835,10 @@ quitté la couche pure.
 5. Ajouter ses cas au **banc de test**.
 6. Si elle pose un bloc du gabarit : **relever** son nom, ses attributs et ses états de
    visibilité dans le DXF avant d'écrire. Un bloc dynamique peut embarquer sa propre étiquette.
+7. Si elle touche à `SymbolesConstatsRules` : relancer
+   `dotnet run --project tools/GuideSymboles -c Release -- <planche.html> <transcript.html>
+   <tableau.md>` et réinjecter les trois fragments dans les deux documents. Le guide est
+   **engendré** ; une géométrie modifiée à la main s'y verrait aussitôt démentie.
 
 ## Ce qui vient ensuite — ordre proposé
 

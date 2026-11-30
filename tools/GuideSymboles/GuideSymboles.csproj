@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Generateur de la planche de symboles du guide HTML.
+
+       Il ne DECRIT pas les symboles : il COMPILE la charte
+       (SymbolesConstatsRules) et dessine ce qu'elle contient. Un symbole qui
+       change de geometrie change de dessin au prochain passage, et le guide ne
+       peut pas deriver du code : c'est la seule raison d'etre de cet outil.
+
+       Comme le banc, il ne reference pas AutoCADExtensions.dll : les fichiers
+       de regles sont purs. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <AssemblyName>GuideSymboles</AssemblyName>
+    <RootNamespace>ArodGuide</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/CalquesArod.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/SymbolesConstatsRules.cs" />
+  </ItemGroup>
+
+</Project>

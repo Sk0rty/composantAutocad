@@ -67,7 +67,8 @@
   ul,ol{margin:0 0 14px; padding-left:22px; max-width:76ch}
   li{margin:0 0 6px}
   code{font-family:var(--mono); font-size:.88em; background:var(--surface-2);
-       border:1px solid var(--line); border-radius:5px; padding:1px 5px; white-space:nowrap}
+       border:1px solid var(--line); border-radius:5px; padding:1px 5px;
+       white-space:pre-wrap; overflow-wrap:break-word}
   pre{background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius);
       padding:14px 16px; overflow-x:auto; margin:0 0 16px}
   pre code{background:none; border:0; padding:0; white-space:pre; font-size:13px}
@@ -82,6 +83,29 @@
   .ok{background:var(--ok-bg); color:var(--ok)}
   .warn{background:var(--warn-bg); color:var(--warn)}
   .bad{background:var(--bad-bg); color:var(--bad)}
+  div.warn{border-left:3px solid var(--warn); background:var(--warn-bg);
+        padding:12px 16px; border-radius:0 var(--radius) var(--radius) 0; margin:0 0 18px}
+  div.warn p:last-child{margin-bottom:0}
+  .symgrid{display:grid; gap:12px; margin:0 0 20px;
+        grid-template-columns:repeat(auto-fill,minmax(196px,1fr))}
+  .symcard{margin:0; background:var(--surface); border:1px solid var(--line);
+        border-radius:var(--radius); padding:12px 12px 10px; overflow:hidden}
+  .symcard svg{display:block; width:100%; height:92px; background:var(--surface-2);
+        border:1px solid var(--line); border-radius:6px; padding:6px}
+  .symcard .trait{stroke:var(--tx)}
+  .symcard .ins{stroke:var(--accent); stroke-width:.008}
+  .symcard figcaption{margin-top:9px; font-size:12.5px; color:var(--tx3);
+        display:flex; flex-direction:column; gap:3px}
+  .symcard figcaption b{color:var(--tx); font-size:13.5px}
+  .symcard figcaption code{white-space:normal; font-size:11.5px; align-self:flex-start}
+  .symcard .constat{font-family:var(--mono); font-size:11.5px; color:var(--tx2);
+        word-break:break-all}
+  .symcard i{font-style:normal; color:var(--tx3)}
+  kbd{font-family:var(--mono); font-size:.82em; background:var(--surface);
+        border:1px solid var(--line); border-bottom-width:2px; border-radius:5px;
+        padding:1px 6px; white-space:nowrap; color:var(--tx2)}
+  pre.aide{max-height:420px; overflow:auto}
+  pre b{color:var(--accent); font-weight:700}
   .note{border-left:3px solid var(--accent); background:var(--accent-bg);
         padding:12px 16px; border-radius:0 var(--radius) var(--radius) 0; margin:0 0 18px}
   .note.danger{border-color:var(--bad); background:var(--bad-bg)}
@@ -97,7 +121,14 @@
   .kpi b{display:block; font-size:26px; font-family:var(--mono); letter-spacing:-.02em}
   .kpi span{color:var(--tx3); font-size:13px}
   footer{border-top:1px solid var(--line); padding-top:20px; color:var(--tx3); font-size:14px}
-  @media (max-width:560px){ header{padding-top:32px} nav{margin:20px 0 28px} }
+  @media (max-width:560px){
+    header{padding-top:32px}
+    /* Sur telephone, les 30 pastilles remplissaient l'ecran entier et le
+       sommaire collant masquait le texte : une seule rangee, qui defile. */
+    nav{margin:20px 0 28px; flex-wrap:nowrap; overflow-x:auto; padding-bottom:12px;
+        scrollbar-width:thin}
+    .symgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  }
 </style>
 </head>
 <body>
@@ -112,6 +143,7 @@
 
 <nav>
   <a href="#brief">En bref</a>
+  <a href="#guide">Guide d'utilisation</a>
   <a href="#commandes">Les 31 commandes</a>
   <a href="#mur">Tracer un mur</a>
   <a href="#courbe">Murs courbes</a>
@@ -146,7 +178,7 @@
   <h2><span class="n">01</span>En bref</h2>
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
-    <div><b>31</b><span>calques du gabarit</span></div>
+    <div><b>27</b><span>calques du gabarit</span></div>
     <div><b>9507</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
@@ -167,8 +199,528 @@
   </div>
 </section>
 
+<section id="guide">
+  <h2><span class="n">02</span>Guide d'utilisation</h2>
+
+  <p class="lead">Cette page sert deux lectures. Celle-ci est la première : <strong>comment on
+  s'en sert</strong> — installer, taper, répondre aux invites, lire ce qui revient. Les sections
+  suivantes expliquent <em>pourquoi</em> chaque règle est ce qu'elle est, et ce qu'elle refuse
+  de faire.</p>
+
+  <h3 id="guide-installer">Installer : copier un dossier, redémarrer AutoCAD</h3>
+
+  <p>Il n'y a <strong>pas de <code>NETLOAD</code></strong>. Le dossier
+  <code>AutoCADExtensions.bundle</code> se copie dans l'un de ces deux emplacements, et AutoCAD
+  le charge seul au démarrage suivant :</p>
+
+<pre><code>%APPDATA%\Autodesk\ApplicationPlugins\        (pour vous seul)
+%PROGRAMDATA%\Autodesk\ApplicationPlugins\    (pour tous les comptes)</code></pre>
+
+  <p><code>PackageContents.xml</code> regarde le numéro de série de la version qui démarre et ne
+  charge <strong>qu'un seul</strong> des trois composants : <code>net48</code> pour AutoCAD 2021
+  à 2024, <code>net8</code> pour 2025 et 2026, <code>net10</code> pour 2027. Rien à choisir à la
+  main. Le script <code>installer-bundle.cmd</code> du dépôt compile puis fait cette copie.</p>
+
+  <div class="warn">
+    <p><strong>Le seul point incertain</strong>, écrit en toutes lettres dans le manifeste : une
+    mise à jour récente fait passer AutoCAD 2025/2026 à .NET 10. Si le composant « .NET 8 » ne se
+    charge pas, remplacez <code>net8</code> par <code>net10</code> dans <em>son</em>
+    <code>ModuleName</code> — rien d'autre ne change.</p>
+  </div>
+
+  <h3 id="guide-grammaire">La grammaire : une commande, des invites, des mots-clés</h3>
+
+  <p>Toutes les commandes se tapent à la ligne de commande AutoCAD et suivent la même grammaire,
+  qui est celle d'AutoCAD et non une invention de l'extension :</p>
+
+  <ul>
+    <li><strong>Les majuscules d'un mot-clé sont son abréviation.</strong> <code>SIPhon</code>
+      s'obtient en tapant <code>SIP</code>, <code>ANTirefoulement</code> par <code>ANT</code>,
+      <code>PREtraitement</code> par <code>PRE</code>. C'est pour cela que les mots-clés de
+      <code>COTATION</code> sont écrits ainsi : les trois premières lettres suffisent toujours,
+      et aucune abréviation n'est ambiguë.</li>
+    <li><strong>Ce qui est entre chevrons est la valeur par défaut</strong> :
+      <code>&lt;Points&gt;</code> à la fin d'une invite signifie qu'<kbd>Entrée</kbd> seul choisit
+      <code>Points</code>.</li>
+    <li><strong>Les options entre crochets pendant un tracé</strong> se tapent sans interrompre
+      la saisie : pendant <code>CANALISATION</code>, <code>D</code> change le diamètre et
+      <code>U</code> annule le dernier point.</li>
+    <li><strong><kbd>Échap</kbd> annule</strong> à n'importe quelle invite, et rien n'est écrit
+      dans le dessin : chaque commande travaille dans une transaction, qui est abandonnée en
+      entier à la moindre erreur.</li>
+  </ul>
+
+  <h3 id="guide-aide">Ce que <code>AIDE</code> écrit</h3>
+
+  <p>La commande <code>AIDE</code> liste les 31 commandes et les 55 modes de
+  <code>COTATION</code>, chacun avec sa phrase. Ce bloc est <strong>engendré depuis le code de la
+  commande</strong>, pas recopié : ce que vous lisez ici est mot pour mot ce qu'AutoCAD
+  affichera.</p>
+
+<pre class="aide"><code>╔════════════════════════════════════════════╗
+║      COMMANDES DISPONIBLES                 ║
+╚════════════════════════════════════════════╝
+
+🏗️  MODULE BÂTIMENT:
+  MURSOUSOL    - Créer un mur de sous-sol
+  MURRDC       - Créer un mur de RDC
+  CLOISON      - Créer une cloison
+     en cours de trace : [L]argeur [J]ustification [I]nverser [A]rc [G]uides [F]ermer [U]ndo
+     [A]rc : chaque point trace un arc tangent au segment precedent (le 1er demande un point intermediaire)
+     [G]uides : apercu dynamique, directions et alignements des murs existants (actif par defaut)
+  PORTE        - Percer un mur et y poser une porte du gabarit
+  OUVERTURE    - Percer un mur (baie, sans bloc)
+  MURET        - Muret d'amenagement exterieur (A800)
+  CLOTURE      - Cloture : axe + poteaux tous les 2,5 m (A800)
+  BORDURE      - Bordure de voirie, 14 types au catalogue (A800)
+  ETAGE        - Niveaux du batiment et altitudes NGF (Lister/Ajouter/Modifier/Supprimer/Deduire)
+  MURCONFIG    - Largeur, hauteur, guides, et REMPLISSAGE des murs [Solide/Hachures/Aucun]
+     le remplissage va sur AH1/AH2/AH3 selon le type : gele ce calque pour voir ce qui passe sous le mur
+
+🚰 MODULE CANALISATIONS:
+  CANALISATION - Créer une canalisation
+     en cours de trace : [D]iametre [M]ateriau [P]ente [A]rc [G]uides [U]ndo
+     chaque changement ouvre une PORTION : sa polyligne, sa fleche, son etiquette
+  CULOTTE      - Relever un BRANCHEMENT sur une canalisation (alias BRANCHEMENT)
+     8 types de raccordement, orientation horaire 1h-12h,
+  RACCORDER    - Fusionner deux canalisations en une (arcs conserves, sens d'ecoulement verifie)
+  CANALMODIF   - Changer le Ø / materiau d'une canalisation DEJA tracee
+  CANALCONFIG  - Configurer les canalisations
+
+🛣️  MODULE VRD:
+  VOIRIE       - Tracer une voie : contour, chaussee, axe, marquage (A800-AMENAGEMENT EXTERIEUR)
+     en cours de trace : [L]argeur [A]rc [G]uides [B]ord [I]nverser [F]ermer [U]ndo
+     [B]ord : le trace suit un bord de chaussee au lieu de
+  VRDCONFIG    - Hachure de chaussee et marquage au sol
+
+🕳️  MODULE ASSAINISSEMENT:
+  COLONNE      - Poser un element de colonne (C00..C04) + etiquette materiau
+  REGARD       - Poser un regard de visite carre + etiquette
+  GRILLE       - Poser une grille avaloir carree + etiquette
+  CANIVEAU     - Poser un caniveau-grille oriente + etiquette
+  TE           - Poser un te de visite / pied de chute + repere
+  SIPHON       - Poser un siphon de sol / siphon te + repere
+  FILEAU       - Caler automatiquement les profondeurs du reseau
+  COUPE        - Profil en long d'une branche (A002-LEGENDE), avec les niveaux declares par ETAGE
+  FOSSE        - Relever une ancienne fosse (CONSTAT du reglement, 13 territoires) ou un bassin existant
+     emprise relevee sur A600, constat en ligne de repere sur
+  COTATION     - Coter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/MATerialisation/RECTiligne/EQUipement/MODification/DEFauts/ETUde/CONtrebas/ANTirefoulement/NOMbre/CLAndestin/EMPrise/SYMbole/PREtraitement/BROyeur/PIScine/STOckage/PUBlic/AEP/REJets/EUNd/MISe] (A610-COTES OUVRAGES, sauf Diametres)
+     Canalisation / Branche : L = 12.50 m  dH = -0.45 m  p = 2.0 %, longueur DEVELOPPEE et pente reelle
+     Diametres : etiquette tout le plan d'un coup [Manquantes/Toutes], par le code et le calque de CANALISATION
+     Profondeurs : cote tout le plan d'un coup, par le calcul
+     Pentes : cote tout le plan d'un coup, avec le verdict du referentiel (cible AROD 2-3 %, planchers DTU 60.11 / CEREMA)
+     Regards : cote la dimension de chaque ouvrage et ce qu'elle dit de l'acces (NF EN 476 : 800 harnais, 1000 visitable)
+     Espacement : controle la distance entre regards de VISITE, le long du reseau (CEREMA : 80 m maxi, 50 m standard)
+     Direction : signale les coudes sans regard (regle
+     Rupture : signale les changements de PENTE sans regard -- y compris sur une grille, ou le reseau est pourtant raccorde
+     Couverture : terre au-dessus de la generatrice SUP. = Fe - diametre exterieur (F70-I : 0,8 m sous chaussee, 0,6 sous trottoir)
+     Lit : profondeur de FOUILLE que le lit de pose impose sous la generatrice INF. (F70-I : 0,1 m sol normal, 0,15 m sol dur)
+     Grillage : RELEVE la profondeur de pose (couv. - 0,3 m)
+     Tranchee : largeur par le Tableau 11 (F70-I p.127) et BLINDAGE obligatoire (decret du 8/1/1965 art. 66)
+     ENrobage : hauteur (lit + Dext + remblai initial) et
+     REMblai : le remblai proprement dit AU-DESSUS de
+     COMpactage : nombre de COUCHES de 0,20 m (bordereau AROD) par zone, retraits de blindage, et ou la methode doit changer
+     DEblai : volume en place, FOISONNE (x1,4), bennes de 6 m3, quantite de devis (x1,1) et cout indicatif a 110 EUR/m3
+     REFection : surface de tranchee a refaire, les 2 ou 3 fois qu'elle passe au devis, volume de beton et prix de finition
+     CHantier : habilitations exigees (AIPR/CATEC/SS4),
+     REColement : inventaire des donnees manquantes au plan
+     ESSais : perimetre des essais et prix de DEVIS du
+     ITV : les observations du plan sont-elles au VOCABULAIRE controle ? Une ligne hors lexique est absente du rapport
+     CUrage : AUTO-curage par Manning-Strickler (Ks 70, sans debit), et les troncons a hydrocurer d'apres les depots releves
+     LIMite : le regard de limite de propriete -- presence,
+     BPE : le regard de BRANCHEMENT -- meme ouvrage, quatre
+     TE : la piece au pied de chaque descente -- un TE en
+     SIPhon : la moitie EP du precedent -- presence au pied,
+     SOL : le siphon de sol et la grille -- nature du
+     AValoir : la grille avaloir -- fonction EP, descente
+     CANiveau : la grille caniveau -- le seul METRE au metre (85 EUR/ml), et le refoulement que la maison a elle-meme decrit
+     VISite : le regard de visite -- la CUNETTE, troisieme regle du S6.2 que rien ne lisait, et le ROLE de chaque regard
+     TAMpon : le tampon -- origine de toute profondeur, et sa cote n'est dans AUCUN des douze attributs connus
+     PIed : le te de visite en pied de chute -- ONZE territoires sur l'EP (corrige TE), et le DN mini 100 mm de la colonne
+     BOIte : la boite de branchement -- le MOT de T7 et T12
+     DISpositif : le dispositif de raccordement -- la seule question que les TREIZE territoires posent, et rien ne dit ce que c'est
+     MATerialisation : la limite public/prive -- TROIS sens du mot, et le calque A002-CADASTRE que LIMite croyait absent
+     RECTiligne : le trace du branchement -- MESURE, et deux autorites qui chiffrent deux objets differents (T1 art. 4.2 / DTU 60.11)
+     EQUipement : l'equipement privatif -- une question de POSITION, qui termine ce que LIMite refusait de qualifier
+     MODification : la partie publique sans autorisation -- HUIT types de raccordement, et le plus suspect est le defaut de l'app
+     DEFauts : les defauts sur le branchement -- la FRONTIERE decide si un desordre est chiffrable, et les cles Qxxx ne sont pas portables
+     ETUde : l'etude jusqu'au branchement -- une question que le modele T1 n'a PAS, posee par trois territoires en trois orthographes
+     CONtrebas : l'EU en contrebas de l'egout -- les TREIZE la posent, sous SIX intitules d'article, et deux ne mesurent pas la meme chose
+     ANTirefoulement : la protection contre le reflux -- CINQ questions, un seul territoire les pose toutes, et T1 pas celle de son titre
+     NOMbre : le nombre de branchements -- HUIT unites de compte, deux seulement au plan, et la tension de BPE qui se dissout
+     CLAndestin : le branchement clandestin -- DEUX territoires, et un plan ne peut designer que des CANDIDATS, jamais le verdict
+     EMPrise : les reseaux publics sous emprise privee -- UN seul territoire, et la charte ne classe JAMAIS par propriete
+     SYMbole : pose les ONZE symboles que la charte n'avait pas (separateurs, broyeurs, bassin, deux cuves, clapet, relevage, fourreau) -- le seul mode
+     PREtraitement : graisses, hydrocarbures et entretien -- TROIS constats en un, parce que CPS les range sous un seul article
+     BROyeur : le dispositif de broyage -- DEUX objets sous un constat, et l'interdiction depend de l'age du batiment, hors du plan
+     PIScine : la vidange de bassin -- CINQ conditions qui ne s'impliquent pas, et une vidange est un EVENEMENT, pas un etat
+     STOckage : les produits liquides -- trois voies pour dire l'absence de retention, depuis que le dixieme symbole existe
+     PUBlic : declare des traces PUBLICS sur A590-CANA PUBLIC -- le calque que la charte n'avait pas, elle ne classait pas par propriete
+     AEP : l'independance des reseaux interieurs -- MESURABLE par la nature EauPotable, que Separativite avait mise de cote
+     REJets : les deversements interdits -- 20 libelles, et le seuil de 30 degres est le chiffre le PLUS STABLE du corpus
+     EUNd : l'effluent non domestique -- TROIS constats, aucun au plan : un document, une analyse, une activite
+     MISe : la mise en conformite -- le seul constat de l'index qui soit une CONCLUSION, et il se deduit au lieu de se mesurer
+
+📐 OUTILS:
+  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)
+  DEFAUT       - Annoter un defaut : au clic ou au metrage, plusieurs d'un coup</code></pre>
+
+  <h3 id="guide-symboles">Les onze symboles de constat</h3>
+
+  <p>Le gabarit AROD n'avait <strong>aucun symbole</strong> pour les objets que onze constats du
+  règlement interrogent : séparateurs, broyeurs, bassin, cuves, clapet, poste de relevage,
+  fourreau. Ces onze blocs sont donc une <strong>décision de charte</strong>, prise dans un seul
+  fichier pour rester discutable et réversible — et non un fait du référentiel.</p>
+
+  <p>La planche ci-dessous est <strong>dessinée depuis cette charte</strong> par
+  <code>tools/GuideSymboles</code> : ce sont les traits que l'extension pose réellement, à la
+  coordonnée près. Les onze vignettes partagent <strong>la même fenêtre</strong>, donc leurs
+  tailles sont comparables à l'œil ; la petite croix bleue est le <strong>point
+  d'insertion</strong>, et le banc vérifie que chaque symbole est bien centré dessus.</p>
+
+  <!-- Planche ENGENDREE par tools/GuideSymboles depuis SymbolesConstatsRules. Ne pas editer a la main. -->
+  <div class="symgrid">
+    <figure class="symcard">
+      <svg viewBox="-0.648 -0.378 1.296 0.756" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Symbole Separateur graisses">
+        <g class="ins"><line x1="-0.05" y1="0" x2="0.05" y2="0"/><line x1="0" y1="-0.05" x2="0" y2="0.05"/></g>
+        <g class="trait" fill="none" stroke-width="0.013" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="-0.4,0.25 0.4,0.25 0.4,-0.25 -0.4,-0.25"/>
+          <line x1="-0.1" y1="0.25" x2="-0.1" y2="-0.25"/>
+          <line x1="-0.4" y1="-0.1" x2="-0.1" y2="-0.1"/>
+          <line x1="-0.1" y1="0.1" x2="0.4" y2="0.1"/>
+        </g>
+      </svg>
+      <figcaption>
+        <b>Separateur graisses</b>
+        <code>COTATION SYMbole GRAisses</code>
+        <span>0.8 &#215; 0.5 u <i>(trace : 0.8 &#215; 0.5)</i></span>
+        <span class="constat">restaurant_graisses</span>
+        <span class="prix">aucun prix au classeur</span>
+      </figcaption>
+    </figure>
+    <figure class="symcard">
+      <svg viewBox="-0.648 -0.378 1.296 0.756" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Symbole Separateur fecules">
+        <g class="ins"><line x1="-0.05" y1="0" x2="0.05" y2="0"/><line x1="0" y1="-0.05" x2="0" y2="0.05"/></g>
+        <g class="trait" fill="none" stroke-width="0.013" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="-0.3,0.2 0.3,0.2 0.3,-0.2 -0.3,-0.2"/>
+          <line x1="0" y1="0.2" x2="0" y2="-0.2"/>
+        </g>
+      </svg>
+      <figcaption>
+        <b>Separateur fecules</b>
+        <code>COTATION SYMbole FECules</code>
+        <span>0.6 &#215; 0.4 u <i>(trace : 0.6 &#215; 0.4)</i></span>
+        <span class="constat">restaurant_graisses</span>
+        <span class="prix">aucun prix au classeur</span>
+      </figcaption>
+    </figure>
+    <figure class="symcard">
+      <svg viewBox="-0.648 -0.378 1.296 0.756" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Symbole Separateur hydrocarbures">
+        <g class="ins"><line x1="-0.05" y1="0" x2="0.05" y2="0"/><line x1="0" y1="-0.05" x2="0" y2="0.05"/></g>
+        <g class="trait" fill="none" stroke-width="0.013" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="-0.5,0.25 0.5,0.25 0.5,-0.25 -0.5,-0.25"/>
+          <line x1="-0.17" y1="0.25" x2="-0.17" y2="-0.25"/>
+          <line x1="0.17" y1="0.25" x2="0.17" y2="-0.25"/>
+          <circle cx="0.34" cy="-0" r="0.08"/>
+        </g>
+      </svg>
+      <figcaption>
+        <b>Separateur hydrocarbures</b>
+        <code>COTATION SYMbole HYDrocarbures</code>
+        <span>1 &#215; 0.5 u <i>(trace : 1 &#215; 0.5)</i></span>
+        <span class="constat">parking_hydrocarbures</span>
+        <span class="prix">aucun prix au classeur</span>
+      </figcaption>
+    </figure>
+    <figure class="symcard">
+      <svg viewBox="-0.648 -0.378 1.296 0.756" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Symbole Broyeur evier">
+        <g class="ins"><line x1="-0.05" y1="0" x2="0.05" y2="0"/><line x1="0" y1="-0.05" x2="0" y2="0.05"/></g>
+        <g class="trait" fill="none" stroke-width="0.013" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="0" cy="-0" r="0.15"/>
+          <line x1="0" y1="-0" x2="0.15" y2="-0"/>
+          <line x1="0" y1="-0" x2="-0.075" y2="-0.13"/>
+          <line x1="0" y1="-0" x2="-0.075" y2="0.13"/>
+        </g>
+      </svg>
+      <figcaption>
+        <b>Broyeur evier</b>
+        <code>COTATION SYMbole BROyeur</code>
+        <span>0.3 &#215; 0.3 u <i>(trace : 0.3 &#215; 0.3)</i></span>
+        <span class="constat">broyeurs</span>
+        <span class="prix">aucun prix au classeur</span>
+      </figcaption>
+    </figure>
+    <figure class="symcard">
+      <svg viewBox="-0.648 -0.378 1.296 0.756" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Symbole Sanibroyeur WC">
+        <g class="ins"><line x1="-0.05" y1="0" x2="0.05" y2="0"/><line x1="0" y1="-0.05" x2="0" y2="0.05"/></g>
+        <g class="trait" fill="none" stroke-width="0.013" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="-0.15,0.15 0.15,0.15 0.15,-0.15 -0.15,-0.15"/>
+          <circle cx="0" cy="-0" r="0.1"/>
+        </g>
+      </svg>
+      <figcaption>
+        <b>Sanibroyeur WC</b>
+        <code>COTATION SYMbole SANibroyeur</code>
+        <span>0.3 &#215; 0.3 u <i>(trace : 0.3 &#215; 0.3)</i></span>
+        <span class="constat">broyeurs</span>
+        <span class="prix">aucun prix au classeur</span>
+      </figcaption>
+    </figure>
+    <figure class="symcard">
+      <svg viewBox="-0.648 -0.378 1.296 0.756" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Symbole Bassin natation">
+        <g class="ins"><line x1="-0.05" y1="0" x2="0.05" y2="0"/><line x1="0" y1="-0.05" x2="0" y2="0.05"/></g>
+        <g class="trait" fill="none" stroke-width="0.013" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="-0.6,0.3 0.6,0.3 0.6,-0.3 -0.6,-0.3"/>
+          <line x1="-0.45" y1="0.3" x2="-0.45" y2="-0.3"/>
+          <line x1="-0.6" y1="-0" x2="-0.45" y2="-0"/>
+        </g>
+      </svg>
+      <figcaption>
+        <b>Bassin natation</b>
+        <code>COTATION SYMbole BASsin</code>
+        <span>1.2 &#215; 0.6 u <i>(trace : 1.2 &#215; 0.6)</i></span>
+        <span class="constat">vidange_piscine_bassin</span>
+        <span class="prix">aucun prix au classeur</span>
+      </figcaption>
+    </figure>
+    <figure class="symcard">
+      <svg viewBox="-0.648 -0.378 1.296 0.756" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Symbole Cuve avec retention">
+        <g class="ins"><line x1="-0.05" y1="0" x2="0.05" y2="0"/><line x1="0" y1="-0.05" x2="0" y2="0.05"/></g>
+        <g class="trait" fill="none" stroke-width="0.013" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="-0.35,0.35 0.35,0.35 0.35,-0.35 -0.35,-0.35"/>
+          <circle cx="0" cy="-0" r="0.22"/>
+        </g>
+      </svg>
+      <figcaption>
+        <b>Cuve avec retention</b>
+        <code>COTATION SYMbole CUVe</code>
+        <span>0.7 &#215; 0.7 u <i>(trace : 0.7 &#215; 0.7)</i></span>
+        <span class="constat">stockage_produits_liquides</span>
+        <span class="prix">aucun prix au classeur</span>
+      </figcaption>
+    </figure>
+    <figure class="symcard">
+      <svg viewBox="-0.648 -0.378 1.296 0.756" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Symbole Clapet anti-refoulement">
+        <g class="ins"><line x1="-0.05" y1="0" x2="0.05" y2="0"/><line x1="0" y1="-0.05" x2="0" y2="0.05"/></g>
+        <g class="trait" fill="none" stroke-width="0.013" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="-0.125,0.125 0.125,0.125 0.125,-0.125 -0.125,-0.125"/>
+          <line x1="-0.125" y1="0.125" x2="0.125" y2="-0.125"/>
+          <line x1="0" y1="-0" x2="0.09" y2="0.03"/>
+        </g>
+      </svg>
+      <figcaption>
+        <b>Clapet anti-refoulement</b>
+        <code>COTATION SYMbole CLApet</code>
+        <span>0.25 &#215; 0.25 u <i>(trace : 0.25 &#215; 0.25)</i></span>
+        <span class="constat">anti_refoulement_contrebas</span>
+        <span class="prix">220 EUR <i>(unite non renseignee)</i></span>
+      </figcaption>
+    </figure>
+    <figure class="symcard">
+      <svg viewBox="-0.648 -0.378 1.296 0.756" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Symbole Poste de relevage">
+        <g class="ins"><line x1="-0.05" y1="0" x2="0.05" y2="0"/><line x1="0" y1="-0.05" x2="0" y2="0.05"/></g>
+        <g class="trait" fill="none" stroke-width="0.013" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="0" cy="-0" r="0.3"/>
+          <line x1="0" y1="0.2" x2="0" y2="-0.2"/>
+          <line x1="-0.09" y1="-0.08" x2="0" y2="-0.2"/>
+          <line x1="0.09" y1="-0.08" x2="0" y2="-0.2"/>
+        </g>
+      </svg>
+      <figcaption>
+        <b>Poste de relevage</b>
+        <code>COTATION SYMbole RELevage</code>
+        <span>0.6 &#215; 0.6 u <i>(trace : 0.6 &#215; 0.6)</i></span>
+        <span class="constat">anti_refoulement_contrebas</span>
+        <span class="prix">aucun prix au classeur</span>
+      </figcaption>
+    </figure>
+    <figure class="symcard">
+      <svg viewBox="-0.648 -0.378 1.296 0.756" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Symbole Cuve sans retention">
+        <g class="ins"><line x1="-0.05" y1="0" x2="0.05" y2="0"/><line x1="0" y1="-0.05" x2="0" y2="0.05"/></g>
+        <g class="trait" fill="none" stroke-width="0.013" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="0" cy="-0" r="0.22"/>
+          <line x1="-0.35" y1="0.35" x2="-0.22" y2="0.22"/>
+          <line x1="-0.22" y1="0.35" x2="-0.35" y2="0.22"/>
+        </g>
+      </svg>
+      <figcaption>
+        <b>Cuve sans retention</b>
+        <code>COTATION SYMbole SSRetention</code>
+        <span>0.7 &#215; 0.7 u <i>(trace : 0.57 &#215; 0.57)</i></span>
+        <span class="constat">stockage_produits_liquides</span>
+        <span class="prix">aucun prix au classeur</span>
+      </figcaption>
+    </figure>
+    <figure class="symcard">
+      <svg viewBox="-0.648 -0.378 1.296 0.756" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Symbole Fourreau">
+        <g class="ins"><line x1="-0.05" y1="0" x2="0.05" y2="0"/><line x1="0" y1="-0.05" x2="0" y2="0.05"/></g>
+        <g class="trait" fill="none" stroke-width="0.013" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="0" cy="-0" r="0.2"/>
+          <circle cx="0" cy="-0" r="0.13"/>
+        </g>
+      </svg>
+      <figcaption>
+        <b>Fourreau</b>
+        <code>COTATION SYMbole FOUrreau</code>
+        <span>0.4 &#215; 0.4 u <i>(trace : 0.4 &#215; 0.4)</i></span>
+        <span class="constat">reseaux_publics_emprise_privee</span>
+        <span class="prix">2 EUR <i>(unite non renseignee)</i></span>
+      </figcaption>
+    </figure>
+  </div>
+
+  <p>Tous se posent par <code>COTATION SYMbole</code>, tous sur
+  <code>A600-ELEMENT ASSAINISSEMENT</code> — le calque que la charte donne déjà aux éléments
+  ponctuels d'assainissement. <strong>Aucun calque nouveau</strong> n'a été créé pour eux. Deux
+  seulement portent un prix au classeur : le clapet, à 220,00 EUR, et le fourreau, à 2,00 EUR —
+  <strong>sans unité renseignée</strong> ni pour l'un ni pour l'autre, ce que les vignettes
+  disent plutôt que de le supposer.</p>
+
+  <h3 id="guide-exemples">Six exemples</h3>
+
+  <h4>1. Tracer une canalisation, en changeant de diamètre en route</h4>
+
+  <p>Tapez <code>CANALISATION</code>, puis cliquez les points. Pendant le tracé :
+  <code>[D]iametre [M]ateriau [P]ente [A]rc [G]uides [U]ndo</code>. Chaque changement ouvre une
+  <strong>portion</strong> : sa polyligne, sa flèche de sens, son étiquette. Vous n'avez donc pas
+  à retracer quoi que ce soit pour passer d'un Ø 125 à un Ø 160 : le changement se fait au point
+  suivant, et le plan garde les deux.</p>
+
+  <p>Pour changer le Ø ou le matériau d'une canalisation <strong>déjà tracée</strong>, c'est
+  <code>CANALMODIF</code> — pas un retracé.</p>
+
+  <h4>2. Caler les profondeurs, puis couper</h4>
+
+  <p><code>FILEAU</code> cale automatiquement les profondeurs de tout le réseau : il part des
+  ouvrages cotés et propage. <code>COUPE</code> en tire le profil en long d'une branche, avec les
+  niveaux déclarés par <code>ETAGE</code>. L'ordre compte : <code>COUPE</code> ne peut dessiner
+  que ce que <code>FILEAU</code> ou vos cotes ont établi.</p>
+
+  <h4>3. Coter une canalisation</h4>
+
+  <p><code>COTATION</code> puis <kbd>Entrée</kbd> donne <code>Points</code>, une
+  <strong>vraie cote AutoCAD associative</strong> qui se recalcule quand les points bougent. Le
+  mode <code>Canalisation</code> écrit le triplet du métier :</p>
+
+<pre><code>L = 12.50 m  dH = -0.45 m  p = 2.0 %</code></pre>
+
+  <p>— longueur <strong>développée</strong> (arcs compris), dénivelé et pente réelle, couronne
+  contre couronne selon le fascicule 70. Le sens vient du tracé, pas d'une convention.</p>
+
+  <h4>4. Contrôler tout le plan d'un coup</h4>
+
+  <p>Trois modes ne demandent aucune sélection et traitent le dessin entier :
+  <code>Diametres</code> étiquette les Ø manquants ou tous, <code>Profondeurs</code> cote les
+  profondeurs, <code>Pentes</code> cote les pentes <em>avec le verdict du référentiel</em> (cible
+  AROD 2–3 %, planchers DTU 60.11 et CEREMA). Les modes de contrôle —
+  <code>Espacement</code>, <code>Direction</code>, <code>Rupture</code>, <code>VISite</code>… —
+  rendent un rapport à la ligne de commande et n'écrivent dans le dessin que ce qu'ils ont
+  mesuré.</p>
+
+  <h4>5. Poser un symbole de constat</h4>
+
+  <p>Transcription réelle, engendrée depuis les règles : les phrases ci-dessous sont celles que
+  le code écrit, et non une paraphrase.</p>
+
+  <!-- Transcription ENGENDREE par tools/GuideSymboles. Ne pas editer a la main. -->
+<pre><code>Commande: <b>COTATION</b>
+Coter [Points/Canalisation/.../SYMbole/.../MISe] &lt;Points&gt;: <b>SYMbole</b>
+CES 11 SYMBOLES SONT UNE DECISION DE CHARTE, PAS UN FAIT DU REFERENTIEL. Le gabarit n'en a aucun : ses 14 blocs reutilisables sont des regards, des tes, des siphons, un depart de chute, un dauphin EP, une colonne, un BPE, une fleche, un marqueur de defaut, une echelle et un nord, et aucun de ses 138 blocs releves ne porte ces objets. Les NOMS reprennent les mots du reglement -- separateur a graisses, debourbeur, dispositif de broyage, bassin de natation, stockage avec retention --, le CALQUE est celui que la charte donne deja aux elements ponctuels d'assainissement -- aucun calque nouveau pour EUX, le seul ajoute depuis l'est pour le reseau public et vient d'ailleurs --, et la GEOMETRIE reste dans le registre des blocs existants : segments, cercles, polylignes fermees, aucun texte interieur. Rien d'autre n'est pose. Si la charte en decide autrement, un seul fichier est a reprendre.
+Symbole a poser [GRAisses/FECules/HYDrocarbures/BROyeur/SANibroyeur/BASsin/CUVe/CLApet/RELevage/SSRetention/FOUrreau]: <b>CLApet</b>
+Clapet anti-refoulement (0.25 x 0.25 u) -- ouvre le constat anti_refoulement_contrebas, au prix de 220.00 EUR.
+Point d&#39;insertion du symbole: <b>&lt;clic&gt;</b>
+✓ Clapet anti-refoulement pose sur A600-ELEMENT ASSAINISSEMENT.
+LES 11 SYMBOLES OUVRENT 7 CONSTATS -- restaurant_graisses, parking_hydrocarbures, broyeurs, vidange_piscine_bassin, stockage_produits_liquides, anti_refoulement_contrebas, reseaux_publics_emprise_privee -- et ils n'en ouvrent pas un dixieme. Un symbole rend l'objet LISIBLE au plan : il ne rend lisible ni l'activite qui l'exige (restaurant, garage, station-service), ni l'anciennete du batiment dont depend l'interdiction des broyeurs, ni la conformite de l'ouvrage, ni son entretien. Ces questions restent hors du dessin, et les modes le disent chacun a sa place.
+</code></pre>
+
+  <h4>6. Déclarer un tracé public</h4>
+
+  <p><code>COTATION PUBlic</code> demande une sélection, puis bascule les entités choisies sur
+  <code>A590-CANA PUBLIC</code> (couleur 252). C'est le seul calque que l'extension ajoute au
+  gabarit pour la propriété, et il n'a qu'<strong>un</strong> côté : un tracé qui n'y est pas
+  n'est pas « privé », il est <strong>non classé</strong>. Le mode le dit à chaque appel, avant
+  de rien changer.</p>
+
+  <div class="note">
+    <p><strong>Ce que l'extension ne fera pas à votre place.</strong> Un tracé est public parce
+    que <em>quelqu'un l'y a mis</em> : la domanialité se lit à un acte, à une servitude ou au
+    plan du concessionnaire, jamais à un trait. De même, un symbole rend un objet
+    <strong>lisible</strong> au plan, il ne rend lisible ni l'activité qui l'exige, ni l'âge du
+    bâtiment, ni l'entretien de l'ouvrage. Chaque mode énonce ses réserves à l'exécution — elles
+    font partie du résultat.</p>
+  </div>
+
+  <h3 id="guide-modes">Les 55 modes de <code>COTATION</code></h3>
+
+  <p>Une seule commande, parce qu'un mode n'est jamais une commande : l'inventaire de la CI
+  compte toujours <strong>31 commandes</strong>, et c'est voulu. Le tableau est lui aussi
+  <strong>extrait de l'<code>AIDE</code></strong>.</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Mode</th><th>Ce qu'il fait, et ce qu'il refuse de faire</th></tr></thead>
+    <tbody>
+      <tr><td><code>Canalisation / Branche</code></td><td>L = 12.50 m  dH = -0.45 m  p = 2.0 %, longueur DEVELOPPEE et pente reelle</td></tr>
+      <tr><td><code>Diametres</code></td><td>etiquette tout le plan d'un coup [Manquantes/Toutes], par le code et le calque de CANALISATION</td></tr>
+      <tr><td><code>Profondeurs</code></td><td>cote tout le plan d'un coup, par le calcul</td></tr>
+      <tr><td><code>Pentes</code></td><td>cote tout le plan d'un coup, avec le verdict du referentiel (cible AROD 2-3 %, planchers DTU 60.11 / CEREMA)</td></tr>
+      <tr><td><code>Regards</code></td><td>cote la dimension de chaque ouvrage et ce qu'elle dit de l'acces (NF EN 476 : 800 harnais, 1000 visitable)</td></tr>
+      <tr><td><code>Espacement</code></td><td>controle la distance entre regards de VISITE, le long du reseau (CEREMA : 80 m maxi, 50 m standard)</td></tr>
+      <tr><td><code>Direction</code></td><td>signale les coudes sans regard (regle</td></tr>
+      <tr><td><code>Rupture</code></td><td>signale les changements de PENTE sans regard -- y compris sur une grille, ou le reseau est pourtant raccorde</td></tr>
+      <tr><td><code>Couverture</code></td><td>terre au-dessus de la generatrice SUP. = Fe - diametre exterieur (F70-I : 0,8 m sous chaussee, 0,6 sous trottoir)</td></tr>
+      <tr><td><code>Lit</code></td><td>profondeur de FOUILLE que le lit de pose impose sous la generatrice INF. (F70-I : 0,1 m sol normal, 0,15 m sol dur)</td></tr>
+      <tr><td><code>Grillage</code></td><td>RELEVE la profondeur de pose (couv. - 0,3 m)</td></tr>
+      <tr><td><code>Tranchee</code></td><td>largeur par le Tableau 11 (F70-I p.127) et BLINDAGE obligatoire (decret du 8/1/1965 art. 66)</td></tr>
+      <tr><td><code>ENrobage</code></td><td>hauteur (lit + Dext + remblai initial) et</td></tr>
+      <tr><td><code>REMblai</code></td><td>le remblai proprement dit AU-DESSUS de</td></tr>
+      <tr><td><code>COMpactage</code></td><td>nombre de COUCHES de 0,20 m (bordereau AROD) par zone, retraits de blindage, et ou la methode doit changer</td></tr>
+      <tr><td><code>DEblai</code></td><td>volume en place, FOISONNE (x1,4), bennes de 6 m3, quantite de devis (x1,1) et cout indicatif a 110 EUR/m3</td></tr>
+      <tr><td><code>REFection</code></td><td>surface de tranchee a refaire, les 2 ou 3 fois qu'elle passe au devis, volume de beton et prix de finition</td></tr>
+      <tr><td><code>CHantier</code></td><td>habilitations exigees (AIPR/CATEC/SS4),</td></tr>
+      <tr><td><code>REColement</code></td><td>inventaire des donnees manquantes au plan</td></tr>
+      <tr><td><code>ESSais</code></td><td>perimetre des essais et prix de DEVIS du</td></tr>
+      <tr><td><code>ITV</code></td><td>les observations du plan sont-elles au VOCABULAIRE controle ? Une ligne hors lexique est absente du rapport</td></tr>
+      <tr><td><code>CUrage</code></td><td>AUTO-curage par Manning-Strickler (Ks 70, sans debit), et les troncons a hydrocurer d'apres les depots releves</td></tr>
+      <tr><td><code>LIMite</code></td><td>le regard de limite de propriete -- presence,</td></tr>
+      <tr><td><code>BPE</code></td><td>le regard de BRANCHEMENT -- meme ouvrage, quatre</td></tr>
+      <tr><td><code>TE</code></td><td>la piece au pied de chaque descente -- un TE en</td></tr>
+      <tr><td><code>SIPhon</code></td><td>la moitie EP du precedent -- presence au pied,</td></tr>
+      <tr><td><code>SOL</code></td><td>le siphon de sol et la grille -- nature du</td></tr>
+      <tr><td><code>AValoir</code></td><td>la grille avaloir -- fonction EP, descente</td></tr>
+      <tr><td><code>CANiveau</code></td><td>la grille caniveau -- le seul METRE au metre (85 EUR/ml), et le refoulement que la maison a elle-meme decrit</td></tr>
+      <tr><td><code>VISite</code></td><td>le regard de visite -- la CUNETTE, troisieme regle du S6.2 que rien ne lisait, et le ROLE de chaque regard</td></tr>
+      <tr><td><code>TAMpon</code></td><td>le tampon -- origine de toute profondeur, et sa cote n'est dans AUCUN des douze attributs connus</td></tr>
+      <tr><td><code>PIed</code></td><td>le te de visite en pied de chute -- ONZE territoires sur l'EP (corrige TE), et le DN mini 100 mm de la colonne</td></tr>
+      <tr><td><code>BOIte</code></td><td>la boite de branchement -- le MOT de T7 et T12</td></tr>
+      <tr><td><code>DISpositif</code></td><td>le dispositif de raccordement -- la seule question que les TREIZE territoires posent, et rien ne dit ce que c'est</td></tr>
+      <tr><td><code>MATerialisation</code></td><td>la limite public/prive -- TROIS sens du mot, et le calque A002-CADASTRE que LIMite croyait absent</td></tr>
+      <tr><td><code>RECTiligne</code></td><td>le trace du branchement -- MESURE, et deux autorites qui chiffrent deux objets differents (T1 art. 4.2 / DTU 60.11)</td></tr>
+      <tr><td><code>EQUipement</code></td><td>l'equipement privatif -- une question de POSITION, qui termine ce que LIMite refusait de qualifier</td></tr>
+      <tr><td><code>MODification</code></td><td>la partie publique sans autorisation -- HUIT types de raccordement, et le plus suspect est le defaut de l'app</td></tr>
+      <tr><td><code>DEFauts</code></td><td>les defauts sur le branchement -- la FRONTIERE decide si un desordre est chiffrable, et les cles Qxxx ne sont pas portables</td></tr>
+      <tr><td><code>ETUde</code></td><td>l'etude jusqu'au branchement -- une question que le modele T1 n'a PAS, posee par trois territoires en trois orthographes</td></tr>
+      <tr><td><code>CONtrebas</code></td><td>l'EU en contrebas de l'egout -- les TREIZE la posent, sous SIX intitules d'article, et deux ne mesurent pas la meme chose</td></tr>
+      <tr><td><code>ANTirefoulement</code></td><td>la protection contre le reflux -- CINQ questions, un seul territoire les pose toutes, et T1 pas celle de son titre</td></tr>
+      <tr><td><code>NOMbre</code></td><td>le nombre de branchements -- HUIT unites de compte, deux seulement au plan, et la tension de BPE qui se dissout</td></tr>
+      <tr><td><code>CLAndestin</code></td><td>le branchement clandestin -- DEUX territoires, et un plan ne peut designer que des CANDIDATS, jamais le verdict</td></tr>
+      <tr><td><code>EMPrise</code></td><td>les reseaux publics sous emprise privee -- UN seul territoire, et la charte ne classe JAMAIS par propriete</td></tr>
+      <tr><td><code>SYMbole</code></td><td>pose les ONZE symboles que la charte n'avait pas (separateurs, broyeurs, bassin, deux cuves, clapet, relevage, fourreau) -- le seul mode</td></tr>
+      <tr><td><code>PREtraitement</code></td><td>graisses, hydrocarbures et entretien -- TROIS constats en un, parce que CPS les range sous un seul article</td></tr>
+      <tr><td><code>BROyeur</code></td><td>le dispositif de broyage -- DEUX objets sous un constat, et l'interdiction depend de l'age du batiment, hors du plan</td></tr>
+      <tr><td><code>PIScine</code></td><td>la vidange de bassin -- CINQ conditions qui ne s'impliquent pas, et une vidange est un EVENEMENT, pas un etat</td></tr>
+      <tr><td><code>STOckage</code></td><td>les produits liquides -- trois voies pour dire l'absence de retention, depuis que le dixieme symbole existe</td></tr>
+      <tr><td><code>PUBlic</code></td><td>declare des traces PUBLICS sur A590-CANA PUBLIC -- le calque que la charte n'avait pas, elle ne classait pas par propriete</td></tr>
+      <tr><td><code>AEP</code></td><td>l'independance des reseaux interieurs -- MESURABLE par la nature EauPotable, que Separativite avait mise de cote</td></tr>
+      <tr><td><code>REJets</code></td><td>les deversements interdits -- 20 libelles, et le seuil de 30 degres est le chiffre le PLUS STABLE du corpus</td></tr>
+      <tr><td><code>EUNd</code></td><td>l'effluent non domestique -- TROIS constats, aucun au plan : un document, une analyse, une activite</td></tr>
+      <tr><td><code>MISe</code></td><td>la mise en conformite -- le seul constat de l'index qui soit une CONCLUSION, et il se deduit au lieu de se mesurer</td></tr>
+    </tbody>
+  </table></div>
+
+</section>
+
 <section id="commandes">
-  <h2><span class="n">02</span>Les 31 commandes</h2>
+  <h2><span class="n">03</span>Les 31 commandes</h2>
   <div class="tw"><table>
     <thead><tr><th>Commande</th><th>Module</th><th>Ce qu'elle pose</th><th>Calque</th><th>État</th></tr></thead>
     <tbody>
@@ -207,7 +759,7 @@
 </section>
 
 <section id="mur">
-  <h2><span class="n">03</span>Tracer un mur : les options en cours de saisie</h2>
+  <h2><span class="n">04</span>Tracer un mur : les options en cours de saisie</h2>
   <p><code>MURSOUSOL</code>, <code>MURRDC</code> et <code>CLOISON</code> gardent sept options
   accessibles <strong>sans quitter la commande</strong>, comme l'outil Mur de l'app :</p>
   <div class="tw"><table>
@@ -287,7 +839,7 @@
 </section>
 
 <section id="courbe">
-  <h2><span class="n">04</span>Murs courbes</h2>
+  <h2><span class="n">05</span>Murs courbes</h2>
   <p>La touche <code>A</code> fait de chaque point suivant un <strong>arc</strong> au lieu d'un
   segment droit. Deux cas, selon qu'il y a déjà de quoi hériter une tangente :</p>
   <ul>
@@ -343,7 +895,7 @@
 </section>
 
 <section id="guides">
-  <h2><span class="n">05</span>Lignes de guidage</h2>
+  <h2><span class="n">06</span>Lignes de guidage</h2>
   <p>La touche <code>G</code> — active par défaut — allume l'aperçu dynamique : pendant que la
   souris bouge, l'extension affiche en <strong>vert</strong> les lignes de guidage et ajuste le
   point <em>avant même le clic</em>. C'est le repérage polaire et objet d'AutoCAD, mais nourri
@@ -440,7 +992,7 @@
 </section>
 
 <section id="cana-chg">
-  <h2><span class="n">06</span>Changer le Ø ou le matériau en cours de route</h2>
+  <h2><span class="n">07</span>Changer le Ø ou le matériau en cours de route</h2>
   <p><code>CANALISATION</code> garde trois options pendant la saisie des points :</p>
   <div class="tw"><table>
     <thead><tr><th>Touche</th><th>Effet</th></tr></thead>
@@ -547,7 +1099,7 @@
 </section>
 
 <section id="canalmodif">
-  <h2><span class="n">07</span>CANALMODIF — modifier une canalisation déjà tracée</h2>
+  <h2><span class="n">08</span>CANALMODIF — modifier une canalisation déjà tracée</h2>
   <p>C'est l'autre moitié du changement en cours de route. <code>CANALISATION</code> le fait
   <em>pendant</em> le tracé, donc il faut le savoir d'avance ; <code>CANALMODIF</code> reprend
   un tracé existant, ce qui est le cas réel quand on reporte un rapport d'inspection : « à
@@ -591,7 +1143,7 @@
 </section>
 
 <section id="fileau">
-  <h2><span class="n">08</span>FILEAU — caler automatiquement les profondeurs</h2>
+  <h2><span class="n">09</span>FILEAU — caler automatiquement les profondeurs</h2>
   <p>L'équivalent de la pente et des cotes de radier de Revit MEP, avec la convention AROD. Le
   calcul tient en une ligne, et elle vient du métier :</p>
 <pre><code>prof_aval = prof_amont + (Ø_aval − Ø_amont)/1000 + L × pente/100</code></pre>
@@ -675,7 +1227,7 @@
 </section>
 
 <section id="coupe">
-  <h2><span class="n">09</span>COUPE — le profil en long</h2>
+  <h2><span class="n">10</span>COUPE — le profil en long</h2>
   <p>La représentation classique du métier, et l'équivalent d'une coupe Revit :</p>
 <pre><code>  sol  ────●─────────────────●──────────  sol (+0.00 m)
            │                 │
@@ -778,7 +1330,7 @@
 </section>
 
 <section id="etages">
-  <h2><span class="n">10</span>ETAGE — les niveaux et leur altitude NGF</h2>
+  <h2><span class="n">11</span>ETAGE — les niveaux et leur altitude NGF</h2>
   <p>L'équivalent des <strong>Levels</strong> de Revit — <code>arod-etages-store.js</code> se
   dit lui-même « inspiré de Revit (Levels) et Bluebeam Sets/Sheets ».</p>
 
@@ -833,7 +1385,7 @@
 </section>
 
 <section id="diametres">
-  <h2><span class="n">11</span>Les diamètres par matériau — et la fin du <code>a_verifier</code></h2>
+  <h2><span class="n">12</span>Les diamètres par matériau — et la fin du <code>a_verifier</code></h2>
   <p>Je traînais depuis plusieurs tours : « trois diamètres <code>a_verifier</code> (acier
   EN 1123-2, PP EN 1451-1, cuivre), qui demandent des normes payantes ». <strong>C'était faux
   sur les trois points.</strong></p>
@@ -923,7 +1475,7 @@
 </section>
 
 <section id="fosses">
-  <h2><span class="n">12</span>Les fosses et les bassins — une question mal posée</h2>
+  <h2><span class="n">13</span>Les fosses et les bassins — une question mal posée</h2>
   <p>J'avais noté ce poste <strong>bloqué</strong> : « le gabarit n'a ni bloc ni code repère ».
   Les deux manques sont réels — et ce n'était pas le sujet.</p>
 
@@ -1155,7 +1707,7 @@ int. 2.50 x 1.20 m · plaques 0.80 x 0.80 m · ARTICLE 31 (T1)</code></pre>
 </section>
 
 <section id="hachures">
-  <h2><span class="n">13</span>Les hachures de mur — deux autorités qui divergent</h2>
+  <h2><span class="n">14</span>Les hachures de mur — deux autorités qui divergent</h2>
   <p>Le dernier poste de la liste « encore faux ». Ce n'était pas un dessin faux mais une
   <strong>capacité inutilisée</strong> : les trois calques existaient,
   <code>WallConfig.GetHatchLayerName</code> les exposait déjà, et aucune commande ne les
@@ -1237,7 +1789,7 @@ int. 2.50 x 1.20 m · plaques 0.80 x 0.80 m · ARTICLE 31 (T1)</code></pre>
 </section>
 
 <section id="raccorder">
-  <h2><span class="n">14</span>RACCORDER — refondue : six défauts, dont trois destructeurs</h2>
+  <h2><span class="n">15</span>RACCORDER — refondue : six défauts, dont trois destructeurs</h2>
   <p>La dernière commande du dépôt qui n'avait <strong>jamais été relue</strong> depuis
   l'origine. L'audit en a tiré ceci :</p>
 
@@ -1314,7 +1866,7 @@ int. 2.50 x 1.20 m · plaques 0.80 x 0.80 m · ARTICLE 31 (T1)</code></pre>
 </section>
 
 <section id="vrd">
-  <h2><span class="n">15</span>Les calques VRD — et la commande supprimée</h2>
+  <h2><span class="n">16</span>Les calques VRD — et la commande supprimée</h2>
   <p>C'était le dernier endroit où l'extension écrivait hors charte : <strong>dix calques
   inventés</strong> et une commande sans autorité.</p>
 
@@ -1472,7 +2024,7 @@ ACAD_ISO12W100              tiret deux points, motif 21     u</code></pre>
 </section>
 
 <section id="culotte">
-  <h2><span class="n">16</span>CULOTTE — refondue : une culotte n'est pas un symbole</h2>
+  <h2><span class="n">17</span>CULOTTE — refondue : une culotte n'est pas un symbole</h2>
 
 <pre><code>CULOTTE          (alias BRANCHEMENT)</code></pre>
 
@@ -1589,7 +2141,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
 </section>
 
 <section id="cotation">
-  <h2><span class="n">17</span>COTATION — coter, dans les deux sens du mot</h2>
+  <h2><span class="n">18</span>COTATION — coter, dans les deux sens du mot</h2>
 
 <pre><code>COTATION [Points/Canalisation/Branche/Diametres] &lt;Points&gt;</code></pre>
 
@@ -5697,7 +6249,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   <p>Ce qui manquait, c'est <strong>le mot</strong>. Les treize territoires de l'index en
   emploient quatre, selon leur règlement local :</p>
 
-  <div class="tablewrap"><table>
+  <div class="tw"><table>
     <thead><tr><th>Mot du règlement</th><th>Territoires</th><th>Dispositif apparié</th></tr></thead>
     <tbody>
       <tr><td>« regard de limite de propriété »</td><td><strong>trois</strong> — T1, T2, T10</td>
@@ -5723,7 +6275,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   de <a href="#limite"><code>LIMite</code></a> et de <a href="#bpe"><code>BPE</code></a> — ne
   connaissait <strong>qu'un</strong> des sept noms de cet ouvrage. Il ignorait :</p>
 
-  <div class="tablewrap"><table>
+  <div class="tw"><table>
     <thead><tr><th>Nom ignoré</th><th>Autorité</th><th>Portée</th></tr></thead>
     <tbody>
       <tr><td>« boîte de branchement »</td>
@@ -5886,7 +6438,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   <code>regard_limite_propriete</code> que les <strong>treize</strong> territoires de l'index
   posent <strong>tous</strong> :</p>
 
-  <div class="tablewrap"><table>
+  <div class="tw"><table>
     <thead><tr><th>Question</th><th>Territoires</th></tr></thead>
     <tbody>
       <tr><td>« Absence de dispositif de limite de propriété ? »</td><td>T1, T2, T10</td></tr>
@@ -6038,7 +6590,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   <p>« Matérialisation de la limite » se dit de trois choses différentes, et les confondre est
   l'erreur naturelle :</p>
 
-  <div class="tablewrap"><table>
+  <div class="tw"><table>
     <thead><tr><th>Sens</th><th>Ce que c'est</th><th>Le plan peut-il ?</th></tr></thead>
     <tbody>
       <tr><td><strong>sur le terrain</strong></td>
@@ -6183,7 +6735,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 
   <h4>Deux autorités chiffrent le tracé, pour deux objets différents</h4>
 
-  <div class="tablewrap"><table>
+  <div class="tw"><table>
     <thead><tr><th>Objet</th><th>Exigence</th><th>Source</th></tr></thead>
     <tbody>
       <tr><td><strong>branchement particulier à l'égout</strong></td>
@@ -6342,7 +6894,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   équipement. Le référentiel les nomme <strong>ailleurs</strong>, chacun avec sa propre question et
   son propre article, dans d'<strong>autres sections</strong> du questionnaire :</p>
 
-  <div class="tablewrap"><table>
+  <div class="tw"><table>
     <thead><tr><th>Équipement</th><th>Question</th><th>Article</th><th>Section</th></tr></thead>
     <tbody>
       <tr><td>relevage des EU</td><td>Q022</td><td>Art. 33</td><td>II</td></tr>
@@ -6390,7 +6942,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   <p>Le relevé complet de la section I de <code>questions_canoniques.md</code> en donne
   <strong>quatre</strong> :</p>
 
-  <div class="tablewrap"><table>
+  <div class="tw"><table>
     <thead><tr><th>Précondition</th><th>Questions</th></tr></thead>
     <tbody>
       <tr><td><strong>aucune</strong> — toujours active</td>
@@ -6497,7 +7049,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
     <code>BRANCH_TYPES</code> de l'app.</p>
   </div>
 
-  <div class="tablewrap"><table>
+  <div class="tw"><table>
     <thead><tr><th>Groupe — <strong>lecture, pas donnée</strong></th><th>Types</th></tr></thead>
     <tbody>
       <tr><td><strong>pièce moulée</strong>, posée <em>avec</em> la conduite et tarifée par
@@ -6538,7 +7090,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 
   <h4>Q012 est la charnière entre deux articles</h4>
 
-  <div class="tablewrap"><table>
+  <div class="tw"><table>
     <thead><tr><th>Question</th><th>Article(s)</th></tr></thead>
     <tbody>
       <tr><td>Q011 — équipement privatif</td><td><strong>Art. 4.1</strong></td></tr>
@@ -6562,7 +7114,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 
   <h4>Deux sources, deux libellés, deux différences dans un seul</h4>
 
-  <div class="tablewrap"><table>
+  <div class="tw"><table>
     <thead><tr><th>Source</th><th>Libellé</th></tr></thead>
     <tbody>
       <tr><td><code>questions_canoniques.md</code></td>
@@ -6655,7 +7207,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   <code>DefautRules.Catalogue</code> — une seule liste, que <code>ItvRules</code> lit déjà. Mais ils
   ne sont pas de même nature :</p>
 
-  <div class="tablewrap"><table>
+  <div class="tw"><table>
     <thead><tr><th>Portée</th><th>Combien</th><th>Lesquels</th></tr></thead>
     <tbody>
       <tr><td><strong>sur un parcours</strong> — un métrage, donc une position</td>
@@ -6703,7 +7255,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   <p>Et <code>maj_classeur_T3_T5.md</code> le montre. L'onglet <strong>T5</strong>, qui
   <strong>existait déjà</strong> avec 36 questions, a ses propres clés :</p>
 
-  <div class="tablewrap"><table>
+  <div class="tw"><table>
     <thead><tr><th>Clé T5</th><th>Ce qu'elle désigne en T5</th>
       <th>Ce qu'elle désigne dans le modèle T1</th></tr></thead>
     <tbody>
@@ -6764,7 +7316,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 
   <h4>Sept mots, trois orthographes</h4>
 
-  <div class="tablewrap"><table>
+  <div class="tw"><table>
     <thead><tr><th>Territoire</th><th>Libellé, verbatim</th><th>Article</th></tr></thead>
     <tbody>
       <tr><td><strong>T2</strong></td>
@@ -6808,7 +7360,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 
   <h4>Quatre autorités, et la réponse n'est pas dans le plan</h4>
 
-  <div class="tablewrap"><table>
+  <div class="tw"><table>
     <thead><tr><th>Où</th><th>Quoi</th><th>Source</th></tr></thead>
     <tbody>
       <tr><td><strong>section I</strong> — Objet de la demande</td>
@@ -6871,7 +7423,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   <strong>T2</strong> pose <strong>trois</strong> questions exclusives sous un seul article —
   <code>ARTICLE 5.1</code>, titré « SYSTÈME SÉPARATIF », chapitre « DISPOSITIONS GENERALES » :</p>
 
-  <div class="tablewrap"><table>
+  <div class="tw"><table>
     <thead><tr><th>Question</th><th>Clé canonique</th></tr></thead>
     <tbody>
       <tr><td>Réseau séparatif ?</td><td><code>Q001</code></td></tr>
@@ -6963,7 +7515,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 
   <h4>Six intitulés pour une question</h4>
 
-  <div class="tablewrap"><table>
+  <div class="tw"><table>
     <thead><tr><th>Intitulé de l'article</th><th>Territoires</th></tr></thead>
     <tbody>
       <tr><td>OBLIGATION DE RACCORDEMENT</td><td>T1, T10, T11, T12, CPS</td></tr>
@@ -7068,7 +7620,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   <p>Le constat <code>anti_refoulement_contrebas</code> n'est pas une question mais
   <strong>cinq</strong>, et les treize territoires n'en prennent pas le même sous-ensemble :</p>
 
-  <div class="tablewrap"><table>
+  <div class="tw"><table>
     <thead><tr><th>Famille</th><th>Clé</th><th>Territoires</th></tr></thead>
     <tbody>
       <tr><td>Absence de dispositif anti-refoulement sous la chaussée</td><td>—</td>
@@ -7168,7 +7720,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 
   <h4>Huit unités, et six ne sont pas au plan</h4>
 
-  <div class="tablewrap"><table>
+  <div class="tw"><table>
     <thead><tr><th>Unité</th><th>Territoires</th><th>Au plan ?</th></tr></thead>
     <tbody>
       <tr><td>le type d'effluent</td><td>T6, T8, T9, T11, T12, CPS</td>
@@ -7318,7 +7870,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 
   <h4>Trois termes, et un seul se lit</h4>
 
-  <div class="tablewrap"><table>
+  <div class="tw"><table>
     <thead><tr><th>Terme</th><th>Au plan ?</th></tr></thead>
     <tbody>
       <tr><td>« réseaux publics »</td>
@@ -7414,7 +7966,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 
   <h4>Les onze</h4>
 
-  <div class="tablewrap"><table>
+  <div class="tw"><table>
     <thead><tr><th>Bloc</th><th>Encombrement</th><th>Constat ouvert</th><th>Prix</th></tr></thead>
     <tbody>
       <tr><td><code>Separateur graisses</code></td><td>0,8 × 0,5 u</td>
@@ -7506,7 +8058,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   graisses (<code>ARTICLE 62</code>). Le stockage reste traité à part ici, parce que VGP l'isole et
   que la rétention n'est pas un prétraitement.</p>
 
-  <div class="tablewrap"><table>
+  <div class="tw"><table>
     <thead><tr><th>Constat</th><th>Territoires</th></tr></thead>
     <tbody>
       <tr><td><code>restaurant_graisses</code></td>
@@ -7628,7 +8180,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 
   <h4>Cinq conditions, et elles ne s'impliquent pas</h4>
 
-  <div class="tablewrap"><table>
+  <div class="tw"><table>
     <thead><tr><th>Condition</th><th>Territoires</th></tr></thead>
     <tbody>
       <tr><td>interdite sans condition</td><td>T1, T2</td></tr>
@@ -7881,7 +8433,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 
   <h4><code>EMPrise</code> couvre maintenant ses trois termes</h4>
 
-  <div class="tablewrap"><table>
+  <div class="tw"><table>
     <thead><tr><th>Terme</th><th>Remède</th><th>Venu de</th></tr></thead>
     <tbody>
       <tr><td>« sous emprise privée »</td><td><code>A002-CADASTRE</code></td>
@@ -8032,7 +8584,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 </section>
 
 <section id="ouvertures">
-  <h2><span class="n">18</span>Portes et ouvertures</h2>
+  <h2><span class="n">19</span>Portes et ouvertures</h2>
   <p>La fonctionnalité qui sépare un outil de bâtiment d'un outil de dessin. Dans Revit comme
   dans ArchiCAD, une porte est <strong>hébergée</strong> par son mur et le perce.</p>
   <p>Sélection du mur → longueur (celle du bloc, ou saisie pour une baie) → position (métrage
@@ -8099,7 +8651,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 </section>
 
 <section id="amenagement">
-  <h2><span class="n">19</span>Aménagement extérieur : muret, clôture, bordure</h2>
+  <h2><span class="n">20</span>Aménagement extérieur : muret, clôture, bordure</h2>
   <p>Les trois natures que l'outil Mur de l'app porte en plus des murs
   (<code>KIND_DEFAULTS</code> de <code>data/arod-wall-config.js</code>).
   <strong>Toutes les valeurs viennent de là</strong> — aucune n'est de mon cru.</p>
@@ -8162,7 +8714,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 </section>
 
 <section id="offset">
-  <h2><span class="n">20</span>OFFSETAROD — dessiner un parallèle</h2>
+  <h2><span class="n">21</span>OFFSETAROD — dessiner un parallèle</h2>
   <p>Sélectionner un élément, donner une distance (<strong>10 cm par défaut</strong>), cliquer du
   côté voulu.</p>
 
@@ -8206,7 +8758,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 </section>
 
 <section id="defaut">
-  <h2><span class="n">21</span>DEFAUT — annoter un défaut</h2>
+  <h2><span class="n">22</span>DEFAUT — annoter un défaut</h2>
 
   <h3>Une ligne de repère, pas un texte posé</h3>
   <p>Relevé dans le gabarit : <code>A700-OBSERVATIONS</code> porte <strong>34 MULTILEADER</strong>
@@ -8276,7 +8828,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 </section>
 
 <section id="calques">
-  <h2><span class="n">22</span>Les 27 calques</h2>
+  <h2><span class="n">23</span>Les 27 calques</h2>
   <p>Relevés dans la table <code>LAYER</code> du gabarit. <strong>Aucun autre nom n'est
   admis</strong>, à UNE exception près, dite plus bas : <code>CalquesArod.Existe</code> le
   vérifie, et le banc rejoue toutes les combinaisons que le code peut produire.</p>
@@ -8329,7 +8881,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 </section>
 
 <section id="archi">
-  <h2><span class="n">23</span>Architecture</h2>
+  <h2><span class="n">24</span>Architecture</h2>
 <pre><code>AutoCADExtensions/
   ExtensionApplication.cs      point d'entrée (IExtensionApplication) + commande AIDE
   GlobalUsings.cs              alias Application -&gt; ApplicationServices.Core
@@ -8387,12 +8939,13 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 tools/
   Tests/                       banc de test des règles (lie les fichiers ★)
   InventaireCommandes/         vérifie que les [CommandMethod] existent dans la DLL
+  GuideSymboles/               dessine la planche du guide DEPUIS la charte ★
 AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</code></pre>
   <p>★ = fichier <strong>pur</strong>, sans type AutoCAD, donc compilé et testé par le banc.</p>
 </section>
 
 <section id="etat">
-  <h2><span class="n">24</span>Ce qui a été corrigé, et ce qui reste faux</h2>
+  <h2><span class="n">25</span>Ce qui a été corrigé, et ce qui reste faux</h2>
   <h3>Corrigé</h3>
   <div class="tw"><table>
     <thead><tr><th>Défaut</th><th>Ce qui se passait</th></tr></thead>
@@ -8427,7 +8980,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="manque">
-  <h2><span class="n">25</span>Ce que l'app fait et que l'extension ne fait pas</h2>
+  <h2><span class="n">26</span>Ce que l'app fait et que l'extension ne fait pas</h2>
   <p>Chaque ligne existe <strong>déjà</strong> dans <code>arod-ecosystem</code> : le port est du
   travail de transcription, pas de conception.</p>
   <div class="tw"><table>
@@ -8451,7 +9004,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="agents">
-  <h2><span class="n">26</span>Agents et skills de l'écosystème</h2>
+  <h2><span class="n">27</span>Agents et skills de l'écosystème</h2>
   <p><code>arod-ecosystem</code> compte <strong>50 agents</strong> (<code>agents/*.md</code>) et
   <strong>23 skills</strong> (<code>skills/*/</code>). Ceux qui touchent au dessin :</p>
   <div class="tw"><table>
@@ -8483,7 +9036,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="tests">
-  <h2><span class="n">27</span>Le banc de test</h2>
+  <h2><span class="n">28</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
   <p><strong>9507 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
@@ -9094,7 +9647,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="ajouter">
-  <h2><span class="n">28</span>Ajouter une commande : la liste de contrôle</h2>
+  <h2><span class="n">29</span>Ajouter une commande : la liste de contrôle</h2>
   <ol>
     <li>Les <strong>décisions</strong> dans un <code>*Rules.cs</code> pur ; le <strong>dialogue et
       le dessin</strong> dans <code>*Commands.cs</code>.</li>
@@ -9107,11 +9660,16 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
     <li>Si elle pose un bloc du gabarit : <strong>relever</strong> son nom, ses attributs et ses
       états de visibilité dans le DXF avant d'écrire. Un bloc dynamique peut embarquer sa propre
       étiquette.</li>
+    <li>Si elle touche à <code>SymbolesConstatsRules</code> : relancer
+      <code>dotnet run --project tools/GuideSymboles -c Release -- &lt;planche.html&gt;
+      &lt;transcript.html&gt; &lt;tableau.md&gt;</code> et réinjecter les trois fragments dans
+      les deux documents. Le guide est <strong>engendré</strong> ; une géométrie modifiée à la
+      main s'y verrait aussitôt démentie.</li>
   </ol>
 </section>
 
 <section id="suite">
-  <h2><span class="n">29</span>Ce qui vient ensuite</h2>
+  <h2><span class="n">30</span>Ce qui vient ensuite</h2>
   <ol>
     <li><s>Refonder <code>CULOTTE</code> et trancher les calques VRD</s> — <strong>fait, les
       deux.</strong> <strong>Plus aucune commande de l'extension ne produit de dessin hors
