@@ -21,6 +21,7 @@ namespace ArodTests
             Contours();
             Patchs();
             Angles();
+            TypeEtDeuxFaces();
         }
 
         private static void Bases()
@@ -330,6 +331,99 @@ namespace ArodTests
                 MurRules.AngleTropAigu(10, 0, 0, 0, 9.8481, 1.7365), true);
             Banc.Verifie("point confondu -> pas de refus",
                 MurRules.AngleTropAigu(0, 0, 0, 0, 10, 0), false);
+        }
+
+        // ── [T]ype et [F]2Faces : les deux dernieres touches du HUD de l'app ──────
+        private static void TypeEtDeuxFaces()
+        {
+            Banc.Groupe("Mur : la touche [T]ype");
+
+            // L'ordre de l'app : ssol -> rdc -> cloison -> ssol.
+            Banc.Verifie("trois types cyclent", MurRules.OrdreDesTypes.Count, 3);
+            Banc.Verifie("sous-sol -> RDC",
+                         MurRules.TypeSuivant(WallType.Basement),
+                         WallType.GroundFloor);
+            Banc.Verifie("RDC -> cloison",
+                         MurRules.TypeSuivant(WallType.GroundFloor),
+                         WallType.Partition);
+            Banc.Verifie("cloison -> sous-sol : le cycle boucle",
+                         MurRules.TypeSuivant(WallType.Partition),
+                         WallType.Basement);
+
+            // Le muret est un KIND dans l'app, pas un type : cycleType y sort sans
+            // rien changer, et la touche ne doit donc pas lui etre offerte.
+            Banc.Verifie("le muret ne cycle pas",
+                         MurRules.TypeCyclable(WallType.Muret), false);
+            Banc.Verifie("et il se rend lui-meme",
+                         MurRules.TypeSuivant(WallType.Muret), WallType.Muret);
+            Banc.Verifie("les trois autres cyclent",
+                         MurRules.TypeCyclable(WallType.Basement)
+                         && MurRules.TypeCyclable(WallType.GroundFloor)
+                         && MurRules.TypeCyclable(WallType.Partition), true);
+
+            // Trois tours ramenent au depart : un cycle est un cycle.
+            WallType t = WallType.Basement;
+            for (int i = 0; i < 3; i++) t = MurRules.TypeSuivant(t);
+            Banc.Verifie("trois tours reviennent au depart", t, WallType.Basement);
+
+            Banc.Groupe("Mur : la touche [F]2Faces");
+
+            // Deux faces face a face : la distance EST l'epaisseur.
+            Banc.Verifie("deux points face a face",
+                         MurRules.LargeurEntreFaces(0, 0, 0, 0.2, 0, 0), 0.2);
+
+            // En biais, SANS direction de face : la distance est trop grande, et c'est
+            // ce que l'app fait aussi quand elle n'a pas de faceDir.
+            double biais = MurRules.LargeurEntreFaces(0, 0, 0.3, 0.2, 0, 0);
+            Banc.Verifie("en biais, sans arete, la mesure est la distance",
+                         Math.Abs(biais - Math.Sqrt(0.09 + 0.04)) < 1e-12, true);
+
+            // Avec la direction de la face -- une arete horizontale --, c'est la
+            // distance PERPENDICULAIRE : le biais du clic ne compte plus.
+            Banc.Verifie("avec l'arete, le biais ne compte plus",
+                         MurRules.LargeurEntreFaces(0, 0, 0.3, 0.2, 1, 0), 0.2);
+            Banc.Verifie("l'arete peut pointer dans l'autre sens",
+                         MurRules.LargeurEntreFaces(0, 0, 0.3, 0.2, -1, 0), 0.2);
+            Banc.Verifie("sa longueur ne change rien : elle est normalisee",
+                         MurRules.LargeurEntreFaces(0, 0, 0.3, 0.2, 7.5, 0), 0.2);
+            Banc.Verifie("une arete oblique mesure bien la perpendiculaire",
+                         Math.Abs(MurRules.LargeurEntreFaces(0, 0, 1, 1, 1, 1)) < 1e-12,
+                         true);
+
+            // Une direction inutilisable retombe sur la distance simple.
+            Banc.Verifie("direction nulle -> distance simple",
+                         MurRules.LargeurEntreFaces(0, 0, 0, 0.2, 0, 0), 0.2);
+            Banc.Verifie("direction NaN -> distance simple",
+                         MurRules.LargeurEntreFaces(0, 0, 0.3, 0.2, double.NaN, 0),
+                         Math.Sqrt(0.09 + 0.04));
+
+            // Le milieu : c'est le depart du mur.
+            double mx, my;
+            MurRules.MilieuDesFaces(0, 0, 0.3, 0.2, out mx, out my);
+            Banc.Verifie("milieu en x", mx, 0.15);
+            Banc.Verifie("milieu en y", my, 0.1);
+
+            // Le minimum de l'app, MIN_WIDTH = 0,01 m, vaut ici aussi.
+            Banc.Verifie("1 cm passe", MurRules.LargeurValide(0.01), true);
+            Banc.Verifie("5 mm non", MurRules.LargeurValide(0.005), false);
+            Banc.Verifie("et le minimum est bien celui de l'app",
+                         MurRules.LargeurMin, 0.01);
+
+            // La touche ne s'offre qu'avant le premier point.
+            Banc.Verifie("offerte a zero point", MurRules.DeuxFacesPossible(0), true);
+            Banc.Verifie("plus a un point", MurRules.DeuxFacesPossible(1), false);
+            Banc.Verifie("ni a trois", MurRules.DeuxFacesPossible(3), false);
+
+            // Le plafond du gabarit sur les trois textes produits.
+            string[] textes = {
+                MurRules.PourquoiDeuxFacesAvantLePremierPoint(),
+                MurRules.LeTypeChangeToutLeMur(),
+                MurRules.LaMemoireDeLargeurEstParType()
+            };
+            int maxi = 0;
+            foreach (string x in textes)
+                foreach (char c in x) { if (c > maxi) maxi = c; }
+            Banc.Verifie("aucun caractere au-dessus de U+00FF", maxi <= 0xFF, true);
         }
     }
 }

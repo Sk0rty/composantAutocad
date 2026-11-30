@@ -162,6 +162,9 @@ namespace AutoCADExtensions.Modules.Batiment
             List<double> bulges = new List<double>();
             bool modeArc = false;
             bool ferme = false;
+            // La phrase qui explique la portee du type ne se dit qu'UNE fois : un
+            // cycle de trois types la repeterait trois fois pour rien.
+            bool porteeDuTypeDite = false;
 
             // Les aides de tracé : récoltées UNE FOIS, parce qu'un mouvement de souris
             // doit coûter un parcours de la récolte, pas un parcours du dessin.
@@ -172,6 +175,12 @@ namespace AutoCADExtensions.Modules.Batiment
             while (true)
             {
                 List<string> mots = new List<string> { "Largeur", "Justification", "Inverser", "Arc", "Guides" };
+                // Les deux dernieres touches du HUD de l'app. « Type » ne s'offre que
+                // pour les trois types qui cyclent -- le muret est un kind, pas un type.
+                if (MurRules.TypeCyclable(wallType)) mots.Add("Type");
+                // « F » est deja pris par Fermer, et AutoCAD refuse un mot-cle qui
+                // commence par un chiffre : le [F]2Faces de l'app devient [D]euxFaces.
+                if (MurRules.DeuxFacesPossible(points.Count)) mots.Add("DeuxFaces");
                 if (points.Count >= 3) mots.Add("Fermer");
                 if (points.Count >= 1) mots.Add("Undo");
 
@@ -193,6 +202,84 @@ namespace AutoCADExtensions.Modules.Batiment
                         guides = ctx.Basculer(ed, db);
                         WallConfig.Guides = guides;
                         ctx.Annoncer(ed);
+                        Resume(ed, largeur, justification, inverse, modeArc, guides);
+                        continue;
+                    }
+
+                    if (k == "Type")
+                    {
+                        WallType suivant = MurRules.TypeSuivant(wallType);
+                        if (suivant == wallType)
+                        {
+                            ed.WriteMessage("\n  "
+                                + WallConfig.GetDisplayName(wallType)
+                                + " n'entre pas dans le cycle des types.");
+                            continue;
+                        }
+
+                        // La largeur du type suivant est celle qu'on y avait REGLEE :
+                        // WallConfig tient cette memoire par type depuis l'origine.
+                        double largeurDuType = WallConfig.GetWidth(suivant);
+                        bool largeurChange = points.Count > 0
+                            && Math.Abs(largeurDuType - largeur) > MurRules.TolerancePoint;
+                        if (largeurChange)
+                        {
+                            ModeAlignement mode;
+                            int cote;
+                            if (!DemandeAlignement(ed, points, justification,
+                                                   out mode, out cote)) continue;
+                            changements.Add(new ChangementLargeur
+                            {
+                                SegIndex = points.Count - 1,
+                                Alignement = mode,
+                                Cote = cote
+                            });
+                        }
+
+                        // Le type porte TOUT le mur : une entite, un calque. Le parametre
+                        // est donc reaffecte, et le dessin final suivra.
+                        wallType = suivant;
+                        layerName = WallConfig.GetLayerName(wallType);
+                        hauteur = WallConfig.GetHeight(wallType);
+                        largeur = largeurDuType;
+
+                        ed.WriteMessage("\n  " + WallConfig.GetDisplayName(wallType)
+                            + " · calque " + layerName + " · hauteur " + hauteur + " m"
+                            + (largeurChange
+                               ? " · largeur " + (largeur * 100).ToString("0.#")
+                                 + " cm a partir du prochain segment"
+                               : ""));
+                        if (!porteeDuTypeDite)
+                        {
+                            ed.WriteMessage("\n  " + MurRules.LeTypeChangeToutLeMur());
+                            ed.WriteMessage("\n  "
+                                + MurRules.LaMemoireDeLargeurEstParType());
+                            porteeDuTypeDite = true;
+                        }
+                        Resume(ed, largeur, justification, inverse, modeArc, guides);
+                        continue;
+                    }
+
+                    if (k == "DeuxFaces")
+                    {
+                        double w, mx, my;
+                        string ditLaMesure;
+                        if (!DemandeDeuxFaces(ed, out w, out mx, out my,
+                                              out ditLaMesure)) continue;
+
+                        largeur = w;
+                        WallConfig.SetWidth(wallType, w);
+                        // L'app force l'axe : le depart EST le milieu des deux faces,
+                        // donc le trace cliqué est l'axe du mur, par construction.
+                        justification = Justification.Axe;
+                        WallConfig.Justification = justification;
+                        points.Add(new Point3d(mx, my, 0));
+
+                        ed.WriteMessage("\n  " + ditLaMesure);
+                        ed.WriteMessage("\n  Depart pose au milieu des deux faces,"
+                            + " justification forcee sur l'AXE.");
+                        ed.WriteMessage("\n  "
+                            + MurRules.PourquoiDeuxFacesAvantLePremierPoint());
                         Resume(ed, largeur, justification, inverse, modeArc, guides);
                         continue;
                     }
@@ -440,6 +527,87 @@ namespace AutoCADExtensions.Modules.Batiment
             }
         }
 
+
+        /// <summary>
+        /// `[F]2Faces` de l'app, ici `[D]euxFaces` : deux désignations qui donnent
+        /// l'épaisseur d'un mur existant, et le milieu comme point de départ.
+        ///
+        /// La PREMIÈRE face se désigne de préférence par son **arête** : AutoCAD rend
+        /// alors la courbe, dont la tangente au point le plus proche donne la direction
+        /// de la face — et la largeur devient la distance **perpendiculaire**, comme
+        /// `widthBetweenFaces(p1, p2, faceDir)` de l'app. Sans arête désignée, c'est la
+        /// distance des deux points, et le mode le dit.
+        /// </summary>
+        private static bool DemandeDeuxFaces(Editor ed, out double largeur,
+                                             out double mx, out double my,
+                                             out string ditLaMesure)
+        {
+            largeur = 0; mx = 0; my = 0; ditLaMesure = null;
+
+            Point3d p1;
+            double dirX = 0, dirY = 0;
+            bool perpendiculaire = false;
+
+            PromptEntityOptions peo = new PromptEntityOptions(
+                "\nPremière face : désignez son ARÊTE (ou Entrée pour cliquer un point): ");
+            peo.SetRejectMessage("\n  Désignez une ligne, une polyligne ou un arc.");
+            peo.AddAllowedClass(typeof(Curve), false);
+            peo.AllowNone = true;
+            PromptEntityResult per = ed.GetEntity(peo);
+
+            if (per.Status == PromptStatus.OK)
+            {
+                Document docA = Application.DocumentManager.MdiActiveDocument;
+                using (Transaction tr = docA.Database.TransactionManager.StartTransaction())
+                {
+                    Curve c = tr.GetObject(per.ObjectId, OpenMode.ForRead) as Curve;
+                    if (c == null) { tr.Abort(); return false; }
+                    Point3d surLaFace = c.GetClosestPointTo(per.PickedPoint, false);
+                    Vector3d t = c.GetFirstDerivative(surLaFace);
+                    p1 = surLaFace;
+                    dirX = t.X; dirY = t.Y;
+                    perpendiculaire = t.Length > 1e-9;
+                    tr.Commit();
+                }
+            }
+            else if (per.Status == PromptStatus.None)
+            {
+                PromptPointResult r1 = ed.GetPoint("\nPoint sur la première face: ");
+                if (r1.Status != PromptStatus.OK) return false;
+                p1 = r1.Value;
+            }
+            else return false;
+
+            PromptPointOptions po = new PromptPointOptions(
+                "\nPoint sur la face OPPOSÉE: ");
+            po.UseBasePoint = true;
+            po.BasePoint = p1;
+            po.UseDashedLine = true;
+            PromptPointResult r2 = ed.GetPoint(po);
+            if (r2.Status != PromptStatus.OK) return false;
+
+            double w = MurRules.LargeurEntreFaces(p1.X, p1.Y, r2.Value.X, r2.Value.Y,
+                                                  dirX, dirY);
+            if (!MurRules.LargeurValide(w))
+            {
+                ed.WriteMessage("\n  " + (w * 100).ToString("0.##")
+                    + " cm : en dessous du minimum de "
+                    + (MurRules.LargeurMin * 100).ToString("0.##")
+                    + " cm. Rien n'est pose.");
+                return false;
+            }
+
+            MurRules.MilieuDesFaces(p1.X, p1.Y, r2.Value.X, r2.Value.Y, out mx, out my);
+            largeur = w;
+            ditLaMesure = "Largeur " + (w * 100).ToString("0.#") + " cm, mesuree "
+                + (perpendiculaire
+                   ? "PERPENDICULAIREMENT a l'arete designee"
+                   : "entre les deux points (aucune arete designee : la mesure vaut ce"
+                     + " que vaut la visee)")
+                + ".";
+            return true;
+        }
+
         /// <summary>Rappelle l'état courant après chaque bascule d'option.</summary>
         private static void Resume(Editor ed, double largeur, Justification justification,
                                    bool inverse, bool modeArc, bool guides)
@@ -448,7 +616,8 @@ namespace AutoCADExtensions.Modules.Batiment
                 + (inverse ? " (inversée)" : "")
                 + (modeArc ? " · ARC" : "")
                 + (guides ? " · guides" : "")
-                + "  [L]argeur [J]ustification [I]nverser [A]rc [G]uides [F]ermer [U]ndo");
+                + "  [T]ype [L]argeur [D]euxFaces [J]ustification [I]nverser [A]rc"
+                + " [G]uides [F]ermer [U]ndo");
         }
 
         /// <summary>Saisie d'une largeur, refusée en dessous de <see cref="MurRules.LargeurMin"/>.</summary>

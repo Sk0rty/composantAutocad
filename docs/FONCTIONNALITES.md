@@ -159,11 +159,13 @@ un trait. Chaque mode énonce ses réserves à l'exécution — elles font parti
 
 ## Tracer un mur : les options en cours de saisie
 
-`MURSOUSOL`, `MURRDC` et `CLOISON` gardent sept options accessibles **sans quitter la
+`MURSOUSOL`, `MURRDC` et `CLOISON` gardent neuf options accessibles **sans quitter la
 commande**, comme l'outil Mur de l'app :
 
 | Touche | Effet |
 |---|---|
+| `T` | **Type** : cycle sous-sol → RDC → cloison — voir plus bas |
+| `D` | **DeuxFaces** : l'épaisseur et le départ relevés sur un mur existant, avant le premier point — voir plus bas |
 | `L` | **Largeur** : change la largeur pour les segments **suivants**, puis demande quelle face reste affleurante |
 | `J` | **Justification** : cycle axe → face extérieure → face intérieure |
 | `I` | **Inverser** : échange les deux faces |
@@ -171,6 +173,58 @@ commande**, comme l'outil Mur de l'app :
 | `G` | **Guides** : aperçu dynamique et accrochages — voir « Lignes de guidage » plus bas |
 | `F` | **Fermer** : referme le contour sur le premier point (à partir de 3 points) |
 | `U` | **Undo** : retire le dernier point |
+
+### `T` et `D` : les deux dernières touches du HUD de l'app
+
+Le HUD de l'app annonce `[T]ype [W]largeur [F]2Faces [M]esurer [J]ustif [I]nverser [A]rc
+[C]Fermer [Bksp] [G]uides [Entrée]`. Tout y est désormais porté.
+
+#### `T` — le type, et ce qu'il emporte avec lui
+
+Cycle **sous-sol → RDC → cloison**, l'ordre exact de `WALL_TYPE_ORDER`. Le **muret** n'y entre
+pas : dans l'app c'est un `kind`, pas un `type`, et `cycleType` y sort sans rien changer. La
+touche ne lui est donc pas offerte.
+
+Ce que le type emporte : le **calque**, la **hauteur** et la **hachure** — et comme un mur est
+**une seule entité sur un seul calque**, le changement vaut pour l'ouvrage **entier**, segments
+déjà saisis compris. C'est exactement ce que fait l'app, qui n'a qu'une variable de type par
+tracé.
+
+La **largeur**, elle, se comporte en largeur : celle que le nouveau type avait **en mémoire**
+s'applique aux segments suivants — `setType` de l'app écrit `width = getLastWidth(t)`, et
+`WallConfig.GetWidth`/`SetWidth` tenaient déjà cette mémoire par type. Si elle change en cours
+de tracé, la question de la face affleurante est posée, **comme pour `L`** : sans elle le
+contour serait faux. L'app ne la pose pas parce qu'elle recalcule le contour depuis l'axe à
+chaque image ; l'extension construit des tronçons de largeur constante, et doit savoir de quel
+côté le changement se fait.
+
+#### `D` — deux faces, parce que `F` était pris
+
+> **Le `[F]` de l'app devient `[D]euxFaces`.** `F` est déjà `Fermer` dans cette commande, et
+> AutoCAD refuse un mot-clé qui commence par un chiffre — `2Faces` est impossible tel quel.
+> C'est la seule divergence, et elle est de syntaxe.
+
+Le mode ne mesure pas seulement une épaisseur : il **pose le départ** du mur au milieu des deux
+faces et **force la justification sur l'axe**. C'est pourquoi il n'est offert qu'**avant le
+premier point** — `if (pts.length) return { ok:false, reason:'notEmpty' }` dans l'app, et la
+touche disparaît de l'invite dès le premier point ici.
+
+Et l'extension fait sur ce point **mieux que le canevas** : la première face se désigne par son
+**arête**, pas par un point flottant. AutoCAD rend la courbe, sa tangente au point le plus
+proche donne la direction de la face, et la largeur devient la distance **perpendiculaire** —
+`widthBetweenFaces(p1, p2, faceDir)` de l'app, avec un `faceDir` qui vient d'un objet réel et
+non d'un test de survol. Deux clics en biais donnent alors la même épaisseur qu'un clic droit.
+Sans arête désignée, c'est la distance des deux points, et le mode **le dit** plutôt que de
+laisser croire à une mesure perpendiculaire.
+
+Le minimum est celui de l'app : `MIN_WIDTH = 0,01 m`, que `MurRules.LargeurMin` portait déjà.
+En dessous, rien n'est posé.
+
+> **Un déplacement au passage.** `enum WallType` vivait dans `WallConfig`, qui ouvre
+> `Autodesk.AutoCAD.Colors` et n'est donc **pas compilable par le banc**. Le cycle de types
+> étant une décision qui se mesure, l'énumération est descendue dans `MurRules`, la couche
+> pure — même espace de noms, mêmes valeurs, mêmes ordinaux, et le banc peut enfin rejouer le
+> cycle.
 
 ### La justification
 
@@ -7361,7 +7415,9 @@ Le HUD de l'app dit tout le modèle d'interaction en une ligne, et c'est la cibl
 [T]ype [W]largeur [F]2Faces [M]esurer [J]ustif [I]nverser [A]rc [C]Fermer [Bksp] [G]uides [Entrée]
 ```
 
-Tout y est désormais couvert, à deux près : `[F]2Faces` (tracer en désignant les deux faces plutôt que l'axe) et `[T]ype` (changer de nature de mur en cours de tracé).
+Tout y est désormais couvert, **sans exception** : `[F]2Faces` et `[T]ype` étaient les deux
+derniers, et ils sont portés — voir [`T` et `D`](#t-et-d--les-deux-dernières-touches-du-hud-de-lapp).
+Le `[F]` devient `[D]` ici, `F` étant déjà `Fermer`.
 `[M]esurer` est `COTATION`, qui en fait plus : une cote associative, et le triplet du réseau.
 
 ## Agents et skills de l'écosystème
@@ -7397,7 +7453,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**9799 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**9824 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

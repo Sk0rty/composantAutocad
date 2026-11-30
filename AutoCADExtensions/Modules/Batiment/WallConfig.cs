@@ -3,22 +3,6 @@ using Autodesk.AutoCAD.Colors;
 namespace AutoCADExtensions.Modules.Batiment
 {
     /// <summary>
-    /// Types de murs disponibles
-    /// </summary>
-    public enum WallType
-    {
-        Basement,      // Mur de sous-sol
-        GroundFloor,   // Mur de RDC
-        Partition,     // Cloison
-        /// <summary>
-        /// Muret d'aménagement extérieur. Dessiné comme un mur — contour à deux faces,
-        /// arcs, justification, guides — mais plus bas et sur `A800`. Les valeurs viennent
-        /// de `KIND_DEFAULTS` de l'app, via <see cref="Modules.AmenagementRules"/>.
-        /// </summary>
-        Muret
-    }
-
-    /// <summary>
     /// Configuration des murs
     /// </summary>
     public static class WallConfig

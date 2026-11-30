@@ -58,8 +58,15 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n  MURSOUSOL    - Créer un mur de sous-sol");
             ed.WriteMessage("\n  MURRDC       - Créer un mur de RDC");
             ed.WriteMessage("\n  CLOISON      - Créer une cloison");
-            ed.WriteMessage("\n     en cours de trace : [L]argeur [J]ustification [I]nverser"
-                + " [A]rc [G]uides [F]ermer [U]ndo");
+            ed.WriteMessage("\n     en cours de trace : [T]ype [L]argeur [D]euxFaces"
+                + " [J]ustification [I]nverser [A]rc [G]uides [F]ermer [U]ndo");
+            ed.WriteMessage("\n     [T]ype : cycle sous-sol -> RDC -> cloison ; il porte"
+                + " TOUT le mur (calque, hauteur, hachure) et rend la largeur que ce"
+                + " type avait en memoire");
+            ed.WriteMessage("\n     [D]euxFaces : le [F]2Faces de l'app -- designez"
+                + " l'arete d'une face puis un point sur l'autre : largeur ="
+                + " perpendiculaire, depart = milieu, justification forcee sur l'AXE."
+                + " Avant le 1er point seulement ; F est deja pris par Fermer");
             ed.WriteMessage("\n     [A]rc : chaque point trace un arc tangent au segment precedent"
                 + " (le 1er demande un point intermediaire)");
             ed.WriteMessage("\n     [G]uides : apercu dynamique, directions et alignements"

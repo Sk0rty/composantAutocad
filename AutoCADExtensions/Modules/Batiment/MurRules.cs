@@ -4,6 +4,36 @@ using System.Collections.Generic;
 namespace AutoCADExtensions.Modules.Batiment
 {
     /// <summary>
+    /// Types de murs disponibles.
+    ///
+    /// **Cette énumération vivait dans `WallConfig`, qui n'est pas pur** — il ouvre
+    /// `Autodesk.AutoCAD.Colors`. Elle est descendue ici le jour où la touche
+    /// `[T]ype` a eu besoin d'un cycle de types TESTABLE hors AutoCAD : une décision
+    /// qui se mesure doit être dans la couche pure, et le banc ne peut pas compiler
+    /// `WallConfig`. Rien d'autre n'a bougé — même espace de noms, mêmes valeurs,
+    /// mêmes ordinaux.
+    /// </summary>
+    public enum WallType
+    {
+        /// <summary>Mur de sous-sol — `ssol` de l'app.</summary>
+        Basement,
+        /// <summary>Mur de RDC — `rdc` de l'app.</summary>
+        GroundFloor,
+        /// <summary>Cloison — `cloison` de l'app.</summary>
+        Partition,
+        /// <summary>
+        /// Muret d'aménagement extérieur. Dessiné comme un mur — contour à deux faces,
+        /// arcs, justification, guides — mais plus bas et sur `A800`. Les valeurs viennent
+        /// de `KIND_DEFAULTS` de l'app, via <see cref="Modules.AmenagementRules"/>.
+        ///
+        /// Ce n'est **pas** un type au sens de la touche `[T]ype` : dans l'app c'est un
+        /// `kind`, et `cycleType` y est ignoré hors de `'mur'`. Voir
+        /// <see cref="MurRules.TypeCyclable"/>.
+        /// </summary>
+        Muret
+    }
+
+    /// <summary>
     /// Depuis quel côté le tracé cliqué définit le mur.
     /// </summary>
     public enum Justification
@@ -708,6 +738,119 @@ namespace AutoCADExtensions.Modules.Batiment
             if (cos < -1.0) cos = -1.0;
             double deg = Math.Acos(cos) * 180.0 / Math.PI;
             return deg < AngleSommetMinDeg;
+        }
+
+        // ─────────────────────────────────────────────────────────────────────────
+        //  [T]ype et [F]2Faces — les deux dernières touches du HUD de l'app
+        // ─────────────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// L'ordre de cycle de la touche `[T]ype`, repris de `WALL_TYPE_ORDER` de l'app :
+        /// **sous-sol → RDC → cloison**, puis retour. Le muret n'y est pas — dans l'app
+        /// c'est un `kind`, pas un `type`, et `cycleType` y est ignoré.
+        /// </summary>
+        public static readonly System.Collections.ObjectModel.ReadOnlyCollection<WallType>
+            OrdreDesTypes =
+            new System.Collections.ObjectModel.ReadOnlyCollection<WallType>(
+                new List<WallType>
+                {
+                    WallType.Basement, WallType.GroundFloor, WallType.Partition
+                });
+
+        /// <summary>Ce type entre-t-il dans le cycle de `[T]ype` ?</summary>
+        public static bool TypeCyclable(WallType t)
+        {
+            return OrdreDesTypes.Contains(t);
+        }
+
+        /// <summary>
+        /// Le type suivant dans le cycle. Un type hors cycle — le muret — se rend
+        /// **lui-même** : la touche n'a alors rien à faire, exactement comme
+        /// `cycleType` de l'app qui sort sans rien changer hors de `'mur'`.
+        /// </summary>
+        public static WallType TypeSuivant(WallType t)
+        {
+            int i = OrdreDesTypes.IndexOf(t);
+            if (i < 0) return t;
+            return OrdreDesTypes[(i + 1) % OrdreDesTypes.Count];
+        }
+
+        /// <summary>
+        /// La largeur entre deux faces — port de `widthBetweenFaces`.
+        ///
+        /// Quand la direction de la PREMIÈRE face est connue, la largeur est la distance
+        /// **perpendiculaire** à cette face : deux clics qui ne se font pas exactement
+        /// face à face donnent alors la même épaisseur. Sans direction utilisable, c'est
+        /// la distance des deux points, et le mode le dit plutôt que de le supposer.
+        ///
+        /// Une direction nulle, NaN ou infinie est traitée comme absente.
+        /// </summary>
+        public static double LargeurEntreFaces(double x1, double y1, double x2, double y2,
+                                               double dirX, double dirY)
+        {
+            double vx = x2 - x1, vy = y2 - y1;
+            double n = Math.Sqrt(dirX * dirX + dirY * dirY);
+            if (!double.IsNaN(n) && !double.IsInfinity(n) && n > 1e-12)
+                return Math.Abs((dirX / n) * vy - (dirY / n) * vx);
+            return Math.Sqrt(vx * vx + vy * vy);
+        }
+
+        /// <summary>Le milieu des deux faces : le départ du mur, en `[F]2Faces`.</summary>
+        public static void MilieuDesFaces(double x1, double y1, double x2, double y2,
+                                          out double mx, out double my)
+        {
+            mx = (x1 + x2) / 2.0;
+            my = (y1 + y2) / 2.0;
+        }
+
+        /// <summary>
+        /// `[F]2Faces` n'est offert qu'**avant le premier point**, comme dans l'app
+        /// (`if (pts.length) return { ok:false, reason:'notEmpty' }`). La raison n'est
+        /// pas une limite technique : le mode FIXE le point de départ au milieu des deux
+        /// faces, et un tracé commencé a déjà le sien.
+        /// </summary>
+        public static bool DeuxFacesPossible(int nbPoints)
+        {
+            return nbPoints == 0;
+        }
+
+        /// <summary>
+        /// Pourquoi la touche `[F]` disparaît dès le premier point posé.
+        /// </summary>
+        public static string PourquoiDeuxFacesAvantLePremierPoint()
+        {
+            return "2FACES NE S'OFFRE QU'AVANT LE PREMIER POINT. Le mode ne mesure pas"
+                + " seulement une epaisseur : il POSE le depart du mur au milieu des deux"
+                + " faces et force la justification sur l'AXE. Un trace deja commence a"
+                + " son depart, et le deplacer en cours de route ne voudrait rien dire."
+                + " C'est la regle de l'app, mot pour mot.";
+        }
+
+        /// <summary>
+        /// Ce que `[T]ype` change, et ce qu'il ne change pas.
+        /// </summary>
+        public static string LeTypeChangeToutLeMur()
+        {
+            return "LE TYPE PORTE TOUT LE MUR, PAS UN SEGMENT. Changer de type change le"
+                + " CALQUE, la HAUTEUR et la hachure -- et un mur est une seule entite,"
+                + " sur un seul calque : le changement vaut donc pour l'ouvrage entier,"
+                + " celui deja saisi compris. C'est ce que fait l'app, qui n'a qu'une"
+                + " variable de type par trace. La LARGEUR, elle, se comporte comme une"
+                + " largeur : celle que le nouveau type a en memoire s'applique aux"
+                + " segments SUIVANTS, et la face qui reste affleurante est demandee,"
+                + " comme pour la touche [L]argeur.";
+        }
+
+        /// <summary>
+        /// La mémoire de largeur est par type — et c'est l'app qui le veut ainsi.
+        /// </summary>
+        public static string LaMemoireDeLargeurEstParType()
+        {
+            return "CHAQUE TYPE GARDE SA DERNIERE LARGEUR. setType de l'app ecrit"
+                + " « width = getLastWidth(t) » : revenir a un type retrouve la largeur"
+                + " qu'on y avait reglee, pas la valeur d'usine. WallConfig.GetWidth et"
+                + " SetWidth tenaient deja cette memoire par type ; la touche [T]ype s'y"
+                + " branche sans rien ajouter.";
         }
     }
 }

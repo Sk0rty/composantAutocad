@@ -138,7 +138,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 9799 vérifications · 2026-11-30</p>
+  <p class="meta">31 commandes · 27 calques · 9824 vérifications · 2026-11-30</p>
 </header>
 
 <nav>
@@ -179,7 +179,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>27</b><span>calques du gabarit</span></div>
-    <div><b>9799</b><span>vérifications au banc</span></div>
+    <div><b>9824</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -265,7 +265,9 @@
   MURSOUSOL    - Créer un mur de sous-sol
   MURRDC       - Créer un mur de RDC
   CLOISON      - Créer une cloison
-     en cours de trace : [L]argeur [J]ustification [I]nverser [A]rc [G]uides [F]ermer [U]ndo
+     en cours de trace : [T]ype [L]argeur [D]euxFaces [J]ustification [I]nverser [A]rc [G]uides [F]ermer [U]ndo
+     [T]ype : cycle sous-sol -&gt; RDC -&gt; cloison ; il porte TOUT le mur (calque, hauteur, hachure) et rend la largeur que ce type avait en memoire
+     [D]euxFaces : le [F]2Faces de l'app -- designez l'arete d'une face puis un point sur l'autre : largeur = perpendiculaire, depart = milieu, justification forcee sur l'AXE. Avant le 1er point seulement ; F est deja pris par Fermer
      [A]rc : chaque point trace un arc tangent au segment precedent (le 1er demande un point intermediaire)
      [G]uides : apercu dynamique, directions et alignements des murs existants (actif par defaut)
   PORTE        - Percer un mur et y poser une porte du gabarit
@@ -831,6 +833,8 @@ LES 14 SYMBOLES OUVRENT 9 CONSTATS -- restaurant_graisses, parking_hydrocarbures
   <div class="tw"><table>
     <thead><tr><th>Touche</th><th>Effet</th></tr></thead>
     <tbody>
+      <tr><td><code>T</code></td><td><strong>Type</strong> : cycle sous-sol → RDC → cloison — voir plus bas</td></tr>
+      <tr><td><code>D</code></td><td><strong>DeuxFaces</strong> : l'épaisseur et le départ relevés sur un mur existant, avant le premier point — voir plus bas</td></tr>
       <tr><td><code>L</code></td><td><strong>Largeur</strong> : change la largeur pour les segments <strong>suivants</strong>, puis demande quelle face reste affleurante</td></tr>
       <tr><td><code>J</code></td><td><strong>Justification</strong> : cycle axe → face extérieure → face intérieure</td></tr>
       <tr><td><code>I</code></td><td><strong>Inverser</strong> : échange les deux faces</td></tr>
@@ -840,6 +844,69 @@ LES 14 SYMBOLES OUVRENT 9 CONSTATS -- restaurant_graisses, parking_hydrocarbures
       <tr><td><code>U</code></td><td><strong>Undo</strong> : retire le dernier point</td></tr>
     </tbody>
   </table></div>
+
+  <h3 id="type-deuxfaces"><code>T</code> et <code>D</code> : les deux dernières touches du HUD
+  de l'app</h3>
+
+  <p>Le HUD de l'app annonce <code>[T]ype [W]largeur [F]2Faces [M]esurer [J]ustif [I]nverser
+  [A]rc [C]Fermer [Bksp] [G]uides [Entrée]</code>. Tout y est désormais porté.</p>
+
+  <h4><code>T</code> — le type, et ce qu'il emporte avec lui</h4>
+
+  <p>Cycle <strong>sous-sol → RDC → cloison</strong>, l'ordre exact de
+  <code>WALL_TYPE_ORDER</code>. Le <strong>muret</strong> n'y entre pas : dans l'app c'est un
+  <code>kind</code>, pas un <code>type</code>, et <code>cycleType</code> y sort sans rien
+  changer. La touche ne lui est donc pas offerte.</p>
+
+  <p>Ce que le type emporte : le <strong>calque</strong>, la <strong>hauteur</strong> et la
+  <strong>hachure</strong> — et comme un mur est <strong>une seule entité sur un seul
+  calque</strong>, le changement vaut pour l'ouvrage <strong>entier</strong>, segments déjà
+  saisis compris. C'est exactement ce que fait l'app, qui n'a qu'une variable de type par
+  tracé.</p>
+
+  <p>La <strong>largeur</strong>, elle, se comporte en largeur : celle que le nouveau type avait
+  <strong>en mémoire</strong> s'applique aux segments suivants — <code>setType</code> de l'app
+  écrit <code>width = getLastWidth(t)</code>, et <code>WallConfig.GetWidth</code>/
+  <code>SetWidth</code> tenaient déjà cette mémoire par type. Si elle change en cours de tracé,
+  la question de la face affleurante est posée, <strong>comme pour <code>L</code></strong> :
+  sans elle le contour serait faux. L'app ne la pose pas parce qu'elle recalcule le contour
+  depuis l'axe à chaque image ; l'extension construit des tronçons de largeur constante, et doit
+  savoir de quel côté le changement se fait.</p>
+
+  <h4><code>D</code> — deux faces, parce que <code>F</code> était pris</h4>
+
+  <div class="note">
+    <p><strong>Le <code>[F]</code> de l'app devient <code>[D]euxFaces</code>.</strong>
+    <code>F</code> est déjà <code>Fermer</code> dans cette commande, et AutoCAD refuse un
+    mot-clé qui commence par un chiffre — <code>2Faces</code> est impossible tel quel. C'est la
+    seule divergence, et elle est de syntaxe.</p>
+  </div>
+
+  <p>Le mode ne mesure pas seulement une épaisseur : il <strong>pose le départ</strong> du mur
+  au milieu des deux faces et <strong>force la justification sur l'axe</strong>. C'est pourquoi
+  il n'est offert qu'<strong>avant le premier point</strong> —
+  <code>if (pts.length) return { ok:false, reason:'notEmpty' }</code> dans l'app, et la touche
+  disparaît de l'invite dès le premier point ici.</p>
+
+  <p>Et l'extension fait sur ce point <strong>mieux que le canevas</strong> : la première face se
+  désigne par son <strong>arête</strong>, pas par un point flottant. AutoCAD rend la courbe, sa
+  tangente au point le plus proche donne la direction de la face, et la largeur devient la
+  distance <strong>perpendiculaire</strong> — <code>widthBetweenFaces(p1, p2, faceDir)</code> de
+  l'app, avec un <code>faceDir</code> qui vient d'un objet réel et non d'un test de survol. Deux
+  clics en biais donnent alors la même épaisseur qu'un clic droit. Sans arête désignée, c'est la
+  distance des deux points, et le mode <strong>le dit</strong> plutôt que de laisser croire à une
+  mesure perpendiculaire.</p>
+
+  <p>Le minimum est celui de l'app : <code>MIN_WIDTH = 0,01 m</code>, que
+  <code>MurRules.LargeurMin</code> portait déjà. En dessous, rien n'est posé.</p>
+
+  <div class="note">
+    <p><strong>Un déplacement au passage.</strong> <code>enum WallType</code> vivait dans
+    <code>WallConfig</code>, qui ouvre <code>Autodesk.AutoCAD.Colors</code> et n'est donc
+    <strong>pas compilable par le banc</strong>. Le cycle de types étant une décision qui se
+    mesure, l'énumération est descendue dans <code>MurRules</code>, la couche pure — même espace
+    de noms, mêmes valeurs, mêmes ordinaux, et le banc peut enfin rejouer le cycle.</p>
+  </div>
 
   <h3>La justification</h3>
   <p>Le tracé cliqué n'est pas forcément l'axe du mur.</p>
@@ -9263,10 +9330,12 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
   </table></div>
   <p>Le HUD de l'app dit tout le modèle d'interaction en une ligne, et c'est la cible à viser :</p>
 <pre><code>[T]ype [W]largeur [F]2Faces [M]esurer [J]ustif [I]nverser [A]rc [C]Fermer [Bksp] [G]uides [Entrée]</code></pre>
-  <p>Tout y est désormais couvert, à deux près : <code>[F]2Faces</code> (tracer en désignant les
-  deux faces plutôt que l'axe) et <code>[T]ype</code> (changer de nature de mur en cours de
-  tracé). <code>[M]esurer</code> est <code>COTATION</code>, qui en fait plus : une cote
-  associative, et le triplet du réseau.</p>
+  <p>Tout y est désormais couvert, <strong>sans exception</strong> :
+  <code>[F]2Faces</code> et <code>[T]ype</code> étaient les deux derniers, et ils sont portés —
+  voir <a href="#type-deuxfaces"><code>T</code> et <code>D</code></a>. Le <code>[F]</code>
+  devient <code>[D]</code> ici, <code>F</code> étant déjà <code>Fermer</code>.
+  <code>[M]esurer</code> est <code>COTATION</code>, qui en fait plus : une cote associative, et
+  le triplet du réseau.</p>
 </section>
 
 <section id="agents">
@@ -9304,7 +9373,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">28</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>9799 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>9824 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
