@@ -304,10 +304,16 @@ namespace AutoCADExtensions.Modules.Assainissement
             switch (q)
             {
                 case QuestionDuReflux.Dispositif:
-                    // Le DECLENCHEUR se lit a l'etage ; le DISPOSITIF, non -- aucun
-                    // symbole de clapet au gabarit. Le plan repond donc a la moitie de
-                    // la question, et c'est dit.
-                    if (bilan == null || bilan.NiveauxDeclares == 0)
+                    // CORRIGE, pour la meme raison que le relevage juste dessous : ce
+                    // commentaire disait « le DISPOSITIF, non -- aucun symbole de clapet
+                    // au gabarit », et COTATION SYMbole pose le clapet depuis. Les DEUX
+                    // moities se lisent maintenant : le declencheur a l'etage, le
+                    // dispositif au symbole. Un clapet pose repond donc meme sans etage
+                    // declare -- un dispositif vu est un dispositif vu.
+                    if (bilan == null) return ReponseDuPlan.DonneeAbsenteDuDessin;
+                    if (bilan.DispositifsDeRefoulement > 0)
+                        return ReponseDuPlan.LePlanRepond;
+                    if (bilan.NiveauxDeclares == 0)
                         return ReponseDuPlan.DonneeAbsenteDuDessin;
                     return ReponseDuPlan.LePlanRepond;
                 case QuestionDuReflux.Relevage:

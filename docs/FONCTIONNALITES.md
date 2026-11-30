@@ -62,7 +62,7 @@ AutoCAD 2025/2026 à .NET 10. Si le composant « .NET 8 » ne se charge pas, rem
 - **<kbd>Échap</kbd> annule** à n'importe quelle invite, et rien n'est écrit : chaque commande
   travaille dans une transaction, abandonnée en entier à la moindre erreur.
 
-`AIDE` liste les 31 commandes et les 58 modes de `COTATION`, chacun avec sa phrase — la page
+`AIDE` liste les 31 commandes et les 61 modes de `COTATION`, chacun avec sa phrase — la page
 HTML reproduit ce texte intégralement, extrait du code de la commande.
 
 ### Les quatorze symboles de constat
@@ -470,6 +470,12 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)
 | `Standards` inventés | une classe « Standards de voirie française » (largeurs minimales, rayons de courbure, pentes maximales) sans aucune source, et utilisée par rien. Supprimée |
 | `RACCORDER` jamais relue | six défauts, dont trois destructeurs : pas de recherche des bouts les plus proches, perte de TOUS les arcs, aucun contrôle de distance, écrasement des données du second, étiquette orpheline, sens d'écoulement muet. **Refondue** |
 | Un attribut orphelin | en retirant l'ancienne `CULOTTE`, `[CommandMethod("CULOTTE")]` se serait appliqué à la méthode SUIVANTE : `RACCORDER` aurait répondu aux deux noms. Attrapé à l'inventaire |
+| Le guide perdait deux modes | l'extracteur de l'`AIDE` coupait chaque appel au premier `;` — y compris **à l'intérieur d'un littéral**. Les lignes de `Points` et de `ENTretien` disparaissaient du guide, et son tableau annonçait 58 modes pour 61. L'extracteur compte désormais les parenthèses |
+| « aucun calque ne le porte » | `RegardBranchementRules` le disait du tracé public, et `A590-CANA PUBLIC` existe depuis. Ce qui manque est le **relevé**, pas le calque |
+| « aucun symbole de clapet » | le commentaire de la famille `Dispositif` d'`AntiRefoulementRules` le disait encore. Le clapet a son symbole : un clapet posé **répond** désormais à la question, même sans étage déclaré |
+| « aucun bloc, aucun calque » (gestion EP) | item (4) du hors-contrôle de `GrilleAvaloirRules`. Les trois dispositifs ont leur symbole ; ce qui reste hors contrôle est le **dimensionnement** |
+| « AUCUN SYMBOLE » (prétraitement) | `EntretienRules` le disait du bac à graisse et du séparateur. `COTATION SYMbole` les pose, et `REParation` les compte |
+| Ligne `Défauts` non barrée | le tableau des portages de l'app la donnait encore à faire, alors que `DEFAUT` existe depuis longtemps — la page HTML, elle, l'avait barrée |
 
 ### Encore faux
 
@@ -7346,7 +7352,7 @@ de transcription, pas de conception.
 | ~~**Murs courbes**~~ | — | ✅ **fait** — touche `A`, arcs tangents, offset concentrique |
 | ~~**Lignes de guidage**~~ | — | ✅ **fait** — touche `G`, aperçu dynamique |
 | ~~**Changer Ø ou matériau en cours de route**~~ | — | ✅ **fait** — touches `D` et `M` |
-| **Défauts** (étiquette au clic ou à une distance donnée, plusieurs d'un coup) | `modules/arod-defaut-severite.js`, `arod-obs-*` (catalogue, filtres, icônes) | commande `DEFAUT`, calque `A700-OBSERVATIONS` |
+| ~~**Défauts** (étiquette au clic ou à une distance donnée, plusieurs d'un coup)~~ | `modules/arod-defaut-severite.js`, `arod-obs-*` (catalogue, filtres, icônes) | ✅ **fait** — commande `DEFAUT`, calque `A700-OBSERVATIONS` |
 | ~~**Offset** à 10 cm d'un mur ou d'une canalisation~~ | — | ✅ **fait** — commande `OFFSETAROD` |
 
 Le HUD de l'app dit tout le modèle d'interaction en une ligne, et c'est la cible à viser :
@@ -7391,7 +7397,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**9794 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**9799 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

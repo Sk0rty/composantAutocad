@@ -243,6 +243,32 @@ namespace ArodTests
                          AntiRefoulementRules.Repondre(
                              vgp, QuestionDuReflux.EtancheiteInterieure, null),
                          ReponseDuPlan.AucunSymboleAuGabarit);
+
+            // Le DISPOSITIF suit le relevage : un clapet pose repond, meme sans etage
+            // declare. Le commentaire du code disait encore « aucun symbole de clapet
+            // au gabarit » -- l'audit l'a attrape.
+            BilanReflux clapetSeul = new BilanReflux
+            {
+                NiveauxDeclares = 0, DispositifsDeRefoulement = 1, Territoire = vgp
+            };
+            Banc.Verifie("un clapet pose repond au dispositif, sans etage declare",
+                         AntiRefoulementRules.Repondre(
+                             vgp, QuestionDuReflux.Dispositif, clapetSeul),
+                         ReponseDuPlan.LePlanRepond);
+            BilanReflux rien = new BilanReflux
+            {
+                NiveauxDeclares = 0, DispositifsDeRefoulement = 0, Territoire = vgp
+            };
+            Banc.Verifie("sans clapet ni etage, la donnee manque",
+                         AntiRefoulementRules.Repondre(
+                             vgp, QuestionDuReflux.Dispositif, rien),
+                         ReponseDuPlan.DonneeAbsenteDuDessin);
+            Banc.Verifie("l'etage seul suffit encore : c'est le declencheur",
+                         AntiRefoulementRules.Repondre(
+                             vgp, QuestionDuReflux.Dispositif,
+                             new BilanReflux { NiveauxDeclares = 2,
+                                               Territoire = vgp }),
+                         ReponseDuPlan.LePlanRepond);
             Banc.Verifie("et elle est la SEULE dans ce cas",
                          CombienSansSymbole(vgp, riche), 1);
             // Le relevage, lui, se lit maintenant -- des qu'un dispositif est dessine.

@@ -126,6 +126,14 @@ namespace ArodTests
             Banc.Verifie("et a la rectilinearite", f.Contains("rectiligne"), true);
             Banc.Verifie("et dit que le trace public n'est pas au plan",
                          f.Contains("domaine PUBLIC"), true);
+            // CORRIGE PAR L'AUDIT : ce texte disait « aucun calque ne le porte », et
+            // COTATION PUBlic a cree A590-CANA PUBLIC depuis. Ce qui manque est le
+            // releve, pas le calque.
+            Banc.Verifie("le calque public est nomme",
+                         f.Contains(AutoCADExtensions.Modules.CalquesArod.CanaPublic),
+                         true);
+            Banc.Verifie("et c'est le releve qui manque, pas le calque",
+                         f.Contains("c'est le RELEVE, pas le calque"), true);
 
             string c = RegardBranchementRules.ALaPlace(TypeBranchement.Canalise);
             Banc.Verifie("le canalise renvoie a l'Art. 4.2.3",

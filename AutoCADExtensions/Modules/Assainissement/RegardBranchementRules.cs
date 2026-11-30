@@ -420,8 +420,11 @@ namespace AutoCADExtensions.Modules.Assainissement
                          + " interroge a la place, c'est Q014 -- « branchement non"
                          + " rectiligne jusqu'a l'egout ? », Art. 4.2 --, dont le parent"
                          + " est justement Q005=Oui. La rectilinearite se mesurerait sur"
-                         + " le plan ; mais le trace du branchement en domaine PUBLIC n'y"
-                         + " est pas, et aucun calque ne le porte.";
+                         + " le plan ; le trace du branchement en domaine PUBLIC n'y est"
+                         + " generalement pas, mais ce passage disait qu'AUCUN CALQUE ne"
+                         + " le portait, et ce n'est plus vrai : COTATION PUBlic bascule"
+                         + " un trace sur " + CalquesArod.CanaPublic + ". Ce qui manque"
+                         + " desormais, c'est le RELEVE, pas le calque.";
                 case TypeBranchement.Canalise:
                     return "Branchement CANALISE : la famille du regard de limite (Q015 a"
                          + " Q019) est INACTIVE, son parent etant Q004=Oui. L'Art. 4.2.3"

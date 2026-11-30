@@ -138,7 +138,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 9794 vérifications · 2026-11-30</p>
+  <p class="meta">31 commandes · 27 calques · 9799 vérifications · 2026-11-30</p>
 </header>
 
 <nav>
@@ -179,7 +179,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>27</b><span>calques du gabarit</span></div>
-    <div><b>9794</b><span>vérifications au banc</span></div>
+    <div><b>9799</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -252,7 +252,7 @@
 
   <h3 id="guide-aide">Ce que <code>AIDE</code> écrit</h3>
 
-  <p>La commande <code>AIDE</code> liste les 31 commandes et les 58 modes de
+  <p>La commande <code>AIDE</code> liste les 31 commandes et les 61 modes de
   <code>COTATION</code>, chacun avec sa phrase. Ce bloc est <strong>engendré depuis le code de la
   commande</strong>, pas recopié : ce que vous lisez ici est mot pour mot ce qu'AutoCAD
   affichera.</p>
@@ -282,7 +282,7 @@
      en cours de trace : [D]iametre [M]ateriau [P]ente [A]rc [G]uides [U]ndo
      chaque changement ouvre une PORTION : sa polyligne, sa fleche, son etiquette
   CULOTTE      - Relever un BRANCHEMENT sur une canalisation (alias BRANCHEMENT)
-     8 types de raccordement, orientation horaire 1h-12h,
+     8 types de raccordement, orientation horaire 1h-12h, 19 qualificatifs ; une culotte DOUBLE pose deux branchements
   RACCORDER    - Fusionner deux canalisations en une (arcs conserves, sens d'ecoulement verifie)
   CANALMODIF   - Changer le Ø / materiau d'une canalisation DEJA tracee
   CANALCONFIG  - Configurer les canalisations
@@ -290,7 +290,7 @@
 🛣️  MODULE VRD:
   VOIRIE       - Tracer une voie : contour, chaussee, axe, marquage (A800-AMENAGEMENT EXTERIEUR)
      en cours de trace : [L]argeur [A]rc [G]uides [B]ord [I]nverser [F]ermer [U]ndo
-     [B]ord : le trace suit un bord de chaussee au lieu de
+     [B]ord : le trace suit un bord de chaussee au lieu de l'axe ; [I]nverser choisit de quel cote est la chaussee
   VRDCONFIG    - Hachure de chaussee et marquage au sol
 
 🕳️  MODULE ASSAINISSEMENT:
@@ -303,41 +303,44 @@
   FILEAU       - Caler automatiquement les profondeurs du reseau
   COUPE        - Profil en long d'une branche (A002-LEGENDE), avec les niveaux declares par ETAGE
   FOSSE        - Relever une ancienne fosse (CONSTAT du reglement, 13 territoires) ou un bassin existant
-     emprise relevee sur A600, constat en ligne de repere sur
+     emprise relevee sur A600, constat en ligne de repere sur A700 ; aucun dimensionnement de bassin
   COTATION     - Coter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/MATerialisation/RECTiligne/EQUipement/MODification/DEFauts/ETUde/CONtrebas/ANTirefoulement/NOMbre/CLAndestin/EMPrise/SYMbole/PREtraitement/BROyeur/PIScine/STOckage/PUBlic/AEP/REJets/EUNd/MISe/MINi/INFiltration/REParation] (A610-COTES OUVRAGES, sauf Diametres)
+     Points : vraie cote AutoCAD, associative ; Entree au texte = la mesure, un texte impose = mode schema
      Canalisation / Branche : L = 12.50 m  dH = -0.45 m  p = 2.0 %, longueur DEVELOPPEE et pente reelle
+     couronne contre couronne (fascicule 70) ; le sens vient du trace
      Diametres : etiquette tout le plan d'un coup [Manquantes/Toutes], par le code et le calque de CANALISATION
-     Profondeurs : cote tout le plan d'un coup, par le calcul
+     Profondeurs : cote tout le plan d'un coup, par le calcul de COUPE ; rapportees a l'etage de reference quand ETAGE les a cotes
      Pentes : cote tout le plan d'un coup, avec le verdict du referentiel (cible AROD 2-3 %, planchers DTU 60.11 / CEREMA)
      Regards : cote la dimension de chaque ouvrage et ce qu'elle dit de l'acces (NF EN 476 : 800 harnais, 1000 visitable)
      Espacement : controle la distance entre regards de VISITE, le long du reseau (CEREMA : 80 m maxi, 50 m standard)
-     Direction : signale les coudes sans regard (regle
+     Direction : signale les coudes sans regard (regle CEREMA ; le seuil d'angle est demande, il n'est dans aucune source)
      Rupture : signale les changements de PENTE sans regard -- y compris sur une grille, ou le reseau est pourtant raccorde
      Couverture : terre au-dessus de la generatrice SUP. = Fe - diametre exterieur (F70-I : 0,8 m sous chaussee, 0,6 sous trottoir)
      Lit : profondeur de FOUILLE que le lit de pose impose sous la generatrice INF. (F70-I : 0,1 m sol normal, 0,15 m sol dur)
-     Grillage : RELEVE la profondeur de pose (couv. - 0,3 m)
+     Grillage : RELEVE la profondeur de pose (couv. - 0,3 m) et la longueur ; ne dessine rien, Couverture le fait deja
      Tranchee : largeur par le Tableau 11 (F70-I p.127) et BLINDAGE obligatoire (decret du 8/1/1965 art. 66)
-     ENrobage : hauteur (lit + Dext + remblai initial) et
-     REMblai : le remblai proprement dit AU-DESSUS de
+     ENrobage : hauteur (lit + Dext + remblai initial) et VOLUME de materiau, section moins celle du tuyau ; ne dessine rien
+     REMblai : le remblai proprement dit AU-DESSUS de l'enrobage (couv. - 0,15 m), son volume et le DEBLAI total ; ne dessine rien
      COMpactage : nombre de COUCHES de 0,20 m (bordereau AROD) par zone, retraits de blindage, et ou la methode doit changer
      DEblai : volume en place, FOISONNE (x1,4), bennes de 6 m3, quantite de devis (x1,1) et cout indicatif a 110 EUR/m3
      REFection : surface de tranchee a refaire, les 2 ou 3 fois qu'elle passe au devis, volume de beton et prix de finition
-     CHantier : habilitations exigees (AIPR/CATEC/SS4),
-     REColement : inventaire des donnees manquantes au plan
-     ESSais : perimetre des essais et prix de DEVIS du
+     CHantier : habilitations exigees (AIPR/CATEC/SS4), jours et stationnement ; la SIGNALISATION n'est dans aucune source
+     REColement : inventaire des donnees manquantes au plan et la COMMANDE qui comble chacune ; le dossier n'est pas specifie
+     ESSais : perimetre des essais et prix de DEVIS du penetrometre et du carottage ; le protocole NF EN 1610 n'est pas aux sources
      ITV : les observations du plan sont-elles au VOCABULAIRE controle ? Une ligne hors lexique est absente du rapport
      CUrage : AUTO-curage par Manning-Strickler (Ks 70, sans debit), et les troncons a hydrocurer d'apres les depots releves
-     LIMite : le regard de limite de propriete -- presence,
-     BPE : le regard de BRANCHEMENT -- meme ouvrage, quatre
-     TE : la piece au pied de chaque descente -- un TE en
-     SIPhon : la moitie EP du precedent -- presence au pied,
-     SOL : le siphon de sol et la grille -- nature du
-     AValoir : la grille avaloir -- fonction EP, descente
+     ENTretien : classe les troncons par besoin d'entretien ; la FREQUENCE n'est dans aucune source -- l'ordre, oui
+     LIMite : le regard de limite de propriete -- presence, compte, et ce qui est en AVAL ; la limite n'est pas dessinee
+     BPE : le regard de BRANCHEMENT -- meme ouvrage, quatre noms ; compte attendu selon le reseau PUBLIC, et separativite EU/EP lue au regard
+     TE : la piece au pied de chaque descente -- un TE en EU/EV, un SIPHON DE PARCOURS en EP ; la forme, elle, est hors sources
+     SIPhon : la moitie EP du precedent -- presence au pied, non-reduction du diametre, Tableau 3 du DTU ; la garde d'eau, elle, est introuvable
+     SOL : le siphon de sol et la grille -- nature du raccordement et raccordement MULTIPLE ; la maison, elle, n'en prescrit rien
+     AValoir : la grille avaloir -- fonction EP, descente raccordee dessus, cote public deduit du RLP ; et AUCUN prix au classeur
      CANiveau : la grille caniveau -- le seul METRE au metre (85 EUR/ml), et le refoulement que la maison a elle-meme decrit
      VISite : le regard de visite -- la CUNETTE, troisieme regle du S6.2 que rien ne lisait, et le ROLE de chaque regard
      TAMpon : le tampon -- origine de toute profondeur, et sa cote n'est dans AUCUN des douze attributs connus
      PIed : le te de visite en pied de chute -- ONZE territoires sur l'EP (corrige TE), et le DN mini 100 mm de la colonne
-     BOIte : la boite de branchement -- le MOT de T7 et T12
+     BOIte : la boite de branchement -- le MOT de T7 et T12 pour l'ouvrage de LIMite et BPE ; a elargi le recogniseur a SEPT noms
      DISpositif : le dispositif de raccordement -- la seule question que les TREIZE territoires posent, et rien ne dit ce que c'est
      MATerialisation : la limite public/prive -- TROIS sens du mot, et le calque A002-CADASTRE que LIMite croyait absent
      RECTiligne : le trace du branchement -- MESURE, et deux autorites qui chiffrent deux objets differents (T1 art. 4.2 / DTU 60.11)
@@ -351,6 +354,7 @@
      CLAndestin : le branchement clandestin -- DEUX territoires, et un plan ne peut designer que des CANDIDATS, jamais le verdict
      EMPrise : les reseaux publics sous emprise privee -- UN seul territoire, et la charte ne classe JAMAIS par propriete
      SYMbole : pose les ONZE symboles que la charte n'avait pas (separateurs, broyeurs, bassin, deux cuves, clapet, relevage, fourreau) -- le seul mode
+       de la serie qui DESSINE ; les blocs sont crees a la premiere pose, et la decision de charte est dite a chaque fois
      PREtraitement : graisses, hydrocarbures et entretien -- TROIS constats en un, parce que CPS les range sous un seul article
      BROyeur : le dispositif de broyage -- DEUX objets sous un constat, et l'interdiction depend de l'age du batiment, hors du plan
      PIScine : la vidange de bassin -- CINQ conditions qui ne s'impliquent pas, et une vidange est un EVENEMENT, pas un etat
@@ -362,7 +366,7 @@
      MISe : la mise en conformite -- le seul constat de l'index qui soit une CONCLUSION, et il se deduit au lieu de se mesurer
      MINi : le diametre mini AU SEUIL DU TERRITOIRE -- NEUF le posent, CINQ valeurs distinctes de 125 a 300 mm, et BPE jugeait tout le monde aux 160/200 de T1
      INFiltration : l'etude de sol -- CPS SEUL la pose, l'etude est un document, mais le PUITS et la NOUE qui la rendent exigible se dessinent depuis la charte a 14 symboles
-     REParation : l'obligation d'entretien -- DOUZE
+     REParation : l'obligation d'entretien -- DOUZE territoires, un point d'EXCLAMATION et non d'interrogation ; ce mode choisit l'ARTICLE, ce que ENTretien ne pouvait pas faire
 
 📐 OUTILS:
   OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)
@@ -706,48 +710,51 @@ LES 14 SYMBOLES OUVRENT 9 CONSTATS -- restaurant_graisses, parking_hydrocarbures
     font partie du résultat.</p>
   </div>
 
-  <h3 id="guide-modes">Les 58 modes de <code>COTATION</code></h3>
+  <h3 id="guide-modes">Les 61 modes de <code>COTATION</code></h3>
 
   <p>Une seule commande, parce qu'un mode n'est jamais une commande : l'inventaire de la CI
   compte toujours <strong>31 commandes</strong>, et c'est voulu. Le tableau est lui aussi
-  <strong>extrait de l'<code>AIDE</code></strong>.</p>
+  <strong>extrait de l'<code>AIDE</code></strong> — soixante lignes pour soixante et un modes,
+  <code>Canalisation</code> et <code>Branche</code> partageant la leur.</p>
 
   <div class="tw"><table>
     <thead><tr><th>Mode</th><th>Ce qu'il fait, et ce qu'il refuse de faire</th></tr></thead>
     <tbody>
-      <tr><td><code>Canalisation / Branche</code></td><td>L = 12.50 m  dH = -0.45 m  p = 2.0 %, longueur DEVELOPPEE et pente reelle</td></tr>
+      <tr><td><code>Points</code></td><td>vraie cote AutoCAD, associative ; Entree au texte = la mesure, un texte impose = mode schema</td></tr>
+      <tr><td><code>Canalisation / Branche</code></td><td>L = 12.50 m  dH = -0.45 m  p = 2.0 %, longueur DEVELOPPEE et pente reelle couronne contre couronne (fascicule 70) ; le sens vient du trace</td></tr>
       <tr><td><code>Diametres</code></td><td>etiquette tout le plan d'un coup [Manquantes/Toutes], par le code et le calque de CANALISATION</td></tr>
-      <tr><td><code>Profondeurs</code></td><td>cote tout le plan d'un coup, par le calcul</td></tr>
+      <tr><td><code>Profondeurs</code></td><td>cote tout le plan d'un coup, par le calcul de COUPE ; rapportees a l'etage de reference quand ETAGE les a cotes</td></tr>
       <tr><td><code>Pentes</code></td><td>cote tout le plan d'un coup, avec le verdict du referentiel (cible AROD 2-3 %, planchers DTU 60.11 / CEREMA)</td></tr>
       <tr><td><code>Regards</code></td><td>cote la dimension de chaque ouvrage et ce qu'elle dit de l'acces (NF EN 476 : 800 harnais, 1000 visitable)</td></tr>
       <tr><td><code>Espacement</code></td><td>controle la distance entre regards de VISITE, le long du reseau (CEREMA : 80 m maxi, 50 m standard)</td></tr>
-      <tr><td><code>Direction</code></td><td>signale les coudes sans regard (regle</td></tr>
+      <tr><td><code>Direction</code></td><td>signale les coudes sans regard (regle CEREMA ; le seuil d'angle est demande, il n'est dans aucune source)</td></tr>
       <tr><td><code>Rupture</code></td><td>signale les changements de PENTE sans regard -- y compris sur une grille, ou le reseau est pourtant raccorde</td></tr>
       <tr><td><code>Couverture</code></td><td>terre au-dessus de la generatrice SUP. = Fe - diametre exterieur (F70-I : 0,8 m sous chaussee, 0,6 sous trottoir)</td></tr>
       <tr><td><code>Lit</code></td><td>profondeur de FOUILLE que le lit de pose impose sous la generatrice INF. (F70-I : 0,1 m sol normal, 0,15 m sol dur)</td></tr>
-      <tr><td><code>Grillage</code></td><td>RELEVE la profondeur de pose (couv. - 0,3 m)</td></tr>
+      <tr><td><code>Grillage</code></td><td>RELEVE la profondeur de pose (couv. - 0,3 m) et la longueur ; ne dessine rien, Couverture le fait deja</td></tr>
       <tr><td><code>Tranchee</code></td><td>largeur par le Tableau 11 (F70-I p.127) et BLINDAGE obligatoire (decret du 8/1/1965 art. 66)</td></tr>
-      <tr><td><code>ENrobage</code></td><td>hauteur (lit + Dext + remblai initial) et</td></tr>
-      <tr><td><code>REMblai</code></td><td>le remblai proprement dit AU-DESSUS de</td></tr>
+      <tr><td><code>ENrobage</code></td><td>hauteur (lit + Dext + remblai initial) et VOLUME de materiau, section moins celle du tuyau ; ne dessine rien</td></tr>
+      <tr><td><code>REMblai</code></td><td>le remblai proprement dit AU-DESSUS de l'enrobage (couv. - 0,15 m), son volume et le DEBLAI total ; ne dessine rien</td></tr>
       <tr><td><code>COMpactage</code></td><td>nombre de COUCHES de 0,20 m (bordereau AROD) par zone, retraits de blindage, et ou la methode doit changer</td></tr>
       <tr><td><code>DEblai</code></td><td>volume en place, FOISONNE (x1,4), bennes de 6 m3, quantite de devis (x1,1) et cout indicatif a 110 EUR/m3</td></tr>
       <tr><td><code>REFection</code></td><td>surface de tranchee a refaire, les 2 ou 3 fois qu'elle passe au devis, volume de beton et prix de finition</td></tr>
-      <tr><td><code>CHantier</code></td><td>habilitations exigees (AIPR/CATEC/SS4),</td></tr>
-      <tr><td><code>REColement</code></td><td>inventaire des donnees manquantes au plan</td></tr>
-      <tr><td><code>ESSais</code></td><td>perimetre des essais et prix de DEVIS du</td></tr>
+      <tr><td><code>CHantier</code></td><td>habilitations exigees (AIPR/CATEC/SS4), jours et stationnement ; la SIGNALISATION n'est dans aucune source</td></tr>
+      <tr><td><code>REColement</code></td><td>inventaire des donnees manquantes au plan et la COMMANDE qui comble chacune ; le dossier n'est pas specifie</td></tr>
+      <tr><td><code>ESSais</code></td><td>perimetre des essais et prix de DEVIS du penetrometre et du carottage ; le protocole NF EN 1610 n'est pas aux sources</td></tr>
       <tr><td><code>ITV</code></td><td>les observations du plan sont-elles au VOCABULAIRE controle ? Une ligne hors lexique est absente du rapport</td></tr>
       <tr><td><code>CUrage</code></td><td>AUTO-curage par Manning-Strickler (Ks 70, sans debit), et les troncons a hydrocurer d'apres les depots releves</td></tr>
-      <tr><td><code>LIMite</code></td><td>le regard de limite de propriete -- presence,</td></tr>
-      <tr><td><code>BPE</code></td><td>le regard de BRANCHEMENT -- meme ouvrage, quatre</td></tr>
-      <tr><td><code>TE</code></td><td>la piece au pied de chaque descente -- un TE en</td></tr>
-      <tr><td><code>SIPhon</code></td><td>la moitie EP du precedent -- presence au pied,</td></tr>
-      <tr><td><code>SOL</code></td><td>le siphon de sol et la grille -- nature du</td></tr>
-      <tr><td><code>AValoir</code></td><td>la grille avaloir -- fonction EP, descente</td></tr>
+      <tr><td><code>ENTretien</code></td><td>classe les troncons par besoin d'entretien ; la FREQUENCE n'est dans aucune source -- l'ordre, oui</td></tr>
+      <tr><td><code>LIMite</code></td><td>le regard de limite de propriete -- presence, compte, et ce qui est en AVAL ; la limite n'est pas dessinee</td></tr>
+      <tr><td><code>BPE</code></td><td>le regard de BRANCHEMENT -- meme ouvrage, quatre noms ; compte attendu selon le reseau PUBLIC, et separativite EU/EP lue au regard</td></tr>
+      <tr><td><code>TE</code></td><td>la piece au pied de chaque descente -- un TE en EU/EV, un SIPHON DE PARCOURS en EP ; la forme, elle, est hors sources</td></tr>
+      <tr><td><code>SIPhon</code></td><td>la moitie EP du precedent -- presence au pied, non-reduction du diametre, Tableau 3 du DTU ; la garde d'eau, elle, est introuvable</td></tr>
+      <tr><td><code>SOL</code></td><td>le siphon de sol et la grille -- nature du raccordement et raccordement MULTIPLE ; la maison, elle, n'en prescrit rien</td></tr>
+      <tr><td><code>AValoir</code></td><td>la grille avaloir -- fonction EP, descente raccordee dessus, cote public deduit du RLP ; et AUCUN prix au classeur</td></tr>
       <tr><td><code>CANiveau</code></td><td>la grille caniveau -- le seul METRE au metre (85 EUR/ml), et le refoulement que la maison a elle-meme decrit</td></tr>
       <tr><td><code>VISite</code></td><td>le regard de visite -- la CUNETTE, troisieme regle du S6.2 que rien ne lisait, et le ROLE de chaque regard</td></tr>
       <tr><td><code>TAMpon</code></td><td>le tampon -- origine de toute profondeur, et sa cote n'est dans AUCUN des douze attributs connus</td></tr>
       <tr><td><code>PIed</code></td><td>le te de visite en pied de chute -- ONZE territoires sur l'EP (corrige TE), et le DN mini 100 mm de la colonne</td></tr>
-      <tr><td><code>BOIte</code></td><td>la boite de branchement -- le MOT de T7 et T12</td></tr>
+      <tr><td><code>BOIte</code></td><td>la boite de branchement -- le MOT de T7 et T12 pour l'ouvrage de LIMite et BPE ; a elargi le recogniseur a SEPT noms</td></tr>
       <tr><td><code>DISpositif</code></td><td>le dispositif de raccordement -- la seule question que les TREIZE territoires posent, et rien ne dit ce que c'est</td></tr>
       <tr><td><code>MATerialisation</code></td><td>la limite public/prive -- TROIS sens du mot, et le calque A002-CADASTRE que LIMite croyait absent</td></tr>
       <tr><td><code>RECTiligne</code></td><td>le trace du branchement -- MESURE, et deux autorites qui chiffrent deux objets differents (T1 art. 4.2 / DTU 60.11)</td></tr>
@@ -760,7 +767,7 @@ LES 14 SYMBOLES OUVRENT 9 CONSTATS -- restaurant_graisses, parking_hydrocarbures
       <tr><td><code>NOMbre</code></td><td>le nombre de branchements -- HUIT unites de compte, deux seulement au plan, et la tension de BPE qui se dissout</td></tr>
       <tr><td><code>CLAndestin</code></td><td>le branchement clandestin -- DEUX territoires, et un plan ne peut designer que des CANDIDATS, jamais le verdict</td></tr>
       <tr><td><code>EMPrise</code></td><td>les reseaux publics sous emprise privee -- UN seul territoire, et la charte ne classe JAMAIS par propriete</td></tr>
-      <tr><td><code>SYMbole</code></td><td>pose les ONZE symboles que la charte n'avait pas (separateurs, broyeurs, bassin, deux cuves, clapet, relevage, fourreau) -- le seul mode</td></tr>
+      <tr><td><code>SYMbole</code></td><td>pose les ONZE symboles que la charte n'avait pas (separateurs, broyeurs, bassin, deux cuves, clapet, relevage, fourreau) -- le seul mode de la serie qui DESSINE ; les blocs sont crees a la premiere pose, et la decision de charte est dite a chaque fois</td></tr>
       <tr><td><code>PREtraitement</code></td><td>graisses, hydrocarbures et entretien -- TROIS constats en un, parce que CPS les range sous un seul article</td></tr>
       <tr><td><code>BROyeur</code></td><td>le dispositif de broyage -- DEUX objets sous un constat, et l'interdiction depend de l'age du batiment, hors du plan</td></tr>
       <tr><td><code>PIScine</code></td><td>la vidange de bassin -- CINQ conditions qui ne s'impliquent pas, et une vidange est un EVENEMENT, pas un etat</td></tr>
@@ -772,7 +779,7 @@ LES 14 SYMBOLES OUVRENT 9 CONSTATS -- restaurant_graisses, parking_hydrocarbures
       <tr><td><code>MISe</code></td><td>la mise en conformite -- le seul constat de l'index qui soit une CONCLUSION, et il se deduit au lieu de se mesurer</td></tr>
       <tr><td><code>MINi</code></td><td>le diametre mini AU SEUIL DU TERRITOIRE -- NEUF le posent, CINQ valeurs distinctes de 125 a 300 mm, et BPE jugeait tout le monde aux 160/200 de T1</td></tr>
       <tr><td><code>INFiltration</code></td><td>l'etude de sol -- CPS SEUL la pose, l'etude est un document, mais le PUITS et la NOUE qui la rendent exigible se dessinent depuis la charte a 14 symboles</td></tr>
-      <tr><td><code>REParation</code></td><td>l'obligation d'entretien -- DOUZE</td></tr>
+      <tr><td><code>REParation</code></td><td>l'obligation d'entretien -- DOUZE territoires, un point d'EXCLAMATION et non d'interrogation ; ce mode choisit l'ARTICLE, ce que ENTretien ne pouvait pas faire</td></tr>
     </tbody>
   </table></div>
 
@@ -9217,6 +9224,12 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
       <tr><td><code>Standards</code> inventés</td><td>une classe « Standards de voirie française » (largeurs minimales, rayons de courbure, pentes maximales) sans aucune source, et utilisée par rien. Supprimée</td></tr>
       <tr><td><code>RACCORDER</code> jamais relue</td><td>six défauts, dont trois destructeurs : pas de recherche des bouts les plus proches, perte de TOUS les arcs, aucun contrôle de distance, écrasement des données du second, étiquette orpheline, sens d'écoulement muet. <strong>Refondue</strong></td></tr>
       <tr><td>Un attribut orphelin</td><td>en retirant l'ancienne <code>CULOTTE</code>, <code>[CommandMethod("CULOTTE")]</code> se serait appliqué à la méthode SUIVANTE : <code>RACCORDER</code> aurait répondu aux deux noms. Attrapé à l'inventaire</td></tr>
+      <tr><td>Le guide perdait deux modes</td><td>l'extracteur de l'<code>AIDE</code> coupait chaque appel au premier <code>;</code> — y compris <strong>à l'intérieur d'un littéral</strong>. Les lignes de <code>Points</code> et de <code>ENTretien</code> disparaissaient du guide, et son tableau annonçait 58 modes pour 61. L'extracteur compte désormais les parenthèses</td></tr>
+      <tr><td>« aucun calque ne le porte »</td><td><code>RegardBranchementRules</code> le disait du tracé public, et <code>A590-CANA PUBLIC</code> existe depuis. Ce qui manque est le <strong>relevé</strong>, pas le calque</td></tr>
+      <tr><td>« aucun symbole de clapet »</td><td>le commentaire de la famille <code>Dispositif</code> d'<code>AntiRefoulementRules</code> le disait encore. Le clapet a son symbole : un clapet posé <strong>répond</strong> désormais à la question, même sans étage déclaré</td></tr>
+      <tr><td>« aucun bloc, aucun calque » (gestion EP)</td><td>item (4) du hors-contrôle de <code>GrilleAvaloirRules</code>. Les trois dispositifs ont leur symbole ; ce qui reste hors contrôle est le <strong>dimensionnement</strong></td></tr>
+      <tr><td>« AUCUN SYMBOLE » (prétraitement)</td><td><code>EntretienRules</code> le disait du bac à graisse et du séparateur. <code>COTATION SYMbole</code> les pose, et <code>REParation</code> les compte</td></tr>
+      <tr><td>Ligne <code>Défauts</code> non barrée</td><td>le tableau des portages de l'app la donnait encore à faire dans le jumeau Markdown, alors que <code>DEFAUT</code> existe depuis longtemps</td></tr>
     </tbody>
   </table></div>
   <h3>Encore faux</h3>
@@ -9291,7 +9304,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">28</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>9794 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>9799 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
