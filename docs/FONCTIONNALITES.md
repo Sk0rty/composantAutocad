@@ -536,7 +536,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)
 
 **Rien.** La liste est vide.
 
-Les 30 commandes ont toutes été relues, aucune ne produit de dessin hors charte ni de
+Les 31 commandes ont toutes été relues, aucune ne produit de dessin hors charte ni de
 géométrie inventée, et le dernier poste — les trois calques de hachures exposés mais
 inutilisés — est traité (voir *Les hachures de mur*).
 
