@@ -25,8 +25,12 @@ namespace AutoCADExtensions.Modules.Canalisations
             Editor ed = doc.Editor;
 
             // Demander le type de canalisation
-            PromptKeywordOptions pko = new PromptKeywordOptions("\nType de canalisation [EauxPluviales/EauxUsees/EauPotable/Reseau]: ",
-                "EauxPluviales EauxUsees EauPotable Reseau");
+            // « Unitaire » est le mot du metier ; « Reseau » reste accepte, parce
+            // que c'est le nom de la valeur d'enumeration et que des habitudes sont
+            // prises. Les deux rendent PipeType.Reseau.
+            PromptKeywordOptions pko = new PromptKeywordOptions(
+                "\nType de canalisation [EauxPluviales/EauxUsees/EauPotable/Unitaire]: ",
+                "EauxPluviales EauxUsees EauPotable Unitaire Reseau");
             pko.AllowNone = true;
             PromptResult pkr = ed.GetKeywords(pko);
 
@@ -44,6 +48,7 @@ namespace AutoCADExtensions.Modules.Canalisations
                     case "EauPotable":
                         pipeType = PipeType.EauPotable;
                         break;
+                    case "Unitaire":
                     case "Reseau":
                         pipeType = PipeType.Reseau;
                         break;
@@ -54,6 +59,9 @@ namespace AutoCADExtensions.Modules.Canalisations
             // elle on dessinait tout au meme endroit, sur un calque inexistant de surcroit.
             Situation situation;
             if (!PromptSituation(ed, out situation)) return;
+            // La situation de DEPART : `situation` suit les changements en cours de
+            // trace, le decoupage en portions a besoin de celle du premier segment.
+            Situation situationDepart = situation;
 
             // Le MATERIAU : il prefixe l'etiquette (« FØ125 ») et n'existait pas du tout.
             string materiau;
@@ -76,6 +84,8 @@ namespace AutoCADExtensions.Modules.Canalisations
             if (!PromptPente(ed, CanalisationConfig.PentePourcent, out penteInitiale)) return;
             CanalisationConfig.PentePourcent = penteInitiale;
 
+            // Le calque suit la SITUATION, qui peut changer en cours de trace : il
+            // n'est donc plus fige. Chaque portion prend le sien au moment du dessin.
             string layerName = CanalisationRules.Calque(PipeConfig.EffluentDe(pipeType), situation);
 
             ed.WriteMessage($"\n=== Création de {PipeConfig.GetDisplayName(pipeType)} ===");
@@ -104,7 +114,8 @@ namespace AutoCADExtensions.Modules.Canalisations
 
             while (true)
             {
-                List<string> mots = new List<string> { "Diametre", "Materiau", "Pente", "Arc", "Guides" };
+                List<string> mots = new List<string> { "Diametre", "Materiau", "Pente",
+                                                       "Situation", "Arc", "Guides" };
                 if (points.Count >= 1) mots.Add("Undo");
 
                 string invite = points.Count == 0 ? "Point de départ"
@@ -119,6 +130,42 @@ namespace AutoCADExtensions.Modules.Canalisations
                 if (saisie.Quoi == GuidesDessin.Issue.MotCle)
                 {
                     string k = saisie.MotCle;
+
+                    if (k == "Situation")
+                    {
+                        // La situation choisit le CALQUE : elle ne peut donc pas changer
+                        // au milieu d'une polyligne, elle ouvre une portion neuve --
+                        // exactement comme un diametre.
+                        Situation nouvelle;
+                        if (!PromptSituation(ed, out nouvelle)) continue;
+                        if (nouvelle == situation)
+                        {
+                            ed.WriteMessage("\n  Situation inchangee.");
+                            continue;
+                        }
+                        if (points.Count == 0)
+                        {
+                            situation = nouvelle;
+                            layerName = CanalisationRules.Calque(
+                                PipeConfig.EffluentDe(pipeType), situation);
+                            CanalisationConfig.Situation = situation;
+                            ed.WriteMessage("\n  Situation : " + situation
+                                + " · calque " + layerName);
+                            continue;
+                        }
+                        changements.Add(new CanalisationRules.ChangementCana
+                        {
+                            SegIndex = points.Count - 1,
+                            NouvelleSituation = nouvelle
+                        });
+                        situation = nouvelle;
+                        CanalisationConfig.Situation = situation;
+                        ed.WriteMessage("\n  Situation " + situation
+                            + " a partir du prochain segment · calque "
+                            + CanalisationRules.Calque(
+                                  PipeConfig.EffluentDe(pipeType), nouvelle));
+                        continue;
+                    }
 
                     if (k == "Undo")
                     {
@@ -268,7 +315,8 @@ namespace AutoCADExtensions.Modules.Canalisations
                 plat[2 * i + 1] = points[i].Y;
             }
             List<CanalisationRules.TronconCana> troncons = CanalisationRules.DecouperTroncons(
-                plat, bulges, changements, diameter, materiau, penteInitiale);
+                plat, bulges, changements, diameter, materiau, penteInitiale,
+                situationDepart);
             if (troncons == null || troncons.Count == 0)
             {
                 ed.WriteMessage("\nTracé inexploitable.");
@@ -332,7 +380,12 @@ namespace AutoCADExtensions.Modules.Canalisations
                             pline.AddVertexAt(i, new Point2d(t.Pts[2 * i], t.Pts[2 * i + 1]), b, 0, 0);
                         }
 
-                        pline.Layer = layerName;
+                        // Le calque de LA PORTION : un changement de situation en cours
+                        // de trace a ouvert une portion neuve, sur un autre calque.
+                        string calqueT = CanalisationRules.Calque(
+                            PipeConfig.EffluentDe(pipeType), t.Situation);
+                        EnsureLayerExists(db, tr, calqueT, PipeConfig.GetColor(pipeType));
+                        pline.Layer = calqueT;
                         // Largeur de CHARTE, pas une section : 0,03 dans le gabarit, quel que
                         // soit le diamètre. `diameter / 1000` donnait 0,11 pour un DN 110.
                         pline.ConstantWidth = CanalisationRules.LargeurTrait;
@@ -351,7 +404,7 @@ namespace AutoCADExtensions.Modules.Canalisations
                         List<Point3d> ptsT = new List<Point3d>();
                         for (int i = 0; i < npt; i++)
                             ptsT.Add(new Point3d(t.Pts[2 * i], t.Pts[2 * i + 1], 0));
-                        poses.Add(PoserFleche(tr, db, btr, ptsT, layerName, t.Materiau, t.DiametreMm,
+                        poses.Add(PoserFleche(tr, db, btr, ptsT, calqueT, t.Materiau, t.DiametreMm,
                                               pline.Handle.ToString()));
                     }
 

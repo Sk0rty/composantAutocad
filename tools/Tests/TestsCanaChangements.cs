@@ -23,6 +23,7 @@ namespace ArodTests
             Metrage();
             CanalisationCourbe();
             Pentes();
+            LaSituation();
         }
 
         private static void Pentes()
@@ -482,6 +483,72 @@ namespace ArodTests
             Banc.Verifie("etiquette assemblee avec \\P",
                 AutoCADExtensions.Modules.DefautRules.Etiquette(deux),
                 "Réduction de section de Ø160 à Ø125\\PChangement de matériau : de PVC à F");
+        }
+
+        // ── La SITUATION coupe la portion, comme un diametre ─────────────────────
+        internal static void LaSituation()
+        {
+            Banc.Groupe("Canalisation : changer de situation en cours de trace");
+
+            // Un trace de trois segments, enterre, qui passe en elevation au 2e.
+            double[] trace = { 0, 0, 10, 0, 20, 0, 30, 0 };
+            List<CanalisationRules.ChangementCana> ch =
+                new List<CanalisationRules.ChangementCana>
+                {
+                    new CanalisationRules.ChangementCana
+                    {
+                        SegIndex = 1, NouvelleSituation = Situation.Elevation
+                    }
+                };
+
+            Banc.Verifie("le changement est vu au bon segment",
+                         CanalisationRules.ChangeDeSituation(ch, 1), true);
+            Banc.Verifie("et pas ailleurs",
+                         CanalisationRules.ChangeDeSituation(ch, 0), false);
+            Banc.Verifie("une liste nulle ne change rien",
+                         CanalisationRules.ChangeDeSituation(null, 1), false);
+
+            List<CanalisationRules.TronconCana> t = CanalisationRules.DecouperTroncons(
+                trace, null, ch, 100, "PVC", double.NaN, Situation.Enterree);
+            // DEUX portions : le calque n'est pas une etiquette, une entite n'en
+            // porte qu'un.
+            Banc.Verifie("deux portions", t.Count, 2);
+            Banc.Verifie("la premiere est enterree", t[0].Situation, Situation.Enterree);
+            Banc.Verifie("la seconde en elevation", t[1].Situation, Situation.Elevation);
+            Banc.Verifie("la coupure est au bon segment", t[1].SegDebut, 1);
+            // Le diametre et le materiau, eux, n'ont pas bouge.
+            Banc.Verifie("meme diametre de part et d'autre",
+                         t[0].DiametreMm, t[1].DiametreMm);
+            Banc.Verifie("meme materiau", t[0].Materiau, t[1].Materiau);
+
+            // Sans changement : une seule portion, et elle porte la situation de depart.
+            List<CanalisationRules.TronconCana> u = CanalisationRules.DecouperTroncons(
+                trace, null, null, 100, "PVC", double.NaN, Situation.SupposeeEnterree);
+            Banc.Verifie("sans changement, une portion", u.Count, 1);
+            Banc.Verifie("et la situation de depart",
+                         u[0].Situation, Situation.SupposeeEnterree);
+
+            // Deux changements : trois portions, chacune sa situation.
+            ch.Add(new CanalisationRules.ChangementCana
+            {
+                SegIndex = 2, NouvelleSituation = Situation.SupposeeElevation
+            });
+            List<CanalisationRules.TronconCana> v = CanalisationRules.DecouperTroncons(
+                trace, null, ch, 100, "PVC", double.NaN, Situation.Enterree);
+            Banc.Verifie("trois portions", v.Count, 3);
+            Banc.Verifie("la troisieme est supposee en elevation",
+                         v[2].Situation, Situation.SupposeeElevation);
+
+            // Les quatre situations donnent quatre calques distincts : c'est ce qui
+            // rend le decoupage necessaire.
+            List<string> calques = new List<string>();
+            foreach (Situation sit in Enum.GetValues(typeof(Situation)))
+            {
+                string c = CanalisationRules.Calque(PipeType.EauxUsees, sit);
+                Banc.Verifie(sit + " a un calque", string.IsNullOrEmpty(c), false);
+                if (!calques.Contains(c)) calques.Add(c);
+            }
+            Banc.Verifie("quatre situations, quatre calques", calques.Count, 4);
         }
     }
 }

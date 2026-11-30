@@ -796,6 +796,29 @@ texte sur le trait, et un clic la remplace.
 > fiable de retrouver la flèche d'une portion pour la refaire, ce qui demande de la marquer
 > en XData à la pose.
 
+### `[S]ituation` : changer d'enterré à élévation en cours de tracé
+
+Le type de canalisation se choisit d'abord — **EauxPluviales / EauxUsees / EauPotable /
+Unitaire** —, puis la situation : **enterré, élévation, supposé enterré, supposé élévation**.
+Le mot `Unitaire` est celui du métier ; `Reseau`, le nom de la valeur d'énumération, reste
+accepté et rend la même chose.
+
+Et la situation **change maintenant en cours de tracé**, par la touche `S`. C'est le même geste
+que `[D]iametre` ou `[M]ateriau`, mais il porte plus loin : la situation choisit le **calque**,
+et une entité n'en porte qu'un. Un changement de situation **ouvre donc une portion neuve**,
+exactement comme un changement de diamètre — le tracé continue, le calque suit.
+
+| Situation | Calque (eaux usées) |
+|---|---|
+| enterrée | `A510-CANA EU ENT` |
+| en élévation | `A520-CANA EU ELEV` |
+| supposée enterrée | `A570-CANA ENT SUPPOSE` |
+| supposée en élévation | `A580-CANA ELEV SUPPOSE` |
+
+Les quatre situations donnent **quatre calques distincts**, et le banc le vérifie : c'est ce qui
+rend le découpage nécessaire plutôt que décoratif. Avant le premier point, `S` change simplement
+le réglage de départ ; après, elle coupe.
+
 ## `CANALMODIF` — modifier une canalisation déjà tracée
 
 C'est l'autre moitié du changement en cours de route. `CANALISATION` le fait **pendant** le
@@ -7514,7 +7537,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**9911 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**9929 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

@@ -85,10 +85,15 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n");
             ed.WriteMessage("\n🚰 MODULE CANALISATIONS:");
             ed.WriteMessage("\n  CANALISATION - Créer une canalisation");
-            ed.WriteMessage("\n     en cours de trace : [D]iametre [M]ateriau [P]ente [A]rc"
-                + " [G]uides [U]ndo");
+            ed.WriteMessage("\n     en cours de trace : [D]iametre [M]ateriau [P]ente"
+                + " [S]ituation [A]rc [G]uides [U]ndo");
+            ed.WriteMessage("\n     [S]ituation : enterre / elevation / suppose, en cours"
+                + " de trace. Elle choisit le CALQUE, donc elle ouvre une portion neuve"
+                + " -- une entite ne porte qu'un calque");
             ed.WriteMessage("\n     chaque changement ouvre une PORTION : sa polyligne,"
                 + " sa fleche, son etiquette");
+            ed.WriteMessage("\n     le type se choisit d'abord : EauxPluviales / EauxUsees /"
+                + " EauPotable / Unitaire, puis la situation");
             ed.WriteMessage("\n  CULOTTE      - Relever un BRANCHEMENT sur une canalisation"
                 + " (alias BRANCHEMENT)");
             ed.WriteMessage("\n     8 types de raccordement, orientation horaire 1h-12h,"

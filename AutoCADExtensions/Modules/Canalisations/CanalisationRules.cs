@@ -206,6 +206,27 @@ namespace AutoCADExtensions.Modules.Canalisations
             public string Materiau;
             /// <summary>Nouvelle pente (% descendants) ; NaN = inchangée.</summary>
             public double Pente = double.NaN;
+            /// <summary>
+            /// Nouvelle situation — enterrée, en élévation, supposée — ou **null** quand
+            /// le tracé la garde. Elle ne change pas une étiquette : elle change le
+            /// CALQUE, donc elle coupe forcément la portion, comme un diamètre.
+            /// </summary>
+            public Situation? NouvelleSituation;
+        }
+
+        /// <summary>
+        /// Un changement de SITUATION prend-il effet à ce segment ? C'est une frontière
+        /// de portion au même titre qu'un diamètre : le calque en dépend.
+        /// </summary>
+        public static bool ChangeDeSituation(IList<ChangementCana> changements, int seg)
+        {
+            if (changements == null) return false;
+            foreach (ChangementCana c in changements)
+            {
+                if (c != null && c.NouvelleSituation != null && c.SegIndex == seg)
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>Une portion homogène : un diamètre, un matériau, une étiquette.</summary>
@@ -222,6 +243,12 @@ namespace AutoCADExtensions.Modules.Canalisations
             /// `FILEAU` applique alors son défaut, en le disant.
             /// </summary>
             public double Pente = double.NaN;
+            /// <summary>
+            /// La situation de la portion : c'est elle qui choisit le calque. Une
+            /// portion est homogène en situation par construction — un changement de
+            /// situation ouvre une portion neuve.
+            /// </summary>
+            public Situation Situation;
             /// <summary>Premier segment du tracé couvert.</summary>
             public int SegDebut;
             /// <summary>Premier segment NON couvert (borne exclue).</summary>
@@ -248,6 +275,41 @@ namespace AutoCADExtensions.Modules.Canalisations
         {
             return DecouperTroncons(tracePlat, bulges, changements, diametreInitial,
                                     materiauInitial, double.NaN);
+        }
+
+        /// <summary>
+        /// Le même découpage, en partant d'une SITUATION connue. Un changement de
+        /// situation en cours de tracé coupe la portion comme le ferait un changement de
+        /// diamètre : le calque n'est pas une étiquette, une entité n'en porte qu'un.
+        /// </summary>
+        public static List<TronconCana> DecouperTroncons(IList<double> tracePlat,
+                                                        IList<double> bulges,
+                                                        IList<ChangementCana> changements,
+                                                        double diametreInitial,
+                                                        string materiauInitial,
+                                                        double penteInitiale,
+                                                        Situation situationInitiale)
+        {
+            List<TronconCana> troncons = DecouperTroncons(tracePlat, bulges, changements,
+                                                          diametreInitial, materiauInitial,
+                                                          penteInitiale);
+            if (troncons == null) return null;
+            // La situation de chaque portion : celle qui court au premier segment
+            // qu'elle couvre.
+            foreach (TronconCana t in troncons)
+            {
+                Situation sit = situationInitiale;
+                if (changements != null)
+                {
+                    foreach (ChangementCana c in changements)
+                    {
+                        if (c == null || c.NouvelleSituation == null) continue;
+                        if (c.SegIndex <= t.SegDebut) sit = c.NouvelleSituation.Value;
+                    }
+                }
+                t.Situation = sit;
+            }
+            return troncons;
         }
 
         /// <summary>
@@ -322,7 +384,8 @@ namespace AutoCADExtensions.Modules.Canalisations
                 bool frontiere = seg == nseg
                               || Math.Abs(diams[seg] - diams[seg - 1]) > 1e-9
                               || !string.Equals(mats[seg], mats[seg - 1], StringComparison.Ordinal)
-                              || !MemePente(pentes[seg], pentes[seg - 1]);
+                              || !MemePente(pentes[seg], pentes[seg - 1])
+                              || ChangeDeSituation(changements, seg);
                 if (!frontiere) continue;
 
                 int nptsT = seg - debut + 1;
