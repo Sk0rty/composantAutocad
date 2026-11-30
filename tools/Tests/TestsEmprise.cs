@@ -47,14 +47,21 @@ namespace ArodTests
             Banc.Groupe("Emprise : trois termes, un seul lisible");
 
             Banc.Verifie("trois termes", EmprisePriveeRules.LesTroisTermes.Count, 3);
-            Banc.Verifie("un seul se lit",
-                         EmprisePriveeRules.CombienDeTermesLisibles(), 1);
-            Banc.Verifie("et c'est « sous emprise privee »",
+            // DEUX se lisent desormais. Ce temoin exigeait UN SEUL, et c'etait exact :
+            // c'est ce mode qui a signale que « non proteges » n'avait pas d'objet, et le
+            // fourreau est entre a la charte.
+            Banc.Verifie("deux se lisent",
+                         EmprisePriveeRules.CombienDeTermesLisibles(), 2);
+            Banc.Verifie("« sous emprise privee » se lit",
                          EmprisePriveeRules.TermeLisible("sous emprise privee"), true);
-            Banc.Verifie("« reseaux publics » ne se lit pas",
+            Banc.Verifie("« non proteges » se lit desormais",
+                         EmprisePriveeRules.TermeLisible("non proteges"), true);
+            Banc.Verifie("« reseaux publics » ne se lit toujours pas",
                          EmprisePriveeRules.TermeLisible("reseaux publics"), false);
-            Banc.Verifie("« non proteges » non plus",
-                         EmprisePriveeRules.TermeLisible("non proteges"), false);
+            // Et c'est bien le fourreau qui l'ouvre.
+            Banc.Verifie("le fourreau ouvre ce constat",
+                         SymbolesConstatsRules.Spec(ObjetDeConstat.Fourreau).Constat,
+                         "reseaux_publics_emprise_privee");
 
             // La raison de fond, mesuree sur la charte elle-meme : aucun des 27 calques
             // ne porte le mot « public » ni « prive ».
@@ -181,26 +188,61 @@ namespace ArodTests
             Banc.Verifie("un calque de propriete serait une decision de charte",
                          g.Contains("decision de charte"), true);
 
-            string p = EmprisePriveeRules.LaProtectionNaPasDeSymbole();
-            Banc.Verifie("la protection n'a pas de symbole",
-                         p.Contains("AUCUN SYMBOLE AU GABARIT"), true);
-            // Ce temoin attestait que le parallele avec le relevage etait FAIT. Il ne
-            // l'est plus : COTATION SYMbole a donne un symbole au relevage et pas a la
-            // protection, donc le texte retire le parallele au lieu de le tirer.
-            Banc.Verifie("le parallele avec le relevage est RETIRE",
-                         p.Contains("ne tient plus"), true);
-            Banc.Verifie("et il dit lequel des deux a recu un symbole",
-                         p.Contains("pas pour la protection"), true);
-            Banc.Verifie("il faudrait un symbole de plus",
+            string p = EmprisePriveeRules.LaProtectionAUnSymboleDesormais();
+            Banc.Verifie("la protection se lit desormais",
+                         p.Contains("SE LIT DESORMAIS"), true);
+            Banc.Verifie("et le passage avait dit le contraire",
+                         p.Contains("AVAIT DIT LE"), true);
+            Banc.Verifie("c'etait exact alors", p.Contains("C'etait exact"), true);
+            Banc.Verifie("le nom vient du classeur de prix",
+                         p.Contains("designation du classeur"), true);
+            Banc.Verifie("et ce n'est pas « gaine », qui est un materiau",
+                         p.Contains("GAINE est un MATERIAU"), true);
+            // Ce temoin a eu trois etats, et chacun etait exact a son heure : le
+            // parallele avec le relevage etait FAIT, puis RETIRE quand le relevage seul a
+            // recu un symbole, et il n'a plus lieu d'etre -- les deux en ont un.
+            Banc.Verifie("il dit qu'un symbole de plus avait ete demande",
                          p.Contains("un symbole de plus"), true);
-            Banc.Verifie("et le mode ne l'ecrira jamais",
-                         p.Contains("JAMAIS"), true);
+            Banc.Verifie("et qu'il existe",
+                         p.Contains("Ce symbole existe"), true);
+            Banc.Verifie("il reste UN terme illisible",
+                         p.Contains("il en reste UN"), true);
+            // Ce temoin exigeait le mot JAMAIS -- « ce passage n'ecrira jamais non
+            // protege ». Il ne l'ecrit plus, parce que le fourreau le lui permet.
+            Banc.Verifie("le mode ne dit plus « jamais » de la protection",
+                         p.IndexOf("JAMAIS", StringComparison.Ordinal) >= 0, false);
 
-            string t = EmprisePriveeRules.TroisTermesUnSeulLisible();
-            Banc.Verifie("un terme sur trois", t.Contains("1 terme sur 3"), true);
+            string t = EmprisePriveeRules.TroisTermesDeuxLisibles();
+            Banc.Verifie("deux termes sur trois", t.Contains("2 termes sur 3"), true);
             Banc.Verifie("MATerialisation est cite", t.Contains("MATerialisation"), true);
-            Banc.Verifie("et le mode repond a ce tiers-la",
-                         t.Contains("ce tiers-la"), true);
+            Banc.Verifie("et le mode repond a ces deux tiers-la",
+                         t.Contains("ces deux tiers-la"), true);
+
+            // La moitie etablie, selon le compte de fourreaux.
+            Banc.Verifie("sans public sous l'emprise, la question ne se pose pas",
+                         EmprisePriveeRules.QuelleMoitieEstEtablie(
+                             VerdictEmprise.PublicHorsEmprise, 2)
+                             .Contains("ne se pose pas"), true);
+            Banc.Verifie("public sous l'emprise et un fourreau : les deux etablis",
+                         EmprisePriveeRules.QuelleMoitieEstEtablie(
+                             VerdictEmprise.PublicSousEmprise, 1)
+                             .Contains("LES DEUX TERMES MESURABLES SONT ETABLIS"), true);
+            Banc.Verifie("public sous l'emprise sans fourreau : le defaut est lisible",
+                         EmprisePriveeRules.QuelleMoitieEstEtablie(
+                             VerdictEmprise.PublicSousEmprise, 0)
+                             .Contains("LISIBLE pour la premiere fois"), true);
+            Banc.Verifie("et l'absence au dessin n'est pas une absence sur le terrain",
+                         EmprisePriveeRules.QuelleMoitieEstEtablie(
+                             VerdictEmprise.PublicSousEmprise, 0)
+                             .Contains("pas une absence sur le terrain"), true);
+            Banc.Verifie("un compte negatif ne fait rien planter",
+                         EmprisePriveeRules.QuelleMoitieEstEtablie(
+                             VerdictEmprise.PublicSousEmprise, -3) != null, true);
+            // Le terme qui reste illisible est nomme dans les deux cas.
+            Banc.Verifie("le terme restant est nomme",
+                         EmprisePriveeRules.QuelleMoitieEstEtablie(
+                             VerdictEmprise.PublicSousEmprise, 1).Contains("PUBLIC"),
+                         true);
 
             string r = EmprisePriveeRules.LePlusRareDeLIndex();
             Banc.Verifie("le plus rare de l'index",
@@ -234,8 +276,14 @@ namespace ArodTests
             List<string> textes = new List<string>
             {
                 EmprisePriveeRules.LeGabaritNeDistinguePasLePublicDuPrive(),
-                EmprisePriveeRules.LaProtectionNaPasDeSymbole(),
-                EmprisePriveeRules.TroisTermesUnSeulLisible(),
+                EmprisePriveeRules.LaProtectionAUnSymboleDesormais(),
+                EmprisePriveeRules.TroisTermesDeuxLisibles(),
+                EmprisePriveeRules.QuelleMoitieEstEtablie(
+                    VerdictEmprise.PublicSousEmprise, 0),
+                EmprisePriveeRules.QuelleMoitieEstEtablie(
+                    VerdictEmprise.PublicSousEmprise, 2),
+                EmprisePriveeRules.QuelleMoitieEstEtablie(
+                    VerdictEmprise.FondAbsent, 0),
                 EmprisePriveeRules.LePlusRareDeLIndex(),
                 EmprisePriveeRules.PourquoiAucunDessin(),
                 EmprisePriveeRules.Bilan(null),

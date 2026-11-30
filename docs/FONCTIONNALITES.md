@@ -6385,7 +6385,7 @@ Et ce passage ne dessine rien, **trente-cinquième** de suite : il n'a qu'un tie
 répondre, ce tiers est une appartenance — un point dans une emprise — qui ne se cote pas, et
 annoter « sous emprise privée » laisserait croire que les deux autres tiers sont établis.
 
-### `SYMbole` : les neuf symboles que la charte n'avait pas
+### `SYMbole` : les onze symboles que la charte n'avait pas
 
 ```
 COTATION SYMbole
@@ -6399,7 +6399,8 @@ COTATION SYMbole
 ```
 
 Sept constats étaient hors de portée pour une seule raison : **le gabarit n'a aucun symbole
-pour l'objet qu'ils interrogent.** Ses quatorze blocs réutilisables sont des regards, des tés,
+pour l'objet qu'ils interrogent.** Neuf symboles d'abord, puis **deux que les modes eux-mêmes ont
+réclamés** — voir plus bas. Ses quatorze blocs réutilisables sont des regards, des tés,
 des siphons, un départ de chute, un dauphin EP, une colonne, un BPE, une flèche, un marqueur de
 défaut, une échelle et un nord — et [`FOSSE`](#les-fosses-et-les-bassins--une-question-mal-posée)
 avait déjà relevé qu'aucun des **138** blocs du gabarit ne porte de fosse ni de bassin.
@@ -6424,7 +6425,7 @@ Rien n'est inventé au-delà du nécessaire :
   fermées, aucun texte à l'intérieur, dimensions entre 0,2 et 1,2 unité dessin ;
 - **les prix** ne sont pas inventés.
 
-#### Les neuf
+#### Les onze
 
 | Bloc | Encombrement | Constat ouvert | Prix |
 |---|---|---|---|
@@ -6437,6 +6438,8 @@ Rien n'est inventé au-delà du nécessaire :
 | `Cuve avec retention` | 0,7 × 0,7 u | `stockage_produits_liquides` | — |
 | `Clapet anti-refoulement` | 0,25 × 0,25 u | `anti_refoulement_contrebas` | **220 €** |
 | `Poste de relevage` | 0,6 × 0,6 u | `anti_refoulement_contrebas` | — |
+| `Cuve sans retention` | 0,7 × 0,7 u | `stockage_produits_liquides` | — |
+| `Fourreau` | 0,4 × 0,4 u | `reseaux_publics_emprise_privee` | **2 €** |
 
 Trois constats reçoivent **deux** objets, et c'est le relevé qui le veut : le restaurant demande
 un séparateur à graisses **et** — CPS seul, pour les éplucheuses à légumes — un séparateur à
@@ -6444,10 +6447,12 @@ fécules ; les broyeurs couvrent deux objets différents, le broyeur d'évier de
 **dispositif de broyage de toilettes** que VGP range sous « TOILETTES » ; le reflux demande le
 clapet **et** le poste de relevage.
 
-**Un seul des neuf a un prix.** `prix_base.json` porte « Clapet anti retour PVC » à 220 €, sans
-unité renseignée, et c'est tout — le même prix que [`SOL`](#sol--la-maison-nen-prescrit-rien-les-territoires-si)
-portait déjà, donc une seule source. Poser le symbole permet de **lire** l'ouvrage ; le
-**chiffrer** demande un prix, à trancher au classeur.
+**Deux des onze ont un prix, pas plus.** `prix_base.json` porte « Clapet anti retour PVC » à
+220 € — le même prix que [`SOL`](#sol--la-maison-nen-prescrit-rien-les-territoires-si) portait
+déjà, donc une seule source — et « **Fourreau** » à 2 €. Tous deux **sans unité renseignée**, la
+même lacune que le grillage avertisseur, tarifé 2 € sans dire s'il s'agit du mètre ou du rouleau.
+Poser le symbole permet de **lire** l'ouvrage ; le **chiffrer** demande un prix, à trancher au
+classeur.
 
 #### La géométrie est une donnée, donc elle se vérifie
 
@@ -6707,6 +6712,63 @@ qui tirait un parallèle entre la protection d'un réseau sous emprise privée e
 parallèle est **retiré** : le relevage a reçu un symbole, la protection non — et il y faudrait un
 symbole de plus.
 
+### Les deux symboles que les modes ont réclamés
+
+Neuf symboles ont levé sept constats. Puis **deux contrôles ont montré qu'il en manquait deux**,
+et c'est la bonne façon de le découvrir : par un contrôle qui bute, pas par une relecture.
+
+#### Le dixième : `Cuve sans retention`
+
+[`STOckage`](#stockage--le-symbole-affirme-ce-que-la-question-nie) constatait que le symbole
+`Cuve avec retention` **affirme** exactement ce que sa question nie, et concluait qu'il manquait
+un dixième symbole. Il existe. Même encombrement que la cuve avec rétention — **c'est le même
+ouvrage**, et le banc le vérifie sur les deux dimensions — mais le cercle de la cuve y est seul,
+avec une croix qui marque l'absence pour qu'un symbole incomplet ne passe pas pour un dessin
+inachevé.
+
+**Trois voies coexistent maintenant**, de la plus directe à la plus faible : la cuve **sans**
+rétention, que le symbole dit lui-même ; l'**annotation** sur `A700`, qui dit sur site ce que le
+dessin ne portait pas ; et la cuve **avec** rétention, qui ne fait qu'affirmer. L'annotation
+l'emporte toujours sur la cuve avec rétention — mais plus sur la cuve sans, puisque les deux
+disent la même chose et que le symbole la dit au bon endroit.
+
+#### Le onzième : `Fourreau`
+
+[`EMPrise`](#emprise--un-tiers-de-question-et-la-charte-ne-classe-pas-par-propriété) établissait
+qu'un seul de ses trois termes se lisait, « non protégés » n'ayant aucun objet au gabarit. Il en
+lit **deux** désormais.
+
+Et le nom n'est pas choisi : **« Fourreau » est la désignation du classeur de prix**, qui le
+tarife à 2 €. Le banc exige que le nom du bloc soit **exactement** celle-là — sans quoi le
+rapprochement entre le plan et le prix se perdrait.
+
+> **Ce n'est surtout pas « gaine ».** Dans ce corpus, `GAINE` est un **matériau de canalisation**
+> du vocabulaire contrôlé — tableau III, avec `FONTE`, `PVC`, `BÉTON`, `ACIER` —, c'est-à-dire un
+> **chemisage**. L'employer pour une protection aurait créé un homonyme, comme celui de
+> « branchement » entre l'ITV et le particulier.
+
+Le fourreau est fait de **deux cercles concentriques** — le tuyau protégé et son enveloppe, en
+coupe. Le banc vérifie qu'ils ont le même centre et des rayons différents : c'est ce qui le
+distingue d'un regard rond.
+
+Il reste **un** terme que `EMPrise` ne lira jamais : « réseaux publics », faute d'un classement
+par propriété à la charte. Et c'est le seul des trois dont le remède ne soit pas un symbole mais
+un **calque**.
+
+#### Trois témoins que j'ai dû retourner
+
+Chacun était exact quand je l'ai écrit, et chacun est devenu faux parce que la charte a changé —
+pas le règlement :
+
+- `SymbolesConstatsRules` : « un seul des neuf a un prix » → **deux des onze** ;
+- `StockageRules` : « le symbole affirme ce que la question nie » → **la limite est levée** ;
+- `EmprisePriveeRules` : « ce passage n'écrira **jamais** non protégé » → il l'écrit, et le témoin
+  du banc exige maintenant que le mot « JAMAIS » **ait disparu** du texte.
+
+Le troisième a eu trois états successifs, tous justes à leur heure : le parallèle avec le relevage
+était **fait**, puis **retiré** quand le relevage seul a reçu un symbole, et il n'a plus lieu
+d'être — les deux en ont un.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -6891,7 +6953,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**9157 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**9261 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

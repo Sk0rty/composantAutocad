@@ -31,13 +31,16 @@ namespace ArodTests
         {
             Banc.Groupe("Symboles : les neuf, et leurs noms");
 
-            Banc.Verifie("neuf annonces", SymbolesConstatsRules.NbSymboles, 9);
-            Banc.Verifie("neuf specifications", SymbolesConstatsRules.Specs.Count, 9);
-            Banc.Verifie("neuf objets enumeres",
-                         SymbolesConstatsRules.LesNeuf().Length, 9);
+            // ONZE desormais : les deux derniers ont ete reclames par les modes
+            // eux-memes -- STOckage pour la cuve sans retention, EMPrise pour le
+            // fourreau. Ce temoin disait neuf, et il avait raison alors.
+            Banc.Verifie("onze annonces", SymbolesConstatsRules.NbSymboles, 11);
+            Banc.Verifie("onze specifications", SymbolesConstatsRules.Specs.Count, 11);
+            Banc.Verifie("onze objets enumeres",
+                         SymbolesConstatsRules.LesNeuf().Length, 11);
             // L'enumeration porte les neuf plus « Aucun ».
-            Banc.Verifie("l'enumeration en porte dix avec Aucun",
-                         Enum.GetValues(typeof(ObjetDeConstat)).Length, 10);
+            Banc.Verifie("l'enumeration en porte douze avec Aucun",
+                         Enum.GetValues(typeof(ObjetDeConstat)).Length, 12);
 
             List<string> noms = new List<string>();
             List<string> mots = new List<string>();
@@ -147,6 +150,34 @@ namespace ArodTests
                              s.HauteurU >= 0.2 && s.HauteurU <= 1.2, true);
             }
 
+            // Les deux cuves ont le MEME encombrement : c'est le meme ouvrage, et la
+            // difference est ce qui MANQUE a la seconde.
+            Banc.Verifie("les deux cuves ont la meme largeur",
+                         SymbolesConstatsRules.Spec(
+                             ObjetDeConstat.CuveSansRetention).LargeurU,
+                         SymbolesConstatsRules.Spec(
+                             ObjetDeConstat.CuveAvecRetention).LargeurU);
+            Banc.Verifie("et la meme hauteur",
+                         SymbolesConstatsRules.Spec(
+                             ObjetDeConstat.CuveSansRetention).HauteurU,
+                         SymbolesConstatsRules.Spec(
+                             ObjetDeConstat.CuveAvecRetention).HauteurU);
+            // Le fourreau est fait de deux cercles concentriques : meme centre, rayons
+            // differents. C'est ce qui le distingue d'un simple regard rond.
+            Banc.Verifie("le fourreau est fait de deux cercles",
+                         SymbolesConstatsRules.Spec(
+                             ObjetDeConstat.Fourreau).Traits.Count, 2);
+            Banc.Verifie("concentriques",
+                         SymbolesConstatsRules.Spec(ObjetDeConstat.Fourreau).Traits[0]
+                             .Coords[0]
+                         == SymbolesConstatsRules.Spec(ObjetDeConstat.Fourreau).Traits[1]
+                             .Coords[0], true);
+            Banc.Verifie("et de rayons differents",
+                         SymbolesConstatsRules.Spec(ObjetDeConstat.Fourreau).Traits[0]
+                             .Rayon
+                         > SymbolesConstatsRules.Spec(ObjetDeConstat.Fourreau).Traits[1]
+                             .Rayon, true);
+
             // Les deux extremes, nommes : le clapet est le plus petit, le bassin le plus
             // grand -- et c'est coherent avec les objets reels.
             Banc.Verifie("le plus petit est le clapet",
@@ -221,9 +252,12 @@ namespace ArodTests
             Banc.Groupe("Symboles : ce qu'ils ouvrent");
 
             string[] c = SymbolesConstatsRules.ConstatsOuverts();
-            // SIX, et non cinq : je les avais enumeres juste en dessous sans les
-            // recompter. Le banc l'a attrape.
-            Banc.Verifie("six constats ouverts", c.Length, 6);
+            // SEPT depuis le fourreau, qui ouvre un constat que les neuf premiers
+            // n'atteignaient pas. (Et SIX, et non cinq, a l'origine : je les avais
+            // enumeres juste en dessous sans les recompter. Le banc l'a attrape.)
+            Banc.Verifie("sept constats ouverts", c.Length, 7);
+            Banc.Verifie("et l'emprise privee en est maintenant",
+                         Array.IndexOf(c, "reseaux_publics_emprise_privee") >= 0, true);
             Banc.Verifie("le restaurant en est",
                          Array.IndexOf(c, "restaurant_graisses") >= 0, true);
             Banc.Verifie("le parking aussi",
@@ -234,6 +268,14 @@ namespace ArodTests
                          Array.IndexOf(c, "vidange_piscine_bassin") >= 0, true);
             Banc.Verifie("le stockage aussi",
                          Array.IndexOf(c, "stockage_produits_liquides") >= 0, true);
+            // Le stockage recoit DEUX objets depuis le dixieme symbole : la cuve avec
+            // retention et la cuve sans.
+            Banc.Verifie("le stockage recoit deux objets",
+                         SymbolesConstatsRules.PourLeConstat(
+                             "stockage_produits_liquides").Length, 2);
+            Banc.Verifie("l'emprise privee en recoit un",
+                         SymbolesConstatsRules.PourLeConstat(
+                             "reseaux_publics_emprise_privee").Length, 1);
             Banc.Verifie("et le reflux aussi",
                          Array.IndexOf(c, "anti_refoulement_contrebas") >= 0, true);
 
@@ -269,7 +311,19 @@ namespace ArodTests
             {
                 if (!double.IsNaN(SymbolesConstatsRules.Spec(o).PrixEuro)) avecPrix++;
             }
-            Banc.Verifie("un seul objet a un prix", avecPrix, 1);
+            // DEUX depuis le fourreau. Ce temoin disait un, et c'etait exact des neuf.
+            Banc.Verifie("deux objets ont un prix", avecPrix, 2);
+            Banc.Verifie("le fourreau est tarife",
+                         SymbolesConstatsRules.Spec(ObjetDeConstat.Fourreau).PrixEuro,
+                         2.0);
+            // Et son nom de bloc EST la designation du classeur : sans quoi le
+            // rapprochement entre le plan et le prix se perdrait.
+            Banc.Verifie("son nom est celui du classeur",
+                         SymbolesConstatsRules.NomDuBloc(ObjetDeConstat.Fourreau),
+                         SymbolesConstatsRules.DesignationDuFourreauAuClasseur);
+            Banc.Verifie("la cuve sans retention, elle, n'a pas de prix",
+                         double.IsNaN(SymbolesConstatsRules.Spec(
+                             ObjetDeConstat.CuveSansRetention).PrixEuro), true);
             Banc.Verifie("et c'est le clapet",
                          SymbolesConstatsRules.Spec(
                              ObjetDeConstat.ClapetAntiRefoulement).PrixEuro, 220.0);
@@ -300,16 +354,21 @@ namespace ArodTests
                          true);
             Banc.Verifie("les quatorze blocs du gabarit sont cites",
                          d.Contains("14 blocs"), true);
+            Banc.Verifie("et la decision annonce bien onze symboles",
+                         d.Contains("CES 11 SYMBOLES"), true);
             Banc.Verifie("les 138 releves aussi", d.Contains("138 blocs"), true);
             Banc.Verifie("et un seul fichier est a reprendre",
                          d.Contains("un seul fichier"), true);
 
             string p = SymbolesConstatsRules.AucunPrixAuClasseur();
-            Banc.Verifie("un seul prix sur neuf",
-                         p.Contains("UN SEUL DES 9 OBJETS A UN PRIX"), true);
+            Banc.Verifie("deux prix sur onze",
+                         p.Contains("DEUX DES 11 OBJETS ONT UN PRIX"), true);
             Banc.Verifie("le clapet est chiffre", p.Contains("220.00 EUR"), true);
-            Banc.Verifie("sans unite renseignee",
-                         p.Contains("sans unite renseignee"), true);
+            Banc.Verifie("le fourreau aussi", p.Contains("2.00 EUR"), true);
+            Banc.Verifie("et la lacune d'unite est rapprochee du grillage",
+                         p.Contains("grillage avertisseur"), true);
+            Banc.Verifie("tous deux sans unite renseignee",
+                         p.Contains("SANS UNITE renseignee"), true);
             Banc.Verifie("les huit autres sont nommes",
                          p.Contains("Separateur graisses")
                          && p.Contains("Poste de relevage"), true);
@@ -318,7 +377,7 @@ namespace ArodTests
 
             string c = SymbolesConstatsRules.CeQueLesSymbolesOuvrent();
             Banc.Verifie("les constats ouverts sont comptes",
-                         c.Contains("OUVRENT 6 CONSTATS"), true);
+                         c.Contains("OUVRENT 7 CONSTATS"), true);
             Banc.Verifie("l'activite reste hors du dessin",
                          c.Contains("ni l'activite qui l'exige"), true);
             Banc.Verifie("l'anciennete du batiment aussi",

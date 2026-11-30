@@ -16,10 +16,16 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// </summary>
         CuveAvecRetentionAffirmee,
         /// <summary>
-        /// Une annotation d'observation signale l'absence de rétention : c'est la seule
-        /// voie par laquelle le dessin peut porter le défaut.
+        /// Une annotation d'observation signale l'absence de rétention. Ce fut longtemps
+        /// la **seule** voie par laquelle le dessin pouvait porter le défaut.
         /// </summary>
-        AbsenceAnnotee
+        AbsenceAnnotee,
+        /// <summary>
+        /// Une cuve **sans rétention** est dessinée : le dixième symbole dit l'absence
+        /// que la cuve avec rétention ne savait que nier. C'est la voie la plus directe,
+        /// et elle n'existait pas quand ce fichier a été écrit.
+        /// </summary>
+        AbsenceDessinee
     }
 
     /// <summary>Un territoire qui pose la question du stockage.</summary>
@@ -34,6 +40,11 @@ namespace AutoCADExtensions.Modules.Assainissement
     public sealed class BilanStockage
     {
         public int Cuves;
+        /// <summary>
+        /// Cuves dessinées **sans** rétention. Ce compte n'existait pas : il n'y avait
+        /// pas de bloc à compter.
+        /// </summary>
+        public int CuvesSansRetention;
         public int AnnotationsDAbsence;
         public TerritoireStockage Territoire;
         public VerdictStockage Verdict = VerdictStockage.AucuneCuveAuPlan;
@@ -48,17 +59,18 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// porte quatre constats ; VGP l'isole à l'`ARTICLE 69`, titré « STOCKAGE AVEC
     /// RÉTENTION ».
     ///
-    /// **Et ce mode constate une limite de la charte que je viens de poser.** Le symbole
-    /// `Cuve avec retention` porte **deux** enveloppes, la cuve et sa rétention : le
-    /// dessiner **affirme** que la rétention est là. Or la question porte exactement sur
-    /// son **absence** — et l'absence d'une enveloppe dans un symbole qui l'inclut n'est
-    /// pas représentable. Les neuf symboles ne suffisent donc pas à ce constat-là, et
-    /// c'est la **décision de charte** qu'il faudrait reprendre, pas le code. Voir
-    /// <see cref="LeSymboleAffirmeCeQueLaQuestionNie"/>.
+    /// **Ce mode a trouvé une limite de la charte, et elle est levée.** Il constatait que
+    /// le symbole `Cuve avec retention` porte **deux** enveloppes — la cuve et sa
+    /// rétention — et que le dessiner **affirme** donc la rétention, alors que la question
+    /// porte sur son absence ; il concluait qu'il manquait un **dixième** symbole. Ce
+    /// dixième symbole existe : `Cuve sans retention`. Voir
+    /// <see cref="LaLimiteEstLevee"/>.
     ///
-    /// La seule voie par laquelle le dessin peut porter le défaut est l'**annotation** sur
-    /// `A700-OBSERVATIONS`, celle que `DEFAUT` pose et que `COTATION DEFauts` lit. Ce
-    /// mode la cherche, et dit laquelle des deux voies a répondu.
+    /// **Trois voies coexistent donc**, de la plus directe à la plus faible : la cuve
+    /// **sans** rétention, que le symbole dit lui-même ; l'**annotation** sur
+    /// `A700-OBSERVATIONS`, que `DEFAUT` pose et que `COTATION DEFauts` lit, et qui dit
+    /// sur site ce que le dessin ne portait pas ; et la cuve **avec** rétention, qui ne
+    /// fait qu'affirmer. Ce mode dit laquelle a répondu.
     ///
     /// Fichier PUR : aucun type AutoCAD.
     /// </summary>
@@ -131,8 +143,23 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// </summary>
         public static VerdictStockage Juger(int cuves, int annotations)
         {
+            return Juger(cuves, 0, annotations);
+        }
+
+        /// <summary>
+        /// Le verdict, depuis les trois comptes. L'ordre dit la **force** de chaque
+        /// voie : une cuve dessinée sans rétention est le constat le plus direct — le
+        /// symbole le dit lui-même —, puis vient l'annotation, qui dit sur site ce que le
+        /// dessin ne portait pas, et enfin la cuve avec rétention, qui ne fait
+        /// qu'affirmer.
+        /// </summary>
+        public static VerdictStockage Juger(int cuves, int cuvesSansRetention,
+                                            int annotations)
+        {
             if (cuves < 0) cuves = 0;
+            if (cuvesSansRetention < 0) cuvesSansRetention = 0;
             if (annotations < 0) annotations = 0;
+            if (cuvesSansRetention > 0) return VerdictStockage.AbsenceDessinee;
             if (annotations > 0) return VerdictStockage.AbsenceAnnotee;
             if (cuves > 0) return VerdictStockage.CuveAvecRetentionAffirmee;
             return VerdictStockage.AucuneCuveAuPlan;
@@ -148,6 +175,8 @@ namespace AutoCADExtensions.Modules.Assainissement
                     return "CUVE AU PLAN, retention AFFIRMEE par le symbole";
                 case VerdictStockage.AbsenceAnnotee:
                     return "ABSENCE DE RETENTION ANNOTEE sur A700";
+                case VerdictStockage.AbsenceDessinee:
+                    return "ABSENCE DE RETENTION DESSINEE -- cuve sans retention";
                 default: return null;
             }
         }
@@ -158,32 +187,37 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// La limite de la charte, dite en clair : le symbole affirme ce que la question
         /// nie.
         /// </summary>
-        public static string LeSymboleAffirmeCeQueLaQuestionNie()
+        public static string LaLimiteEstLevee()
         {
-            return "LE SYMBOLE AFFIRME EXACTEMENT CE QUE LA QUESTION NIE, ET C'EST UNE"
-                 + " LIMITE DE LA CHARTE QUE JE VIENS DE POSER. Le bloc « "
+            return "LA LIMITE QUE CE PASSAGE AVAIT TROUVEE EST LEVEE, ET IL AVAIT RAISON"
+                 + " DE LA TROUVER. Il ecrivait que le bloc « "
                  + SymbolesConstatsRules.NomDuBloc(ObjetDeConstat.CuveAvecRetention)
-                 + " » porte DEUX enveloppes -- la cuve et sa retention -- parce que la"
-                 + " question porte sur la seconde. Mais le dessiner AFFIRME que la"
-                 + " retention est la : l'absence d'une enveloppe dans un symbole qui"
-                 + " l'inclut n'est pas representable. Les neuf symboles ne suffisent donc"
-                 + " PAS a ce constat, et c'est la decision de charte qu'il faudrait"
-                 + " reprendre, non le code : il y manque un dixieme symbole, « cuve SANS"
-                 + " retention », ou une propriete dynamique sur celui-ci. En attendant,"
-                 + " le defaut passe par l'ANNOTATION, seule voie dont le dessin dispose.";
+                 + " » porte DEUX enveloppes -- la cuve et sa retention --, que le"
+                 + " dessiner AFFIRME donc la retention, et que l'absence d'une enveloppe"
+                 + " dans un symbole qui l'inclut n'etait pas representable : il concluait"
+                 + " qu'il manquait un DIXIEME symbole, « cuve sans retention ». Ce"
+                 + " dixieme symbole existe -- « "
+                 + SymbolesConstatsRules.NomDuBloc(ObjetDeConstat.CuveSansRetention)
+                 + " » --, et l'absence se dessine desormais. Trois voies coexistent donc,"
+                 + " de la plus directe a la plus faible : la cuve SANS retention, que le"
+                 + " symbole dit lui-meme ; l'ANNOTATION, qui dit sur site ce que le"
+                 + " dessin ne portait pas ; et la cuve AVEC retention, qui ne fait"
+                 + " qu'affirmer. C'est un controle qui a reclame le symbole, pas une"
+                 + " relecture.";
         }
 
         /// <summary>L'annotation, seule voie du défaut.</summary>
-        public static string LAnnotationEstLaSeuleVoie()
+        public static string LAnnotationResteUneVoie()
         {
-            return "L'ANNOTATION EST LA SEULE VOIE, ET ELLE EXISTAIT DEJA. Le calque "
+            return "L'ANNOTATION RESTE UNE VOIE, ET ELLE EXISTAIT AVANT LE SYMBOLE. Le calque "
                  + CalquesArod.Observations + " porte les observations, la commande"
                  + " DEFAUT les pose, et COTATION DEFauts les lit -- ce mode y cherche"
                  + " les mots du libelle lui-meme : "
                  + string.Join(", ", Tableau(MotsDeLAnnotation)) + ". Une annotation"
-                 + " d'absence l'emporte donc sur une cuve dessinee : l'operateur a"
-                 + " constate sur site ce que le symbole ne sait pas dire, et c'est son"
-                 + " constat qui vaut, pas le dessin.";
+                 + " d'absence l'emporte donc sur une cuve AVEC retention : l'operateur a"
+                 + " constate sur site ce que ce symbole-la ne sait pas dire. Elle ne"
+                 + " l'emporte plus, en revanche, sur une cuve SANS retention dessinee --"
+                 + " les deux disent la meme chose, et le symbole la dit au bon endroit.";
         }
 
         /// <summary>Deux territoires, deux rangements. Texte produit.</summary>
@@ -213,9 +247,10 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// <summary>Pourquoi ce mode ne dessine rien.</summary>
         public static string PourquoiAucunDessin()
         {
-            return "CE PASSAGE NE DESSINE RIEN : COTATION SYMbole pose la cuve, DEFAUT"
-                 + " pose l'annotation, et celui-ci confronte les deux au libelle du"
-                 + " territoire. Dessiner ici reviendrait a creer la preuve du constat.";
+            return "CE PASSAGE NE DESSINE RIEN : COTATION SYMbole pose les DEUX cuves --"
+                 + " avec et sans retention --, DEFAUT pose l'annotation, et celui-ci"
+                 + " confronte les trois voies au libelle du territoire. Dessiner ici"
+                 + " reviendrait a creer la preuve du constat.";
         }
 
         private static string[] Tableau(ReadOnlyCollection<string> l)

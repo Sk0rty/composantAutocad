@@ -48,7 +48,24 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// </summary>
         ClapetAntiRefoulement,
         /// <summary>Poste de relevage — `Q022`, 12 territoires.</summary>
-        PosteDeRelevage
+        PosteDeRelevage,
+        /// <summary>
+        /// Cuve de stockage **sans** rétention — le **dixième**, ajouté parce que
+        /// `COTATION STOckage` avait montré que les neuf premiers ne savaient pas dire
+        /// l'absence : le symbole de la cuve portait sa rétention, donc le dessiner
+        /// l'affirmait. Celui-ci porte la cuve **seule**.
+        /// </summary>
+        CuveSansRetention,
+        /// <summary>
+        /// **Fourreau** — la protection d'un réseau, pour
+        /// `reseaux_publics_emprise_privee`. Le nom est celui du classeur de prix, qui le
+        /// porte à 2,00 EUR : c'est le **deuxième** des symboles à être tarifé.
+        ///
+        /// Et ce n'est **pas** « gaine » : dans ce corpus, `GAINE` est un **matériau de
+        /// canalisation** du vocabulaire contrôlé (tableau III, avec FONTE, PVC, BÉTON,
+        /// ACIER), c'est-à-dire un chemisage. L'employer ici aurait créé un homonyme.
+        /// </summary>
+        Fourreau
     }
 
     /// <summary>La nature d'un trait du symbole. Trois primitives suffisent.</summary>
@@ -103,11 +120,18 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// une échelle et un nord — et `FosseRules` avait déjà relevé qu'aucun des **138**
     /// blocs du gabarit ne porte de fosse ni de bassin.
     ///
-    /// **Ces neuf blocs sont donc une DÉCISION, prise dans cette session sur instruction
+    /// **Ces onze blocs sont donc une DÉCISION, prise dans cette session sur instruction
     /// explicite, et non un fait du référentiel.** C'est la seule fois où ce code pose une
     /// convention que le corpus n'écrit pas, et elle est rassemblée ici pour qu'elle soit
     /// relisible, discutable et réversible d'un seul fichier. Voir
     /// <see cref="LaDecisionDeCharte"/>.
+    ///
+    /// **Neuf d'abord, puis deux que les modes ont réclamés.** `COTATION STOckage` a
+    /// montré que la cuve avec rétention **affirmait** ce que sa question nie, donc que
+    /// l'absence n'était pas représentable : d'où `Cuve sans retention`. `COTATION
+    /// EMPrise` a montré qu'un terme de sa question sur trois — « non protégés » — restait
+    /// sans objet : d'où `Fourreau`. Les deux corrections sont nées d'un **contrôle**, pas
+    /// d'une relecture.
     ///
     /// ## Sur quoi la décision s'appuie
     ///
@@ -139,8 +163,14 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// </summary>
     public static class SymbolesConstatsRules
     {
-        /// <summary>Le nombre de symboles ajoutés : **neuf**.</summary>
-        public const int NbSymboles = 9;
+        /// <summary>
+        /// Le nombre de symboles ajoutés : **onze**. Neuf d'abord, puis deux que les
+        /// modes eux-mêmes ont réclamés — la cuve **sans** rétention, parce que
+        /// `COTATION STOckage` a montré que l'absence n'était pas représentable, et le
+        /// fourreau, parce que `COTATION EMPrise` a montré qu'un terme de sa question sur
+        /// trois restait sans objet.
+        /// </summary>
+        public const int NbSymboles = 11;
 
         /// <summary>Les quatorze blocs réutilisables que le gabarit porte déjà.</summary>
         public const int BlocsDuGabarit = 14;
@@ -154,8 +184,22 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// <summary>Le calque de pose : celui des éléments ponctuels, déjà à la charte.</summary>
         public static string Calque() { return CalquesArod.ElementAssainissement; }
 
-        /// <summary>Le seul prix que le classeur porte pour ces neuf objets.</summary>
+        /// <summary>Prix du clapet au classeur : **220,00 EUR**, unité non renseignée.</summary>
         public const double ClapetEuro = 220.0;
+
+        /// <summary>
+        /// Prix du fourreau au classeur : **2,00 EUR**, unité non renseignée elle aussi —
+        /// `prix_base.json`, rubrique `fourniture`, désignation « Fourreau ». Le même
+        /// montant et la même lacune d'unité que le « Grillage avertisseur ».
+        /// </summary>
+        public const double FourreauEuro = 2.0;
+
+        /// <summary>
+        /// La désignation du fourreau au classeur, **verbatim**. Le nom du bloc la reprend
+        /// mot pour mot, et le banc le vérifie : un symbole tarifé doit porter le nom sous
+        /// lequel il est tarifé, sans quoi le rapprochement se perd.
+        /// </summary>
+        public const string DesignationDuFourreauAuClasseur = "Fourreau";
 
         // ─────────────────────────────────────────────────────────────────────────────
 
@@ -291,6 +335,30 @@ namespace AutoCADExtensions.Modules.Assainissement
                                     Seg(0.00, -0.20, 0.00, 0.20),
                                     Seg(-0.09, 0.08, 0.00, 0.20),
                                     Seg(0.09, 0.08, 0.00, 0.20))
+                },
+                // LA CUVE SEULE, sans son enveloppe de retention. Meme encombrement que
+                // la cuve avec retention -- c'est le MEME ouvrage --, mais le cercle de
+                // la cuve y est seul : l'absence se voit a ce qui manque. La croix la
+                // marque, pour qu'un symbole incomplet ne passe pas pour un dessin
+                // inacheve.
+                new SpecSymbole
+                {
+                    NomDuBloc = "Cuve sans retention", MotCle = "SSRetention",
+                    LargeurU = 0.7, HauteurU = 0.7,
+                    Constat = "stockage_produits_liquides",
+                    Traits = Traits(Cer(0.00, 0.00, 0.22),
+                                    Seg(-0.35, -0.35, -0.22, -0.22),
+                                    Seg(-0.22, -0.35, -0.35, -0.22))
+                },
+                // Le fourreau : le tuyau protege et son enveloppe, en coupe. Deux cercles
+                // concentriques, comme l'ouvrage.
+                new SpecSymbole
+                {
+                    NomDuBloc = DesignationDuFourreauAuClasseur, MotCle = "FOUrreau",
+                    LargeurU = 0.4, HauteurU = 0.4,
+                    Constat = "reseaux_publics_emprise_privee", PrixEuro = FourreauEuro,
+                    Traits = Traits(Cer(0.00, 0.00, 0.20),
+                                    Cer(0.00, 0.00, 0.13))
                 }
             });
 
@@ -452,11 +520,17 @@ namespace AutoCADExtensions.Modules.Assainissement
             {
                 if (double.IsNaN(s.PrixEuro)) sans.Add(s.NomDuBloc);
             }
-            return "UN SEUL DES " + NbSymboles.ToString(CultureInfo.InvariantCulture)
-                 + " OBJETS A UN PRIX AU CLASSEUR. prix_base.json porte « Clapet anti"
-                 + " retour PVC » a "
+            // CORRIGE : ce texte disait « UN SEUL », et c'etait vrai des neuf premiers.
+            // Le fourreau est tarife, lui aussi.
+            return "DEUX DES " + NbSymboles.ToString(CultureInfo.InvariantCulture)
+                 + " OBJETS ONT UN PRIX AU CLASSEUR, PAS PLUS. prix_base.json porte"
+                 + " « Clapet anti retour PVC » a "
                  + ClapetEuro.ToString("0.00", CultureInfo.InvariantCulture)
-                 + " EUR, sans unite renseignee, et c'est tout. Les "
+                 + " EUR et « " + DesignationDuFourreauAuClasseur + " » a "
+                 + FourreauEuro.ToString("0.00", CultureInfo.InvariantCulture)
+                 + " EUR -- tous deux SANS UNITE renseignee, la meme lacune que pour le"
+                 + " grillage avertisseur, tarife 2 EUR sans dire s'il s'agit du metre ou"
+                 + " du rouleau. Les "
                  + sans.Count.ToString(CultureInfo.InvariantCulture) + " autres -- "
                  + string.Join(", ", sans.ToArray()) + " -- n'y figurent pas, ni au"
                  + " bordereau. Poser le symbole permet de LIRE l'ouvrage au plan ; le"

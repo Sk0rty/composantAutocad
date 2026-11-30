@@ -8205,7 +8205,7 @@ namespace AutoCADExtensions.Modules.Assainissement
         private static void CoterEmprise(Document doc, Database db, Editor ed)
         {
             ed.WriteMessage("\n" + EmprisePriveeRules.LePlusRareDeLIndex());
-            ed.WriteMessage("\n" + EmprisePriveeRules.TroisTermesUnSeulLisible());
+            ed.WriteMessage("\n" + EmprisePriveeRules.TroisTermesDeuxLisibles());
 
             string code = DemandeTerritoire(ed);
             if (!EmprisePriveeRules.Pose(code))
@@ -8257,6 +8257,18 @@ namespace AutoCADExtensions.Modules.Assainissement
                         }
                     }
 
+                    // Les fourreaux : le symbole qui repond au troisieme terme, entre
+                    // a la charte apres que ce mode a signale qu'il manquait.
+                    int fourreaux = 0;
+                    foreach (ObjectId id in btr)
+                    {
+                        BlockReference bf = tr.GetObject(id, OpenMode.ForRead)
+                            as BlockReference;
+                        if (bf == null) continue;
+                        if (SymbolesConstatsRules.Objet(ReseauLecture.NomBloc(tr, bf))
+                            == ObjetDeConstat.Fourreau) fourreaux++;
+                    }
+
                     // Les reperes du reseau public, par la reconnaissance DELEGUEE.
                     Reseau res = ReseauLecture.Lire(tr, db);
                     for (int i = 0; i < res.Reperes.Count; i++)
@@ -8294,15 +8306,13 @@ namespace AutoCADExtensions.Modules.Assainissement
                             + " de surface a tester, et le test rend FAUX -- jamais vrai"
                             + " par defaut.");
 
-                    if (EmprisePriveeRules.EtablitLaPremiereMoitie(bilan.Verdict))
-                        ed.WriteMessage("\n  PREMIERE MOITIE DE LA QUESTION ETABLIE, et"
-                            + " la seconde ne l'est pas : le plan dit que le public est"
-                            + " sous l'emprise, il ne dira jamais s'il y est protege.");
+                    ed.WriteMessage("\n  " + EmprisePriveeRules.QuelleMoitieEstEtablie(
+                        bilan.Verdict, fourreaux));
 
                     ed.WriteMessage("\n"
                         + EmprisePriveeRules.LeGabaritNeDistinguePasLePublicDuPrive());
                     ed.WriteMessage("\n"
-                        + EmprisePriveeRules.LaProtectionNaPasDeSymbole());
+                        + EmprisePriveeRules.LaProtectionAUnSymboleDesormais());
                     ed.WriteMessage("\n" + EmprisePriveeRules.PourquoiAucunDessin());
 
                     tr.Commit();
@@ -8744,7 +8754,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 ed.WriteMessage("\n" + t.Code + " pose « " + StockageRules.LibelleUnique
                     + " » sous " + t.Article + " (« " + t.Titre + " »).");
 
-            ed.WriteMessage("\n" + StockageRules.LeSymboleAffirmeCeQueLaQuestionNie());
+            ed.WriteMessage("\n" + StockageRules.LaLimiteEstLevee());
 
             using (Transaction tr = db.TransactionManager.StartTransaction())
             {
@@ -8764,9 +8774,11 @@ namespace AutoCADExtensions.Modules.Assainissement
                         BlockReference bref = ent as BlockReference;
                         if (bref != null)
                         {
-                            if (SymbolesConstatsRules.Objet(
-                                    ReseauLecture.NomBloc(tr, bref))
-                                == ObjetDeConstat.CuveAvecRetention) bilan.Cuves++;
+                            ObjetDeConstat oc = SymbolesConstatsRules.Objet(
+                                ReseauLecture.NomBloc(tr, bref));
+                            if (oc == ObjetDeConstat.CuveAvecRetention) bilan.Cuves++;
+                            else if (oc == ObjetDeConstat.CuveSansRetention)
+                                bilan.CuvesSansRetention++;
                             continue;
                         }
 
@@ -8791,15 +8803,23 @@ namespace AutoCADExtensions.Modules.Assainissement
                     }
 
                     bilan.Verdict = StockageRules.Juger(
-                        bilan.Cuves, bilan.AnnotationsDAbsence);
+                        bilan.Cuves, bilan.CuvesSansRetention,
+                        bilan.AnnotationsDAbsence);
                     ed.WriteMessage("\n" + StockageRules.Bilan(bilan));
-                    ed.WriteMessage("\n" + StockageRules.LAnnotationEstLaSeuleVoie());
+                    ed.WriteMessage("\n" + StockageRules.LAnnotationResteUneVoie());
 
                     if (bilan.Verdict == VerdictStockage.CuveAvecRetentionAffirmee)
-                        ed.WriteMessage("\n  Une cuve est au plan et AUCUNE annotation ne"
-                            + " parle de retention : le dessin affirme donc la retention."
-                            + " Si elle manque sur site, c'est DEFAUT qui doit l'ecrire --"
-                            + " le symbole, lui, ne sait pas la nier.");
+                        ed.WriteMessage("\n  Une cuve AVEC retention est au plan et rien"
+                            + " ne la contredit : le dessin affirme donc la retention. Si"
+                            + " elle manque sur site, deux voies l'ecrivent desormais --"
+                            + " le symbole « "
+                            + SymbolesConstatsRules.NomDuBloc(
+                                  ObjetDeConstat.CuveSansRetention)
+                            + " », ou une annotation DEFAUT.");
+                    else if (bilan.Verdict == VerdictStockage.AbsenceDessinee)
+                        ed.WriteMessage("\n  L'absence est DESSINEE : c'est la voie la"
+                            + " plus directe, et elle n'existait pas avant que le dixieme"
+                            + " symbole entre a la charte.");
 
                     ed.WriteMessage("\n" + StockageRules.PourquoiAucunDessin());
 

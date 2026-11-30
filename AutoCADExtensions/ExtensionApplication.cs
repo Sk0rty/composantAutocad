@@ -228,8 +228,9 @@ namespace AutoCADExtensions
                 + " et un plan ne peut designer que des CANDIDATS, jamais le verdict");
             ed.WriteMessage("\n     EMPrise : les reseaux publics sous emprise privee -- UN seul"
                 + " territoire, et la charte ne classe JAMAIS par propriete");
-            ed.WriteMessage("\n     SYMbole : pose les NEUF symboles que la charte n'avait pas"
-                + " (separateurs, broyeurs, bassin, cuve, clapet, relevage) -- le seul mode");
+            ed.WriteMessage("\n     SYMbole : pose les ONZE symboles que la charte n'avait pas"
+                + " (separateurs, broyeurs, bassin, deux cuves, clapet, relevage,"
+                + " fourreau) -- le seul mode");
             ed.WriteMessage("\n       de la serie qui DESSINE ; les blocs sont crees a la"
                 + " premiere pose, et la decision de charte est dite a chaque fois");
             ed.WriteMessage("\n     PREtraitement : graisses, hydrocarbures et entretien --"

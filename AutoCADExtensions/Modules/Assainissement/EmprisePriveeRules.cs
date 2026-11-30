@@ -60,14 +60,15 @@ namespace AutoCADExtensions.Modules.Assainissement
     ///    le repère `Egout` et le bloc `BPE`, qui sont des **points**, pas des linéaires.
     ///    Voir <see cref="LeGabaritNeDistinguePasLePublicDuPrive"/>.
     ///
-    /// 3. *« non protégés »* — **non lisible**. Une protection (fourreau, gaine, dalle de
-    ///    répartition) n'a aucun symbole parmi les quatorze blocs réutilisables. Voir
-    ///    <see cref="LaProtectionNaPasDeSymbole"/>.
+    /// 3. *« non protégés »* — **lisible depuis peu**. Une protection n'avait aucun
+    ///    symbole parmi les quatorze blocs réutilisables, et ce passage l'écrivait.
+    ///    `COTATION SYMbole` a depuis posé le **fourreau**, dont le nom vient du classeur
+    ///    de prix. Voir <see cref="LaProtectionAUnSymboleDesormais"/>.
     ///
     /// **Ce que le mode fait donc.** Il établit ce qui est établissable : un repère du
-    /// réseau public qui tombe dans l'emprise cadastrale. C'est la **première moitié** de
-    /// la question, et il le dit ainsi — il ne conclut jamais « non protégé », parce que
-    /// rien au dessin ne le porte.
+    /// réseau public qui tombe dans l'emprise cadastrale, et la présence ou l'absence d'un
+    /// fourreau. Il reste **un** terme qu'il ne lira jamais — « réseaux publics » —, faute
+    /// d'un classement par propriété à la charte.
     ///
     /// Fichier PUR : aucun type AutoCAD.
     /// </summary>
@@ -106,14 +107,22 @@ namespace AutoCADExtensions.Modules.Assainissement
                                  StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>Ce terme de la question se lit-il au plan ? **Un sur trois.**</summary>
+        /// <summary>
+        /// Ce terme de la question se lit-il au plan ? **Deux sur trois** desormais : a
+        /// « sous emprise privee », que le fond cadastral portait deja, s'ajoute « non
+        /// proteges », depuis que `COTATION SYMbole` a pose le **fourreau**. Ce passage
+        /// disait « un sur trois », et il avait raison de le dire — voir
+        /// <see cref="LaProtectionAUnSymboleDesormais"/>.
+        /// </summary>
         public static bool TermeLisible(string terme)
         {
-            return string.Equals((terme ?? string.Empty).Trim(), LesTroisTermes[1],
+            string t = (terme ?? string.Empty).Trim();
+            return string.Equals(t, LesTroisTermes[1], StringComparison.OrdinalIgnoreCase)
+                || string.Equals(t, LesTroisTermes[2],
                                  StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>Combien des trois termes se lisent : **un**.</summary>
+        /// <summary>Combien des trois termes se lisent : **deux**.</summary>
         public static int CombienDeTermesLisibles()
         {
             int n = 0;
@@ -174,6 +183,32 @@ namespace AutoCADExtensions.Modules.Assainissement
             return VerdictEmprise.PublicHorsEmprise;
         }
 
+        /// <summary>
+        /// Ce que le plan etablit, maintenant que **deux** des trois termes ont leur
+        /// objet. Le compte de fourreaux ne change pas le verdict d'appartenance — il
+        /// repond a l'autre terme —, il dit quelle moitie est etablie. Jamais null.
+        /// </summary>
+        public static string QuelleMoitieEstEtablie(VerdictEmprise v, int fourreaux)
+        {
+            if (fourreaux < 0) fourreaux = 0;
+            if (!EtablitLaPremiereMoitie(v))
+                return "Le public n'est pas etabli sous l'emprise : la question ne se pose"
+                     + " pas, et le compte de fourreaux ("
+                     + fourreaux.ToString(CultureInfo.InvariantCulture)
+                     + ") ne la poserait pas davantage.";
+            return fourreaux > 0
+                ? "LES DEUX TERMES MESURABLES SONT ETABLIS : le public est sous l'emprise,"
+                  + " et " + fourreaux.ToString(CultureInfo.InvariantCulture)
+                  + " fourreau(x) sont dessines -- donc une protection EXISTE. Reste le"
+                  + " terme qui ne se lit pas : savoir si ce reseau-la est PUBLIC, ce"
+                  + " qu'aucun calque ne dit."
+                : "LE PUBLIC EST SOUS L'EMPRISE ET AUCUN FOURREAU N'EST DESSINE. Le defaut"
+                  + " que la question vise est donc LISIBLE pour la premiere fois -- mais"
+                  + " une absence au dessin n'est pas une absence sur le terrain, et le"
+                  + " fourreau vient d'entrer a la charte : un plan anterieur n'en porte"
+                  + " pas, faute de bloc.";
+        }
+
         /// <summary>Le nom d'un verdict. Null hors des quatre valeurs.</summary>
         public static string NomVerdict(VerdictEmprise v)
         {
@@ -225,37 +260,41 @@ namespace AutoCADExtensions.Modules.Assainissement
         }
 
         /// <summary>Le troisième terme de la question n'a pas de symbole.</summary>
-        public static string LaProtectionNaPasDeSymbole()
+        public static string LaProtectionAUnSymboleDesormais()
         {
-            return "« NON PROTEGES » N'A AUCUN SYMBOLE AU GABARIT. Une protection de"
-                 + " reseau sous emprise privee -- fourreau, gaine, dalle de repartition"
-                 + " -- ne figure dans aucun des quatorze blocs reutilisables, qui sont"
-                 + " des regards, des tes, des siphons, un depart de chute, un dauphin EP,"
-                 + " une colonne, un BPE, une fleche, un marqueur de defaut, une echelle"
-                 + " et un nord. Et le parallele avec le relevage, que ce passage"
-                 + " tirait, ne tient plus : COTATION SYMbole a pose un symbole pour le"
-                 + " relevage, pas pour la protection d'un reseau sous emprise privee."
-                 + " Celle-ci se constate donc SUR SITE, et il y faudrait un symbole de"
-                 + " plus -- une decision de charte, comme les neuf precedentes. Ce"
-                 + " passage n'ecrira donc JAMAIS"
-                 + " « non protege » : il etablit la premiere moitie de la question et"
-                 + " laisse la seconde a la visite.";
+            return "« NON PROTEGES » SE LIT DESORMAIS, ET CE PASSAGE AVAIT DIT LE"
+                 + " CONTRAIRE. Il ecrivait qu'une protection de"
+                 + " reseau sous emprise privee ne figurait dans aucun des quatorze blocs"
+                 + " reutilisables du gabarit, qu'elle se constatait SUR SITE, et qu'il y"
+                 + " faudrait un symbole de plus. C'etait exact. Ce symbole existe : « "
+                 + SymbolesConstatsRules.NomDuBloc(ObjetDeConstat.Fourreau)
+                 + " », et son nom n'est pas choisi -- c'est la designation du classeur de"
+                 + " prix, qui le tarife a "
+                 + SymbolesConstatsRules.FourreauEuro.ToString("0.00",
+                       CultureInfo.InvariantCulture) + " EUR. Ce n'est pas « gaine » non"
+                 + " plus : dans ce corpus, GAINE est un MATERIAU de canalisation du"
+                 + " vocabulaire controle, c'est-a-dire un chemisage, et l'employer ici"
+                 + " aurait cree un homonyme. Le troisieme terme de la question est donc"
+                 + " lisible, et il en reste UN qui ne l'est pas : « reseaux publics »,"
+                 + " faute d'un classement par propriete a la charte.";
         }
 
         /// <summary>Trois termes, un seul lisible. Texte produit.</summary>
-        public static string TroisTermesUnSeulLisible()
+        public static string TroisTermesDeuxLisibles()
         {
-            return "LA QUESTION A TROIS TERMES, ET UN SEUL SE LIT AU PLAN. « "
+            return "LA QUESTION A TROIS TERMES, ET DEUX SE LISENT AU PLAN. « "
                  + LibelleUnique + " » se decompose en « " + LesTroisTermes[0]
                  + " », « " + LesTroisTermes[1] + " » et « " + LesTroisTermes[2]
                  + " ». Le deuxieme se calcule -- le calque A002-CADASTRE porte l'emprise,"
                  + " et COTATION MATerialisation a etabli qu'il existe et ce qu'il"
-                 + " contient. Les deux autres n'ont pas de representation : ni calque de"
-                 + " propriete, ni symbole de protection. "
+                 + " contient. Le troisieme se lit depuis que COTATION SYMbole a pose le"
+                 + " fourreau. Le PREMIER, lui, n'a toujours pas de representation : aucun"
+                 + " calque ne classe par propriete. "
                  + CombienDeTermesLisibles().ToString(CultureInfo.InvariantCulture)
-                 + " terme sur " + LesTroisTermes.Count
-                       .ToString(CultureInfo.InvariantCulture) + ", et le mode ne"
-                 + " pretend pas repondre a la question : il repond a ce tiers-la.";
+                 + " termes sur " + LesTroisTermes.Count
+                       .ToString(CultureInfo.InvariantCulture) + ", et le mode ne pretend"
+                 + " toujours pas repondre a la question entiere : il repond a ces deux"
+                 + " tiers-la.";
         }
 
         /// <summary>Le constat le plus rare de l'index.</summary>

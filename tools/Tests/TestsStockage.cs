@@ -71,10 +71,18 @@ namespace ArodTests
                          SymbolesConstatsRules.Spec(
                              ObjetDeConstat.CuveAvecRetention).Constat,
                          "stockage_produits_liquides");
-            // Un seul symbole pour ce constat : il n'y a pas de « cuve sans retention ».
-            Banc.Verifie("un seul symbole pour ce constat",
+            // DEUX symboles pour ce constat desormais. Ce temoin exigeait qu'il n'y en
+            // ait qu'un, et c'etait le constat de la limite : le dixieme symbole l'a
+            // levee.
+            Banc.Verifie("deux symboles pour ce constat",
                          SymbolesConstatsRules.PourLeConstat(
-                             "stockage_produits_liquides").Length, 1);
+                             "stockage_produits_liquides").Length, 2);
+            Banc.Verifie("la cuve SANS retention existe",
+                         SymbolesConstatsRules.Spec(
+                             ObjetDeConstat.CuveSansRetention) != null, true);
+            Banc.Verifie("et elle ne porte qu'une enveloppe plus sa croix",
+                         SymbolesConstatsRules.Spec(
+                             ObjetDeConstat.CuveSansRetention).Traits.Count, 3);
 
             // Le verdict le dit : une cuve au plan AFFIRME la retention.
             Banc.Verifie("une cuve, sans annotation : retention affirmee",
@@ -101,10 +109,25 @@ namespace ArodTests
 
             Banc.Verifie("une annotation seule suffit",
                          StockageRules.Juger(0, 1), VerdictStockage.AbsenceAnnotee);
-            // Et elle l'emporte sur une cuve dessinee : l'operateur a vu ce que le
-            // symbole ne sait pas dire.
-            Banc.Verifie("elle l'emporte sur une cuve dessinee",
+            // Elle l'emporte sur une cuve AVEC retention : l'operateur a vu ce que ce
+            // symbole-la ne sait pas dire.
+            Banc.Verifie("elle l'emporte sur une cuve avec retention",
                          StockageRules.Juger(3, 1), VerdictStockage.AbsenceAnnotee);
+            // Mais la cuve SANS retention l'emporte sur l'annotation : les deux disent la
+            // meme chose, et le symbole la dit au bon endroit.
+            Banc.Verifie("l'absence DESSINEE l'emporte",
+                         StockageRules.Juger(0, 1, 1), VerdictStockage.AbsenceDessinee);
+            Banc.Verifie("meme avec une cuve avec retention a cote",
+                         StockageRules.Juger(2, 1, 1), VerdictStockage.AbsenceDessinee);
+            Banc.Verifie("une cuve sans retention seule suffit",
+                         StockageRules.Juger(0, 1, 0), VerdictStockage.AbsenceDessinee);
+            Banc.Verifie("un compte negatif y est traite comme zero",
+                         StockageRules.Juger(0, -1, 0),
+                         VerdictStockage.AucuneCuveAuPlan);
+            // L'ancienne signature a deux arguments rend le meme resultat qu'avant.
+            Banc.Verifie("l'appel a deux arguments reste compatible",
+                         StockageRules.Juger(1, 0),
+                         VerdictStockage.CuveAvecRetentionAffirmee);
 
             Banc.Verifie("trois mots d'annotation",
                          StockageRules.MotsDeLAnnotation.Count, 3);
@@ -139,26 +162,27 @@ namespace ArodTests
         {
             Banc.Groupe("Stockage : ce que les textes disent");
 
-            string l = StockageRules.LeSymboleAffirmeCeQueLaQuestionNie();
-            Banc.Verifie("le symbole affirme ce que la question nie",
-                         l.Contains("AFFIRME EXACTEMENT CE QUE LA QUESTION NIE"), true);
-            Banc.Verifie("c'est dit comme une limite de la charte posee ici",
-                         l.Contains("LA CHARTE QUE JE VIENS DE POSER"), true);
-            Banc.Verifie("le nom du bloc est cite",
-                         l.Contains("Cuve avec retention"), true);
-            Banc.Verifie("et le remede est nomme : un dixieme symbole",
-                         l.Contains("dixieme symbole"), true);
-            Banc.Verifie("c'est la charte a reprendre, pas le code",
-                         l.Contains("non le code"), true);
+            string l = StockageRules.LaLimiteEstLevee();
+            Banc.Verifie("la limite est dite levee",
+                         l.Contains("EST LEVEE"), true);
+            Banc.Verifie("et le passage avait raison de la trouver",
+                         l.Contains("IL AVAIT RAISON"), true);
+            Banc.Verifie("les deux noms de bloc sont cites",
+                         l.Contains("Cuve avec retention")
+                         && l.Contains("Cuve sans retention"), true);
+            Banc.Verifie("les trois voies sont nommees",
+                         l.Contains("Trois voies coexistent"), true);
+            Banc.Verifie("et c'est un controle qui a reclame le symbole",
+                         l.Contains("un controle qui a reclame"), true);
 
-            string a = StockageRules.LAnnotationEstLaSeuleVoie();
-            Banc.Verifie("l'annotation existait deja",
-                         a.Contains("ELLE EXISTAIT DEJA"), true);
+            string a = StockageRules.LAnnotationResteUneVoie();
+            Banc.Verifie("l'annotation existait avant le symbole",
+                         a.Contains("ELLE EXISTAIT AVANT LE SYMBOLE"), true);
             Banc.Verifie("le calque est nomme",
                          a.Contains(CalquesArod.Observations), true);
             Banc.Verifie("DEFauts est cite", a.Contains("COTATION DEFauts"), true);
-            Banc.Verifie("et c'est le constat qui vaut, pas le dessin",
-                         a.Contains("pas le dessin"), true);
+            Banc.Verifie("elle ne l'emporte plus sur la cuve sans retention",
+                         a.Contains("Elle ne l'emporte plus"), true);
 
             string d = StockageRules.DeuxTerritoiresDeuxRangements();
             Banc.Verifie("un seul libelle, deux rangements",
@@ -189,8 +213,8 @@ namespace ArodTests
 
             List<string> textes = new List<string>
             {
-                StockageRules.LeSymboleAffirmeCeQueLaQuestionNie(),
-                StockageRules.LAnnotationEstLaSeuleVoie(),
+                StockageRules.LaLimiteEstLevee(),
+                StockageRules.LAnnotationResteUneVoie(),
                 StockageRules.DeuxTerritoiresDeuxRangements(),
                 StockageRules.PourquoiAucunDessin(),
                 StockageRules.Bilan(null),
