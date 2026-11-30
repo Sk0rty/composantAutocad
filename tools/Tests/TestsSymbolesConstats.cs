@@ -12,7 +12,7 @@ namespace ArodTests
     /// premiere fois qu'une convention est posee sans source : les traits sont une donnee,
     /// donc ils se verifient. Il tient quatre choses : que les neuf noms sont distincts et
     /// relisibles, que chaque symbole tient dans son encombrement DECLARE, qu'il est
-    /// centre sur son point d'insertion, et qu'un seul des neuf a un prix.
+    /// centre sur son point d'insertion, et que deux des quatorze ont un prix.
     /// </summary>
     internal static class TestsSymbolesConstats
     {
@@ -34,13 +34,13 @@ namespace ArodTests
             // ONZE desormais : les deux derniers ont ete reclames par les modes
             // eux-memes -- STOckage pour la cuve sans retention, EMPrise pour le
             // fourreau. Ce temoin disait neuf, et il avait raison alors.
-            Banc.Verifie("onze annonces", SymbolesConstatsRules.NbSymboles, 11);
-            Banc.Verifie("onze specifications", SymbolesConstatsRules.Specs.Count, 11);
-            Banc.Verifie("onze objets enumeres",
-                         SymbolesConstatsRules.LesNeuf().Length, 11);
-            // L'enumeration porte les neuf plus « Aucun ».
-            Banc.Verifie("l'enumeration en porte douze avec Aucun",
-                         Enum.GetValues(typeof(ObjetDeConstat)).Length, 12);
+            Banc.Verifie("quatorze annonces", SymbolesConstatsRules.NbSymboles, 14);
+            Banc.Verifie("quatorze specifications", SymbolesConstatsRules.Specs.Count, 14);
+            Banc.Verifie("quatorze objets enumeres",
+                         SymbolesConstatsRules.LesNeuf().Length, 14);
+            // L'enumeration porte les quatorze plus « Aucun ».
+            Banc.Verifie("l'enumeration en porte quinze avec Aucun",
+                         Enum.GetValues(typeof(ObjetDeConstat)).Length, 15);
 
             List<string> noms = new List<string>();
             List<string> mots = new List<string>();
@@ -252,10 +252,19 @@ namespace ArodTests
             Banc.Groupe("Symboles : ce qu'ils ouvrent");
 
             string[] c = SymbolesConstatsRules.ConstatsOuverts();
-            // SEPT depuis le fourreau, qui ouvre un constat que les neuf premiers
-            // n'atteignaient pas. (Et SIX, et non cinq, a l'origine : je les avais
-            // enumeres juste en dessous sans les recompter. Le banc l'a attrape.)
-            Banc.Verifie("sept constats ouverts", c.Length, 7);
+            // NEUF depuis les trois symboles de gestion EP : le puits d'infiltration
+            // ouvre etude_sol_infiltration, la noue et le bassin ouvrent
+            // gestion_ep_parcelle. (SEPT depuis le fourreau, SIX a l'origine -- et non
+            // cinq : je les avais enumeres juste en dessous sans les recompter.)
+            Banc.Verifie("neuf constats ouverts", c.Length, 9);
+            Banc.Verifie("l'etude de sol en est",
+                         Array.IndexOf(c, "etude_sol_infiltration") >= 0, true);
+            Banc.Verifie("la gestion EP a la parcelle aussi",
+                         Array.IndexOf(c, "gestion_ep_parcelle") >= 0, true);
+            // Et elle recoit DEUX objets : la noue et le bassin.
+            Banc.Verifie("la gestion EP recoit deux objets",
+                         SymbolesConstatsRules.PourLeConstat(
+                             "gestion_ep_parcelle").Length, 2);
             Banc.Verifie("et l'emprise privee en est maintenant",
                          Array.IndexOf(c, "reseaux_publics_emprise_privee") >= 0, true);
             Banc.Verifie("le restaurant en est",
@@ -354,15 +363,18 @@ namespace ArodTests
                          true);
             Banc.Verifie("les quatorze blocs du gabarit sont cites",
                          d.Contains("14 blocs"), true);
-            Banc.Verifie("et la decision annonce bien onze symboles",
-                         d.Contains("CES 11 SYMBOLES"), true);
+            Banc.Verifie("et la decision annonce bien quatorze symboles",
+                         d.Contains("CES 14 SYMBOLES"), true);
+            Banc.Verifie("en nommant les trois derniers venus",
+                         d.Contains("puits d'infiltration, noue, bassin de retention"),
+                         true);
             Banc.Verifie("les 138 releves aussi", d.Contains("138 blocs"), true);
             Banc.Verifie("et un seul fichier est a reprendre",
                          d.Contains("un seul fichier"), true);
 
             string p = SymbolesConstatsRules.AucunPrixAuClasseur();
-            Banc.Verifie("deux prix sur onze",
-                         p.Contains("DEUX DES 11 OBJETS ONT UN PRIX"), true);
+            Banc.Verifie("deux prix sur quatorze",
+                         p.Contains("DEUX DES 14 OBJETS ONT UN PRIX"), true);
             Banc.Verifie("le clapet est chiffre", p.Contains("220.00 EUR"), true);
             Banc.Verifie("le fourreau aussi", p.Contains("2.00 EUR"), true);
             Banc.Verifie("et la lacune d'unite est rapprochee du grillage",
@@ -377,7 +389,7 @@ namespace ArodTests
 
             string c = SymbolesConstatsRules.CeQueLesSymbolesOuvrent();
             Banc.Verifie("les constats ouverts sont comptes",
-                         c.Contains("OUVRENT 7 CONSTATS"), true);
+                         c.Contains("OUVRENT 9 CONSTATS"), true);
             Banc.Verifie("l'activite reste hors du dessin",
                          c.Contains("ni l'activite qui l'exige"), true);
             Banc.Verifie("l'anciennete du batiment aussi",

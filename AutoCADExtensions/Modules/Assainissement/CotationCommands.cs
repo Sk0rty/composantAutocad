@@ -76,7 +76,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "CONtrebas/ANTirefoulement/NOMbre/CLAndestin/EMPrise/"
                 + "SYMbole/PREtraitement/BROyeur/PIScine/"
                 + "STOckage/PUBlic/AEP/REJets/"
-                + "EUNd/MISe/MINi]"
+                + "EUNd/MISe/MINi/INFiltration/REParation]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -166,6 +166,10 @@ namespace AutoCADExtensions.Modules.Assainissement
             // Le diametre au seuil DU TERRITOIRE. « MIN » ne collide ni avec MATerialisation
             // (MAT), ni avec MODification (MOD), ni avec MISe (MIS).
             pko.Keywords.Add("MINi");
+            // Les deux derniers constats de l'index. « INF » et « REP » ne collident
+            // avec aucune abreviation existante.
+            pko.Keywords.Add("INFiltration");
+            pko.Keywords.Add("REParation");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -231,6 +235,8 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "EUNd") CoterNonDomestique(doc, db, ed);
             else if (mode == "MISe") CoterConformite(doc, db, ed);
             else if (mode == "MINi") CoterDiametreMini(doc, db, ed);
+            else if (mode == "INFiltration") CoterInfiltration(doc, db, ed);
+            else if (mode == "REParation") CoterReparation(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -9562,6 +9568,189 @@ namespace AutoCADExtensions.Modules.Assainissement
             }
             ed.WriteMessage($"\n« {t} » n'est pas un ouvrage de ce plan.");
             return false;
+        }
+
+        // ─────────────────────────────────────────────────────────────────────────
+        //  INFiltration : l'etude de sol, dont seul le DECLENCHEUR se dessine
+        // ─────────────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// `etude_sol_infiltration`, le constat que CPS seul pose. L'etude est un
+        /// document ; l'ouvrage qui la rend exigible, lui, se dessine depuis que la
+        /// charte porte les trois dispositifs de gestion EP.
+        /// </summary>
+        private static void CoterInfiltration(Document doc, Database db, Editor ed)
+        {
+            ed.WriteMessage("\n" + EtudeSolRules.LEtudeEstUnDocument());
+            ed.WriteMessage("\n" + EtudeSolRules.LeDeclencheurSeDessineDesormais());
+
+            string code = DemandeTerritoire(ed);
+            bool cps = string.Equals(code, EtudeSolRules.LeSeulTerritoire,
+                                     StringComparison.OrdinalIgnoreCase);
+            if (cps)
+            {
+                ed.WriteMessage("\n" + EtudeSolRules.LeSeulTerritoire + " pose « "
+                    + EtudeSolRules.Libelle + " » sous " + EtudeSolRules.Article
+                    + " (« " + EtudeSolRules.Titre + " »).");
+                ed.WriteMessage("\n" + EtudeSolRules.DeuxArticlesQuiSeSuivent());
+            }
+            else
+            {
+                ed.WriteMessage("\n" + EtudeSolRules.UnSeulTerritoireLaPose());
+            }
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    int puits = 0, noues = 0, bassins = 0;
+
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId,
+                                                             OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+                    foreach (ObjectId id in btr)
+                    {
+                        BlockReference bref = tr.GetObject(id, OpenMode.ForRead)
+                            as BlockReference;
+                        if (bref == null) continue;
+                        ObjetDeConstat oc = SymbolesConstatsRules.Objet(
+                            ReseauLecture.NomBloc(tr, bref));
+                        if (oc == ObjetDeConstat.PuitsInfiltration) puits++;
+                        else if (oc == ObjetDeConstat.Noue) noues++;
+                        else if (oc == ObjetDeConstat.BassinRetention) bassins++;
+                    }
+
+                    ed.WriteMessage("\nAu plan : " + puits + " puits d'infiltration, "
+                        + noues + " noue(s), " + bassins + " bassin(s) de retention.");
+
+                    VerdictEtudeSol v = EtudeSolRules.Juger(puits, noues, bassins);
+                    ed.WriteMessage("\n" + EtudeSolRules.NomVerdict(v) + " -- "
+                        + EtudeSolRules.Explication(v));
+                    if (bassins > 0 && puits + noues == 0)
+                        ed.WriteMessage("\n"
+                            + EtudeSolRules.LeBassinNInfiltrePasForcement());
+
+                    if (puits + noues + bassins == 0)
+                        ed.WriteMessage("\nAucun des trois symboles n'est pose : si le"
+                            + " projet infiltre, posez-les par COTATION SYMbole"
+                            + " (PUIts, NOUe, RETention) et relancez. Un plan muet"
+                            + " n'est pas un plan sans ouvrage.");
+
+                    ed.WriteMessage("\nCe mode ne dessine rien : COTATION SYMbole pose"
+                        + " les ouvrages, et l'etude elle-meme n'est pas un trait.");
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
+        }
+
+        // ─────────────────────────────────────────────────────────────────────────
+        //  REParation : l'obligation d'entretien, et l'article qui manquait
+        // ─────────────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// `entretien_reparation`. Le dessin ne dira jamais si l'entretien a ete fait ;
+        /// ce mode cite l'article du territoire -- ce que `EntretienRules` avait
+        /// annonce comme hors de sa portee -- et rassemble ce que le plan designe.
+        /// </summary>
+        private static void CoterReparation(Document doc, Database db, Editor ed)
+        {
+            ed.WriteMessage("\n" + EntretienReparationRules.UnEtatPasUnActe());
+            ed.WriteMessage("\n"
+                + EntretienReparationRules.ConclusionContreObligation());
+
+            string code = DemandeTerritoire(ed);
+            TerritoireEntretien t = EntretienReparationRules.Territoire(code);
+            if (t == null)
+                ed.WriteMessage("\n« " + (string.IsNullOrEmpty(code) ? "aucun" : code)
+                    + " » ne pose pas cette question : "
+                    + EntretienReparationRules.NbQuiPosent + " des "
+                    + EntretienReparationRules.NbTerritoiresAuTotal
+                    + " la posent, et CPS n'en est pas. Le releve suit ; aucun article"
+                    + " ne sera cite.");
+            else
+            {
+                ed.WriteMessage("\n" + EntretienReparationRules.Ligne(code));
+                ed.WriteMessage("\n" + EntretienReparationRules.LArticleEtaitLeManque());
+                if (EntretienReparationRules.NbArticles(code) >= 3)
+                    ed.WriteMessage("\n"
+                        + EntretienReparationRules.TroisArticlesPourUneQuestion());
+            }
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    int ouvrages = 0, annotations = 0;
+                    List<string> poses = new List<string>();
+
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId,
+                                                             OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+                    foreach (ObjectId id in btr)
+                    {
+                        Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                        if (ent == null) continue;
+
+                        BlockReference bref = ent as BlockReference;
+                        if (bref != null)
+                        {
+                            // Les installations de pretraitement ont des symboles
+                            // depuis COTATION SYMbole : EntretienRules disait le
+                            // contraire, et ce n'est plus vrai.
+                            ObjetDeConstat oc = SymbolesConstatsRules.Objet(
+                                ReseauLecture.NomBloc(tr, bref));
+                            if (oc == ObjetDeConstat.SeparateurGraisses
+                                || oc == ObjetDeConstat.SeparateurFecules
+                                || oc == ObjetDeConstat.SeparateurHydrocarbures)
+                            {
+                                ouvrages++;
+                                string nom = SymbolesConstatsRules.NomDuBloc(oc);
+                                if (!poses.Contains(nom)) poses.Add(nom);
+                            }
+                            continue;
+                        }
+
+                        if (!string.Equals(ent.Layer, CalquesArod.Observations,
+                                           StringComparison.OrdinalIgnoreCase)) continue;
+                        if (ent is MText || ent is DBText || ent is MLeader)
+                            annotations++;
+                    }
+
+                    if (poses.Count > 0)
+                        ed.WriteMessage("\nInstallations de pretraitement au plan : "
+                            + string.Join(", ", poses.ToArray())
+                            + " -- chacune a son propre article d'entretien dans le"
+                            + " reglement du territoire.");
+
+                    VerdictEntretien v = EntretienReparationRules.Juger(code, ouvrages,
+                                                                        annotations);
+                    ed.WriteMessage("\n" + ouvrages + " ouvrage(s) a entretenir lu(s), "
+                        + annotations + " observation(s) sur "
+                        + CalquesArod.Observations + " : "
+                        + EntretienReparationRules.NomVerdict(v) + ".");
+
+                    ed.WriteMessage("\n" + EntretienRules.FrequenceNonSpecifiee);
+                    ed.WriteMessage("\n" + EntretienReparationRules.RienNEstRecalcule());
+                    ed.WriteMessage("\nPour l'ORDRE -- lesquels d'abord --, "
+                        + "COTATION ENTretien ; pour l'auto-curage, COTATION CUrage ;"
+                        + " pour le vocabulaire des observations, COTATION ITV.");
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
         }
 
         // ─────────────────────────────────────────────────────────────────────────

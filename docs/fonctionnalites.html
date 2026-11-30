@@ -138,7 +138,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 9568 vérifications · 2026-11-30</p>
+  <p class="meta">31 commandes · 27 calques · 9794 vérifications · 2026-11-30</p>
 </header>
 
 <nav>
@@ -179,7 +179,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>27</b><span>calques du gabarit</span></div>
-    <div><b>9568</b><span>vérifications au banc</span></div>
+    <div><b>9794</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -252,7 +252,7 @@
 
   <h3 id="guide-aide">Ce que <code>AIDE</code> écrit</h3>
 
-  <p>La commande <code>AIDE</code> liste les 31 commandes et les 56 modes de
+  <p>La commande <code>AIDE</code> liste les 31 commandes et les 58 modes de
   <code>COTATION</code>, chacun avec sa phrase. Ce bloc est <strong>engendré depuis le code de la
   commande</strong>, pas recopié : ce que vous lisez ici est mot pour mot ce qu'AutoCAD
   affichera.</p>
@@ -304,7 +304,7 @@
   COUPE        - Profil en long d'une branche (A002-LEGENDE), avec les niveaux declares par ETAGE
   FOSSE        - Relever une ancienne fosse (CONSTAT du reglement, 13 territoires) ou un bassin existant
      emprise relevee sur A600, constat en ligne de repere sur
-  COTATION     - Coter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/MATerialisation/RECTiligne/EQUipement/MODification/DEFauts/ETUde/CONtrebas/ANTirefoulement/NOMbre/CLAndestin/EMPrise/SYMbole/PREtraitement/BROyeur/PIScine/STOckage/PUBlic/AEP/REJets/EUNd/MISe/MINi] (A610-COTES OUVRAGES, sauf Diametres)
+  COTATION     - Coter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/MATerialisation/RECTiligne/EQUipement/MODification/DEFauts/ETUde/CONtrebas/ANTirefoulement/NOMbre/CLAndestin/EMPrise/SYMbole/PREtraitement/BROyeur/PIScine/STOckage/PUBlic/AEP/REJets/EUNd/MISe/MINi/INFiltration/REParation] (A610-COTES OUVRAGES, sauf Diametres)
      Canalisation / Branche : L = 12.50 m  dH = -0.45 m  p = 2.0 %, longueur DEVELOPPEE et pente reelle
      Diametres : etiquette tout le plan d'un coup [Manquantes/Toutes], par le code et le calque de CANALISATION
      Profondeurs : cote tout le plan d'un coup, par le calcul
@@ -361,21 +361,24 @@
      EUNd : l'effluent non domestique -- TROIS constats, aucun au plan : un document, une analyse, une activite
      MISe : la mise en conformite -- le seul constat de l'index qui soit une CONCLUSION, et il se deduit au lieu de se mesurer
      MINi : le diametre mini AU SEUIL DU TERRITOIRE -- NEUF le posent, CINQ valeurs distinctes de 125 a 300 mm, et BPE jugeait tout le monde aux 160/200 de T1
+     INFiltration : l'etude de sol -- CPS SEUL la pose, l'etude est un document, mais le PUITS et la NOUE qui la rendent exigible se dessinent depuis la charte a 14 symboles
+     REParation : l'obligation d'entretien -- DOUZE
 
 📐 OUTILS:
   OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)
   DEFAUT       - Annoter un defaut : au clic ou au metrage, plusieurs d'un coup</code></pre>
 
-  <h3 id="guide-symboles">Les onze symboles de constat</h3>
+  <h3 id="guide-symboles">Les quatorze symboles de constat</h3>
 
-  <p>Le gabarit AROD n'avait <strong>aucun symbole</strong> pour les objets que onze constats du
-  règlement interrogent : séparateurs, broyeurs, bassin, cuves, clapet, poste de relevage,
-  fourreau. Ces onze blocs sont donc une <strong>décision de charte</strong>, prise dans un seul
-  fichier pour rester discutable et réversible — et non un fait du référentiel.</p>
+  <p>Le gabarit AROD n'avait <strong>aucun symbole</strong> pour les objets que neuf constats du
+  règlement interrogent : séparateurs, broyeurs, bassin de natation, cuves, clapet, poste de
+  relevage, fourreau, et les trois dispositifs de gestion des eaux pluviales. Ces quatorze blocs
+  sont donc une <strong>décision de charte</strong>, prise dans un seul fichier pour rester
+  discutable et réversible — et non un fait du référentiel.</p>
 
   <p>La planche ci-dessous est <strong>dessinée depuis cette charte</strong> par
   <code>tools/GuideSymboles</code> : ce sont les traits que l'extension pose réellement, à la
-  coordonnée près. Les onze vignettes partagent <strong>la même fenêtre</strong>, donc leurs
+  coordonnée près. Les quatorze vignettes partagent <strong>la même fenêtre</strong>, donc leurs
   tailles sont comparables à l'œil ; la petite croix bleue est le <strong>point
   d'insertion</strong>, et le banc vérifie que chaque symbole est bien centré dessus.</p>
 
@@ -568,6 +571,58 @@
         <span class="prix">2 EUR <i>(unite non renseignee)</i></span>
       </figcaption>
     </figure>
+    <figure class="symcard">
+      <svg viewBox="-0.648 -0.378 1.296 0.756" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Symbole Puits infiltration">
+        <g class="ins"><line x1="-0.05" y1="0" x2="0.05" y2="0"/><line x1="0" y1="-0.05" x2="0" y2="0.05"/></g>
+        <g class="trait" fill="none" stroke-width="0.013" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="0" cy="-0" r="0.2"/>
+          <line x1="0" y1="-0.11" x2="0" y2="0.11"/>
+          <line x1="-0.08" y1="0.03" x2="0" y2="0.11"/>
+          <line x1="0.08" y1="0.03" x2="0" y2="0.11"/>
+        </g>
+      </svg>
+      <figcaption>
+        <b>Puits infiltration</b>
+        <code>COTATION SYMbole PUIts</code>
+        <span>0.4 &#215; 0.4 u <i>(trace : 0.4 &#215; 0.4)</i></span>
+        <span class="constat">etude_sol_infiltration</span>
+        <span class="prix">aucun prix au classeur</span>
+      </figcaption>
+    </figure>
+    <figure class="symcard">
+      <svg viewBox="-0.648 -0.378 1.296 0.756" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Symbole Noue">
+        <g class="ins"><line x1="-0.05" y1="0" x2="0.05" y2="0"/><line x1="0" y1="-0.05" x2="0" y2="0.05"/></g>
+        <g class="trait" fill="none" stroke-width="0.013" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="-0.5,-0 -0.35,-0.12 0.35,-0.12 0.5,-0 0.35,0.12 -0.35,0.12"/>
+          <line x1="-0.35" y1="-0" x2="0.35" y2="-0"/>
+        </g>
+      </svg>
+      <figcaption>
+        <b>Noue</b>
+        <code>COTATION SYMbole NOUe</code>
+        <span>1 &#215; 0.25 u <i>(trace : 1 &#215; 0.24)</i></span>
+        <span class="constat">gestion_ep_parcelle</span>
+        <span class="prix">aucun prix au classeur</span>
+      </figcaption>
+    </figure>
+    <figure class="symcard">
+      <svg viewBox="-0.648 -0.378 1.296 0.756" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Symbole Bassin retention">
+        <g class="ins"><line x1="-0.05" y1="0" x2="0.05" y2="0"/><line x1="0" y1="-0.05" x2="0" y2="0.05"/></g>
+        <g class="trait" fill="none" stroke-width="0.013" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="-0.45,0.3 0.45,0.3 0.45,-0.3 -0.45,-0.3"/>
+          <line x1="-0.45" y1="-0.1" x2="0.45" y2="-0.1"/>
+          <line x1="-0.45" y1="-0.3" x2="-0.3" y2="0.3"/>
+          <line x1="0.45" y1="-0.3" x2="0.3" y2="0.3"/>
+        </g>
+      </svg>
+      <figcaption>
+        <b>Bassin retention</b>
+        <code>COTATION SYMbole RETention</code>
+        <span>0.9 &#215; 0.6 u <i>(trace : 0.9 &#215; 0.6)</i></span>
+        <span class="constat">gestion_ep_parcelle</span>
+        <span class="prix">aucun prix au classeur</span>
+      </figcaption>
+    </figure>
   </div>
 
   <p>Tous se posent par <code>COTATION SYMbole</code>, tous sur
@@ -575,7 +630,7 @@
   ponctuels d'assainissement. <strong>Aucun calque nouveau</strong> n'a été créé pour eux. Deux
   seulement portent un prix au classeur : le clapet, à 220,00 EUR, et le fourreau, à 2,00 EUR —
   <strong>sans unité renseignée</strong> ni pour l'un ni pour l'autre, ce que les vignettes
-  disent plutôt que de le supposer.</p>
+  disent plutôt que de le supposer. Les quatorze ouvrent <strong>neuf</strong> constats.</p>
 
   <h3 id="guide-exemples">Six exemples</h3>
 
@@ -626,12 +681,12 @@
   <!-- Transcription ENGENDREE par tools/GuideSymboles. Ne pas editer a la main. -->
 <pre><code>Commande: <b>COTATION</b>
 Coter [Points/Canalisation/.../SYMbole/.../MISe] &lt;Points&gt;: <b>SYMbole</b>
-CES 11 SYMBOLES SONT UNE DECISION DE CHARTE, PAS UN FAIT DU REFERENTIEL. Le gabarit n'en a aucun : ses 14 blocs reutilisables sont des regards, des tes, des siphons, un depart de chute, un dauphin EP, une colonne, un BPE, une fleche, un marqueur de defaut, une echelle et un nord, et aucun de ses 138 blocs releves ne porte ces objets. Les NOMS reprennent les mots du reglement -- separateur a graisses, debourbeur, dispositif de broyage, bassin de natation, stockage avec retention --, le CALQUE est celui que la charte donne deja aux elements ponctuels d'assainissement -- aucun calque nouveau pour EUX, le seul ajoute depuis l'est pour le reseau public et vient d'ailleurs --, et la GEOMETRIE reste dans le registre des blocs existants : segments, cercles, polylignes fermees, aucun texte interieur. Rien d'autre n'est pose. Si la charte en decide autrement, un seul fichier est a reprendre.
-Symbole a poser [GRAisses/FECules/HYDrocarbures/BROyeur/SANibroyeur/BASsin/CUVe/CLApet/RELevage/SSRetention/FOUrreau]: <b>CLApet</b>
+CES 14 SYMBOLES SONT UNE DECISION DE CHARTE, PAS UN FAIT DU REFERENTIEL. Le gabarit n'en a aucun : ses 14 blocs reutilisables sont des regards, des tes, des siphons, un depart de chute, un dauphin EP, une colonne, un BPE, une fleche, un marqueur de defaut, une echelle et un nord, et aucun de ses 138 blocs releves ne porte ces objets. Les NOMS reprennent les mots du reglement -- separateur a graisses, debourbeur, dispositif de broyage, bassin de natation, stockage avec retention, puits d'infiltration, noue, bassin de retention --, le CALQUE est celui que la charte donne deja aux elements ponctuels d'assainissement -- aucun calque nouveau pour EUX, le seul ajoute depuis l'est pour le reseau public et vient d'ailleurs --, et la GEOMETRIE reste dans le registre des blocs existants : segments, cercles, polylignes fermees, aucun texte interieur. Rien d'autre n'est pose. Si la charte en decide autrement, un seul fichier est a reprendre.
+Symbole a poser [GRAisses/FECules/HYDrocarbures/BROyeur/SANibroyeur/BASsin/CUVe/CLApet/RELevage/SSRetention/FOUrreau/PUIts/NOUe/RETention]: <b>CLApet</b>
 Clapet anti-refoulement (0.25 x 0.25 u) -- ouvre le constat anti_refoulement_contrebas, au prix de 220.00 EUR.
 Point d&#39;insertion du symbole: <b>&lt;clic&gt;</b>
 ✓ Clapet anti-refoulement pose sur A600-ELEMENT ASSAINISSEMENT.
-LES 11 SYMBOLES OUVRENT 7 CONSTATS -- restaurant_graisses, parking_hydrocarbures, broyeurs, vidange_piscine_bassin, stockage_produits_liquides, anti_refoulement_contrebas, reseaux_publics_emprise_privee -- et ils n'en ouvrent pas un dixieme. Un symbole rend l'objet LISIBLE au plan : il ne rend lisible ni l'activite qui l'exige (restaurant, garage, station-service), ni l'anciennete du batiment dont depend l'interdiction des broyeurs, ni la conformite de l'ouvrage, ni son entretien. Ces questions restent hors du dessin, et les modes le disent chacun a sa place.
+LES 14 SYMBOLES OUVRENT 9 CONSTATS -- restaurant_graisses, parking_hydrocarbures, broyeurs, vidange_piscine_bassin, stockage_produits_liquides, anti_refoulement_contrebas, reseaux_publics_emprise_privee, etude_sol_infiltration, gestion_ep_parcelle -- et ils n'en ouvrent pas un de plus. Un symbole rend l'objet LISIBLE au plan : il ne rend lisible ni l'activite qui l'exige (restaurant, garage, station-service), ni l'anciennete du batiment dont depend l'interdiction des broyeurs, ni la conformite de l'ouvrage, ni son entretien. Ces questions restent hors du dessin, et les modes le disent chacun a sa place.
 </code></pre>
 
   <h4>6. Déclarer un tracé public</h4>
@@ -651,7 +706,7 @@ LES 11 SYMBOLES OUVRENT 7 CONSTATS -- restaurant_graisses, parking_hydrocarbures
     font partie du résultat.</p>
   </div>
 
-  <h3 id="guide-modes">Les 56 modes de <code>COTATION</code></h3>
+  <h3 id="guide-modes">Les 58 modes de <code>COTATION</code></h3>
 
   <p>Une seule commande, parce qu'un mode n'est jamais une commande : l'inventaire de la CI
   compte toujours <strong>31 commandes</strong>, et c'est voulu. Le tableau est lui aussi
@@ -716,6 +771,8 @@ LES 11 SYMBOLES OUVRENT 7 CONSTATS -- restaurant_graisses, parking_hydrocarbures
       <tr><td><code>EUNd</code></td><td>l'effluent non domestique -- TROIS constats, aucun au plan : un document, une analyse, une activite</td></tr>
       <tr><td><code>MISe</code></td><td>la mise en conformite -- le seul constat de l'index qui soit une CONCLUSION, et il se deduit au lieu de se mesurer</td></tr>
       <tr><td><code>MINi</code></td><td>le diametre mini AU SEUIL DU TERRITOIRE -- NEUF le posent, CINQ valeurs distinctes de 125 a 300 mm, et BPE jugeait tout le monde aux 160/200 de T1</td></tr>
+      <tr><td><code>INFiltration</code></td><td>l'etude de sol -- CPS SEUL la pose, l'etude est un document, mais le PUITS et la NOUE qui la rendent exigible se dessinent depuis la charte a 14 symboles</td></tr>
+      <tr><td><code>REParation</code></td><td>l'obligation d'entretien -- DOUZE</td></tr>
     </tbody>
   </table></div>
 
@@ -2159,7 +2216,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>cinquante-six</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>cinquante-huit</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -2190,14 +2247,15 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
   <code>ANTirefoulement</code>, la protection contre le reflux, <code>NOMbre</code>, le compte
   des branchements rapporté à l'unité du territoire, <code>CLAndestin</code>, les candidats que
   le plan peut désigner sans jamais les qualifier, <code>EMPrise</code>, la question que la
-  charte autorise, <code>SYMbole</code>, qui pose les onze symboles qu'elle n'avait pas,
+  charte autorise, <code>SYMbole</code>, qui pose les quatorze symboles qu'elle n'avait pas,
   <code>PREtraitement</code>, les trois constats que CPS range sous un seul article,
   <code>BROyeur</code>, les deux objets d'un seul constat, <code>PIScine</code>, les cinq
   conditions d'une seule question, <code>STOckage</code>, la limite de charte que je venais de
   poser, <code>PUBlic</code>, le critère qu'elle n'avait pas, et <code>AEP</code>,
   <code>REJets</code>, <code>EUNd</code> et <code>MISe</code>, les sept derniers constats de
-  l'index, et <code>MINi</code>, le diamètre minimal au seuil du territoire — les
-  <strong>cinquante-quatre</strong> derniers appuyés sur le référentiel.</p>
+  l'index, <code>MINi</code>, le diamètre minimal au seuil du territoire, et
+  <code>INFiltration</code> et <code>REParation</code>, les deux derniers constats — les
+  <strong>cinquante-six</strong> derniers appuyés sur le référentiel.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -7925,7 +7983,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   cote pas, et annoter « sous emprise privée » laisserait croire que les deux autres tiers sont
   établis.</p>
 
-  <h3 id="symbole"><code>SYMbole</code> : les onze symboles que la charte n'avait pas</h3>
+  <h3 id="symbole"><code>SYMbole</code> : les quatorze symboles que la charte n'avait pas</h3>
 
 <pre><code>COTATION SYMbole
   CES 9 SYMBOLES SONT UNE DECISION DE CHARTE, PAS UN FAIT DU REFERENTIEL. [...]
@@ -8262,7 +8320,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
     symbole <code>Cuve avec retention</code> porte <strong>deux</strong> enveloppes, la cuve et sa
     rétention, parce que la question porte sur la seconde. Mais le dessiner <strong>affirme</strong>
     que la rétention est là — et l'absence d'une enveloppe dans un symbole qui l'inclut n'est pas
-    représentable. Les onze symboles ne suffisent donc <strong>pas</strong> à ce constat : il y
+    représentable. Les quatorze symboles ne suffisent donc <strong>pas</strong> à ce constat : il y
     manque un <strong>dixième</strong> symbole, « cuve sans rétention », ou une propriété dynamique
     sur celui-ci. C'est la décision de charte qu'il faudrait reprendre, pas le code.</p>
   </div>
@@ -8659,22 +8717,100 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   <h4>Où en est la couverture des 33 constats</h4>
 
   <p>Avec <code>MINi</code>, <strong>trente et un</strong> des trente-trois constats de l'index
-  sont traités. Les deux qui restent ne sont pas des oublis, et aucun n'est mesurable :</p>
+  étaient traités. Les deux qui restaient le sont depuis par <code>INFiltration</code> et
+  <code>REParation</code>, ci-dessous : <strong>les trente-trois ont leur mode</strong>.</p>
 
-  <div class="tw"><table>
-    <thead><tr><th>Constat</th><th>Territoires</th><th>Pourquoi il reste dehors</th></tr></thead>
-    <tbody>
-      <tr><td><code>etude_sol_infiltration</code></td><td>CPS seul</td>
-          <td>une <strong>étude de sol</strong> est un document, pas un ouvrage</td></tr>
-      <tr><td><code>entretien_reparation</code></td><td>12</td>
-          <td>« Entretien et réparation ! » énonce une <strong>obligation</strong> du
-          propriétaire, pas une observation — c'est le second constat de l'index, après
-          <code>mise_en_conformite</code>, à ne rien demander au dessin</td></tr>
-    </tbody>
-  </table></div>
+  <p>Ce qui ne veut pas dire que les trente-trois se mesurent. Trois d'entre eux ne relèvent
+  strictement rien du dessin — <code>EUNd</code>, et les deux derniers — et plusieurs autres n'en
+  lisent qu'une moitié. Chaque mode dit laquelle à l'exécution, et c'est le seul compte qui
+  vaille.</p>
 
-  <p>Ces deux-là ne deviendront pas lisibles par un symbole, un calque ou une valeur
-  d'énumération : il n'y a rien à dessiner.</p>
+  <h3 id="deux-derniers"><code>INFiltration</code> et <code>REParation</code> : les deux
+  derniers, et ce qu'ils ne mesurent pas</h3>
+
+  <p>Ce sont les deux constats que j'avais donnés pour définitivement hors de portée. L'un
+  l'était à moitié seulement — et c'est la <strong>cinquième</strong> fois dans ce travail qu'un
+  relevé dément une impossibilité que j'avais déclarée.</p>
+
+  <h4><code>INFiltration</code> : la question a deux termes, et le second se dessine</h4>
+
+  <p><code>etude_sol_infiltration</code> : <strong>CPS seul</strong>, <code>ARTICLE 42</code>
+  « ÉTUDE DE SOL ET TESTS D'INFILTRATION », une question — « Absence d'étude de sol / test
+  d'infiltration ? ».</p>
+
+  <p>L'étude, elle, ne sera jamais au plan : une perméabilité mesurée, un sondage, un essai
+  Porchet ne sont pas des traits. Mais l'étude n'est exigible que <strong>parce qu'on
+  infiltre</strong>, et l'ouvrage qui infiltre, lui, se dessine. Il ne se dessinait pas :
+  <code>GrilleAvaloirRules</code> l'écrivait noir sur blanc dans son hors-contrôle, item (4) —
+  « le DISPOSITIF DE GESTION EP — bassin, noue, puits d'infiltration — qu'onze règlements
+  demandent : <strong>aucun bloc, aucun calque</strong> ».</p>
+
+  <p><strong>La charte en porte trois désormais</strong> : <code>Puits infiltration</code>,
+  <code>Noue</code> et <code>Bassin retention</code>, soit mot pour mot les trois objets de cette
+  phrase. Elle passe de onze à <strong>quatorze</strong> symboles, et l'item (4) est corrigé dans
+  le code source — ce qui reste hors contrôle à cet endroit, c'est le
+  <strong>dimensionnement</strong> de ces ouvrages, qui demande une pluie de projet.</p>
+
+  <div class="note">
+    <p><strong>Le bassin ne déclenche pas l'étude, et c'est voulu.</strong> Des trois, deux
+    infiltrent par définition — le puits et la noue. Un bassin de <strong>rétention</strong>
+    retient : il peut se vider par un ajutage vers le réseau sans qu'une goutte entre dans le
+    sol. Le compter engagerait l'<code>ARTICLE 42</code> sur des plans qu'il ne vise pas. Le banc
+    tient les trois cas, et le mode dit la réserve quand il ne voit qu'un bassin.</p>
+  </div>
+
+  <p>Dernier détail du relevé : CPS pose <code>gestion_ep_parcelle</code> à l'<code>ARTICLE
+  40</code> et celui-ci à l'<code>ARTICLE 42</code>. Le premier impose le zéro rejet, le second
+  demande de prouver que le sol l'accepte — <strong>la seule paire de constats de l'index dont
+  les deux articles se suivent chez le même territoire</strong>.</p>
+
+  <h4><code>REParation</code> : un point d'exclamation, pas un point d'interrogation</h4>
+
+  <p><code>entretien_reparation</code> : <strong>douze</strong> territoires, et la question est
+  « Entretien et réparation <strong>!</strong> ». Ce n'est pas une observation à faire, c'est une
+  <strong>obligation permanente</strong> du propriétaire — aucun état du plan ne la satisfait ni
+  ne la viole.</p>
+
+  <p>C'est le <strong>quatrième</strong> constat de ce travail à buter sur le temps, après la
+  division de propriété de <code>NOMbre</code>, la vidange de <code>PIScine</code> et la
+  modification du déversement de <code>MISe</code>. Et le plus franc des quatre : il ne prétend
+  pas se constater. Avec <code>mise_en_conformite</code>, c'est le second qui ne demande rien au
+  dessin, mais pas de la même façon — l'une est une <strong>conclusion</strong>, qui se déduit
+  des défauts relevés ; celle-ci est une <strong>obligation</strong>, qui ne se déduit de
+  rien.</p>
+
+  <p><strong>Ce que ce mode apporte était écrit d'avance.</strong>
+  <code>EntretienRules.ObligationParTerritoire</code> disait : « l'article dépend de la COMMUNE,
+  donc du territoire, qui est une donnée du DOSSIER et non du dessin. Ce passage nomme
+  l'obligation et dit où trouver l'article ; <strong>il ne le choisit pas</strong>. »
+  <code>COTATION ENTretien</code> ne demande en effet pas le territoire.
+  <code>COTATION REParation</code> le demande, et choisit l'article parmi les douze relevés.
+  C'est la seule chose vraiment neuve, et elle comble un manque que le code avait lui-même
+  documenté.</p>
+
+  <p>Deux détails du relevé, portés tels quels :</p>
+
+  <ul>
+    <li><strong>Deux orthographes.</strong> Dix territoires écrivent « Entretien et réparation
+      <strong>!</strong> » avec une espace avant le point d'exclamation ; <strong>T1 et
+      T10</strong> l'écrivent sans. Une question se cite, elle ne se corrige pas.</li>
+    <li><strong>T6 et T7 citent trois articles</strong> chacun — <code>ARTICLE 26 / 40 / 47</code>
+      et <code>ARTICLE 33 / 48 / 56</code> —, les seuls du corpus pour une question unique. Et
+      <strong>T12 les écrit à l'envers</strong> : <code>ARTICLE 51 / 33</code>.</li>
+  </ul>
+
+  <p>Et une seconde affirmation du dépôt tombe au passage.
+  <code>EntretienRules.PretraitementAbsentDuPlan</code> disait : « le bac à graisse et le
+  séparateur à hydrocarbures ont leur propre article d'entretien dans chaque règlement — et
+  <strong>AUCUN SYMBOLE</strong> dans le gabarit ». C'était vrai ; <code>COTATION SYMbole</code>
+  les pose depuis. Le mode les compte, et le texte est corrigé dans le code avec son témoin au
+  banc.</p>
+
+  <p>Pour le reste, <strong>rien n'est recalculé</strong> : l'ordre vient de
+  <code>ENTretien</code>, l'auto-curage de <code>CUrage</code>, les observations de
+  <code>ITV</code>, les désordres de <code>DEFauts</code>. Et aucune fréquence n'est inventée —
+  le référentiel n'en porte aucune, et le dépouillement de <code>EntretienRules</code> l'avait
+  établi mot par mot.</p>
 
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
@@ -9041,7 +9177,8 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                CalquePublicRules ★, AepRules ★,
                                RejetsInterditsRules ★, EffluentsNonDomestiquesRules ★,
                                ControleEtConformiteRules ★,
-                               DiametreTerritoireRules ★,
+                               DiametreTerritoireRules ★, EtudeSolRules ★,
+                               EntretienReparationRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -9154,7 +9291,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">28</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>9568 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>9794 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner

@@ -28,7 +28,7 @@ taper, répondre aux invites, lire ce qui revient. Les sections suivantes expliq
 chaque règle est ce qu'elle est, et ce qu'elle refuse de faire.
 
 > La page jumelle [`fonctionnalites.html`](fonctionnalites.html) porte le même guide **avec les
-> onze symboles dessinés** et la transcription d'une séance. Les deux sont engendrés depuis le
+> quatorze symboles dessinés** et la transcription d'une séance. Les deux sont engendrés depuis le
 > code par `tools/GuideSymboles` : ni l'un ni l'autre ne peut dériver de ce que l'extension fait.
 
 ### Installer : copier un dossier, redémarrer AutoCAD
@@ -62,10 +62,10 @@ AutoCAD 2025/2026 à .NET 10. Si le composant « .NET 8 » ne se charge pas, rem
 - **<kbd>Échap</kbd> annule** à n'importe quelle invite, et rien n'est écrit : chaque commande
   travaille dans une transaction, abandonnée en entier à la moindre erreur.
 
-`AIDE` liste les 31 commandes et les 56 modes de `COTATION`, chacun avec sa phrase — la page
+`AIDE` liste les 31 commandes et les 58 modes de `COTATION`, chacun avec sa phrase — la page
 HTML reproduit ce texte intégralement, extrait du code de la commande.
 
-### Les onze symboles de constat
+### Les quatorze symboles de constat
 
 Le gabarit n'avait **aucun symbole** pour les objets que ces constats interrogent. Ces onze
 blocs sont une **décision de charte**, rassemblée dans un seul fichier pour rester discutable et
@@ -87,10 +87,14 @@ réversible — et non un fait du référentiel. Tous se posent par `COTATION SY
 | `Poste de relevage` | `RELevage` | 0.6 × 0.6 u | 1 cercle, 3 segments | `anti_refoulement_contrebas` | aucun |
 | `Cuve sans retention` | `SSRetention` | 0.7 × 0.7 u | 1 cercle, 2 segments | `stockage_produits_liquides` | aucun |
 | `Fourreau` | `FOUrreau` | 0.4 × 0.4 u | 2 cercles | `reseaux_publics_emprise_privee` | 2 EUR *(unité non renseignée)* |
+| `Puits infiltration` | `PUIts` | 0.4 × 0.4 u | 1 cercle, 3 segments | `etude_sol_infiltration` | aucun |
+| `Noue` | `NOUe` | 1 × 0.25 u | 1 polyl. fermee, 1 segment | `gestion_ep_parcelle` | aucun |
+| `Bassin retention` | `RETention` | 0.9 × 0.6 u | 1 polyl. fermee, 3 segments | `gestion_ep_parcelle` | aucun |
 
 Deux seulement portent un prix, et **aucun des deux n'a d'unité renseignée** au classeur. Les
-onze ouvrent **sept** constats ; ils ne rendent lisible ni l'activité qui exige l'ouvrage, ni
-l'âge du bâtiment, ni l'entretien.
+quatorze ouvrent **neuf** constats ; ils ne rendent lisible ni l'activité qui exige l'ouvrage,
+ni l'âge du bâtiment, ni l'entretien — et le bassin de rétention, lui, ne dit pas qu'on
+infiltre.
 
 ### Six exemples
 
@@ -425,7 +429,8 @@ AutoCADExtensions/
                                CalquePublicRules ★, AepRules ★, RejetsInterditsRules ★,
                                EffluentsNonDomestiquesRules ★,
                                ControleEtConformiteRules ★,
-                               DiametreTerritoireRules ★,
+                               DiametreTerritoireRules ★, EtudeSolRules ★,
+                               EntretienReparationRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1618,7 +1623,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **cinquante-six** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **cinquante-huit** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1649,8 +1654,9 @@ que la charte n'avait pas, et `PREtraitement`, les trois constats que CPS range 
 article, et `BROyeur`, les deux objets d'un seul constat, et `PIScine`, les cinq conditions d'une seule
 question, `STOckage`, la limite de la charte que je venais de poser, et `PUBlic`, le critère
 qu'elle n'avait pas, et `AEP`, `REJets`, `EUNd` et `MISe`, les sept derniers constats de
-l'index, et `MINi`, le diamètre minimal au seuil du territoire — les
-**cinquante-quatre** derniers appuyés sur le référentiel.
+l'index, `MINi`, le diamètre minimal au seuil du territoire, et `INFiltration` et
+`REParation`, les deux derniers constats — les **cinquante-six** derniers appuyés sur le
+référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -7122,15 +7128,84 @@ distincts ne se mélangent pas parce que leurs nombres se ressemblent, et le ban
 #### Où en est la couverture des 33 constats
 
 Avec `MINi`, **trente et un** des trente-trois constats de l'index sont traités. Les deux qui
-restent ne sont pas des oublis, et aucun n'est mesurable :
+restent le sont depuis par `INFiltration` et `REParation`, ci-dessous : **les trente-trois ont
+leur mode**.
 
-| Constat | Territoires | Pourquoi il reste dehors |
-|---|---|---|
-| `etude_sol_infiltration` | CPS seul | une **étude de sol** est un document, pas un ouvrage |
-| `entretien_reparation` | 12 | « Entretien et réparation ! » énonce une **obligation** du propriétaire, pas une observation — c'est le second constat de l'index, après `mise_en_conformite`, à ne rien demander au dessin |
+Ce qui ne veut pas dire que les trente-trois se mesurent. Trois d'entre eux ne relèvent
+strictement rien du dessin — `EUNd`, et les deux derniers — et plusieurs autres n'en lisent
+qu'une moitié. Chaque mode dit laquelle à l'exécution, et c'est le seul compte qui vaille.
 
-Ces deux-là ne deviendront pas lisibles par un symbole, un calque ou une valeur d'énumération :
-il n'y a rien à dessiner.
+### `INFiltration` et `REParation` : les deux derniers, et ce qu'ils ne mesurent pas
+
+Ce sont les deux constats que j'avais donnés pour définitivement hors de portée. L'un l'était à
+moitié seulement — et c'est la **cinquième** fois dans ce travail qu'un relevé dément une
+impossibilité que j'avais déclarée.
+
+#### `INFiltration` : la question a deux termes, et le second se dessine
+
+`etude_sol_infiltration` : **CPS seul**, `ARTICLE 42` « ÉTUDE DE SOL ET TESTS D'INFILTRATION »,
+une question — « Absence d'étude de sol / test d'infiltration ? ».
+
+L'étude, elle, ne sera jamais au plan : une perméabilité mesurée, un sondage, un essai Porchet
+ne sont pas des traits. Mais l'étude n'est exigible que **parce qu'on infiltre**, et l'ouvrage
+qui infiltre, lui, se dessine. Il ne se dessinait pas : `GrilleAvaloirRules` l'écrivait noir sur
+blanc dans son hors-contrôle, item (4) — « le DISPOSITIF DE GESTION EP — bassin, noue, puits
+d'infiltration — qu'onze règlements demandent : **aucun bloc, aucun calque** ».
+
+**La charte en porte trois désormais** : `Puits infiltration`, `Noue` et `Bassin retention`,
+soit mot pour mot les trois objets de cette phrase. Elle passe de onze à **quatorze** symboles,
+et l'item (4) est corrigé dans le code source — ce qui reste hors contrôle à cet endroit, c'est
+le **dimensionnement** de ces ouvrages, qui demande une pluie de projet.
+
+> **Le bassin ne déclenche pas l'étude, et c'est voulu.** Des trois, deux infiltrent par
+> définition — le puits et la noue. Un bassin de **rétention** retient : il peut se vider par un
+> ajutage vers le réseau sans qu'une goutte entre dans le sol. Le compter engagerait
+> l'`ARTICLE 42` sur des plans qu'il ne vise pas. Le banc tient les trois cas, et le mode dit la
+> réserve quand il ne voit qu'un bassin.
+
+Dernier détail du relevé : CPS pose `gestion_ep_parcelle` à l'`ARTICLE 40` et celui-ci à
+l'`ARTICLE 42`. Le premier impose le zéro rejet, le second demande de prouver que le sol
+l'accepte — **la seule paire de constats de l'index dont les deux articles se suivent chez le
+même territoire**.
+
+#### `REParation` : un point d'exclamation, pas un point d'interrogation
+
+`entretien_reparation` : **douze** territoires, et la question est « Entretien et réparation **!**
+». Ce n'est pas une observation à faire, c'est une **obligation permanente** du propriétaire —
+aucun état du plan ne la satisfait ni ne la viole.
+
+C'est le **quatrième** constat de ce travail à buter sur le temps, après la division de
+propriété de `NOMbre`, la vidange de `PIScine` et la modification du déversement de `MISe`. Et
+le plus franc des quatre : il ne prétend pas se constater. Avec `mise_en_conformite`, c'est le
+second qui ne demande rien au dessin, mais pas de la même façon — l'une est une **conclusion**,
+qui se déduit des défauts relevés ; celle-ci est une **obligation**, qui ne se déduit de rien.
+
+**Ce que ce mode apporte était écrit d'avance.** `EntretienRules.ObligationParTerritoire`
+disait : « l'article dépend de la COMMUNE, donc du territoire, qui est une donnée du DOSSIER et
+non du dessin. Ce passage nomme l'obligation et dit où trouver l'article ; **il ne le choisit
+pas**. » `COTATION ENTretien` ne demande en effet pas le territoire. `COTATION REParation` le
+demande, et choisit l'article parmi les douze relevés. C'est la seule chose vraiment neuve, et
+elle comble un manque que le code avait lui-même documenté.
+
+Deux détails du relevé, portés tels quels :
+
+- **Deux orthographes.** Dix territoires écrivent « Entretien et réparation **!** » avec une
+  espace avant le point d'exclamation ; **T1 et T10** l'écrivent sans. Une question se cite,
+  elle ne se corrige pas.
+- **T6 et T7 citent trois articles** chacun — `ARTICLE 26 / 40 / 47` et `ARTICLE 33 / 48 / 56` —,
+  les seuls du corpus pour une question unique. Et **T12 les écrit à l'envers** :
+  `ARTICLE 51 / 33`.
+
+Et une seconde affirmation du dépôt tombe au passage. `EntretienRules.PretraitementAbsentDuPlan`
+disait : « le bac à graisse et le séparateur à hydrocarbures ont leur propre article d'entretien
+dans chaque règlement — et **AUCUN SYMBOLE** dans le gabarit ». C'était vrai ; `COTATION SYMbole`
+les pose depuis. Le mode les compte, et le texte est corrigé dans le code avec son témoin au
+banc.
+
+Pour le reste, **rien n'est recalculé** : l'ordre vient de `ENTretien`, l'auto-curage de
+`CUrage`, les observations de `ITV`, les désordres de `DEFauts`. Et aucune fréquence n'est
+inventée — le référentiel n'en porte aucune, et le dépouillement de `EntretienRules` l'avait
+établi mot par mot.
 
 ### Le `Δ` est impossible
 
@@ -7316,7 +7391,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**9568 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**9794 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

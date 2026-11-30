@@ -223,11 +223,15 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// dépouillement.
         /// </summary>
         public const string PretraitementAbsentDuPlan =
-            "LES INSTALLATIONS LES PLUS CONCERNEES NE SONT PAS SUR LE PLAN. Le bac a graisse"
-            + " et le separateur a hydrocarbures ont leur propre article d'entretien dans"
-            + " chaque reglement -- et AUCUN SYMBOLE dans le gabarit. L'extension ne peut"
-            + " donc pas les detecter, et ce n'est pas un oubli de code : c'est le gabarit"
-            + " qui n'en porte pas. Un faux ami de plus, au passage : la seule occurrence de"
+            "LES INSTALLATIONS LES PLUS CONCERNEES N'ETAIENT PAS SUR LE PLAN, ET ELLES Y"
+            + " SONT DEPUIS. Le bac a graisse et le separateur a hydrocarbures ont leur"
+            + " propre article d'entretien dans chaque reglement, et ce passage disait"
+            + " qu'ils n'avaient AUCUN SYMBOLE dans le gabarit -- c'etait vrai, et ce ne"
+            + " l'est plus : COTATION SYMbole pose « Separateur graisses »,"
+            + " « Separateur fecules » et « Separateur hydrocarbures » sur"
+            + " A600-ELEMENT ASSAINISSEMENT. Ce n'etait donc pas un oubli de code, c'etait"
+            + " le gabarit qui n'en portait pas, et la charte a tranche. Un faux ami de"
+            + " plus, au passage, et celui-la n'a pas bouge : la seule occurrence de"
             + " « Separateur » dans l'extension est BranchementRules.Separateur, qui vaut un"
             + " TIRET -- c'est le separateur d'un libelle. Il fallait le verifier avant de"
             + " conclure.";

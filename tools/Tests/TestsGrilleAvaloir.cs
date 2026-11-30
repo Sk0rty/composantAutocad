@@ -411,6 +411,11 @@ namespace ArodTests
                          h.Contains("80 m"), true);
             Banc.Verifie("et l'absence de libelle d'ITV pour une grille est dite",
                          h.Contains("treize libelles"), true);
+            // L'item (4) disait « aucun bloc, aucun calque » : la charte l'a leve.
+            Banc.Verifie("le dispositif de gestion EP a ses symboles desormais",
+                         h.Contains("il a desormais ses"), true);
+            Banc.Verifie("et ce qui reste hors controle est le dimensionnement",
+                         h.Contains("DIMENSIONNEMENT"), true);
 
             string n = GrilleAvaloirRules.PourquoiAucunDessin;
             Banc.Verifie("dix-huitieme passage sans dessin",

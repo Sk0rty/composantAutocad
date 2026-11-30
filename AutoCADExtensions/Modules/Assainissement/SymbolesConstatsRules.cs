@@ -65,7 +65,30 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// canalisation** du vocabulaire contrôlé (tableau III, avec FONTE, PVC, BÉTON,
         /// ACIER), c'est-à-dire un chemisage. L'employer ici aurait créé un homonyme.
         /// </summary>
-        Fourreau
+        Fourreau,
+        /// <summary>
+        /// **Puits d'infiltration** — pour `etude_sol_infiltration`, le constat que
+        /// **CPS seul** pose, a l'`ARTICLE 42` « ETUDE DE SOL ET TESTS D'INFILTRATION ».
+        /// L'etude elle-meme est un document et ne sera jamais au plan ; mais
+        /// l'ouvrage qui la RENDE EXIGIBLE, lui, se dessine. Le symbole ne repond pas
+        /// a la question : il lui donne son objet.
+        /// </summary>
+        PuitsInfiltration,
+        /// <summary>
+        /// **Noue** — l'autre dispositif d'infiltration que les reglements nomment, dans
+        /// la meme phrase que le puits. Rattachee a `gestion_ep_parcelle`, que **onze**
+        /// territoires posent.
+        /// </summary>
+        Noue,
+        /// <summary>
+        /// **Bassin de retention** — le troisieme et dernier objet de la phrase
+        /// « bassin, noue, puits d'infiltration ». Avec lui, l'item (4) du hors-controle
+        /// de `GrilleAvaloirRules` -- « aucun bloc, aucun calque » -- cesse d'etre vrai.
+        ///
+        /// Ce n'est **pas** le `BassinNatation` : celui-la est un bassin d'agrement, dont
+        /// la VIDANGE est le constat ; celui-ci retient des eaux pluviales.
+        /// </summary>
+        BassinRetention
     }
 
     /// <summary>La nature d'un trait du symbole. Trois primitives suffisent.</summary>
@@ -164,13 +187,16 @@ namespace AutoCADExtensions.Modules.Assainissement
     public static class SymbolesConstatsRules
     {
         /// <summary>
-        /// Le nombre de symboles ajoutés : **onze**. Neuf d'abord, puis deux que les
-        /// modes eux-mêmes ont réclamés — la cuve **sans** rétention, parce que
+        /// Le nombre de symboles ajoutés : **quatorze**. Neuf d'abord, puis deux que
+        /// les modes eux-mêmes ont réclamés — la cuve **sans** rétention, parce que
         /// `COTATION STOckage` a montré que l'absence n'était pas représentable, et le
         /// fourreau, parce que `COTATION EMPrise` a montré qu'un terme de sa question sur
-        /// trois restait sans objet.
+        /// trois restait sans objet. Puis **trois** d'un coup, le jour où il a fallu
+        /// traiter `etude_sol_infiltration` : le puits d'infiltration, la noue et le
+        /// bassin de rétention, soit mot pour mot les trois objets que
+        /// `GrilleAvaloirRules` déclarait sans bloc et sans calque.
         /// </summary>
-        public const int NbSymboles = 11;
+        public const int NbSymboles = 14;
 
         /// <summary>Les quatorze blocs réutilisables que le gabarit porte déjà.</summary>
         public const int BlocsDuGabarit = 14;
@@ -359,6 +385,48 @@ namespace AutoCADExtensions.Modules.Assainissement
                     Constat = "reseaux_publics_emprise_privee", PrixEuro = FourreauEuro,
                     Traits = Traits(Cer(0.00, 0.00, 0.20),
                                     Cer(0.00, 0.00, 0.13))
+                },
+                // Le puits et son sens : une fleche vers le BAS, dans l'ouvrage. Le
+                // relevage, lui, pointe vers le haut -- les deux symboles se lisent
+                // l'un contre l'autre, et c'est voulu.
+                new SpecSymbole
+                {
+                    NomDuBloc = "Puits infiltration", MotCle = "PUIts",
+                    LargeurU = 0.4, HauteurU = 0.4,
+                    Constat = "etude_sol_infiltration",
+                    Traits = Traits(Cer(0.00, 0.00, 0.20),
+                                    Seg(0.00, 0.11, 0.00, -0.11),
+                                    Seg(-0.08, -0.03, 0.00, -0.11),
+                                    Seg(0.08, -0.03, 0.00, -0.11))
+                },
+                // La noue : un fosse peu profond, vu en plan -- long, a bouts biseautes,
+                // avec son thalweg. Le plus plat des quatorze.
+                new SpecSymbole
+                {
+                    NomDuBloc = "Noue", MotCle = "NOUe",
+                    LargeurU = 1.0, HauteurU = 0.25,
+                    Constat = "gestion_ep_parcelle",
+                    Traits = Traits(
+                        new TraitDuSymbole
+                        {
+                            Type = PrimitiveSymbole.PolyligneFermee,
+                            Coords = new[] { -0.50, 0.00, -0.35, 0.12, 0.35, 0.12,
+                                             0.50, 0.00, 0.35, -0.12, -0.35, -0.12 }
+                        },
+                        Seg(-0.35, 0.00, 0.35, 0.00))
+                },
+                // Le bassin : son emprise, sa ligne d'eau et ses deux talus. Ce n'est
+                // PAS le bassin de natation, qui est un autre ouvrage et un autre
+                // constat.
+                new SpecSymbole
+                {
+                    NomDuBloc = "Bassin retention", MotCle = "RETention",
+                    LargeurU = 0.9, HauteurU = 0.6,
+                    Constat = "gestion_ep_parcelle",
+                    Traits = Traits(Rect(0.45, 0.30),
+                                    Seg(-0.45, 0.10, 0.45, 0.10),
+                                    Seg(-0.45, 0.30, -0.30, -0.30),
+                                    Seg(0.45, 0.30, 0.30, -0.30))
                 }
             });
 
@@ -501,7 +569,8 @@ namespace AutoCADExtensions.Modules.Assainissement
                  + BlocsRelevesAuGabarit.ToString(CultureInfo.InvariantCulture)
                  + " blocs releves ne porte ces objets. Les NOMS reprennent les mots du"
                  + " reglement -- separateur a graisses, debourbeur, dispositif de"
-                 + " broyage, bassin de natation, stockage avec retention --, le CALQUE"
+                 + " broyage, bassin de natation, stockage avec retention, puits"
+                 + " d'infiltration, noue, bassin de retention --, le CALQUE"
                  + " est celui que la charte donne deja aux elements ponctuels"
                  + " d'assainissement -- aucun calque nouveau pour EUX, le seul ajoute"
                  + " depuis l'est pour le reseau public et vient d'ailleurs --, et la"
@@ -547,7 +616,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             return "LES " + NbSymboles.ToString(CultureInfo.InvariantCulture)
                  + " SYMBOLES OUVRENT " + c.Length
                        .ToString(CultureInfo.InvariantCulture) + " CONSTATS -- "
-                 + string.Join(", ", c) + " -- et ils n'en ouvrent pas un dixieme. Un"
+                 + string.Join(", ", c) + " -- et ils n'en ouvrent pas un de plus. Un"
                  + " symbole rend l'objet LISIBLE au plan : il ne rend lisible ni"
                  + " l'activite qui l'exige (restaurant, garage, station-service), ni"
                  + " l'anciennete du batiment dont depend l'interdiction des broyeurs, ni"

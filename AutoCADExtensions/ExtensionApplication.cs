@@ -124,7 +124,7 @@ namespace AutoCADExtensions
                 + "MODification/DEFauts/ETUde/CONtrebas/ANTirefoulement/NOMbre/"
                 + "CLAndestin/EMPrise/SYMbole/"
                 + "PREtraitement/BROyeur/PIScine/STOckage/"
-                + "PUBlic/AEP/REJets/EUNd/MISe/MINi]"
+                + "PUBlic/AEP/REJets/EUNd/MISe/MINi/INFiltration/REParation]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -255,6 +255,12 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n     MINi : le diametre mini AU SEUIL DU TERRITOIRE --"
                 + " NEUF le posent, CINQ valeurs distinctes de 125 a 300 mm, et BPE"
                 + " jugeait tout le monde aux 160/200 de T1");
+            ed.WriteMessage("\n     INFiltration : l'etude de sol -- CPS SEUL la pose,"
+                + " l'etude est un document, mais le PUITS et la NOUE qui la rendent"
+                + " exigible se dessinent depuis la charte a 14 symboles");
+            ed.WriteMessage("\n     REParation : l'obligation d'entretien -- DOUZE"
+                + " territoires, un point d'EXCLAMATION et non d'interrogation ; ce"
+                + " mode choisit l'ARTICLE, ce que ENTretien ne pouvait pas faire");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

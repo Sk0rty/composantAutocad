@@ -343,8 +343,15 @@ namespace ArodTests
             Banc.Verifie("les deux installations sont nommees",
                          pa.Contains("bac a graisse")
                          && pa.Contains("separateur a hydrocarbures"), true);
-            Banc.Verifie("l'absence de symbole est dite",
+            Banc.Verifie("l'absence de symbole est rappelee",
                          pa.Contains("AUCUN SYMBOLE"), true);
+            // ... mais au PASSE : la charte a tranche depuis, et le temoin suit.
+            Banc.Verifie("et elle est donnee pour revolue",
+                         pa.Contains("ce ne l'est plus"), true);
+            Banc.Verifie("les trois separateurs sont nommes",
+                         pa.Contains("Separateur graisses")
+                         && pa.Contains("Separateur fecules")
+                         && pa.Contains("Separateur hydrocarbures"), true);
             Banc.Verifie("et imputee au gabarit, pas au code",
                          pa.Contains("pas un oubli de code"), true);
             Banc.Verifie("le faux ami est desamorce",
