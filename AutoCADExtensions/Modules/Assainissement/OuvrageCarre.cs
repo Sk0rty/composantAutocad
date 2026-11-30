@@ -31,6 +31,13 @@ namespace AutoCADExtensions.Modules.Assainissement
         internal string PrefixeRepere;
         /// <summary>Mémoire de session propre à la famille.</summary>
         internal MemoireOuvrage Memoire;
+        /// <summary>
+        /// Vrai si la famille offre le choix de la FORME du cadre et de la CHAMBRE
+        /// intérieure — vrai pour le regard, faux pour la grille avaloir, qui n'a ni
+        /// chambre ni version rectangulaire au gabarit. Faux ⇒ le geste est exactement
+        /// celui d'avant ce choix, invite pour invite.
+        /// </summary>
+        internal bool FormeAuChoix;
     }
 
     /// <summary>
@@ -69,8 +76,11 @@ namespace AutoCADExtensions.Modules.Assainissement
             // dessin suffit à les faire apparaître dans la table des blocs.)
             Dictionary<int, string> blocsParTaille = TaillesDisponibles(db, spec.BlocPrefix);
             bool geometrieDynamique = BlocPresent(db, spec.BlocGeometrie);
+            bool blocDuGabaritDisponible = blocsParTaille.Count > 0 || geometrieDynamique;
 
-            if (blocsParTaille.Count == 0 && !geometrieDynamique)
+            // Une famille SANS choix de forme (la grille) ne sait rien tracer : sans bloc,
+            // elle n'a rien à poser, et elle le dit comme avant. Le regard, lui, trace.
+            if (!blocDuGabaritDisponible && !spec.FormeAuChoix)
             {
                 ed.WriteMessage("\nNi « " + spec.BlocGeometrie + " » ni « "
                     + spec.BlocPrefix + " NxN » dans ce dessin. Ouvre le gabarit AROD,"
@@ -78,11 +88,67 @@ namespace AutoCADExtensions.Modules.Assainissement
                 return;
             }
 
+            // ── la forme du CADRE, puis ses cotes ───────────────────────────────
+            FormeRegard forme = FormeRegard.Carre;
+            if (spec.FormeAuChoix && !PromptForme(ed, out forme)) return;
+
             double coteCm;
             if (!PromptCote(ed, spec, blocsParTaille, out coteCm)) return;
 
+            double longueurCm = coteCm, largeurCm = coteCm;
+            if (forme == FormeRegard.Rectangle)
+            {
+                if (!PromptLargeur(ed, out largeurCm)) return;
+                if (!RegardFormeRules.EstRectangulaire(longueurCm, largeurCm))
+                {
+                    // Deux cotes égales, c'est un carré : le dire, plutôt que de créer un
+                    // bloc « rectangle » qui n'en est pas un.
+                    forme = FormeRegard.Carre;
+                    largeurCm = longueurCm;
+                    ed.WriteMessage("\nLes deux cotes sont égales : c'est un carré.");
+                }
+            }
+
+            // ── la CHAMBRE intérieure ───────────────────────────────────────────
+            FormeChambre chambre = RegardFormeRules.ChambreParDefaut(forme);
+            double chambreA = 0.0, chambreB = 0.0;
+            if (spec.FormeAuChoix)
+            {
+                if (!PromptChambre(ed, forme, out chambre)) return;
+                if (RegardFormeRules.ChambreTracee(chambre)
+                    && !PromptCotesChambre(ed, chambre, longueurCm, largeurCm,
+                                           out chambreA, out chambreB)) return;
+                if (RegardFormeRules.ChambreDeborde(chambre, longueurCm, largeurCm,
+                                                    chambreA, chambreB))
+                {
+                    // Presque toujours une faute de frappe. Elle est dite, et la saisie
+                    // est respectée : corriger une mesure en silence serait pire.
+                    ed.WriteMessage("\nLa chambre saisie SORT du cadre ("
+                        + RegardFormeRules.FormatCote(longueurCm, largeurCm)
+                        + " cm) : elle est tracée telle quelle, à vérifier.");
+                }
+            }
+
+            RouteDuRegard route = spec.FormeAuChoix
+                ? RegardFormeRules.Route(forme, chambre, blocDuGabaritDisponible)
+                : RouteDuRegard.BlocDuGabarit;
+
+            if (route == RouteDuRegard.Dessin)
+            {
+                ed.WriteMessage("\n" + RegardFormeRules.Libelle(forme, chambre) + " : "
+                    + (blocDuGabaritDisponible
+                        ? "aucun bloc du gabarit ne porte cette combinaison"
+                        : "ni « " + spec.BlocGeometrie + " » ni « " + spec.BlocPrefix
+                          + " NxN » dans ce dessin")
+                    + ", le regard est TRACÉ — cadre en trait plein, chambre en « "
+                    + RegardFormeRules.TypeDeLigneChambre() + " », sur "
+                    + RegardFormeRules.CalqueChambre() + ".");
+            }
+
             // Sans liste de tailles (dessin qui n'a que le bloc dynamique), la cote arrondie
             // au cm supérieur sert d'état candidat : on essaie plutôt que de refuser.
+            // Sur la route du TRACÉ, rien de tout cela n'a de sens : la cote est tracée
+            // telle quelle, donc aucun plafond à annoncer.
             int? tailleTrouvee = RegardRules.TailleRegard(coteCm, blocsParTaille.Keys);
             int? taille = tailleTrouvee.HasValue
                 ? tailleTrouvee
@@ -90,7 +156,8 @@ namespace AutoCADExtensions.Modules.Assainissement
 
             string nomBloc = tailleTrouvee.HasValue ? blocsParTaille[tailleTrouvee.Value] : null;
 
-            if (RegardRules.EstPlafonne(coteCm, blocsParTaille.Keys))
+            if (route == RouteDuRegard.BlocDuGabarit
+                && RegardRules.EstPlafonne(coteCm, blocsParTaille.Keys))
             {
                 ed.WriteMessage("\nCote " + coteCm.ToString("0.#", CultureInfo.InvariantCulture)
                     + " cm supérieure au plus grand bloc du dessin (" + nomBloc
@@ -107,6 +174,26 @@ namespace AutoCADExtensions.Modules.Assainissement
                 new PromptPointOptions("\nPoint d'insertion " + spec.LibelleGenitif + ": "));
             if (symRes.Status != PromptStatus.OK) return;
 
+            // L'orientation n'est demandée que pour un RECTANGLE : c'est le seul cas où
+            // elle change le dessin. Un carré posé par le gabarit l'est à zéro, et le
+            // rester évite une invite de plus dans le geste courant.
+            double angleTrace = 0.0;
+            if (route == RouteDuRegard.Dessin && forme == FormeRegard.Rectangle)
+            {
+                PromptAngleOptions pao = new PromptAngleOptions(
+                    "\nDirection du grand côté <0>: ")
+                {
+                    UseBasePoint = true,
+                    BasePoint = symRes.Value,
+                    UseDashedLine = true,
+                    DefaultValue = 0.0,
+                    UseDefaultValue = true
+                };
+                PromptDoubleResult ra = ed.GetAngle(pao);
+                if (ra.Status == PromptStatus.Cancel) return;
+                if (ra.Status == PromptStatus.OK) angleTrace = ra.Value;
+            }
+
             PromptPointOptions txtOpts = new PromptPointOptions(
                 "\nPoint de l'étiquette: ")
             {
@@ -118,7 +205,10 @@ namespace AutoCADExtensions.Modules.Assainissement
             if (txtRes.Status != PromptStatus.OK) return;
 
             JustifEtiquette justif = ColonneRules.Justification(symRes.Value.X, txtRes.Value.X);
-            string etiquette = RegardRules.Etiquette(repere, coteCm, filEau);
+            // La dimension écrite est celle qui a été MESURÉE, à deux cotes s'il y en a
+            // deux (« 60x40 ») : `profondeurs.py` lit bien les deux formes, c'est vérifié.
+            string dimension = RegardFormeRules.FormatCote(longueurCm, largeurCm);
+            string etiquette = RegardRules.Etiquette(repere, dimension, filEau);
 
             using (Transaction tr = db.TransactionManager.StartTransaction())
             {
@@ -137,7 +227,33 @@ namespace AutoCADExtensions.Modules.Assainissement
                     string symbolePose;
                     bool etiquetteDejaDansLeBloc = false;
 
-                    if (nomBloc != null && bt.Has(nomBloc))
+                    if (route == RouteDuRegard.Dessin)
+                    {
+                        BilanRegardTrace bilan = new BilanRegardTrace();
+                        RegardDessin.Poser(tr, db, espace, symRes.Value, angleTrace,
+                                           longueurCm, largeurCm, chambre,
+                                           chambreA, chambreB, repere,
+                                           ColonneConfig.LayerName, bilan);
+                        symbolePose = "« " + bilan.NomBloc + " » "
+                            + (bilan.BlocDejaPresent
+                                ? "(définition déjà dans le dessin, réutilisée)"
+                                : "(définition créée)");
+
+                        // Le motif tireté n'existe pas dans tous les dessins. Quand il
+                        // manque, la chambre est quand même tracée — mais en trait plein,
+                        // et c'est dit plutôt que tu.
+                        if (bilan.ChambreTracee && !bilan.BlocDejaPresent
+                            && !bilan.MotifApplique)
+                        {
+                            ed.WriteMessage("\nCe dessin ne porte pas le type de ligne « "
+                                + RegardFormeRules.TypeDeLigneChambre() + " » : la chambre"
+                                + " est tracée en trait plein. Charge-le (Format, Type de"
+                                + " ligne) ou ouvre le gabarit AROD, qui le porte.");
+                        }
+                        // Un bloc tracé n'embarque AUCUN texte : l'étiquette qui suit est
+                        // donc juste, et c'est tout l'intérêt par rapport au bloc dynamique.
+                    }
+                    else if (nomBloc != null && bt.Has(nomBloc))
                     {
                         BlockReference bref = new BlockReference(symRes.Value, bt[nomBloc]);
                         bref.Layer = ColonneConfig.LayerName;
@@ -199,7 +315,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                             tr, espace, bt[RegardConfig.BlockEtiquette], txtRes.Value,
                             ColonneConfig.LayerName,
                             RegardRules.ValeursEtiquette(
-                                repere, coteCm, filEau,
+                                repere, dimension, filEau,
                                 RegardConfig.TagNom, RegardConfig.TagDimension,
                                 RegardConfig.TagFilEau, RegardConfig.FilEauInconnu));
                         etiquettePosee = RegardConfig.BlockEtiquette;
@@ -276,6 +392,141 @@ namespace AutoCADExtensions.Modules.Assainissement
             PromptDoubleResult res = ed.GetDouble(opts);
             if (res.Status != PromptStatus.OK) return false;
             coteCm = res.Value;
+            return true;
+        }
+
+        /// <summary>
+        /// Forme du CADRE : carré (une cote) ou rectangle (deux). Le carré est le défaut,
+        /// parce que c'est ce que la commande posait avant ce choix et ce que le gabarit
+        /// porte en blocs. Les mots viennent de <see cref="RegardFormeRules.MotsForme"/> :
+        /// une seule source, sinon l'invite et la règle finissent par ne plus s'accorder.
+        /// </summary>
+        private static bool PromptForme(Editor ed, out FormeRegard forme)
+        {
+            forme = FormeRegard.Carre;
+
+            PromptKeywordOptions opts = new PromptKeywordOptions(
+                "\nForme du cadre [Carre/Rectangle] <Carre>: ");
+            foreach (string mot in RegardFormeRules.MotsForme()) opts.Keywords.Add(mot);
+            opts.Keywords.Default = RegardFormeRules.MotsForme()[0];
+            opts.AllowNone = true;
+
+            PromptResult res = ed.GetKeywords(opts);
+            if (res.Status == PromptStatus.None) return true;
+            if (res.Status != PromptStatus.OK) return false;
+            if (res.StringResult == "Rectangle") forme = FormeRegard.Rectangle;
+            return true;
+        }
+
+        /// <summary>
+        /// Seconde cote d'un cadre rectangulaire. Sans mémoire de session : la largeur
+        /// d'un regard rectangulaire n'a pas de valeur courante, et en proposer une
+        /// inviterait à la valider sans la mesurer.
+        /// </summary>
+        private static bool PromptLargeur(Editor ed, out double largeurCm)
+        {
+            largeurCm = 0.0;
+            PromptDoubleOptions opts = new PromptDoubleOptions(
+                "\nLargeur intérieure [cm]: ")
+            {
+                AllowNegative = false,
+                AllowZero = false,
+                AllowNone = false
+            };
+            PromptDoubleResult res = ed.GetDouble(opts);
+            if (res.Status != PromptStatus.OK) return false;
+            largeurCm = res.Value;
+            return true;
+        }
+
+        /// <summary>
+        /// Forme de la CHAMBRE intérieure. Trois réponses, dont la troisième est le geste
+        /// d'avant : `Gabarit` pose le bloc tel quel, avec la chambre ronde en trait plein
+        /// qu'il dessine lui-même. Elle est le défaut sur un carré — une touche Entrée ne
+        /// doit pas changer un plan déjà commencé — et elle n'est pas offerte sur un
+        /// rectangle, qui n'a aucun bloc au gabarit.
+        /// </summary>
+        private static bool PromptChambre(Editor ed, FormeRegard forme, out FormeChambre chambre)
+        {
+            chambre = RegardFormeRules.ChambreParDefaut(forme);
+            bool gabaritPossible = forme == FormeRegard.Carre;
+
+            string defaut = chambre == FormeChambre.Gabarit ? "Gabarit" : "Circulaire";
+            PromptKeywordOptions opts = new PromptKeywordOptions(
+                "\nChambre intérieure ["
+                + (gabaritPossible ? "Circulaire/Rectangulaire/Gabarit" : "Circulaire/Rectangulaire")
+                + "] <" + defaut + ">: ");
+            foreach (string mot in RegardFormeRules.MotsChambre())
+            {
+                if (mot == "Gabarit" && !gabaritPossible) continue;
+                opts.Keywords.Add(mot);
+            }
+            opts.Keywords.Default = defaut;
+            opts.AllowNone = true;
+
+            PromptResult res = ed.GetKeywords(opts);
+            if (res.Status == PromptStatus.None) return true;
+            if (res.Status != PromptStatus.OK) return false;
+            if (res.StringResult == "Circulaire") chambre = FormeChambre.Circulaire;
+            else if (res.StringResult == "Rectangulaire") chambre = FormeChambre.Rectangulaire;
+            else chambre = FormeChambre.Gabarit;
+            return true;
+        }
+
+        /// <summary>
+        /// Cotes de la chambre, en centimètres. Proposées À L'APLOMB du cadre, jamais en
+        /// retrait : aucune épaisseur de paroi ne se déduit du gabarit, dont les blocs
+        /// dessinent quatre rapports différents pour quatre tailles — voir
+        /// <see cref="RegardFormeRules.AucuneEpaisseurDeParoiNeSeDeduit"/>. Une proposition
+        /// à l'aplomb se voit et se corrige ; un retrait inventé ne se verrait pas.
+        /// </summary>
+        private static bool PromptCotesChambre(Editor ed, FormeChambre chambre,
+                                               double longueurCm, double largeurCm,
+                                               out double aCm, out double bCm)
+        {
+            aCm = 0.0;
+            bCm = 0.0;
+
+            if (chambre == FormeChambre.Circulaire)
+            {
+                double propose = RegardFormeRules.DiametreChambreParDefautCm(longueurCm, largeurCm);
+                PromptDoubleOptions opts = new PromptDoubleOptions(
+                    "\nDiamètre de la chambre [cm]: ")
+                {
+                    DefaultValue = propose,
+                    UseDefaultValue = true,
+                    AllowNegative = false,
+                    AllowZero = false
+                };
+                PromptDoubleResult res = ed.GetDouble(opts);
+                if (res.Status != PromptStatus.OK) return false;
+                aCm = res.Value;
+                return true;
+            }
+
+            PromptDoubleOptions oL = new PromptDoubleOptions(
+                "\nLongueur de la chambre [cm]: ")
+            {
+                DefaultValue = longueurCm,
+                UseDefaultValue = true,
+                AllowNegative = false,
+                AllowZero = false
+            };
+            PromptDoubleResult rL = ed.GetDouble(oL);
+            if (rL.Status != PromptStatus.OK) return false;
+            aCm = rL.Value;
+
+            PromptDoubleOptions ol = new PromptDoubleOptions(
+                "\nLargeur de la chambre [cm]: ")
+            {
+                DefaultValue = largeurCm,
+                UseDefaultValue = true,
+                AllowNegative = false,
+                AllowZero = false
+            };
+            PromptDoubleResult rl = ed.GetDouble(ol);
+            if (rl.Status != PromptStatus.OK) return false;
+            bCm = rl.Value;
             return true;
         }
 

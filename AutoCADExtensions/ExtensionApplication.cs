@@ -122,7 +122,12 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F573\uFE0F  MODULE ASSAINISSEMENT:");
             ed.WriteMessage("\n  COLONNE      - Poser un element de colonne (C00..C04) + etiquette materiau");
-            ed.WriteMessage("\n  REGARD       - Poser un regard de visite carre + etiquette");
+            ed.WriteMessage("\n  REGARD       - Poser un regard de visite + etiquette :"
+                + " cadre [C]arre ou [R]ectangle, chambre interieure [C]irculaire,"
+                + " [R]ectangulaire ou [G]abarit");
+            ed.WriteMessage("\n     la chambre demandee est TRACEE en CACHE sur"
+                + " A600 ; [G]abarit pose le bloc Regard NxN tel quel, avec sa"
+                + " chambre ronde en trait plein (le geste d'avant)");
             ed.WriteMessage("\n  GRILLE       - Poser une grille avaloir carree + etiquette");
             ed.WriteMessage("\n  CANIVEAU     - Poser un caniveau-grille oriente + etiquette");
             ed.WriteMessage("\n  TE           - Poser un te de visite / pied de chute + repere");

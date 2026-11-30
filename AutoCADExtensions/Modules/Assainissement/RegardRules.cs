@@ -259,8 +259,20 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// </summary>
         public static string Etiquette(string repere, double coteCm, string filEau)
         {
+            return Etiquette(repere, FormatCote(coteCm), filEau);
+        }
+
+        /// <summary>
+        /// Même étiquette avec une dimension DÉJÀ formatée — « 60x40 » pour un regard
+        /// rectangulaire, que <see cref="FormatCote(double)"/> ne sait pas écrire puisqu'il
+        /// n'a qu'une cote. L'assemblage des trois lignes reste ici, en un seul endroit :
+        /// deux façons d'écrire une étiquette de regard finiraient par différer d'un
+        /// saut de ligne, et la chaîne de relecture lit ce format.
+        /// </summary>
+        public static string Etiquette(string repere, string dimension, string filEau)
+        {
             string r = (repere ?? string.Empty).Trim();
-            string texte = r + SautLigne + FormatCote(coteCm);
+            string texte = r + SautLigne + (dimension ?? string.Empty);
             string fe = FormatFilEau(filEau);
             return fe == null ? texte : texte + SautLigne + fe;
         }

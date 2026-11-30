@@ -143,7 +143,7 @@ un trait. Chaque mode énonce ses réserves à l'exécution — elles font parti
 | `VOIRIE` | VRD | contour, chaussée, axe, marquage — **arcs et guides** | `A800-AMENAGEMENT EXTERIEUR` | ✅ **refondue** |
 | `VRDCONFIG` | VRD | réglages VRD | — | ⚠ |
 | `COLONNE` | Assainissement | `C00`…`C04` + étiquette matériau | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
-| `REGARD` | Assainissement | `Regard NxN` + étiquette | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
+| `REGARD` | Assainissement | cadre carré ou rectangle, chambre ronde ou carrée en `CACHE` + étiquette | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
 | `GRILLE` | Assainissement | `Grille NxN` + étiquette | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
 | `CANIVEAU` | Assainissement | `G00caniveau` orienté | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
 | `TE` | Assainissement | té de visite / pied de chute | calque de la canalisation | ✅ |
@@ -910,6 +910,115 @@ la retrouve à coup sûr.
 Une étiquette **sans** ce marquage n'est pas touchée — l'effacer au jugé risquerait de retirer
 celle d'une voisine. Quand c'est le cas, la commande **le signale** : une canalisation tracée
 avant cette version peut donc garder son ancienne étiquette, et tu es prévenu.
+
+## `REGARD` — cadre carré ou rectangle, chambre ronde ou carrée
+
+Demandé à l'essai : « pour les regards on doit pouvoir choisir si l'on met un regard carré ou
+rectangle avec une chambre intérieure rectangulaire ou circulaire ; la chambre intérieure doit
+être dessinée dans le calque A600 en type de ligne caché ».
+
+### Le choix existait déjà dans le gabarit — en deux blocs
+
+Relevé bloc par bloc dans `app/ui-v2/data/_trame-arod-extrait.dxf` :
+
+| bloc | calque | ce qu'il dessine |
+| --- | --- | --- |
+| `Regard NxN` — 9 tailles (20, 30, 40, 50, 60, 70, 80, 100, 120) | `A600-REGARDS` | un carré, **trois cercles** concentriques, un point de centre : cadre carré, chambre **circulaire** |
+| `R02Rectangle` | `A600-ELEMENT ASSAINISSEMENT` | 10 états × **deux carrés** concentriques, le second à 11/12 du premier : cadre carré, chambre **rectangulaire** |
+| `R01Carre` | — | 10 INSERT des `Regard NxN` : le même contenu, empaqueté en bloc dynamique |
+
+Le choix ronde / carrée est donc dans la charte **depuis toujours**, et c'est ce qui explique
+enfin `R02Rectangle` : un bloc que l'extension n'exploitait pas, et dont `RegardCoteRules`
+relevait l'existence sans pouvoir la trancher.
+
+### Et pourtant aucun des deux ne répond à la demande
+
+Trois raisons, toutes vérifiables dans le DXF :
+
+1. leurs chambres sont en **trait plein** (`ParCalque`), et c'est le trait **caché** qui est
+   demandé ;
+2. ils sont **carrés** — `R02Rectangle` aussi, malgré son nom : ses dix étiquettes figées disent
+   « 20x20 » … « 120x120 », et ses polylignes sont des carrés. Aucun des **138** blocs du gabarit
+   ne porte deux cotes distinctes ;
+3. chaque état embarque son **MTEXT figé** (« R1 / 60x60 / Fe : 0.00 »), qui appartient à la
+   **définition** et ne se corrige pas par instance — c'est précisément pour cela que la commande
+   n'osait pas poser d'étiquette par-dessus un bloc dynamique.
+
+D'où la règle : **la chambre demandée est tracée**, en `CACHE` sur `A600-ELEMENT ASSAINISSEMENT`,
+le cadre restant en trait plein. Et le symbole du gabarit reste accessible tel quel par
+`[G]abarit`, qui est le **défaut** sur un carré : une touche Entrée ne change pas un plan déjà
+commencé.
+
+### Le dialogue
+
+```
+Forme du cadre [Carre/Rectangle] <Carre>:
+Cote intérieure du regard [cm] <60>:
+Largeur intérieure [cm]:                                  <- rectangle seulement
+Chambre intérieure [Circulaire/Rectangulaire/Gabarit] <Gabarit>:
+Diamètre de la chambre [cm] <40>:                         <- ou Longueur puis Largeur
+Repère <R03>:
+Fil d'eau [m] <aucun>:
+Point d'insertion du regard:
+Direction du grand côté <0>:                              <- rectangle seulement
+Point de l'étiquette:
+```
+
+Deux cotes égales ramènent au carré, et c'est **dit** plutôt que tracé comme un rectangle qui
+n'en est pas un. `Gabarit` n'est pas offert sur un rectangle : aucun bloc ne le porte. Une
+chambre qui **sort** du cadre est signalée et tracée telle quelle — corriger une mesure en
+silence serait pire que l'afficher fausse. L'orientation n'est demandée que pour un rectangle :
+c'est le seul cas où elle change le dessin.
+
+### Aucune épaisseur de paroi ne se déduit
+
+On pourrait croire la chambre calculable depuis le cadre. Rapport du **rayon de chambre** au
+demi-côté, relevé dans les blocs du gabarit :
+
+| taille | demi-côté | rayon de chambre | rapport |
+| --- | --- | --- | --- |
+| 20x20 | 0,10 | 0,09 | **0,90** |
+| 60x60 | 0,30 | 0,25 | **0,83** |
+| 100x100 | 0,50 | 0,40 | **0,80** |
+| 120x120 | 0,60 | 0,40 | **0,67** |
+
+Quatre valeurs pour quatre tailles — et le 120x120 reprend telles quelles les cercles du
+100x100. Ces cercles ont été dessinés à la main : il n'y a pas de règle à en tirer. La chambre est
+donc **saisie**, et proposée **à l'aplomb du cadre** : une proposition à l'aplomb se voit et se
+corrige, un retrait inventé ne se verrait pas. Le point de centre du gabarit n'est pas repris non
+plus — son rayon varie lui aussi (0,01 au 20x20, 0,02 ailleurs).
+
+### Pourquoi un bloc, et non des traits libres
+
+`ReseauLecture` ne retient que des `BlockReference`, et reconnaît un ouvrage à son **préfixe de
+nom**. Un regard posé en polylignes nues serait invisible au calcul de fil d'eau, aux coupes et à
+`COTATION`. Le tracé est donc enfermé dans une définition de bloc, nommée par ses cotes :
+
+| ce qui est posé | nom du bloc créé |
+| --- | --- |
+| 60 × 40, chambre ronde Ø 38 | `Regard 60x40 chambre D38` |
+| 60 × 40, chambre 55 × 35 | `Regard 60x40 chambre 55x35` |
+| 60 × 60, cadre seul | `Regard 60x60 cadre` |
+
+Le suffixe est **toujours** présent, et pour une raison précise : sans lui, un cadre carré tracé
+s'appellerait `Regard 60x60`, c'est-à-dire le nom d'un bloc du gabarit, avec un dessin qui n'est
+pas le sien — et `RegardRules.TailleDepuisNomBloc` l'offrirait ensuite comme une taille de la
+charte. Deux géométries différentes ne partagent jamais un nom ; les mêmes cotes réutilisent le
+bloc déjà créé, qui n'est **jamais redéfini** : le dessin peut l'avoir ajusté.
+
+Les calques sont portés par les **traits**, pas par la référence — c'est la pratique du gabarit
+lui-même, dont les `Regard NxN` écrivent `A600-REGARDS` sur chaque entité. C'est ce qui rend vraie
+la demande « la chambre dans le calque A600 » : qui ouvre le bloc y lit A600, et non le calque 0.
+
+### Ce que le tracé gagne : l'étiquette juste
+
+Un bloc tracé n'embarque aucun texte. `txtRegard` est donc posé, avec la dimension **mesurée** —
+« 60x40 » pour un rectangle, que la chaîne de relecture lit bien (`profondeurs.py` :
+`(\d+\s*[xX]\s*\d+)`, vérifié, pas supposé). Sur `R01Carre` ou `R02Rectangle`, la commande doit au
+contraire s'abstenir, sous peine de deux étiquettes dont une fausse.
+
+Si le dessin ne porte pas le type de ligne `CACHE`, la chambre est quand même tracée — en trait
+plein — et c'est dit, avec le chemin pour le charger.
 
 ## `FILEAU` — caler automatiquement les profondeurs
 
@@ -7592,7 +7701,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**9982 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**10081 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

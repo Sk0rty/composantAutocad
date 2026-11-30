@@ -138,7 +138,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 9982 vérifications · 2026-11-30</p>
+  <p class="meta">31 commandes · 27 calques · 10081 vérifications · 2026-11-30</p>
 </header>
 
 <nav>
@@ -150,6 +150,7 @@
   <a href="#guides">Lignes de guidage</a>
   <a href="#cana-chg">Ø / matériau en route</a>
   <a href="#canalmodif">CANALMODIF</a>
+  <a href="#regard">Regard</a>
   <a href="#fileau">Fil d'eau</a>
   <a href="#coupe">Profil en long</a>
   <a href="#etages">Étages</a>
@@ -179,7 +180,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>27</b><span>calques du gabarit</span></div>
-    <div><b>9982</b><span>vérifications au banc</span></div>
+    <div><b>10081</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -303,7 +304,8 @@
 
 🕳️  MODULE ASSAINISSEMENT:
   COLONNE      - Poser un element de colonne (C00..C04) + etiquette materiau
-  REGARD       - Poser un regard de visite carre + etiquette
+  REGARD       - Poser un regard de visite + etiquette : cadre [C]arre ou [R]ectangle, chambre interieure [C]irculaire, [R]ectangulaire ou [G]abarit
+     la chambre demandee est TRACEE en CACHE sur A600 ; [G]abarit pose le bloc Regard NxN tel quel, avec sa chambre ronde en trait plein (le geste d'avant)
   GRILLE       - Poser une grille avaloir carree + etiquette
   CANIVEAU     - Poser un caniveau-grille oriente + etiquette
   TE           - Poser un te de visite / pied de chute + repere
@@ -816,7 +818,7 @@ LES 14 SYMBOLES OUVRENT 9 CONSTATS -- restaurant_graisses, parking_hydrocarbures
       <tr><td><code>VOIRIE</code></td><td>VRD</td><td>contour, chaussée, axe, marquage — <strong>arcs et guides</strong></td><td><code>A800-AMENAGEMENT EXTERIEUR</code></td><td><span class="pill ok">refondue</span></td></tr>
       <tr><td><code>VRDCONFIG</code></td><td>VRD</td><td>réglages VRD</td><td>—</td><td><span class="pill warn">partiel</span></td></tr>
       <tr><td><code>COLONNE</code></td><td>Assainissement</td><td><code>C00</code>…<code>C04</code> + étiquette matériau</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
-      <tr><td><code>REGARD</code></td><td>Assainissement</td><td><code>Regard NxN</code> + étiquette</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
+      <tr><td><code>REGARD</code></td><td>Assainissement</td><td>cadre carré ou rectangle, chambre ronde ou carrée en <code>CACHE</code> + étiquette</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>GRILLE</code></td><td>Assainissement</td><td><code>Grille NxN</code> + étiquette</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>CANIVEAU</code></td><td>Assainissement</td><td><code>G00caniveau</code> orienté</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>TE</code></td><td>Assainissement</td><td>té de visite / pied de chute</td><td>celui de la canalisation</td><td><span class="pill ok">OK</span></td></tr>
@@ -1423,8 +1425,116 @@ LES 14 SYMBOLES OUVRENT 9 CONSTATS -- restaurant_graisses, parking_hydrocarbures
   </div>
 </section>
 
+<section id="regard">
+  <h2><span class="n">09</span>REGARD — cadre carré ou rectangle, chambre ronde ou carrée</h2>
+  <p>Demandé à l'essai : « pour les regards on doit pouvoir choisir si l'on met un regard carré
+  ou rectangle avec une chambre intérieure rectangulaire ou circulaire ; la chambre intérieure
+  doit être dessinée dans le calque A600 en type de ligne caché ».</p>
+
+  <h3>Le choix existait déjà dans le gabarit — en deux blocs</h3>
+  <p>Relevé bloc par bloc dans <code>app/ui-v2/data/_trame-arod-extrait.dxf</code> :</p>
+  <div class="tw"><table>
+    <thead><tr><th>bloc</th><th>calque</th><th>ce qu'il dessine</th></tr></thead>
+    <tbody>
+      <tr><td><code>Regard NxN</code> — 9 tailles (20, 30, 40, 50, 60, 70, 80, 100, 120)</td><td><code>A600-REGARDS</code></td><td>un carré, <strong>trois cercles</strong> concentriques, un point de centre : cadre carré, chambre <strong>circulaire</strong></td></tr>
+      <tr><td><code>R02Rectangle</code></td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td>10 états × <strong>deux carrés</strong> concentriques, le second à 11/12 du premier : cadre carré, chambre <strong>rectangulaire</strong></td></tr>
+      <tr><td><code>R01Carre</code></td><td>—</td><td>10 INSERT des <code>Regard NxN</code> : le même contenu, empaqueté en bloc dynamique</td></tr>
+    </tbody>
+  </table></div>
+  <p>Le choix ronde / carrée est donc dans la charte <strong>depuis toujours</strong>, et c'est ce
+  qui explique enfin <code>R02Rectangle</code> : un bloc que l'extension n'exploitait pas, et dont
+  <code>RegardCoteRules</code> relevait l'existence sans pouvoir la trancher.</p>
+
+  <h3>Et pourtant aucun des deux ne répond à la demande</h3>
+  <p>Trois raisons, toutes vérifiables dans le DXF :</p>
+  <ol>
+    <li>leurs chambres sont en <strong>trait plein</strong> (<code>ParCalque</code>), et c'est le
+      trait <strong>caché</strong> qui est demandé ;</li>
+    <li>ils sont <strong>carrés</strong> — <code>R02Rectangle</code> aussi, malgré son nom : ses
+      dix étiquettes figées disent « 20x20 » … « 120x120 », et ses polylignes sont des carrés.
+      Aucun des <strong>138</strong> blocs du gabarit ne porte deux cotes distinctes ;</li>
+    <li>chaque état embarque son <strong>MTEXT figé</strong> (« R1 / 60x60 / Fe : 0.00 »), qui
+      appartient à la <strong>définition</strong> et ne se corrige pas par instance — c'est
+      précisément pour cela que la commande n'osait pas poser d'étiquette par-dessus un bloc
+      dynamique.</li>
+  </ol>
+  <p>D'où la règle : <strong>la chambre demandée est tracée</strong>, en <code>CACHE</code> sur
+  <code>A600-ELEMENT ASSAINISSEMENT</code>, le cadre restant en trait plein. Et le symbole du
+  gabarit reste accessible tel quel par <code>[G]abarit</code>, qui est le <strong>défaut</strong>
+  sur un carré : une touche Entrée ne change pas un plan déjà commencé.</p>
+
+  <h3>Le dialogue</h3>
+<pre><code>Forme du cadre [Carre/Rectangle] &lt;Carre&gt;:
+Cote intérieure du regard [cm] &lt;60&gt;:
+Largeur intérieure [cm]:                                  &lt;- rectangle seulement
+Chambre intérieure [Circulaire/Rectangulaire/Gabarit] &lt;Gabarit&gt;:
+Diamètre de la chambre [cm] &lt;40&gt;:                         &lt;- ou Longueur puis Largeur
+Repère &lt;R03&gt;:
+Fil d'eau [m] &lt;aucun&gt;:
+Point d'insertion du regard:
+Direction du grand côté &lt;0&gt;:                              &lt;- rectangle seulement
+Point de l'étiquette:</code></pre>
+  <p>Deux cotes égales ramènent au carré, et c'est <strong>dit</strong> plutôt que tracé comme un
+  rectangle qui n'en est pas un. <code>Gabarit</code> n'est pas offert sur un rectangle : aucun
+  bloc ne le porte. Une chambre qui <strong>sort</strong> du cadre est signalée et tracée telle
+  quelle — corriger une mesure en silence serait pire que l'afficher fausse. L'orientation n'est
+  demandée que pour un rectangle : c'est le seul cas où elle change le dessin.</p>
+
+  <h3>Aucune épaisseur de paroi ne se déduit</h3>
+  <p>On pourrait croire la chambre calculable depuis le cadre. Rapport du <strong>rayon de
+  chambre</strong> au demi-côté, relevé dans les blocs du gabarit :</p>
+  <div class="tw"><table>
+    <thead><tr><th>taille</th><th>demi-côté</th><th>rayon de chambre</th><th>rapport</th></tr></thead>
+    <tbody>
+      <tr><td>20x20</td><td>0,10</td><td>0,09</td><td><strong>0,90</strong></td></tr>
+      <tr><td>60x60</td><td>0,30</td><td>0,25</td><td><strong>0,83</strong></td></tr>
+      <tr><td>100x100</td><td>0,50</td><td>0,40</td><td><strong>0,80</strong></td></tr>
+      <tr><td>120x120</td><td>0,60</td><td>0,40</td><td><strong>0,67</strong></td></tr>
+    </tbody>
+  </table></div>
+  <p>Quatre valeurs pour quatre tailles — et le 120x120 reprend telles quelles les cercles du
+  100x100. Ces cercles ont été dessinés à la main : il n'y a pas de règle à en tirer. La chambre
+  est donc <strong>saisie</strong>, et proposée <strong>à l'aplomb du cadre</strong> : une
+  proposition à l'aplomb se voit et se corrige, un retrait inventé ne se verrait pas. Le point de
+  centre du gabarit n'est pas repris non plus — son rayon varie lui aussi (0,01 au 20x20, 0,02
+  ailleurs).</p>
+
+  <h3>Pourquoi un bloc, et non des traits libres</h3>
+  <p><code>ReseauLecture</code> ne retient que des <code>BlockReference</code>, et reconnaît un
+  ouvrage à son <strong>préfixe de nom</strong>. Un regard posé en polylignes nues serait
+  invisible au calcul de fil d'eau, aux coupes et à <code>COTATION</code>. Le tracé est donc
+  enfermé dans une définition de bloc, nommée par ses cotes :</p>
+  <div class="tw"><table>
+    <thead><tr><th>ce qui est posé</th><th>nom du bloc créé</th></tr></thead>
+    <tbody>
+      <tr><td>60 × 40, chambre ronde Ø 38</td><td><code>Regard 60x40 chambre D38</code></td></tr>
+      <tr><td>60 × 40, chambre 55 × 35</td><td><code>Regard 60x40 chambre 55x35</code></td></tr>
+      <tr><td>60 × 60, cadre seul</td><td><code>Regard 60x60 cadre</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>Le suffixe est <strong>toujours</strong> présent, et pour une raison précise : sans lui, un
+  cadre carré tracé s'appellerait <code>Regard 60x60</code>, c'est-à-dire le nom d'un bloc du
+  gabarit, avec un dessin qui n'est pas le sien — et
+  <code>RegardRules.TailleDepuisNomBloc</code> l'offrirait ensuite comme une taille de la charte.
+  Deux géométries différentes ne partagent jamais un nom ; les mêmes cotes réutilisent le bloc
+  déjà créé, qui n'est <strong>jamais redéfini</strong> : le dessin peut l'avoir ajusté.</p>
+  <p>Les calques sont portés par les <strong>traits</strong>, pas par la référence — c'est la
+  pratique du gabarit lui-même, dont les <code>Regard NxN</code> écrivent
+  <code>A600-REGARDS</code> sur chaque entité. C'est ce qui rend vraie la demande « la chambre
+  dans le calque A600 » : qui ouvre le bloc y lit A600, et non le calque 0.</p>
+
+  <h3>Ce que le tracé gagne : l'étiquette juste</h3>
+  <p>Un bloc tracé n'embarque aucun texte. <code>txtRegard</code> est donc posé, avec la dimension
+  <strong>mesurée</strong> — « 60x40 » pour un rectangle, que la chaîne de relecture lit bien
+  (<code>profondeurs.py</code> : <code>(\d+\s*[xX]\s*\d+)</code>, vérifié, pas supposé). Sur
+  <code>R01Carre</code> ou <code>R02Rectangle</code>, la commande doit au contraire s'abstenir,
+  sous peine de deux étiquettes dont une fausse.</p>
+  <p>Si le dessin ne porte pas le type de ligne <code>CACHE</code>, la chambre est quand même
+  tracée — en trait plein — et c'est dit, avec le chemin pour le charger.</p>
+</section>
+
 <section id="fileau">
-  <h2><span class="n">09</span>FILEAU — caler automatiquement les profondeurs</h2>
+  <h2><span class="n">10</span>FILEAU — caler automatiquement les profondeurs</h2>
   <p>L'équivalent de la pente et des cotes de radier de Revit MEP, avec la convention AROD. Le
   calcul tient en une ligne, et elle vient du métier :</p>
 <pre><code>prof_aval = prof_amont + (Ø_aval − Ø_amont)/1000 + L × pente/100</code></pre>
@@ -1508,7 +1618,7 @@ LES 14 SYMBOLES OUVRENT 9 CONSTATS -- restaurant_graisses, parking_hydrocarbures
 </section>
 
 <section id="coupe">
-  <h2><span class="n">10</span>COUPE — le profil en long</h2>
+  <h2><span class="n">11</span>COUPE — le profil en long</h2>
   <p>La représentation classique du métier, et l'équivalent d'une coupe Revit :</p>
 <pre><code>  sol  ────●─────────────────●──────────  sol (+0.00 m)
            │                 │
@@ -1611,7 +1721,7 @@ LES 14 SYMBOLES OUVRENT 9 CONSTATS -- restaurant_graisses, parking_hydrocarbures
 </section>
 
 <section id="etages">
-  <h2><span class="n">11</span>ETAGE — les niveaux et leur altitude NGF</h2>
+  <h2><span class="n">12</span>ETAGE — les niveaux et leur altitude NGF</h2>
   <p>L'équivalent des <strong>Levels</strong> de Revit — <code>arod-etages-store.js</code> se
   dit lui-même « inspiré de Revit (Levels) et Bluebeam Sets/Sheets ».</p>
 
@@ -1666,7 +1776,7 @@ LES 14 SYMBOLES OUVRENT 9 CONSTATS -- restaurant_graisses, parking_hydrocarbures
 </section>
 
 <section id="diametres">
-  <h2><span class="n">12</span>Les diamètres par matériau — et la fin du <code>a_verifier</code></h2>
+  <h2><span class="n">13</span>Les diamètres par matériau — et la fin du <code>a_verifier</code></h2>
   <p>Je traînais depuis plusieurs tours : « trois diamètres <code>a_verifier</code> (acier
   EN 1123-2, PP EN 1451-1, cuivre), qui demandent des normes payantes ». <strong>C'était faux
   sur les trois points.</strong></p>
@@ -1756,7 +1866,7 @@ LES 14 SYMBOLES OUVRENT 9 CONSTATS -- restaurant_graisses, parking_hydrocarbures
 </section>
 
 <section id="fosses">
-  <h2><span class="n">13</span>Les fosses et les bassins — une question mal posée</h2>
+  <h2><span class="n">14</span>Les fosses et les bassins — une question mal posée</h2>
   <p>J'avais noté ce poste <strong>bloqué</strong> : « le gabarit n'a ni bloc ni code repère ».
   Les deux manques sont réels — et ce n'était pas le sujet.</p>
 
@@ -1988,7 +2098,7 @@ int. 2.50 x 1.20 m · plaques 0.80 x 0.80 m · ARTICLE 31 (T1)</code></pre>
 </section>
 
 <section id="hachures">
-  <h2><span class="n">14</span>Les hachures de mur — deux autorités qui divergent</h2>
+  <h2><span class="n">15</span>Les hachures de mur — deux autorités qui divergent</h2>
   <p>Le dernier poste de la liste « encore faux ». Ce n'était pas un dessin faux mais une
   <strong>capacité inutilisée</strong> : les trois calques existaient,
   <code>WallConfig.GetHatchLayerName</code> les exposait déjà, et aucune commande ne les
@@ -2070,7 +2180,7 @@ int. 2.50 x 1.20 m · plaques 0.80 x 0.80 m · ARTICLE 31 (T1)</code></pre>
 </section>
 
 <section id="raccorder">
-  <h2><span class="n">15</span>RACCORDER — refondue : six défauts, dont trois destructeurs</h2>
+  <h2><span class="n">16</span>RACCORDER — refondue : six défauts, dont trois destructeurs</h2>
   <p>La dernière commande du dépôt qui n'avait <strong>jamais été relue</strong> depuis
   l'origine. L'audit en a tiré ceci :</p>
 
@@ -2147,7 +2257,7 @@ int. 2.50 x 1.20 m · plaques 0.80 x 0.80 m · ARTICLE 31 (T1)</code></pre>
 </section>
 
 <section id="vrd">
-  <h2><span class="n">16</span>Les calques VRD — et la commande supprimée</h2>
+  <h2><span class="n">17</span>Les calques VRD — et la commande supprimée</h2>
   <p>C'était le dernier endroit où l'extension écrivait hors charte : <strong>dix calques
   inventés</strong> et une commande sans autorité.</p>
 
@@ -2305,7 +2415,7 @@ ACAD_ISO12W100              tiret deux points, motif 21     u</code></pre>
 </section>
 
 <section id="culotte">
-  <h2><span class="n">17</span>CULOTTE — refondue : une culotte n'est pas un symbole</h2>
+  <h2><span class="n">18</span>CULOTTE — refondue : une culotte n'est pas un symbole</h2>
 
 <pre><code>CULOTTE          (alias BRANCHEMENT)</code></pre>
 
@@ -2422,7 +2532,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
 </section>
 
 <section id="cotation">
-  <h2><span class="n">18</span>COTATION — coter, dans les deux sens du mot</h2>
+  <h2><span class="n">19</span>COTATION — coter, dans les deux sens du mot</h2>
 
 <pre><code>COTATION [Points/Canalisation/Branche/Diametres] &lt;Points&gt;</code></pre>
 
@@ -9077,7 +9187,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 </section>
 
 <section id="ouvertures">
-  <h2><span class="n">19</span>Portes et ouvertures</h2>
+  <h2><span class="n">20</span>Portes et ouvertures</h2>
   <p>La fonctionnalité qui sépare un outil de bâtiment d'un outil de dessin. Dans Revit comme
   dans ArchiCAD, une porte est <strong>hébergée</strong> par son mur et le perce.</p>
   <p>Sélection du mur → longueur (celle du bloc, ou saisie pour une baie) → position (métrage
@@ -9144,7 +9254,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 </section>
 
 <section id="amenagement">
-  <h2><span class="n">20</span>Aménagement extérieur : muret, clôture, bordure</h2>
+  <h2><span class="n">21</span>Aménagement extérieur : muret, clôture, bordure</h2>
   <p>Les trois natures que l'outil Mur de l'app porte en plus des murs
   (<code>KIND_DEFAULTS</code> de <code>data/arod-wall-config.js</code>).
   <strong>Toutes les valeurs viennent de là</strong> — aucune n'est de mon cru.</p>
@@ -9207,7 +9317,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 </section>
 
 <section id="offset">
-  <h2><span class="n">21</span>OFFSETAROD — dessiner un parallèle</h2>
+  <h2><span class="n">22</span>OFFSETAROD — dessiner un parallèle</h2>
   <p>Sélectionner un élément, donner une distance (<strong>10 cm par défaut</strong>), cliquer du
   côté voulu.</p>
 
@@ -9251,7 +9361,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 </section>
 
 <section id="defaut">
-  <h2><span class="n">22</span>DEFAUT — annoter un défaut</h2>
+  <h2><span class="n">23</span>DEFAUT — annoter un défaut</h2>
 
   <h3>Une ligne de repère, pas un texte posé</h3>
   <p>Relevé dans le gabarit : <code>A700-OBSERVATIONS</code> porte <strong>34 MULTILEADER</strong>
@@ -9321,7 +9431,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 </section>
 
 <section id="calques">
-  <h2><span class="n">23</span>Les 27 calques</h2>
+  <h2><span class="n">24</span>Les 27 calques</h2>
   <p>Relevés dans la table <code>LAYER</code> du gabarit. <strong>Aucun autre nom n'est
   admis</strong>, à UNE exception près, dite plus bas : <code>CalquesArod.Existe</code> le
   vérifie, et le banc rejoue toutes les combinaisons que le code peut produire.</p>
@@ -9374,7 +9484,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 </section>
 
 <section id="archi">
-  <h2><span class="n">24</span>Architecture</h2>
+  <h2><span class="n">25</span>Architecture</h2>
 <pre><code>AutoCADExtensions/
   ExtensionApplication.cs      point d'entrée (IExtensionApplication) + commande AIDE
   GlobalUsings.cs              alias Application -&gt; ApplicationServices.Core
@@ -9442,7 +9552,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="etat">
-  <h2><span class="n">25</span>Ce qui a été corrigé, et ce qui reste faux</h2>
+  <h2><span class="n">26</span>Ce qui a été corrigé, et ce qui reste faux</h2>
   <h3>Corrigé</h3>
   <div class="tw"><table>
     <thead><tr><th>Défaut</th><th>Ce qui se passait</th></tr></thead>
@@ -9484,7 +9594,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="manque">
-  <h2><span class="n">26</span>Ce que l'app fait et que l'extension ne fait pas</h2>
+  <h2><span class="n">27</span>Ce que l'app fait et que l'extension ne fait pas</h2>
   <p>Chaque ligne existe <strong>déjà</strong> dans <code>arod-ecosystem</code> : le port est du
   travail de transcription, pas de conception.</p>
   <div class="tw"><table>
@@ -9510,7 +9620,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="agents">
-  <h2><span class="n">27</span>Agents et skills de l'écosystème</h2>
+  <h2><span class="n">28</span>Agents et skills de l'écosystème</h2>
   <p><code>arod-ecosystem</code> compte <strong>50 agents</strong> (<code>agents/*.md</code>) et
   <strong>23 skills</strong> (<code>skills/*/</code>). Ceux qui touchent au dessin :</p>
   <div class="tw"><table>
@@ -9542,9 +9652,9 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="tests">
-  <h2><span class="n">28</span>Le banc de test</h2>
+  <h2><span class="n">29</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>9982 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>10081 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -10153,7 +10263,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="ajouter">
-  <h2><span class="n">29</span>Ajouter une commande : la liste de contrôle</h2>
+  <h2><span class="n">30</span>Ajouter une commande : la liste de contrôle</h2>
   <ol>
     <li>Les <strong>décisions</strong> dans un <code>*Rules.cs</code> pur ; le <strong>dialogue et
       le dessin</strong> dans <code>*Commands.cs</code>.</li>
@@ -10175,7 +10285,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="suite">
-  <h2><span class="n">30</span>Ce qui vient ensuite</h2>
+  <h2><span class="n">31</span>Ce qui vient ensuite</h2>
   <ol>
     <li><s>Refonder <code>CULOTTE</code> et trancher les calques VRD</s> — <strong>fait, les
       deux.</strong> <strong>Plus aucune commande de l'extension ne produit de dessin hors

@@ -64,7 +64,10 @@ namespace AutoCADExtensions.Modules.Assainissement
                 BlocPrefix = BlockPrefix,
                 BlocGeometrie = BlockGeometrie,
                 PrefixeRepere = PrefixeRepere,
-                Memoire = Memoire
+                Memoire = Memoire,
+                // Le regard, et lui seul, offre le choix du cadre et de la chambre : le
+                // gabarit n'a ni grille rectangulaire ni chambre de grille.
+                FormeAuChoix = true
             };
         }
     }
