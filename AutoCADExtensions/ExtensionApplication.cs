@@ -122,8 +122,9 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F573\uFE0F  MODULE ASSAINISSEMENT:");
             ed.WriteMessage("\n  COLONNE      - Poser un element de colonne (C00..C04) + etiquette materiau");
-            ed.WriteMessage("\n     au point d'insertion, [O]ffset place le centre a l'intersection de DEUX AXES DECALES :"
-                + " designez deux objets (mur, cloison, canalisation), le cote et la distance de chacun");
+            ed.WriteMessage("\n     [O]ffset au point d'insertion -- COLONNE, REGARD, GRILLE, TE et SIPHON :"
+                + " le centre se place a l'intersection de DEUX AXES DECALES ; designez deux objets"
+                + " (mur, cloison, canalisation), le cote et la distance de chacun");
             ed.WriteMessage("\n  REGARD       - Poser un regard de visite + etiquette :"
                 + " cadre [C]arre ou [R]ectangle, chambre interieure [C]irculaire,"
                 + " [R]ectangulaire ou [G]abarit");

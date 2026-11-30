@@ -82,20 +82,22 @@ namespace AutoCADExtensions.Modules.Assainissement
             if (!OuvrageCarre.PromptRepere(ed, db, spec.PrefixeRepere, out repere,
                                            calque, EtiquetteConfig.Calque, ColonneConfig.LayerName)) return;
 
-            PromptPointResult symRes = ed.GetPoint(
-                new PromptPointOptions("\nPoint d'insertion " + spec.LibelleGenitif + ": "));
-            if (symRes.Status != PromptStatus.OK) return;
+            // Même point d'insertion partagé que REGARD, GRILLE et COLONNE : cliqué, ou
+            // calculé par deux axes décalés.
+            Point3d centre;
+            if (!PlacementDeuxAxes.PromptPoint(
+                    ed, db, "\nPoint d'insertion " + spec.LibelleGenitif, out centre)) return;
 
             PromptPointOptions txtOpts = new PromptPointOptions("\nPoint de l'étiquette: ")
             {
                 UseBasePoint = true,
-                BasePoint = symRes.Value,
+                BasePoint = centre,
                 UseDashedLine = true
             };
             PromptPointResult txtRes = ed.GetPoint(txtOpts);
             if (txtRes.Status != PromptStatus.OK) return;
 
-            JustifEtiquette justif = ColonneRules.Justification(symRes.Value.X, txtRes.Value.X);
+            JustifEtiquette justif = ColonneRules.Justification(centre.X, txtRes.Value.X);
 
             using (Transaction tr = db.TransactionManager.StartTransaction())
             {
@@ -115,7 +117,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                         return;
                     }
 
-                    BlockReference bref = new BlockReference(symRes.Value, bt[nomBloc]);
+                    BlockReference bref = new BlockReference(centre, bt[nomBloc]);
                     bref.Layer = calque;
                     espace.AppendEntity(bref);
                     tr.AddNewlyCreatedDBObject(bref, true);

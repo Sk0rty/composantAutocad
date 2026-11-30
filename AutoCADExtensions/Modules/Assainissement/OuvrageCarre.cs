@@ -170,9 +170,12 @@ namespace AutoCADExtensions.Modules.Assainissement
             string filEau;
             if (!PromptFilEau(ed, spec.Memoire, out filEau)) return;
 
-            PromptPointResult symRes = ed.GetPoint(
-                new PromptPointOptions("\nPoint d'insertion " + spec.LibelleGenitif + ": "));
-            if (symRes.Status != PromptStatus.OK) return;
+            // Le point d'insertion : cliqué, ou calculé par DEUX AXES DÉCALÉS. Le
+            // dialogue est partagé avec COLONNE, TE et SIPHON — cinq copies auraient fini
+            // par ne plus proposer la même chose.
+            Point3d centre;
+            if (!PlacementDeuxAxes.PromptPoint(
+                    ed, db, "\nPoint d'insertion " + spec.LibelleGenitif, out centre)) return;
 
             // L'orientation n'est demandée que pour un RECTANGLE : c'est le seul cas où
             // elle change le dessin. Un carré posé par le gabarit l'est à zéro, et le
@@ -184,7 +187,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                     "\nDirection du grand côté <0>: ")
                 {
                     UseBasePoint = true,
-                    BasePoint = symRes.Value,
+                    BasePoint = centre,
                     UseDashedLine = true,
                     DefaultValue = 0.0,
                     UseDefaultValue = true
@@ -198,13 +201,13 @@ namespace AutoCADExtensions.Modules.Assainissement
                 "\nPoint de l'étiquette: ")
             {
                 UseBasePoint = true,
-                BasePoint = symRes.Value,
+                BasePoint = centre,
                 UseDashedLine = true
             };
             PromptPointResult txtRes = ed.GetPoint(txtOpts);
             if (txtRes.Status != PromptStatus.OK) return;
 
-            JustifEtiquette justif = ColonneRules.Justification(symRes.Value.X, txtRes.Value.X);
+            JustifEtiquette justif = ColonneRules.Justification(centre.X, txtRes.Value.X);
             // La dimension écrite est celle qui a été MESURÉE, à deux cotes s'il y en a
             // deux (« 60x40 ») : `profondeurs.py` lit bien les deux formes, c'est vérifié.
             string dimension = RegardFormeRules.FormatCote(longueurCm, largeurCm);
@@ -230,7 +233,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                     if (route == RouteDuRegard.Dessin)
                     {
                         BilanRegardTrace bilan = new BilanRegardTrace();
-                        RegardDessin.Poser(tr, db, espace, symRes.Value, angleTrace,
+                        RegardDessin.Poser(tr, db, espace, centre, angleTrace,
                                            longueurCm, largeurCm, chambre,
                                            chambreA, chambreB, repere,
                                            ColonneConfig.LayerName, bilan);
@@ -255,7 +258,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                     }
                     else if (nomBloc != null && bt.Has(nomBloc))
                     {
-                        BlockReference bref = new BlockReference(symRes.Value, bt[nomBloc]);
+                        BlockReference bref = new BlockReference(centre, bt[nomBloc]);
                         bref.Layer = ColonneConfig.LayerName;
                         espace.AppendEntity(bref);
                         tr.AddNewlyCreatedDBObject(bref, true);
@@ -266,7 +269,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                     }
                     else if (bt.Has(spec.BlocGeometrie))
                     {
-                        BlockReference bref = new BlockReference(symRes.Value, bt[spec.BlocGeometrie]);
+                        BlockReference bref = new BlockReference(centre, bt[spec.BlocGeometrie]);
                         bref.Layer = ColonneConfig.LayerName;
                         espace.AppendEntity(bref);
                         tr.AddNewlyCreatedDBObject(bref, true);

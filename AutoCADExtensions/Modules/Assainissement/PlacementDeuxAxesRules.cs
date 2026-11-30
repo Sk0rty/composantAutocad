@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using AutoCADExtensions.Modules;
 using AutoCADExtensions.Modules.Batiment;
 
@@ -8,7 +9,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     /// <summary>
     /// Le SUPPORT d'un segment décalé : la droite ou le cercle qui le porte, sans ses
     /// bornes. Ce sont les bornes qu'on jette exprès — voir
-    /// <see cref="ColonneOffsetRules.PourquoiLeSupportEtPasLeSegment"/>.
+    /// <see cref="PlacementDeuxAxesRules.PourquoiLeSupportEtPasLeSegment"/>.
     /// </summary>
     public sealed class SupportDecale
     {
@@ -33,17 +34,24 @@ namespace AutoCADExtensions.Modules.Assainissement
     }
 
     /// <summary>
-    /// **Placer le centre d'une colonne par DEUX AXES DÉCALÉS.** Demandé à l'essai :
+    /// **Placer un ouvrage par DEUX AXES DÉCALÉS.** Demandé à l'essai :
     /// « pour les colonnes je souhaite également une fonction offset qui va me permettre
     /// de placer le point central à une certaine distance de deux points » — et, à la
     /// question de savoir comment ces deux points donnent la position : deux **axes** à
     /// décaler, chacun désigné dans le dessin avec sa distance, le centre tombant à
-    /// l'intersection des deux parallèles.
+    /// l'intersection des deux parallèles. Puis, l'essai suivant : « tu peux élargir
+    /// effectivement avec une fonction offset pour les regards, les grilles, les T et les
+    /// siphons, de la même manière que les colonnes. »
     ///
-    /// C'est le geste du relevé : une colonne de chute est dans un angle, et ce qui se
+    /// C'est le geste du relevé : un ouvrage ponctuel est dans un angle, et ce qui se
     /// mesure sur place, c'est sa distance à **deux faces** — « 15 cm du mur du fond, 30 cm
     /// de la cloison ». Le point d'intersection n'a pas besoin d'exister dans le dessin,
     /// et c'est là tout l'intérêt : l'angle réel est souvent hors plan, ou faux.
+    ///
+    /// Les **cinq familles** le partagent, et par un seul corps : `COLONNE` l'appelle
+    /// directement, `REGARD` et `GRILLE` par <see cref="OuvrageCarre"/>, `TE` et `SIPHON`
+    /// par <see cref="OuvragePonctuel"/>. Cinq copies du même dialogue auraient fini par
+    /// ne plus proposer la même chose.
     ///
     /// ## Un seul calcul d'offset dans l'extension
     ///
@@ -59,7 +67,7 @@ namespace AutoCADExtensions.Modules.Assainissement
     ///
     /// Fichier PUR : aucun type AutoCAD.
     /// </summary>
-    public static class ColonneOffsetRules
+    public static class PlacementDeuxAxesRules
     {
         /// <summary>
         /// Distance proposée par défaut : celle de l'offset du reste de l'extension, 10 cm.
@@ -69,6 +77,21 @@ namespace AutoCADExtensions.Modules.Assainissement
 
         /// <summary>En dessous, deux droites sont parallèles et n'ont pas d'intersection.</summary>
         public const double DeterminantMin = 1e-12;
+
+        /// <summary>
+        /// Le mot-clé de l'invite, une seule fois pour les cinq commandes : il est écrit
+        /// ici, et non dans chacune, pour qu'on ne puisse pas taper `O` dans l'une et
+        /// autre chose dans la suivante.
+        /// </summary>
+        public const string MotCle = "Offset";
+
+        /// <summary>
+        /// Les commandes qui offrent ce placement, telles qu'elles s'écrivent à l'invite.
+        /// Le banc contrôle que l'aide de l'extension les nomme toutes les cinq : une
+        /// fonction qu'on ne sait pas trouver n'existe qu'à moitié.
+        /// </summary>
+        public static readonly ReadOnlyCollection<string> Familles =
+            new ReadOnlyCollection<string>(new[] { "COLONNE", "REGARD", "GRILLE", "TE", "SIPHON" });
 
         /// <summary>Longueur en dessous de laquelle un segment est dégénéré (m).</summary>
         public const double LongueurMin = OffsetRules.LongueurMin;

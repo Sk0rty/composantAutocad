@@ -143,11 +143,11 @@ un trait. Chaque mode énonce ses réserves à l'exécution — elles font parti
 | `VOIRIE` | VRD | contour, chaussée, axe, marquage — **arcs et guides** | `A800-AMENAGEMENT EXTERIEUR` | ✅ **refondue** |
 | `VRDCONFIG` | VRD | réglages VRD | — | ⚠ |
 | `COLONNE` | Assainissement | `C00`…`C04` + étiquette matériau · `[O]ffset` : centre par deux axes décalés | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
-| `REGARD` | Assainissement | cadre carré ou rectangle, chambre ronde ou carrée en `CACHE` + étiquette | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
-| `GRILLE` | Assainissement | `Grille NxN` + étiquette | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
+| `REGARD` | Assainissement | cadre carré ou rectangle, chambre ronde ou carrée en `CACHE` + étiquette · `[O]ffset` | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
+| `GRILLE` | Assainissement | `Grille NxN` + étiquette · `[O]ffset` | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
 | `CANIVEAU` | Assainissement | `G00caniveau` orienté | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
-| `TE` | Assainissement | té de visite / pied de chute | calque de la canalisation | ✅ |
-| `SIPHON` | Assainissement | siphon de sol / siphon té | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
+| `TE` | Assainissement | té de visite / pied de chute · `[O]ffset` | calque de la canalisation | ✅ |
+| `SIPHON` | Assainissement | siphon de sol / siphon té · `[O]ffset` | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
 | `FILEAU` | Assainissement | cale les profondeurs de tout le réseau | attribut `FILEAUREGARD` | ✅ |
 | `COUPE` | Assainissement | **profil en long** d'une branche | `A002-LEGENDE` | ✅ |
 | `ETAGE` | Bâtiment | niveaux du bâtiment et **altitudes NGF** | données du dessin (aucun calque) | ✅ |
@@ -911,21 +911,46 @@ Une étiquette **sans** ce marquage n'est pas touchée — l'effacer au jugé ri
 celle d'une voisine. Quand c'est le cas, la commande **le signale** : une canalisation tracée
 avant cette version peut donc garder son ancienne étiquette, et tu es prévenu.
 
-## `COLONNE` — `[O]ffset` : le centre à l'intersection de deux axes décalés
+## `[O]ffset` — placer un ouvrage par deux axes décalés
 
 Demandé à l'essai : « pour les colonnes je souhaite également une fonction offset qui va me
 permettre de placer le point central à une certaine distance de deux points ». Deux lectures
 étaient possibles — deux cercles de mesure, ou deux axes décalés —, et la question posée a tranché
 pour les **axes** : on désigne deux objets du dessin, le côté et la distance de chacun, et le
-centre tombe là où les deux parallèles se croisent.
+centre tombe là où les deux parallèles se croisent. Puis, l'essai suivant : « tu peux élargir
+effectivement avec une fonction offset pour les regards, les grilles, les T et les siphons, de la
+même manière que les colonnes. »
 
-C'est le geste du relevé. Une colonne de chute est dans un angle, et ce qui se mesure sur place,
+C'est le geste du relevé. Un ouvrage ponctuel est dans un angle, et ce qui se mesure sur place,
 c'est sa distance à **deux faces** : « 15 cm du mur du fond, 30 cm de la cloison ».
 
+### Cinq commandes, un seul dialogue
+
+| commande | invite |
+| --- | --- |
+| `COLONNE` | `Point d'insertion du bloc [Offset]:` |
+| `REGARD` | `Point d'insertion du regard [Offset]:` |
+| `GRILLE` | `Point d'insertion de la grille [Offset]:` |
+| `TE` | `Point d'insertion du té [Offset]:` |
+| `SIPHON` | `Point d'insertion du siphon [Offset]:` |
+
+Le dialogue n'est écrit **qu'une fois**, dans `PlacementDeuxAxes` : `COLONNE` l'appelle
+directement, `REGARD` et `GRILLE` par `OuvrageCarre`, `TE` et `SIPHON` par `OuvragePonctuel`.
+Cinq copies auraient fini par ne plus proposer la même chose — le mot-clé, l'ordre des questions,
+la distance par défaut. Le mot-clé lui-même est une constante des règles, et le banc l'épingle.
+
+La **distance mémorisée est commune aux cinq** : un relevé enchaîne les ouvrages à la même
+distance du même mur, et la colonne puis le regard d'un même angle se mesurent ensemble.
+
+`CANIVEAU` ne l'a pas : il a son propre corps de commande, et il n'était pas dans la demande. Le
+banc le dit, pour que l'ajout reste un choix et non un oubli.
+
+### Le dialogue, invite par invite
+
 ```
-Point d'insertion du bloc [Offset]: O
+Point d'insertion du regard [Offset]: O
 Premier objet à décaler (mur, cloison ou canalisation):   ← désignation
-  Côté du décalage : cliquez du côté où est la colonne:
+  Côté du décalage : cliquez du côté où est l'ouvrage:
   Distance à cet objet [m] <0.10>:                        ← ou deux points pour la mesurer
 Second objet à décaler (mur, cloison ou canalisation):
   …
@@ -938,7 +963,7 @@ tracés garde le geste direct. `Échap` quitte la commande, un échec de calcul 
 ### Le croisement n'a pas besoin d'exister dans le dessin
 
 Les deux supports ne sont **pas bornés** : un mur de 2 m et une cloison de 3 m qui ne se touchent
-pas délimitent quand même l'angle où la colonne descend. Exiger que les deux parallèles se
+pas délimitent quand même l'angle où l'ouvrage se trouve. Exiger que les deux parallèles se
 croisent entre leurs extrémités refuserait le cas le plus courant du relevé — l'angle réel est
 souvent hors plan, ou faux. Le contrôle qui reste est le bon, et il est **affiché** : la distance
 du point trouvé à chacun des deux supports doit valoir celle qui a été demandée.
@@ -7756,7 +7781,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**10162 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**10171 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

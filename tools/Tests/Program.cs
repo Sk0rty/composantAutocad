@@ -27,7 +27,7 @@ namespace ArodTests
             TestsColonne.Tout();
             TestsRegard.Tout();
             TestsRegardForme.Tout();
-            TestsColonneOffset.Tout();
+            TestsPlacementDeuxAxes.Tout();
             TestsFilEau.Tout();
             TestsCoupe.Tout();
             TestsMur.Tout();

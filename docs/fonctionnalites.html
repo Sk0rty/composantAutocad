@@ -138,7 +138,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 10162 vérifications · 2026-11-30</p>
+  <p class="meta">31 commandes · 27 calques · 10171 vérifications · 2026-11-30</p>
 </header>
 
 <nav>
@@ -150,7 +150,7 @@
   <a href="#guides">Lignes de guidage</a>
   <a href="#cana-chg">Ø / matériau en route</a>
   <a href="#canalmodif">CANALMODIF</a>
-  <a href="#colonne-offset">Colonne : deux axes</a>
+  <a href="#colonne-offset">Offset : deux axes</a>
   <a href="#regard">Regard</a>
   <a href="#fileau">Fil d'eau</a>
   <a href="#coupe">Profil en long</a>
@@ -181,7 +181,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>27</b><span>calques du gabarit</span></div>
-    <div><b>10162</b><span>vérifications au banc</span></div>
+    <div><b>10171</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -305,7 +305,7 @@
 
 🕳️  MODULE ASSAINISSEMENT:
   COLONNE      - Poser un element de colonne (C00..C04) + etiquette materiau
-     au point d'insertion, [O]ffset place le centre a l'intersection de DEUX AXES DECALES : designez deux objets (mur, cloison, canalisation), le cote et la distance de chacun
+     [O]ffset au point d'insertion -- COLONNE, REGARD, GRILLE, TE et SIPHON : le centre se place a l'intersection de DEUX AXES DECALES ; designez deux objets (mur, cloison, canalisation), le cote et la distance de chacun
   REGARD       - Poser un regard de visite + etiquette : cadre [C]arre ou [R]ectangle, chambre interieure [C]irculaire, [R]ectangulaire ou [G]abarit
      la chambre demandee est TRACEE en CACHE sur A600 ; [G]abarit pose le bloc Regard NxN tel quel, avec sa chambre ronde en trait plein (le geste d'avant)
   GRILLE       - Poser une grille avaloir carree + etiquette
@@ -820,11 +820,11 @@ LES 14 SYMBOLES OUVRENT 9 CONSTATS -- restaurant_graisses, parking_hydrocarbures
       <tr><td><code>VOIRIE</code></td><td>VRD</td><td>contour, chaussée, axe, marquage — <strong>arcs et guides</strong></td><td><code>A800-AMENAGEMENT EXTERIEUR</code></td><td><span class="pill ok">refondue</span></td></tr>
       <tr><td><code>VRDCONFIG</code></td><td>VRD</td><td>réglages VRD</td><td>—</td><td><span class="pill warn">partiel</span></td></tr>
       <tr><td><code>COLONNE</code></td><td>Assainissement</td><td><code>C00</code>…<code>C04</code> + étiquette matériau · <code>[O]ffset</code> : centre par deux axes décalés</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
-      <tr><td><code>REGARD</code></td><td>Assainissement</td><td>cadre carré ou rectangle, chambre ronde ou carrée en <code>CACHE</code> + étiquette</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
-      <tr><td><code>GRILLE</code></td><td>Assainissement</td><td><code>Grille NxN</code> + étiquette</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
+      <tr><td><code>REGARD</code></td><td>Assainissement</td><td>cadre carré ou rectangle, chambre ronde ou carrée en <code>CACHE</code> + étiquette · <code>[O]ffset</code></td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
+      <tr><td><code>GRILLE</code></td><td>Assainissement</td><td><code>Grille NxN</code> + étiquette · <code>[O]ffset</code></td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>CANIVEAU</code></td><td>Assainissement</td><td><code>G00caniveau</code> orienté</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
-      <tr><td><code>TE</code></td><td>Assainissement</td><td>té de visite / pied de chute</td><td>celui de la canalisation</td><td><span class="pill ok">OK</span></td></tr>
-      <tr><td><code>SIPHON</code></td><td>Assainissement</td><td>siphon de sol / siphon té</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
+      <tr><td><code>TE</code></td><td>Assainissement</td><td>té de visite / pied de chute · <code>[O]ffset</code></td><td>celui de la canalisation</td><td><span class="pill ok">OK</span></td></tr>
+      <tr><td><code>SIPHON</code></td><td>Assainissement</td><td>siphon de sol / siphon té · <code>[O]ffset</code></td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>FILEAU</code></td><td>Assainissement</td><td>cale les profondeurs de tout le réseau</td><td>attribut <code>FILEAUREGARD</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>COUPE</code></td><td>Assainissement</td><td><strong>profil en long</strong> d'une branche</td><td><code>A002-LEGENDE</code></td><td><span class="pill ok">ok</span></td></tr>
       <tr><td><code>ETAGE</code></td><td>Bâtiment</td><td>niveaux du bâtiment et <strong>altitudes NGF</strong></td><td>données du dessin (aucun calque)</td><td>✅</td></tr>
@@ -1428,18 +1428,45 @@ LES 14 SYMBOLES OUVRENT 9 CONSTATS -- restaurant_graisses, parking_hydrocarbures
 </section>
 
 <section id="colonne-offset">
-  <h2><span class="n">09</span>COLONNE — [O]ffset : le centre à l'intersection de deux axes décalés</h2>
+  <h2><span class="n">09</span>[O]ffset — placer un ouvrage par deux axes décalés</h2>
   <p>Demandé à l'essai : « pour les colonnes je souhaite également une fonction offset qui va me
   permettre de placer le point central à une certaine distance de deux points ». Deux lectures
   étaient possibles — deux cercles de mesure, ou deux axes décalés —, et la question posée a
   tranché pour les <strong>axes</strong> : on désigne deux objets du dessin, le côté et la distance
-  de chacun, et le centre tombe là où les deux parallèles se croisent.</p>
-  <p>C'est le geste du relevé. Une colonne de chute est dans un angle, et ce qui se mesure sur
+  de chacun, et le centre tombe là où les deux parallèles se croisent. Puis, l'essai suivant :
+  « tu peux élargir effectivement avec une fonction offset pour les regards, les grilles, les T et
+  les siphons, de la même manière que les colonnes. »</p>
+  <p>C'est le geste du relevé. Un ouvrage ponctuel est dans un angle, et ce qui se mesure sur
   place, c'est sa distance à <strong>deux faces</strong> : « 15 cm du mur du fond, 30 cm de la
   cloison ».</p>
-<pre><code>Point d'insertion du bloc [Offset]: O
+
+  <h3>Cinq commandes, un seul dialogue</h3>
+  <div class="tw"><table>
+    <thead><tr><th>commande</th><th>invite</th></tr></thead>
+    <tbody>
+      <tr><td><code>COLONNE</code></td><td><code>Point d'insertion du bloc [Offset]:</code></td></tr>
+      <tr><td><code>REGARD</code></td><td><code>Point d'insertion du regard [Offset]:</code></td></tr>
+      <tr><td><code>GRILLE</code></td><td><code>Point d'insertion de la grille [Offset]:</code></td></tr>
+      <tr><td><code>TE</code></td><td><code>Point d'insertion du té [Offset]:</code></td></tr>
+      <tr><td><code>SIPHON</code></td><td><code>Point d'insertion du siphon [Offset]:</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>Le dialogue n'est écrit <strong>qu'une fois</strong>, dans <code>PlacementDeuxAxes</code> :
+  <code>COLONNE</code> l'appelle directement, <code>REGARD</code> et <code>GRILLE</code> par
+  <code>OuvrageCarre</code>, <code>TE</code> et <code>SIPHON</code> par
+  <code>OuvragePonctuel</code>. Cinq copies auraient fini par ne plus proposer la même chose — le
+  mot-clé, l'ordre des questions, la distance par défaut. Le mot-clé lui-même est une constante
+  des règles, et le banc l'épingle.</p>
+  <p>La <strong>distance mémorisée est commune aux cinq</strong> : un relevé enchaîne les ouvrages
+  à la même distance du même mur, et la colonne puis le regard d'un même angle se mesurent
+  ensemble.</p>
+  <p><code>CANIVEAU</code> ne l'a pas : il a son propre corps de commande, et il n'était pas dans
+  la demande. Le banc le dit, pour que l'ajout reste un choix et non un oubli.</p>
+
+  <h3>Le dialogue, invite par invite</h3>
+<pre><code>Point d'insertion du regard [Offset]: O
 Premier objet à décaler (mur, cloison ou canalisation):   &lt;- désignation
-  Côté du décalage : cliquez du côté où est la colonne:
+  Côté du décalage : cliquez du côté où est l'ouvrage:
   Distance à cet objet [m] &lt;0.10&gt;:                        &lt;- ou deux points pour la mesurer
 Second objet à décaler (mur, cloison ou canalisation):
   …
@@ -1450,7 +1477,7 @@ Second objet à décaler (mur, cloison ou canalisation):
 
   <h3>Le croisement n'a pas besoin d'exister dans le dessin</h3>
   <p>Les deux supports ne sont <strong>pas bornés</strong> : un mur de 2 m et une cloison de 3 m
-  qui ne se touchent pas délimitent quand même l'angle où la colonne descend. Exiger que les deux
+  qui ne se touchent pas délimitent quand même l'angle où l'ouvrage se trouve. Exiger que les deux
   parallèles se croisent entre leurs extrémités refuserait le cas le plus courant du relevé —
   l'angle réel est souvent hors plan, ou faux. Le contrôle qui reste est le bon, et il est
   <strong>affiché</strong> : la distance du point trouvé à chacun des deux supports doit valoir
@@ -9712,7 +9739,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">30</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>10162 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>10171 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
