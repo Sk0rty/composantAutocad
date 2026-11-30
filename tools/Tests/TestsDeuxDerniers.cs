@@ -270,9 +270,15 @@ namespace ArodTests
                          EffluentsNonDomestiquesRules.CleDeLaPresence, "Q025");
             Banc.Verifie("Q026 aussi",
                          EffluentsNonDomestiquesRules.CleDuRejetNonAutorise, "Q026");
-            Banc.Verifie("et le trou est impute au classement",
-                         EffluentsNonDomestiquesRules.LesDeuxQuestionsSansFamille()
-                             .Contains("_non_classes"), true);
+            // CORRIGE AU REFERENTIEL : le trou n'etait pas dans le classeur mais
+            // dans le classificateur, qui n'avait pas de motif pour l'acronyme seul.
+            string df = EffluentsNonDomestiquesRules.LesDeuxQuestionsSansFamille();
+            Banc.Verifie("la cause est nommee",
+                         df.Contains("ACRONYME SEUL"), true);
+            Banc.Verifie("et le remede aussi",
+                         df.Contains("se classent desormais en euind"), true);
+            Banc.Verifie("ce qui reste a trancher est l'article",
+                         df.Contains("_sans_article"), true);
 
             // Les trois cles des descentes, et celle de la colonne mixte.
             Banc.Verifie("trois cles recoupees par l'avaloir",

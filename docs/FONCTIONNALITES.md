@@ -7256,11 +7256,14 @@ dont la réponse est toujours la même n'est pas une observation : c'est un rapp
 Le point d'exclamation du libellé et cette colonne disent la même chose, et aucun des deux n'avait
 été relevé.
 
-Deux questions du classeur n'ont par ailleurs **aucun constat** : `constat_article_index.json`
-range « Présence d'EUND » (T1, soit `Q025`) et « EUND ? » (T10) dans `_non_classes`. Elles
-portent pourtant sur l'objet des trois constats de `EUNd`. Ce n'est pas un trou du code mais du
-**classement**, et il est à combler côté référentiel ; les deux clés sont désormais nommées dans
-les règles pour qu'elles ne se perdent pas.
+Deux questions du classeur n'avaient par ailleurs **aucun constat** — « Présence d'EUND »
+(T1, soit `Q025`) et « EUND ? » (T10) tombaient dans `_non_classes`. **La cause n'était pas le
+classeur** : le classificateur de `taxonomie_constats.py` n'avait aucun motif pour l'**acronyme
+seul**, ses motifs exigeant « eund » *plus* un autre mot. Le motif a été ajouté côté
+référentiel, et les deux se classent désormais en `euind` — vérifié sur les **535** questions de
+l'index, où un seul autre classement bouge, et vers le **même** constat, en gagnant en
+confiance. Ce qui reste à trancher est leur **n° d'article**, et l'index le dit maintenant dans
+un compartiment `_sans_article` au lieu d'écarter ces questions en silence.
 
 Deux détails du relevé, portés tels quels :
 
@@ -7468,7 +7471,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**9869 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**9871 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

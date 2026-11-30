@@ -71,10 +71,10 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// La clé canonique de la présence d'EUND : **Q025**, « Presence d'EUND ? »,
         /// `Art. 14 -- definition EUND`.
         ///
-        /// Elle n'a **aucun constat** dans `constat_article_index.json` : l'index la
-        /// range dans `_non_classes`, avec « EUND ? » de T10. Deux questions du
-        /// classeur sans famille, et ce mode est le seul endroit où elles sont
-        /// nommées. Voir <see cref="LesDeuxQuestionsSansFamille"/>.
+        /// L'index la rangeait dans `_non_classes`, avec « EUND ? » de T10 : deux
+        /// questions du classeur sans famille. **Ce n'est plus vrai** — la cause était
+        /// dans le classificateur, pas dans le classeur. Voir
+        /// <see cref="LesDeuxQuestionsSansFamille"/>.
         /// </summary>
         public const string CleDeLaPresence = "Q025";
 
@@ -273,14 +273,17 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// </summary>
         public static string LesDeuxQuestionsSansFamille()
         {
-            return "DEUX QUESTIONS DU CLASSEUR N'ONT AUCUN CONSTAT."
-                + " constat_article_index.json les range dans _non_classes : «"
-                + " Presence d'EUND » pour T1 -- la " + CleDeLaPresence + " du"
-                + " questionnaire canonique -- et « EUND ? » pour T10. Elles portent"
-                + " pourtant sur le meme objet que les trois constats de ce mode. Ce"
-                + " n'est pas un trou du code mais du CLASSEMENT, et il est a combler"
-                + " cote referentiel ; ce mode les nomme pour qu'elles ne se perdent"
-                + " pas.";
+            return "DEUX QUESTIONS DU CLASSEUR N'AVAIENT AUCUN CONSTAT, ET LA CAUSE"
+                + " N'ETAIT PAS LE CLASSEUR. « Presence d'EUND » pour T1 -- la "
+                + CleDeLaPresence + " du questionnaire canonique -- et « EUND ? » pour"
+                + " T10 tombaient dans _non_classes parce que le classificateur de"
+                + " taxonomie_constats.py n'avait aucun motif pour l'ACRONYME SEUL :"
+                + " ses motifs exigeaient « eund » PLUS un autre mot. Le motif a ete"
+                + " ajoute cote referentiel, et les deux se classent desormais en"
+                + " euind -- verifie sur les 535 questions de l'index, ou un seul autre"
+                + " classement bouge, et vers le meme constat. Ce qui reste a trancher"
+                + " au classeur est leur n° d'article, et l'index le dit dans son"
+                + " compartiment _sans_article.";
         }
 
         /// <summary>
