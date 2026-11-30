@@ -68,5 +68,12 @@ namespace AutoCADExtensions.Modules.Assainissement
         public static string DernierEffluent { get; set; } = "";
         public static bool DernierPlein { get; set; } = false;
         public static ElementColonne DernierElement { get; set; } = ElementColonne.Colonne;
+
+        /// <summary>
+        /// Dernière distance saisie pour le placement par deux axes décalés. Mémorisée
+        /// parce qu'un relevé enchaîne souvent des colonnes à la même distance du même
+        /// mur ; proposée, jamais imposée — c'est une mesure, et elle se saisit.
+        /// </summary>
+        public static double DerniereDistanceOffset { get; set; } = ColonneOffsetRules.DistanceDefaut;
     }
 }

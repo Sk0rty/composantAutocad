@@ -138,7 +138,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 10081 vérifications · 2026-11-30</p>
+  <p class="meta">31 commandes · 27 calques · 10162 vérifications · 2026-11-30</p>
 </header>
 
 <nav>
@@ -150,6 +150,7 @@
   <a href="#guides">Lignes de guidage</a>
   <a href="#cana-chg">Ø / matériau en route</a>
   <a href="#canalmodif">CANALMODIF</a>
+  <a href="#colonne-offset">Colonne : deux axes</a>
   <a href="#regard">Regard</a>
   <a href="#fileau">Fil d'eau</a>
   <a href="#coupe">Profil en long</a>
@@ -180,7 +181,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>27</b><span>calques du gabarit</span></div>
-    <div><b>10081</b><span>vérifications au banc</span></div>
+    <div><b>10162</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -304,6 +305,7 @@
 
 🕳️  MODULE ASSAINISSEMENT:
   COLONNE      - Poser un element de colonne (C00..C04) + etiquette materiau
+     au point d'insertion, [O]ffset place le centre a l'intersection de DEUX AXES DECALES : designez deux objets (mur, cloison, canalisation), le cote et la distance de chacun
   REGARD       - Poser un regard de visite + etiquette : cadre [C]arre ou [R]ectangle, chambre interieure [C]irculaire, [R]ectangulaire ou [G]abarit
      la chambre demandee est TRACEE en CACHE sur A600 ; [G]abarit pose le bloc Regard NxN tel quel, avec sa chambre ronde en trait plein (le geste d'avant)
   GRILLE       - Poser une grille avaloir carree + etiquette
@@ -817,7 +819,7 @@ LES 14 SYMBOLES OUVRENT 9 CONSTATS -- restaurant_graisses, parking_hydrocarbures
       <tr><td><code>CANALCONFIG</code></td><td>Canalisations</td><td>défauts de saisie</td><td>—</td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>VOIRIE</code></td><td>VRD</td><td>contour, chaussée, axe, marquage — <strong>arcs et guides</strong></td><td><code>A800-AMENAGEMENT EXTERIEUR</code></td><td><span class="pill ok">refondue</span></td></tr>
       <tr><td><code>VRDCONFIG</code></td><td>VRD</td><td>réglages VRD</td><td>—</td><td><span class="pill warn">partiel</span></td></tr>
-      <tr><td><code>COLONNE</code></td><td>Assainissement</td><td><code>C00</code>…<code>C04</code> + étiquette matériau</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
+      <tr><td><code>COLONNE</code></td><td>Assainissement</td><td><code>C00</code>…<code>C04</code> + étiquette matériau · <code>[O]ffset</code> : centre par deux axes décalés</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>REGARD</code></td><td>Assainissement</td><td>cadre carré ou rectangle, chambre ronde ou carrée en <code>CACHE</code> + étiquette</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>GRILLE</code></td><td>Assainissement</td><td><code>Grille NxN</code> + étiquette</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
       <tr><td><code>CANIVEAU</code></td><td>Assainissement</td><td><code>G00caniveau</code> orienté</td><td><code>A600-ELEMENT ASSAINISSEMENT</code></td><td><span class="pill ok">OK</span></td></tr>
@@ -1425,8 +1427,64 @@ LES 14 SYMBOLES OUVRENT 9 CONSTATS -- restaurant_graisses, parking_hydrocarbures
   </div>
 </section>
 
+<section id="colonne-offset">
+  <h2><span class="n">09</span>COLONNE — [O]ffset : le centre à l'intersection de deux axes décalés</h2>
+  <p>Demandé à l'essai : « pour les colonnes je souhaite également une fonction offset qui va me
+  permettre de placer le point central à une certaine distance de deux points ». Deux lectures
+  étaient possibles — deux cercles de mesure, ou deux axes décalés —, et la question posée a
+  tranché pour les <strong>axes</strong> : on désigne deux objets du dessin, le côté et la distance
+  de chacun, et le centre tombe là où les deux parallèles se croisent.</p>
+  <p>C'est le geste du relevé. Une colonne de chute est dans un angle, et ce qui se mesure sur
+  place, c'est sa distance à <strong>deux faces</strong> : « 15 cm du mur du fond, 30 cm de la
+  cloison ».</p>
+<pre><code>Point d'insertion du bloc [Offset]: O
+Premier objet à décaler (mur, cloison ou canalisation):   &lt;- désignation
+  Côté du décalage : cliquez du côté où est la colonne:
+  Distance à cet objet [m] &lt;0.10&gt;:                        &lt;- ou deux points pour la mesurer
+Second objet à décaler (mur, cloison ou canalisation):
+  …
+  Centre à 15 cm du segment 2, cote gauche et à 30 cm du segment 0, cote droit.</code></pre>
+  <p>Le mot-clé <strong>s'ajoute</strong> au clic, il ne le remplace pas : un relevé où les murs ne
+  sont pas encore tracés garde le geste direct. <code>Échap</code> quitte la commande, un échec de
+  calcul ramène à l'invite.</p>
+
+  <h3>Le croisement n'a pas besoin d'exister dans le dessin</h3>
+  <p>Les deux supports ne sont <strong>pas bornés</strong> : un mur de 2 m et une cloison de 3 m
+  qui ne se touchent pas délimitent quand même l'angle où la colonne descend. Exiger que les deux
+  parallèles se croisent entre leurs extrémités refuserait le cas le plus courant du relevé —
+  l'angle réel est souvent hors plan, ou faux. Le contrôle qui reste est le bon, et il est
+  <strong>affiché</strong> : la distance du point trouvé à chacun des deux supports doit valoir
+  celle qui a été demandée.</p>
+
+  <h3>Un seul calcul d'offset dans l'extension</h3>
+  <p>Le côté se lit comme partout ailleurs, par <code>OffsetRules.CoteDuPoint</code>, qui prend le
+  <strong>segment le plus proche du clic</strong> — le même clic choisit donc le côté et le
+  segment. La convention de normale est celle de <code>DecalerPolyligne</code> :
+  <code>(−dy, dx)</code> pour le côté <code>+1</code>, soit la gauche du sens du tracé, et le banc
+  épingle leur accord. Un segment en <strong>arc</strong> donne un cercle, de rayon
+  <code>r − signe(bulge) × d</code> — la formule de <code>MurArc.Offset</code>, mot pour mot. Les
+  trois intersections (droite/droite, droite/cercle, cercle/cercle) sont celles de
+  <code>MurArc</code>, devenues <code>internal</code> plutôt que recopiées : deux arithmétiques
+  d'intersection dans le même dépôt finiraient par différer.</p>
+  <p>Un arc change le compte des solutions — une droite coupe un cercle en <strong>deux</strong>
+  points, deux cercles aussi. La solution retenue est la plus proche du <strong>milieu des deux
+  clics de côté</strong>, qui encadrent l'angle où l'on travaille, et la commande dit qu'il y en
+  avait deux.</p>
+
+  <h3>Ce qui est refusé, et dit</h3>
+  <div class="tw"><table>
+    <thead><tr><th>situation</th><th>ce qui se passe</th></tr></thead>
+    <tbody>
+      <tr><td>deux axes <strong>parallèles</strong></td><td>aucun centre : l'invite revient, rien n'est posé</td></tr>
+      <tr><td>droite qui passe à côté du cercle, cercles disjoints ou concentriques</td><td>idem</td></tr>
+      <tr><td>segment dégénéré, distance NaN ou infinie</td><td>le support est refusé, la désignation reprend</td></tr>
+      <tr><td>arc dont le rayon décalé tombe à zéro ou s'inverse</td><td>refusé : le décalage s'inverserait sans le dire</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
 <section id="regard">
-  <h2><span class="n">09</span>REGARD — cadre carré ou rectangle, chambre ronde ou carrée</h2>
+  <h2><span class="n">10</span>REGARD — cadre carré ou rectangle, chambre ronde ou carrée</h2>
   <p>Demandé à l'essai : « pour les regards on doit pouvoir choisir si l'on met un regard carré
   ou rectangle avec une chambre intérieure rectangulaire ou circulaire ; la chambre intérieure
   doit être dessinée dans le calque A600 en type de ligne caché ».</p>
@@ -1534,7 +1592,7 @@ Point de l'étiquette:</code></pre>
 </section>
 
 <section id="fileau">
-  <h2><span class="n">10</span>FILEAU — caler automatiquement les profondeurs</h2>
+  <h2><span class="n">11</span>FILEAU — caler automatiquement les profondeurs</h2>
   <p>L'équivalent de la pente et des cotes de radier de Revit MEP, avec la convention AROD. Le
   calcul tient en une ligne, et elle vient du métier :</p>
 <pre><code>prof_aval = prof_amont + (Ø_aval − Ø_amont)/1000 + L × pente/100</code></pre>
@@ -1618,7 +1676,7 @@ Point de l'étiquette:</code></pre>
 </section>
 
 <section id="coupe">
-  <h2><span class="n">11</span>COUPE — le profil en long</h2>
+  <h2><span class="n">12</span>COUPE — le profil en long</h2>
   <p>La représentation classique du métier, et l'équivalent d'une coupe Revit :</p>
 <pre><code>  sol  ────●─────────────────●──────────  sol (+0.00 m)
            │                 │
@@ -1721,7 +1779,7 @@ Point de l'étiquette:</code></pre>
 </section>
 
 <section id="etages">
-  <h2><span class="n">12</span>ETAGE — les niveaux et leur altitude NGF</h2>
+  <h2><span class="n">13</span>ETAGE — les niveaux et leur altitude NGF</h2>
   <p>L'équivalent des <strong>Levels</strong> de Revit — <code>arod-etages-store.js</code> se
   dit lui-même « inspiré de Revit (Levels) et Bluebeam Sets/Sheets ».</p>
 
@@ -1776,7 +1834,7 @@ Point de l'étiquette:</code></pre>
 </section>
 
 <section id="diametres">
-  <h2><span class="n">13</span>Les diamètres par matériau — et la fin du <code>a_verifier</code></h2>
+  <h2><span class="n">14</span>Les diamètres par matériau — et la fin du <code>a_verifier</code></h2>
   <p>Je traînais depuis plusieurs tours : « trois diamètres <code>a_verifier</code> (acier
   EN 1123-2, PP EN 1451-1, cuivre), qui demandent des normes payantes ». <strong>C'était faux
   sur les trois points.</strong></p>
@@ -1866,7 +1924,7 @@ Point de l'étiquette:</code></pre>
 </section>
 
 <section id="fosses">
-  <h2><span class="n">14</span>Les fosses et les bassins — une question mal posée</h2>
+  <h2><span class="n">15</span>Les fosses et les bassins — une question mal posée</h2>
   <p>J'avais noté ce poste <strong>bloqué</strong> : « le gabarit n'a ni bloc ni code repère ».
   Les deux manques sont réels — et ce n'était pas le sujet.</p>
 
@@ -2098,7 +2156,7 @@ int. 2.50 x 1.20 m · plaques 0.80 x 0.80 m · ARTICLE 31 (T1)</code></pre>
 </section>
 
 <section id="hachures">
-  <h2><span class="n">15</span>Les hachures de mur — deux autorités qui divergent</h2>
+  <h2><span class="n">16</span>Les hachures de mur — deux autorités qui divergent</h2>
   <p>Le dernier poste de la liste « encore faux ». Ce n'était pas un dessin faux mais une
   <strong>capacité inutilisée</strong> : les trois calques existaient,
   <code>WallConfig.GetHatchLayerName</code> les exposait déjà, et aucune commande ne les
@@ -2180,7 +2238,7 @@ int. 2.50 x 1.20 m · plaques 0.80 x 0.80 m · ARTICLE 31 (T1)</code></pre>
 </section>
 
 <section id="raccorder">
-  <h2><span class="n">16</span>RACCORDER — refondue : six défauts, dont trois destructeurs</h2>
+  <h2><span class="n">17</span>RACCORDER — refondue : six défauts, dont trois destructeurs</h2>
   <p>La dernière commande du dépôt qui n'avait <strong>jamais été relue</strong> depuis
   l'origine. L'audit en a tiré ceci :</p>
 
@@ -2257,7 +2315,7 @@ int. 2.50 x 1.20 m · plaques 0.80 x 0.80 m · ARTICLE 31 (T1)</code></pre>
 </section>
 
 <section id="vrd">
-  <h2><span class="n">17</span>Les calques VRD — et la commande supprimée</h2>
+  <h2><span class="n">18</span>Les calques VRD — et la commande supprimée</h2>
   <p>C'était le dernier endroit où l'extension écrivait hors charte : <strong>dix calques
   inventés</strong> et une commande sans autorité.</p>
 
@@ -2415,7 +2473,7 @@ ACAD_ISO12W100              tiret deux points, motif 21     u</code></pre>
 </section>
 
 <section id="culotte">
-  <h2><span class="n">18</span>CULOTTE — refondue : une culotte n'est pas un symbole</h2>
+  <h2><span class="n">19</span>CULOTTE — refondue : une culotte n'est pas un symbole</h2>
 
 <pre><code>CULOTTE          (alias BRANCHEMENT)</code></pre>
 
@@ -2532,7 +2590,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
 </section>
 
 <section id="cotation">
-  <h2><span class="n">19</span>COTATION — coter, dans les deux sens du mot</h2>
+  <h2><span class="n">20</span>COTATION — coter, dans les deux sens du mot</h2>
 
 <pre><code>COTATION [Points/Canalisation/Branche/Diametres] &lt;Points&gt;</code></pre>
 
@@ -9187,7 +9245,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 </section>
 
 <section id="ouvertures">
-  <h2><span class="n">20</span>Portes et ouvertures</h2>
+  <h2><span class="n">21</span>Portes et ouvertures</h2>
   <p>La fonctionnalité qui sépare un outil de bâtiment d'un outil de dessin. Dans Revit comme
   dans ArchiCAD, une porte est <strong>hébergée</strong> par son mur et le perce.</p>
   <p>Sélection du mur → longueur (celle du bloc, ou saisie pour une baie) → position (métrage
@@ -9254,7 +9312,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 </section>
 
 <section id="amenagement">
-  <h2><span class="n">21</span>Aménagement extérieur : muret, clôture, bordure</h2>
+  <h2><span class="n">22</span>Aménagement extérieur : muret, clôture, bordure</h2>
   <p>Les trois natures que l'outil Mur de l'app porte en plus des murs
   (<code>KIND_DEFAULTS</code> de <code>data/arod-wall-config.js</code>).
   <strong>Toutes les valeurs viennent de là</strong> — aucune n'est de mon cru.</p>
@@ -9317,7 +9375,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 </section>
 
 <section id="offset">
-  <h2><span class="n">22</span>OFFSETAROD — dessiner un parallèle</h2>
+  <h2><span class="n">23</span>OFFSETAROD — dessiner un parallèle</h2>
   <p>Sélectionner un élément, donner une distance (<strong>10 cm par défaut</strong>), cliquer du
   côté voulu.</p>
 
@@ -9361,7 +9419,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 </section>
 
 <section id="defaut">
-  <h2><span class="n">23</span>DEFAUT — annoter un défaut</h2>
+  <h2><span class="n">24</span>DEFAUT — annoter un défaut</h2>
 
   <h3>Une ligne de repère, pas un texte posé</h3>
   <p>Relevé dans le gabarit : <code>A700-OBSERVATIONS</code> porte <strong>34 MULTILEADER</strong>
@@ -9431,7 +9489,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 </section>
 
 <section id="calques">
-  <h2><span class="n">24</span>Les 27 calques</h2>
+  <h2><span class="n">25</span>Les 27 calques</h2>
   <p>Relevés dans la table <code>LAYER</code> du gabarit. <strong>Aucun autre nom n'est
   admis</strong>, à UNE exception près, dite plus bas : <code>CalquesArod.Existe</code> le
   vérifie, et le banc rejoue toutes les combinaisons que le code peut produire.</p>
@@ -9484,7 +9542,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
 </section>
 
 <section id="archi">
-  <h2><span class="n">25</span>Architecture</h2>
+  <h2><span class="n">26</span>Architecture</h2>
 <pre><code>AutoCADExtensions/
   ExtensionApplication.cs      point d'entrée (IExtensionApplication) + commande AIDE
   GlobalUsings.cs              alias Application -&gt; ApplicationServices.Core
@@ -9552,7 +9610,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="etat">
-  <h2><span class="n">26</span>Ce qui a été corrigé, et ce qui reste faux</h2>
+  <h2><span class="n">27</span>Ce qui a été corrigé, et ce qui reste faux</h2>
   <h3>Corrigé</h3>
   <div class="tw"><table>
     <thead><tr><th>Défaut</th><th>Ce qui se passait</th></tr></thead>
@@ -9594,7 +9652,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="manque">
-  <h2><span class="n">27</span>Ce que l'app fait et que l'extension ne fait pas</h2>
+  <h2><span class="n">28</span>Ce que l'app fait et que l'extension ne fait pas</h2>
   <p>Chaque ligne existe <strong>déjà</strong> dans <code>arod-ecosystem</code> : le port est du
   travail de transcription, pas de conception.</p>
   <div class="tw"><table>
@@ -9620,7 +9678,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="agents">
-  <h2><span class="n">28</span>Agents et skills de l'écosystème</h2>
+  <h2><span class="n">29</span>Agents et skills de l'écosystème</h2>
   <p><code>arod-ecosystem</code> compte <strong>50 agents</strong> (<code>agents/*.md</code>) et
   <strong>23 skills</strong> (<code>skills/*/</code>). Ceux qui touchent au dessin :</p>
   <div class="tw"><table>
@@ -9652,9 +9710,9 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="tests">
-  <h2><span class="n">29</span>Le banc de test</h2>
+  <h2><span class="n">30</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>10081 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>10162 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner
@@ -10263,7 +10321,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="ajouter">
-  <h2><span class="n">30</span>Ajouter une commande : la liste de contrôle</h2>
+  <h2><span class="n">31</span>Ajouter une commande : la liste de contrôle</h2>
   <ol>
     <li>Les <strong>décisions</strong> dans un <code>*Rules.cs</code> pur ; le <strong>dialogue et
       le dessin</strong> dans <code>*Commands.cs</code>.</li>
@@ -10285,7 +10343,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 </section>
 
 <section id="suite">
-  <h2><span class="n">31</span>Ce qui vient ensuite</h2>
+  <h2><span class="n">32</span>Ce qui vient ensuite</h2>
   <ol>
     <li><s>Refonder <code>CULOTTE</code> et trancher les calques VRD</s> — <strong>fait, les
       deux.</strong> <strong>Plus aucune commande de l'extension ne produit de dessin hors

@@ -142,7 +142,7 @@ un trait. Chaque mode énonce ses réserves à l'exécution — elles font parti
 | `CANALCONFIG` | Canalisations | défauts de saisie | — | ✅ |
 | `VOIRIE` | VRD | contour, chaussée, axe, marquage — **arcs et guides** | `A800-AMENAGEMENT EXTERIEUR` | ✅ **refondue** |
 | `VRDCONFIG` | VRD | réglages VRD | — | ⚠ |
-| `COLONNE` | Assainissement | `C00`…`C04` + étiquette matériau | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
+| `COLONNE` | Assainissement | `C00`…`C04` + étiquette matériau · `[O]ffset` : centre par deux axes décalés | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
 | `REGARD` | Assainissement | cadre carré ou rectangle, chambre ronde ou carrée en `CACHE` + étiquette | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
 | `GRILLE` | Assainissement | `Grille NxN` + étiquette | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
 | `CANIVEAU` | Assainissement | `G00caniveau` orienté | `A600-ELEMENT ASSAINISSEMENT` | ✅ |
@@ -910,6 +910,61 @@ la retrouve à coup sûr.
 Une étiquette **sans** ce marquage n'est pas touchée — l'effacer au jugé risquerait de retirer
 celle d'une voisine. Quand c'est le cas, la commande **le signale** : une canalisation tracée
 avant cette version peut donc garder son ancienne étiquette, et tu es prévenu.
+
+## `COLONNE` — `[O]ffset` : le centre à l'intersection de deux axes décalés
+
+Demandé à l'essai : « pour les colonnes je souhaite également une fonction offset qui va me
+permettre de placer le point central à une certaine distance de deux points ». Deux lectures
+étaient possibles — deux cercles de mesure, ou deux axes décalés —, et la question posée a tranché
+pour les **axes** : on désigne deux objets du dessin, le côté et la distance de chacun, et le
+centre tombe là où les deux parallèles se croisent.
+
+C'est le geste du relevé. Une colonne de chute est dans un angle, et ce qui se mesure sur place,
+c'est sa distance à **deux faces** : « 15 cm du mur du fond, 30 cm de la cloison ».
+
+```
+Point d'insertion du bloc [Offset]: O
+Premier objet à décaler (mur, cloison ou canalisation):   ← désignation
+  Côté du décalage : cliquez du côté où est la colonne:
+  Distance à cet objet [m] <0.10>:                        ← ou deux points pour la mesurer
+Second objet à décaler (mur, cloison ou canalisation):
+  …
+  Centre à 15 cm du segment 2, cote gauche et à 30 cm du segment 0, cote droit.
+```
+
+Le mot-clé **s'ajoute** au clic, il ne le remplace pas : un relevé où les murs ne sont pas encore
+tracés garde le geste direct. `Échap` quitte la commande, un échec de calcul ramène à l'invite.
+
+### Le croisement n'a pas besoin d'exister dans le dessin
+
+Les deux supports ne sont **pas bornés** : un mur de 2 m et une cloison de 3 m qui ne se touchent
+pas délimitent quand même l'angle où la colonne descend. Exiger que les deux parallèles se
+croisent entre leurs extrémités refuserait le cas le plus courant du relevé — l'angle réel est
+souvent hors plan, ou faux. Le contrôle qui reste est le bon, et il est **affiché** : la distance
+du point trouvé à chacun des deux supports doit valoir celle qui a été demandée.
+
+### Un seul calcul d'offset dans l'extension
+
+Le côté se lit comme partout ailleurs, par `OffsetRules.CoteDuPoint`, qui prend le **segment le
+plus proche du clic** — le même clic choisit donc le côté et le segment. La convention de normale
+est celle de `DecalerPolyligne` : `(−dy, dx)` pour le côté `+1`, soit la gauche du sens du tracé,
+et le banc épingle leur accord. Un segment en **arc** donne un cercle, de rayon
+`r − signe(bulge) × d` — la formule de `MurArc.Offset`, mot pour mot. Les trois intersections
+(droite/droite, droite/cercle, cercle/cercle) sont celles de `MurArc`, devenues `internal` plutôt
+que recopiées : deux arithmétiques d'intersection dans le même dépôt finiraient par différer.
+
+Un arc change le compte des solutions — une droite coupe un cercle en **deux** points, deux
+cercles aussi. La solution retenue est la plus proche du **milieu des deux clics de côté**, qui
+encadrent l'angle où l'on travaille, et la commande dit qu'il y en avait deux.
+
+### Ce qui est refusé, et dit
+
+| situation | ce qui se passe |
+| --- | --- |
+| deux axes **parallèles** | aucun centre : l'invite revient, rien n'est posé |
+| droite qui passe à côté du cercle, cercles disjoints ou concentriques | idem |
+| segment dégénéré, distance NaN ou infinie | le support est refusé, la désignation reprend |
+| arc dont le rayon décalé tombe à zéro ou s'inverse | refusé : le décalage s'inverserait sans le dire |
 
 ## `REGARD` — cadre carré ou rectangle, chambre ronde ou carrée
 
@@ -7701,7 +7756,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**10081 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**10162 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

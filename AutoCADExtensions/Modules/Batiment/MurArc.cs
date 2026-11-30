@@ -590,7 +590,15 @@ namespace AutoCADExtensions.Modules.Batiment
             return Math.Sqrt(dx * dx + dy * dy);
         }
 
-        private static bool IntersectionDroites(double p1x, double p1y, double d1x, double d1y,
+        /// <summary>
+        /// Intersection de deux droites, chacune par un point et une direction. Faux si
+        /// elles sont parallèles.
+        ///
+        /// **internal** depuis que COLONNE place un centre à l'intersection de deux axes
+        /// décalés : deux arithmétiques d'intersection dans le même dépôt finiraient par
+        /// différer, et celle-ci est déjà au banc.
+        /// </summary>
+        internal static bool IntersectionDroites(double p1x, double p1y, double d1x, double d1y,
                                                 double p2x, double p2y, double d2x, double d2y,
                                                 out double x, out double y)
         {
@@ -604,7 +612,7 @@ namespace AutoCADExtensions.Modules.Batiment
         }
 
         /// <summary>Intersections droite / cercle, empilées à plat dans <paramref name="res"/>.</summary>
-        private static void IntersectionDroiteCercle(double px, double py, double dx, double dy,
+        internal static void IntersectionDroiteCercle(double px, double py, double dx, double dy,
                                                      double cx, double cy, double r, List<double> res)
         {
             double fx = px - cx, fy = py - cy;
@@ -620,7 +628,7 @@ namespace AutoCADExtensions.Modules.Batiment
         }
 
         /// <summary>Intersections cercle / cercle.</summary>
-        private static void IntersectionCercles(double c1x, double c1y, double r1,
+        internal static void IntersectionCercles(double c1x, double c1y, double r1,
                                                 double c2x, double c2y, double r2, List<double> res)
         {
             double d = Dist(c1x, c1y, c2x, c2y);
