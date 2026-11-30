@@ -76,7 +76,7 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "CONtrebas/ANTirefoulement/NOMbre/CLAndestin/EMPrise/"
                 + "SYMbole/PREtraitement/BROyeur/PIScine/"
                 + "STOckage/PUBlic/AEP/REJets/"
-                + "EUNd/MISe]"
+                + "EUNd/MISe/MINi]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -163,6 +163,9 @@ namespace AutoCADExtensions.Modules.Assainissement
             pko.Keywords.Add("REJets");
             pko.Keywords.Add("EUNd");
             pko.Keywords.Add("MISe");
+            // Le diametre au seuil DU TERRITOIRE. « MIN » ne collide ni avec MATerialisation
+            // (MAT), ni avec MODification (MOD), ni avec MISe (MIS).
+            pko.Keywords.Add("MINi");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -227,6 +230,7 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "REJets") CoterRejets(doc, db, ed);
             else if (mode == "EUNd") CoterNonDomestique(doc, db, ed);
             else if (mode == "MISe") CoterConformite(doc, db, ed);
+            else if (mode == "MINi") CoterDiametreMini(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -5143,6 +5147,16 @@ namespace AutoCADExtensions.Modules.Assainissement
                         if (ecarts > 0)
                             ed.WriteMessage("\n  "
                                 + RegardBranchementRules.DesaccordDiametreEp);
+                        // Ces seuils sont ceux de T1, et ce mode cite son article. Huit
+                        // territoires en ecrivent cinq valeurs differentes.
+                        ed.WriteMessage("\n  Seuils de T1 (Art. 4.1). "
+                            + DiametreTerritoireRules.NbQuiPosent
+                            + " territoires posent ce constat et "
+                            + DiametreTerritoireRules.QuiEcriventUnDiametre().Length
+                            + " ecrivent un diametre, en "
+                            + DiametreTerritoireRules.ValeursDistinctes().Length
+                            + " valeurs distinctes : COTATION MINi juge au seuil du"
+                            + " territoire.");
                     }
 
                     // 5. Le prix, et ce qui n'est pas tarife.
@@ -9548,6 +9562,181 @@ namespace AutoCADExtensions.Modules.Assainissement
             }
             ed.WriteMessage($"\n« {t} » n'est pas un ouvrage de ce plan.");
             return false;
+        }
+
+        // ─────────────────────────────────────────────────────────────────────────
+        //  MINi : le diametre minimal AU SEUIL DU TERRITOIRE
+        // ─────────────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// `branchement_diametre_insuffisant`, juge au seuil du territoire et non a
+        /// celui de T1. C'est la correction d'un defaut que la page avait signale :
+        /// le nombre etait juste, sa portee ne l'etait pas.
+        /// </summary>
+        private static void CoterDiametreMini(Document doc, Database db, Editor ed)
+        {
+            ed.WriteMessage("\n" + DiametreTerritoireRules.LaPorteeEtaitLeDefaut());
+
+            string code = DemandeTerritoire(ed);
+            bool pose = DiametreTerritoireRules.Pose(code);
+            SeuilDiametre[] seuils = DiametreTerritoireRules.SeuilsDe(code);
+
+            if (!pose)
+            {
+                ed.WriteMessage("\n« " + (string.IsNullOrEmpty(code) ? "aucun" : code)
+                    + " » ne pose pas ce constat : "
+                    + DiametreTerritoireRules.NbQuiPosent + " des "
+                    + DiametreTerritoireRules.NbTerritoiresAuTotal + " le posent ("
+                    + string.Join(", ", new List<string>(
+                        DiametreTerritoireRules.QuiPosent).ToArray())
+                    + "). Le releve suit, et aucun diametre ne sera juge : un seuil"
+                    + " ne se transpose pas d'un reglement a un autre.");
+            }
+            else if (seuils.Length == 0)
+            {
+                ed.WriteMessage("\n" + DiametreTerritoireRules.T12NEcritQueLaPente());
+            }
+            else
+            {
+                ed.WriteMessage("\n" + code + " ecrit " + seuils.Length
+                    + " seuil(s) :");
+                foreach (SeuilDiametre sd in seuils)
+                {
+                    ed.WriteMessage("\n  " + DiametreTerritoireRules.NomObjet(sd.Objet)
+                        + " : " + sd.MiniMm.ToString("0.##",
+                            System.Globalization.CultureInfo.InvariantCulture)
+                        + " mm -- " + sd.Article + " (« " + sd.Titre + " »), « "
+                        + sd.Libelle + " »");
+                    if (sd.Reserve != null)
+                        ed.WriteMessage("\n      reserve : " + sd.Reserve);
+                }
+            }
+
+            if (DiametreTerritoireRules.EcritLaPente(code))
+                ed.WriteMessage("\n" + code + " ecrit aussi un plancher de pente de "
+                    + DiametreTerritoireRules.PenteMiniPourcent.ToString("0.##",
+                        System.Globalization.CultureInfo.InvariantCulture)
+                    + " % dans la MEME question. "
+                    + DiametreTerritoireRules.LesTroisAutoritesDeLaPente());
+
+            ed.WriteMessage("\n" + DiametreTerritoireRules.LEndroitDuTuyauDecide());
+            ed.WriteMessage("\n"
+                + DiametreTerritoireRules.LaLimiteDecideEtElleManqueSouvent());
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    // Les regards de branchement, par la meme voie que COTATION BPE :
+                    // ce qui y aboutit est « dans le branchement », le reste ne l'est
+                    // pas. Aucune autre definition n'est disponible sans la limite.
+                    HashSet<string> bpe = new HashSet<string>(
+                        StringComparer.OrdinalIgnoreCase);
+                    foreach (string repere in res.Reperes)
+                    {
+                        string nomBloc = null;
+                        ObjectId idOuv;
+                        if (res.Symboles.TryGetValue(repere, out idOuv))
+                        {
+                            BlockReference bref = tr.GetObject(idOuv, OpenMode.ForRead)
+                                as BlockReference;
+                            if (bref != null) nomBloc = ReseauLecture.NomBloc(tr, bref);
+                        }
+                        if (LimiteProprieteRules.EstLimite(repere, nomBloc))
+                            bpe.Add(repere);
+                    }
+
+                    int ecarts = 0, conformes = 0, sansSeuil = 0, illisibles = 0;
+                    int sousLaPente = 0;
+
+                    for (int i = 0; i < res.Canaux.Count; i++)
+                    {
+                        CanalFilEau c = res.Canaux[i];
+                        bool dansLeBranchement =
+                            bpe.Contains(c.AmontId ?? string.Empty)
+                            || bpe.Contains(c.AvalId ?? string.Empty);
+
+                        PipeType nature = PipeType.EauxUsees;
+                        Situation situation = Situation.Enterree;
+                        double diam = double.NaN;
+                        bool lue = false;
+                        if (i < res.CanauxIds.Count)
+                        {
+                            Entity ent = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead)
+                                as Entity;
+                            string mat; double d;
+                            if (ent != null
+                                && PipeCommands.LireXData(ent, out nature, out d,
+                                                          out mat, out situation))
+                            {
+                                lue = true;
+                                if (d > 0) diam = d;
+                            }
+                        }
+                        if (double.IsNaN(diam) && c.DiamAmont > 0) diam = c.DiamAmont;
+
+                        string repere = (c.AmontId ?? "?") + "-" + (c.AvalId ?? "?");
+
+                        // Sans nature lue, l'objet « branchement » n'est pas etabli :
+                        // rien n'est devine, et le canal est compte illisible.
+                        ObjetDuDiametre objet = lue
+                            ? DiametreTerritoireRules.ObjetDuPlan(nature, situation,
+                                                                  dansLeBranchement)
+                            : ObjetDuDiametre.Indetermine;
+
+                        VerdictDiametreTerritoire v = objet == ObjetDuDiametre.Indetermine
+                            ? VerdictDiametreTerritoire.NonControlable
+                            : DiametreTerritoireRules.Juger(code, objet, diam);
+
+                        if (v == VerdictDiametreTerritoire.SousLeMini)
+                        {
+                            ecarts++;
+                            ed.WriteMessage("\n  ⚠ "
+                                + DiametreTerritoireRules.LibelleEcart(repere, code,
+                                                                       objet, diam));
+                        }
+                        else if (v == VerdictDiametreTerritoire.Conforme) conformes++;
+                        else if (v == VerdictDiametreTerritoire.SeuilNonEcrit)
+                            sansSeuil++;
+                        else illisibles++;
+
+                        if (DiametreTerritoireRules.SousLaPenteMini(code, c.Pente))
+                        {
+                            sousLaPente++;
+                            ed.WriteMessage("\n  ⚠ " + repere + " pente "
+                                + c.Pente.ToString("0.##",
+                                    System.Globalization.CultureInfo.InvariantCulture)
+                                + " % < "
+                                + DiametreTerritoireRules.PenteMiniPourcent.ToString(
+                                    "0.##",
+                                    System.Globalization.CultureInfo.InvariantCulture)
+                                + " % (" + code + ")");
+                        }
+                    }
+
+                    ed.WriteMessage("\n" + ecarts + " ecart(s) de diametre, "
+                        + conformes + " conforme(s), " + sansSeuil
+                        + " hors seuil ecrit, " + illisibles + " non controlable(s)"
+                        + (DiametreTerritoireRules.EcritLaPente(code)
+                           ? ", " + sousLaPente + " sous le plancher de pente" : "")
+                        + ".");
+                    ed.WriteMessage("\n"
+                        + DiametreTerritoireRules.LaColonneDeChuteEstUnAutreConstat());
+                    ed.WriteMessage("\nCe mode ne dessine rien : COTATION BPE etiquette"
+                        + " deja les ecarts au regard, et COTATION DEFauts annote un"
+                        + " desordre quand il est chiffrable.");
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
         }
     }
 }

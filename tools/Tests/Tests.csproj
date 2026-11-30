@@ -87,6 +87,7 @@
     <Compile Include="TestsStockage.cs" />
     <Compile Include="TestsCalquePublic.cs" />
     <Compile Include="TestsSeptDerniers.cs" />
+    <Compile Include="TestsDiametreTerritoire.cs" />
     <Compile Include="TestsDispositifRaccordement.cs" />
     <Compile Include="TestsMaterialisation.cs" />
     <Compile Include="TestsRectiligne.cs" />
@@ -169,6 +170,7 @@
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/RejetsInterditsRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/EffluentsNonDomestiquesRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/ControleEtConformiteRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/DiametreTerritoireRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/EquipementPrivatifRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/ModificationPubliqueRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/DefautsBranchementRules.cs" />

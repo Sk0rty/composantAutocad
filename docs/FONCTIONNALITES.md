@@ -62,7 +62,7 @@ AutoCAD 2025/2026 à .NET 10. Si le composant « .NET 8 » ne se charge pas, rem
 - **<kbd>Échap</kbd> annule** à n'importe quelle invite, et rien n'est écrit : chaque commande
   travaille dans une transaction, abandonnée en entier à la moindre erreur.
 
-`AIDE` liste les 31 commandes et les 55 modes de `COTATION`, chacun avec sa phrase — la page
+`AIDE` liste les 31 commandes et les 56 modes de `COTATION`, chacun avec sa phrase — la page
 HTML reproduit ce texte intégralement, extrait du code de la commande.
 
 ### Les onze symboles de constat
@@ -425,6 +425,7 @@ AutoCADExtensions/
                                CalquePublicRules ★, AepRules ★, RejetsInterditsRules ★,
                                EffluentsNonDomestiquesRules ★,
                                ControleEtConformiteRules ★,
+                               DiametreTerritoireRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1617,7 +1618,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **cinquante-cinq** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **cinquante-six** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1648,7 +1649,8 @@ que la charte n'avait pas, et `PREtraitement`, les trois constats que CPS range 
 article, et `BROyeur`, les deux objets d'un seul constat, et `PIScine`, les cinq conditions d'une seule
 question, `STOckage`, la limite de la charte que je venais de poser, et `PUBlic`, le critère
 qu'elle n'avait pas, et `AEP`, `REJets`, `EUNd` et `MISe`, les sept derniers constats de
-l'index — les **cinquante-trois** derniers appuyés sur le référentiel.
+l'index, et `MINi`, le diamètre minimal au seuil du territoire — les
+**cinquante-quatre** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -7046,6 +7048,90 @@ division de propriété de `NOMbre` et la vidange de `PIScine` — et c'est le s
 aucun calque et aucune valeur d'énumération ne lèveront : **un dessin montre un état, jamais un
 événement.**
 
+### `MINi` : le diamètre au seuil du territoire, et la portée d'un nombre juste
+
+Ce mode corrige un défaut que ce document avait lui-même signalé, deux sections plus haut.
+
+`RegardBranchementRules` porte `DiametreMiniEuMm = 160` et `DiametreMiniEpMm = 200`. **Ces deux
+nombres sont justes**, et leur source est citée : Q009, Q010, `Art. 4.1` — le règlement de
+**T1**. Mais [`BPE`](#bpe--le-regard-de-branchement-et-une-correction) les appliquait à
+n'importe quel plan, quel que soit son territoire. Sur un plan **T11**, dont l'`ARTICLE 20`
+exige **300 mm** en eaux pluviales, un Ø 200 passait pour conforme alors que son règlement le
+refuse. **Le défaut n'était pas le nombre, c'était sa portée** — et le banc le dit maintenant
+dans les deux sens : le même Ø 200 EP est `Conforme` sous T1 et `SousLeMini` sous T11.
+
+#### Neuf territoires, huit diamètres, cinq valeurs
+
+`branchement_diametre_insuffisant` est posé par **neuf** territoires. **Huit** écrivent au moins
+un diamètre : **T12 pose la question et n'écrit que la pente** — son `ARTICLE 49` ne demande que
+« Pente de conduites enterrées insuffisante (< 3%) ? ». C'est le seul des neuf dont ce constat
+ne se mesure pas au diamètre, ce qui n'est pas la même chose qu'un plan conforme.
+
+Les valeurs distinctes sont **cinq**, et elles ne se répartissent pas par nature mais par
+**objet** :
+
+| Objet de la question | Seuils relevés | Territoires |
+|---|---|---|
+| branchement EU | 150 / 160 mm | 150 : T2, T11 — 160 : T1, T7, T10 |
+| branchement EP | 150 / 200 / **300** mm | 150 : T2 — 200 : T1, T7, T10 — **300 : T11** |
+| branchement unitaire | 200 mm | T7, T10 |
+| conduites enterrées | **125** / 150 mm | **125 : T7** — 150 : T2, T4 |
+| canalisations, sans autre mot | 150 mm | T5 |
+| canalisations EU en domaine privé | 150 mm | CPS |
+
+Deux choses que ce tableau rend visibles. **T7 écrit les deux extrêmes** : 160 mm dans le
+branchement et **125 mm** en conduite enterrée, le seuil le plus bas du corpus — un même tuyau
+d'un même plan y est jugé par deux nombres selon l'endroit où il passe, et c'est la `Situation`
+de la canalisation qui le dit, pas sa nature. Et **T11 est seul à 300 mm**, une fois et demie le
+seuil le plus répandu : c'est cet écart qui a rendu le défaut visible.
+
+#### Trois réserves, écrites plutôt que corrigées
+
+- **T10 n'écrit aucun comparateur.** Sa question est « Diamètre EP 200mm dans le branchement ? »
+  — ni « inf à », ni « < », là où les *deux autres questions du même article* l'écrivent. Le
+  sens « moins de 200 mm » est le seul qui s'accorde avec elles, mais il est **déduit** : le
+  relevé le porte tel quel, avec sa réserve, et le classeur est à corriger à la source. C'est la
+  deuxième coquille de ce type après l'`ARTICLE 2O` de T10 — le même territoire.
+- **T2 met la pente et le diamètre dans la même question.** « Pente des conduites enterrées
+  insuffisante (<3%) ou diamètre insuffisant (<150mm) ? » : un plan peut être en défaut par
+  l'un sans l'autre, et le classeur ne les distingue pas.
+- **T5 dit « canalisations » sans autre mot**, sous un article intitulé « CARACTÉRISTIQUES
+  TECHNIQUES DES BRANCHEMENTS ». Le périmètre n'est pas écrit, et il n'est pas supposé.
+
+#### Où le branchement commence n'est pas une donnée du dessin
+
+Cinq territoires écrivent « dans le branchement ». Ce périmètre se lit à la **limite de
+propriété**, que `MATerialisation` relève sur `A002-CADASTRE` et que `LIMite` dit souvent
+absente. Le mode prend donc pour branchement les canalisations qui **aboutissent à un regard de
+branchement** — la même définition que `BPE`, déléguée au même code — et juge les autres en
+conduite enterrée quand leur `Situation` le déclare. Une limite dessinée rendrait ce partage
+certain ; sans elle, c'est une convention, et elle est dite à chaque exécution.
+
+#### La pente : trois autorités, et la plus exigeante est le règlement
+
+**Six** territoires — T2, T4, T5, T7, T11, T12 — écrivent un plancher de **3 %** dans la même
+question. Ce n'est ni la cible de conception AROD (2 à 3 %, une *bonne pratique*) ni le plancher
+hydraulique du CEREMA (0,3 %) : c'est une **exigence réglementaire**, et elle est au-dessus des
+deux. Une pente de 2 % est donc dans la cible AROD, largement au-dessus du plancher hydraulique,
+et **en défaut réglementaire** chez ces six — le banc tient les trois verdicts à la fois.
+
+Enfin, les **100 mm** de la colonne de chute (T4, CPS, VGP) **n'entrent dans aucun jugement
+d'ici** : ils appartiennent à `colonnes_chute_eu` et à `descentes_gouttieres`. Deux constats
+distincts ne se mélangent pas parce que leurs nombres se ressemblent, et le banc le vérifie.
+
+#### Où en est la couverture des 33 constats
+
+Avec `MINi`, **trente et un** des trente-trois constats de l'index sont traités. Les deux qui
+restent ne sont pas des oublis, et aucun n'est mesurable :
+
+| Constat | Territoires | Pourquoi il reste dehors |
+|---|---|---|
+| `etude_sol_infiltration` | CPS seul | une **étude de sol** est un document, pas un ouvrage |
+| `entretien_reparation` | 12 | « Entretien et réparation ! » énonce une **obligation** du propriétaire, pas une observation — c'est le second constat de l'index, après `mise_en_conformite`, à ne rien demander au dessin |
+
+Ces deux-là ne deviendront pas lisibles par un symbole, un calque ou une valeur d'énumération :
+il n'y a rien à dessiner.
+
 ### Le `Δ` est impossible
 
 L'app écrit `ΔH = −0.45 m`. Le gabarit AROD ne porte **aucun caractère au-delà de U+00FF** :
@@ -7230,7 +7316,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**9507 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**9568 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

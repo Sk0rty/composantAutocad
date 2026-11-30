@@ -138,7 +138,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 9507 vérifications · 2026-11-30</p>
+  <p class="meta">31 commandes · 27 calques · 9568 vérifications · 2026-11-30</p>
 </header>
 
 <nav>
@@ -179,7 +179,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>27</b><span>calques du gabarit</span></div>
-    <div><b>9507</b><span>vérifications au banc</span></div>
+    <div><b>9568</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -252,7 +252,7 @@
 
   <h3 id="guide-aide">Ce que <code>AIDE</code> écrit</h3>
 
-  <p>La commande <code>AIDE</code> liste les 31 commandes et les 55 modes de
+  <p>La commande <code>AIDE</code> liste les 31 commandes et les 56 modes de
   <code>COTATION</code>, chacun avec sa phrase. Ce bloc est <strong>engendré depuis le code de la
   commande</strong>, pas recopié : ce que vous lisez ici est mot pour mot ce qu'AutoCAD
   affichera.</p>
@@ -304,7 +304,7 @@
   COUPE        - Profil en long d'une branche (A002-LEGENDE), avec les niveaux declares par ETAGE
   FOSSE        - Relever une ancienne fosse (CONSTAT du reglement, 13 territoires) ou un bassin existant
      emprise relevee sur A600, constat en ligne de repere sur
-  COTATION     - Coter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/MATerialisation/RECTiligne/EQUipement/MODification/DEFauts/ETUde/CONtrebas/ANTirefoulement/NOMbre/CLAndestin/EMPrise/SYMbole/PREtraitement/BROyeur/PIScine/STOckage/PUBlic/AEP/REJets/EUNd/MISe] (A610-COTES OUVRAGES, sauf Diametres)
+  COTATION     - Coter [Points/Canalisation/Branche/Diametres/Profondeurs/Pentes/Regards/Espacement/Direction/Rupture/Couverture/Lit/Grillage/Tranchee/ENrobage/REMblai/COMpactage/DEblai/REFection/CHantier/REColement/ESSais/ITV/CUrage/ENTretien/LIMite/BPE/TE/SIPhon/SOL/AValoir/CANiveau/VISite/TAMpon/PIed/BOIte/DISpositif/MATerialisation/RECTiligne/EQUipement/MODification/DEFauts/ETUde/CONtrebas/ANTirefoulement/NOMbre/CLAndestin/EMPrise/SYMbole/PREtraitement/BROyeur/PIScine/STOckage/PUBlic/AEP/REJets/EUNd/MISe/MINi] (A610-COTES OUVRAGES, sauf Diametres)
      Canalisation / Branche : L = 12.50 m  dH = -0.45 m  p = 2.0 %, longueur DEVELOPPEE et pente reelle
      Diametres : etiquette tout le plan d'un coup [Manquantes/Toutes], par le code et le calque de CANALISATION
      Profondeurs : cote tout le plan d'un coup, par le calcul
@@ -360,6 +360,7 @@
      REJets : les deversements interdits -- 20 libelles, et le seuil de 30 degres est le chiffre le PLUS STABLE du corpus
      EUNd : l'effluent non domestique -- TROIS constats, aucun au plan : un document, une analyse, une activite
      MISe : la mise en conformite -- le seul constat de l'index qui soit une CONCLUSION, et il se deduit au lieu de se mesurer
+     MINi : le diametre mini AU SEUIL DU TERRITOIRE -- NEUF le posent, CINQ valeurs distinctes de 125 a 300 mm, et BPE jugeait tout le monde aux 160/200 de T1
 
 📐 OUTILS:
   OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)
@@ -650,7 +651,7 @@ LES 11 SYMBOLES OUVRENT 7 CONSTATS -- restaurant_graisses, parking_hydrocarbures
     font partie du résultat.</p>
   </div>
 
-  <h3 id="guide-modes">Les 55 modes de <code>COTATION</code></h3>
+  <h3 id="guide-modes">Les 56 modes de <code>COTATION</code></h3>
 
   <p>Une seule commande, parce qu'un mode n'est jamais une commande : l'inventaire de la CI
   compte toujours <strong>31 commandes</strong>, et c'est voulu. Le tableau est lui aussi
@@ -714,6 +715,7 @@ LES 11 SYMBOLES OUVRENT 7 CONSTATS -- restaurant_graisses, parking_hydrocarbures
       <tr><td><code>REJets</code></td><td>les deversements interdits -- 20 libelles, et le seuil de 30 degres est le chiffre le PLUS STABLE du corpus</td></tr>
       <tr><td><code>EUNd</code></td><td>l'effluent non domestique -- TROIS constats, aucun au plan : un document, une analyse, une activite</td></tr>
       <tr><td><code>MISe</code></td><td>la mise en conformite -- le seul constat de l'index qui soit une CONCLUSION, et il se deduit au lieu de se mesurer</td></tr>
+      <tr><td><code>MINi</code></td><td>le diametre mini AU SEUIL DU TERRITOIRE -- NEUF le posent, CINQ valeurs distinctes de 125 a 300 mm, et BPE jugeait tout le monde aux 160/200 de T1</td></tr>
     </tbody>
   </table></div>
 
@@ -2157,7 +2159,7 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
     </tbody>
   </table></div>
 
-  <p>Et <strong>cinquante-cinq</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
+  <p>Et <strong>cinquante-six</strong> modes qui ne viennent pas de l'app : <code>Diametres</code>,
   l'étiquetage automatique des Ø de tout le plan, <code>Profondeurs</code>, la cotation
   automatique des profondeurs, <code>Pentes</code>, celle des pentes, <code>Regards</code>,
   celle des dimensions d'ouvrage, <code>Espacement</code>, le contrôle de la distance entre
@@ -2194,7 +2196,8 @@ double :  Branchement n°1a à 3h - pénétrant - raccordement par culotte doubl
   conditions d'une seule question, <code>STOckage</code>, la limite de charte que je venais de
   poser, <code>PUBlic</code>, le critère qu'elle n'avait pas, et <code>AEP</code>,
   <code>REJets</code>, <code>EUNd</code> et <code>MISe</code>, les sept derniers constats de
-  l'index — les <strong>cinquante-trois</strong> derniers appuyés sur le référentiel.</p>
+  l'index, et <code>MINi</code>, le diamètre minimal au seuil du territoire — les
+  <strong>cinquante-quatre</strong> derniers appuyés sur le référentiel.</p>
 
   <h3><code>Points</code> : une <em>vraie</em> cote AutoCAD</h3>
   <p>L'app dessine ses cotes à la main — un trait, deux bornes, un libellé — parce qu'un canevas
@@ -8561,6 +8564,118 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
   qu'aucun symbole, aucun calque et aucune valeur d'énumération ne lèveront : <strong>un dessin
   montre un état, jamais un événement.</strong></p>
 
+  <h3 id="mini"><code>MINi</code> : le diamètre au seuil du territoire, et la portée d'un
+  nombre juste</h3>
+
+  <p>Ce mode corrige un défaut que ce document avait lui-même signalé, plus haut.</p>
+
+  <p><code>RegardBranchementRules</code> porte <code>DiametreMiniEuMm = 160</code> et
+  <code>DiametreMiniEpMm = 200</code>. <strong>Ces deux nombres sont justes</strong>, et leur
+  source est citée : Q009, Q010, <code>Art. 4.1</code> — le règlement de <strong>T1</strong>.
+  Mais <a href="#bpe"><code>BPE</code></a> les appliquait à n'importe quel plan, quel que soit
+  son territoire. Sur un plan <strong>T11</strong>, dont l'<code>ARTICLE 20</code> exige
+  <strong>300 mm</strong> en eaux pluviales, un Ø 200 passait pour conforme alors que son
+  règlement le refuse. <strong>Le défaut n'était pas le nombre, c'était sa portée</strong> — et
+  le banc le dit maintenant dans les deux sens : le même Ø 200 EP est <code>Conforme</code> sous
+  T1 et <code>SousLeMini</code> sous T11.</p>
+
+  <h4>Neuf territoires, huit diamètres, cinq valeurs</h4>
+
+  <p><code>branchement_diametre_insuffisant</code> est posé par <strong>neuf</strong>
+  territoires. <strong>Huit</strong> écrivent au moins un diamètre : <strong>T12 pose la question
+  et n'écrit que la pente</strong> — son <code>ARTICLE 49</code> ne demande que « Pente de
+  conduites enterrées insuffisante (&lt; 3%) ? ». C'est le seul des neuf dont ce constat ne se
+  mesure pas au diamètre, ce qui n'est pas la même chose qu'un plan conforme.</p>
+
+  <p>Les valeurs distinctes sont <strong>cinq</strong>, et elles ne se répartissent pas par
+  nature mais par <strong>objet</strong> :</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Objet de la question</th><th>Seuils relevés</th><th>Territoires</th></tr></thead>
+    <tbody>
+      <tr><td>branchement EU</td><td>150 / 160 mm</td>
+          <td>150 : T2, T11 — 160 : T1, T7, T10</td></tr>
+      <tr><td>branchement EP</td><td>150 / 200 / <strong>300</strong> mm</td>
+          <td>150 : T2 — 200 : T1, T7, T10 — <strong>300 : T11</strong></td></tr>
+      <tr><td>branchement unitaire</td><td>200 mm</td><td>T7, T10</td></tr>
+      <tr><td>conduites enterrées</td><td><strong>125</strong> / 150 mm</td>
+          <td><strong>125 : T7</strong> — 150 : T2, T4</td></tr>
+      <tr><td>canalisations, sans autre mot</td><td>150 mm</td><td>T5</td></tr>
+      <tr><td>canalisations EU en domaine privé</td><td>150 mm</td><td>CPS</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Deux choses que ce tableau rend visibles. <strong>T7 écrit les deux extrêmes</strong> :
+  160 mm dans le branchement et <strong>125 mm</strong> en conduite enterrée, le seuil le plus
+  bas du corpus — un même tuyau d'un même plan y est jugé par deux nombres selon l'endroit où il
+  passe, et c'est la <code>Situation</code> de la canalisation qui le dit, pas sa nature. Et
+  <strong>T11 est seul à 300 mm</strong>, une fois et demie le seuil le plus répandu : c'est cet
+  écart qui a rendu le défaut visible.</p>
+
+  <h4>Trois réserves, écrites plutôt que corrigées</h4>
+
+  <div class="warn">
+    <p><strong>T10 n'écrit aucun comparateur.</strong> Sa question est « Diamètre EP 200mm dans
+    le branchement ? » — ni « inf à », ni « &lt; », là où les <em>deux autres questions du même
+    article</em> l'écrivent. Le sens « moins de 200 mm » est le seul qui s'accorde avec elles,
+    mais il est <strong>déduit</strong> : le relevé le porte tel quel, avec sa réserve, et le
+    classeur est à corriger à la source. C'est la deuxième coquille de ce type après
+    l'<code>ARTICLE 2O</code> de T10 — le même territoire.</p>
+  </div>
+
+  <ul>
+    <li><strong>T2 met la pente et le diamètre dans la même question</strong> : « Pente des
+      conduites enterrées insuffisante (&lt;3%) ou diamètre insuffisant (&lt;150mm) ? ». Un plan
+      peut être en défaut par l'un sans l'autre, et le classeur ne les distingue pas.</li>
+    <li><strong>T5 dit « canalisations » sans autre mot</strong>, sous un article intitulé
+      « CARACTÉRISTIQUES TECHNIQUES DES BRANCHEMENTS ». Le périmètre n'est pas écrit, et il n'est
+      pas supposé.</li>
+  </ul>
+
+  <h4>Où le branchement commence n'est pas une donnée du dessin</h4>
+
+  <p>Cinq territoires écrivent « dans le branchement ». Ce périmètre se lit à la <strong>limite
+  de propriété</strong>, que <code>MATerialisation</code> relève sur <code>A002-CADASTRE</code>
+  et que <code>LIMite</code> dit souvent absente. Le mode prend donc pour branchement les
+  canalisations qui <strong>aboutissent à un regard de branchement</strong> — la même définition
+  que <code>BPE</code>, déléguée au même code — et juge les autres en conduite enterrée quand
+  leur <code>Situation</code> le déclare. Une limite dessinée rendrait ce partage certain ; sans
+  elle, c'est une convention, et elle est dite à chaque exécution.</p>
+
+  <h4>La pente : trois autorités, et la plus exigeante est le règlement</h4>
+
+  <p><strong>Six</strong> territoires — T2, T4, T5, T7, T11, T12 — écrivent un plancher de
+  <strong>3 %</strong> dans la même question. Ce n'est ni la cible de conception AROD (2 à 3 %,
+  une <em>bonne pratique</em>) ni le plancher hydraulique du CEREMA (0,3 %) : c'est une
+  <strong>exigence réglementaire</strong>, et elle est au-dessus des deux. Une pente de 2 % est
+  donc dans la cible AROD, largement au-dessus du plancher hydraulique, et <strong>en défaut
+  réglementaire</strong> chez ces six — le banc tient les trois verdicts à la fois.</p>
+
+  <p>Enfin, les <strong>100 mm</strong> de la colonne de chute (T4, CPS, VGP) <strong>n'entrent
+  dans aucun jugement d'ici</strong> : ils appartiennent à <code>colonnes_chute_eu</code> et à
+  <code>descentes_gouttieres</code>. Deux constats distincts ne se mélangent pas parce que leurs
+  nombres se ressemblent, et le banc le vérifie.</p>
+
+  <h4>Où en est la couverture des 33 constats</h4>
+
+  <p>Avec <code>MINi</code>, <strong>trente et un</strong> des trente-trois constats de l'index
+  sont traités. Les deux qui restent ne sont pas des oublis, et aucun n'est mesurable :</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Constat</th><th>Territoires</th><th>Pourquoi il reste dehors</th></tr></thead>
+    <tbody>
+      <tr><td><code>etude_sol_infiltration</code></td><td>CPS seul</td>
+          <td>une <strong>étude de sol</strong> est un document, pas un ouvrage</td></tr>
+      <tr><td><code>entretien_reparation</code></td><td>12</td>
+          <td>« Entretien et réparation ! » énonce une <strong>obligation</strong> du
+          propriétaire, pas une observation — c'est le second constat de l'index, après
+          <code>mise_en_conformite</code>, à ne rien demander au dessin</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>Ces deux-là ne deviendront pas lisibles par un symbole, un calque ou une valeur
+  d'énumération : il n'y a rien à dessiner.</p>
+
   <h3>Le <code>Δ</code> est impossible</h3>
   <div class="warn">
     <p>L'app écrit <code>ΔH = −0.45 m</code>. Le gabarit AROD ne porte <strong>aucun caractère
@@ -8926,6 +9041,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                CalquePublicRules ★, AepRules ★,
                                RejetsInterditsRules ★, EffluentsNonDomestiquesRules ★,
                                ControleEtConformiteRules ★,
+                               DiametreTerritoireRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -9038,7 +9154,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">28</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>9507 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>9568 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner

@@ -90,6 +90,7 @@ namespace ArodTests
             TestsStockage.Tout();
             TestsCalquePublic.Tout();
             TestsSeptDerniers.Tout();
+            TestsDiametreTerritoire.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();
