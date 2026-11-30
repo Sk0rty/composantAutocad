@@ -35,6 +35,21 @@ namespace AutoCADExtensions.Modules.Batiment
                                       string layerName, WallType wallType, double hauteur,
                                       out int nbContours, out int nbReplis, out int nbRemplissages)
         {
+            Dessiner(tr, db, btr, troncons, patchs, layerName, wallType, hauteur,
+                     out nbContours, out nbReplis, out nbRemplissages, null);
+        }
+
+        /// <summary>
+        /// La même pose, en collectant au passage les identifiants des contours écrits :
+        /// c'est ce dont <see cref="MurFusion"/> a besoin pour unir ce qui vient d'être
+        /// posé. <paramref name="poses"/> peut être null quand l'appelant n'en veut pas.
+        /// </summary>
+        internal static void Dessiner(Transaction tr, Database db, BlockTableRecord btr,
+                                      IList<MurRules.Troncon> troncons, IList<double[]> patchs,
+                                      string layerName, WallType wallType, double hauteur,
+                                      out int nbContours, out int nbReplis,
+                                      out int nbRemplissages, IList<ObjectId> poses)
+        {
             // UN contour par tronçon, et non un rectangle par segment : un
             // rectangle ne se raccorde a rien, et laissait une encoche en V du
             // cote saillant de chaque angle. Le contour suit les deux faces en
@@ -70,6 +85,7 @@ namespace AutoCADExtensions.Modules.Batiment
                     WallCommands.AddWallXData(tr, db, pl, wallType, t.Largeur, hauteur, t.AxePlat, t.Bulges);
                     btr.AppendEntity(pl);
                     tr.AddNewlyCreatedDBObject(pl, true);
+                    if (poses != null) poses.Add(pl.ObjectId);
                     nbContours++;
                     continue;
                 }
@@ -102,6 +118,7 @@ namespace AutoCADExtensions.Modules.Batiment
                     WallCommands.AddWallXData(tr, db, piece, wallType, t.Largeur, hauteur, t.AxePlat, t.Bulges);
                     btr.AppendEntity(piece);
                     tr.AddNewlyCreatedDBObject(piece, true);
+                    if (poses != null) poses.Add(piece.ObjectId);
                     nbReplis++;
                 }
             }
@@ -119,10 +136,40 @@ namespace AutoCADExtensions.Modules.Batiment
 
                 Polyline pl = PolyligneFermee(patch);
                 pl.Layer = layerName;
+                // Le patch porte les XData du mur, lui aussi : sans elles la fusion ne
+                // le reconnaitrait pas et le laisserait seul dans l'angle.
+                WallCommands.AddWallXData(tr, db, pl, wallType, 0, hauteur, null);
                 btr.AppendEntity(pl);
                 tr.AddNewlyCreatedDBObject(pl, true);
+                if (poses != null) poses.Add(pl.ObjectId);
             }
 
+        }
+
+        /// <summary>
+        /// Le même remplissage, à partir d'une polyligne déjà au dessin — c'est ce dont
+        /// la FUSION a besoin : son contour n'existe plus sous forme de `Chemin`, il
+        /// sort de l'union faite par AutoCAD.
+        /// </summary>
+        internal static bool RemplirPolyligne(Transaction tr, BlockTableRecord btr,
+                                              Polyline pl, string calque,
+                                              RemplissageMur remplissage)
+        {
+            if (pl == null || pl.NumberOfVertices < 3) return false;
+            int n = pl.NumberOfVertices;
+            Chemin anneau = new Chemin
+            {
+                Pts = new double[n * 2],
+                Bulges = new double[n]
+            };
+            for (int i = 0; i < n; i++)
+            {
+                Point2d p = pl.GetPoint2dAt(i);
+                anneau.Pts[2 * i] = p.X;
+                anneau.Pts[2 * i + 1] = p.Y;
+                anneau.Bulges[i] = pl.GetBulgeAt(i);
+            }
+            return Remplir(tr, btr, anneau, calque, remplissage);
         }
 
         /// <summary>

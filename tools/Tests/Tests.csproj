@@ -89,6 +89,7 @@
     <Compile Include="TestsSeptDerniers.cs" />
     <Compile Include="TestsDiametreTerritoire.cs" />
     <Compile Include="TestsDeuxDerniers.cs" />
+    <Compile Include="TestsMurFusion.cs" />
     <Compile Include="TestsDispositifRaccordement.cs" />
     <Compile Include="TestsMaterialisation.cs" />
     <Compile Include="TestsRectiligne.cs" />
@@ -103,6 +104,7 @@
     <!-- Le vrai code, lie depuis le module -->
     <Compile Include="../../AutoCADExtensions/Modules/CalquesArod.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Batiment/MurRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Batiment/MurFusionRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Batiment/MurArc.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Batiment/OuvertureRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Batiment/EtageRules.cs" />

@@ -138,7 +138,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 9871 vérifications · 2026-11-30</p>
+  <p class="meta">31 commandes · 27 calques · 9911 vérifications · 2026-11-30</p>
 </header>
 
 <nav>
@@ -179,7 +179,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>27</b><span>calques du gabarit</span></div>
-    <div><b>9871</b><span>vérifications au banc</span></div>
+    <div><b>9911</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -907,6 +907,55 @@ LES 14 SYMBOLES OUVRENT 9 CONSTATS -- restaurant_graisses, parking_hydrocarbures
     mesure, l'énumération est descendue dans <code>MurRules</code>, la couche pure — même espace
     de noms, mêmes valeurs, mêmes ordinaux, et le banc peut enfin rejouer le cycle.</p>
   </div>
+
+  <h3 id="fusion-murs">La fusion des murs — ce qui fermait mal</h3>
+
+  <p>Un mur était posé en <strong>un contour par tronçon</strong> : chaque changement de
+  largeur, chaque arc, chaque commande ouvrait sa propre polyligne fermée. Deux pans qui se
+  touchent restaient donc deux objets, et leurs faces se croisaient dans l'angle — d'où le
+  liseré en coin et l'échancrure qu'on voit dès qu'un refend arrive sur un pan existant.</p>
+
+  <p><strong>La fusion unit ces contours</strong>, et c'est elle qui ferme le mur : l'union de
+  deux contours qui se chevauchent n'a plus de face intérieure dans le recouvrement, donc plus
+  de trait en travers. Elle joue à la fin de chaque tracé, sur les contours du mur <strong>et</strong>
+  sur les murs déjà au dessin qu'il touche.</p>
+
+  <h4>Un mur ne fusionne qu'avec un mur du même type</h4>
+
+  <p>Les murs de sous-sol entre eux, ceux de RDC entre eux, les cloisons entre elles.
+  <strong>Jamais l'un avec l'autre</strong> : ils n'ont ni le même calque (<code>A220</code> /
+  <code>A210</code> / <code>A230</code>), ni la même hachure (<code>AH2</code> / <code>AH1</code>
+  / <code>AH3</code>), ni la même hauteur — et une entité ne porte qu'un calque. Fusionner une
+  cloison dans un mur de RDC la ferait disparaître du <strong>relevé</strong>, pas seulement de
+  l'écran. Le muret suit la même règle, sur <code>A800</code>.</p>
+
+  <p>Le type se lit aux <strong>XData</strong>, pas au calque : une polyligne posée sur
+  <code>A210</code> par quelqu'un d'autre n'a pas ces XData et n'entre donc jamais dans l'union.
+  Un contour n'y entre que s'il est <strong>fermé</strong>, porte les XData de mur de cette
+  extension, est du <strong>même type</strong>, et que sa boîte englobante chevauche celle du mur
+  posé à <strong>1 mm</strong> près.</p>
+
+  <h4>Qui fait quoi</h4>
+
+  <p>L'union booléenne est faite par <strong>AutoCAD</strong>
+  (<code>Region.BooleanOperation</code>) : une union de polygones écrite à la main se trompe sur
+  les cas tangents, AutoCAD la fait exactement. Ce qui revient au code, c'est de
+  <strong>recoller</strong> ce qu'AutoCAD rend — un contour éclaté en segments et en arcs, dans
+  un ordre et des sens quelconques. Ce rechaînage est <strong>pur et tenu par le banc</strong> :
+  <code>ChainerBoucles</code> remet les arêtes bout à bout, rend plusieurs boucles quand l'union
+  en a plusieurs, inverse le <strong>bulge</strong> d'un arc parcouru à l'envers, et
+  <strong>abandonne</strong> une chaîne qui ne se referme pas — un contour ouvert n'est pas un
+  mur.</p>
+
+  <div class="note">
+    <p><strong>Si la fusion échoue, rien n'est effacé.</strong> Les contours d'origine ne
+    disparaissent qu'<strong>après</strong> que les boucles unies ont été posées. Une région qui
+    ne se crée pas, une boucle qui ne se ferme pas : le mur reste tel qu'il a été tracé, et la
+    commande le dit.</p>
+  </div>
+
+  <p>La hachure suit : les remplissages des contours disparus sont effacés et refaits sur le
+  nouveau contour, sans quoi l'ancien remplissage dépasserait du nouveau trait.</p>
 
   <h3>La justification</h3>
   <p>Le tracé cliqué n'est pas forcément l'axe du mur.</p>
@@ -9272,6 +9321,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                RejetsInterditsRules ★, EffluentsNonDomestiquesRules ★,
                                ControleEtConformiteRules ★,
                                DiametreTerritoireRules ★, EtudeSolRules ★,
+                               MurFusionRules ★, MurFusion,
                                EntretienReparationRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
@@ -9394,7 +9444,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">28</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>9871 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>9911 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner

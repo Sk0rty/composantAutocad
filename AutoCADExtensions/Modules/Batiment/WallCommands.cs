@@ -490,9 +490,29 @@ namespace AutoCADExtensions.Modules.Batiment
 
                     int nbContours, nbReplis;
                     int nbRemplissages;
+                    List<ObjectId> poses = new List<ObjectId>();
                     MurDessin.Dessiner(tr, db, btr, troncons, patchs, layerName,
                                        wallType, hauteur, out nbContours, out nbReplis,
-                                       out nbRemplissages);
+                                       out nbRemplissages, poses);
+
+                    // LA FUSION. Elle unit les contours de ce mur entre eux ET avec les
+                    // murs du MEME type deja au dessin qu'ils touchent : c'est elle qui
+                    // ferme l'angle, parce qu'il n'y a plus deux bords mais un seul.
+                    // Si elle echoue, rien n'est efface et le mur reste tel que pose.
+                    int unis, bouclesFusion;
+                    string ditFusion;
+                    if (MurFusion.Fusionner(tr, db, btr, poses, wallType, layerName,
+                                            largeur, hauteur,
+                                            WallConfig.GetHatchLayerName(wallType),
+                                            WallConfig.Remplissage,
+                                            out unis, out bouclesFusion, out ditFusion))
+                    {
+                        ed.WriteMessage("\n  Fusion : " + ditFusion);
+                    }
+                    else if (ditFusion != null)
+                    {
+                        ed.WriteMessage("\n  Fusion : " + ditFusion);
+                    }
 
                     tr.Commit();
 

@@ -92,6 +92,7 @@ namespace ArodTests
             TestsSeptDerniers.Tout();
             TestsDiametreTerritoire.Tout();
             TestsDeuxDerniers.Tout();
+            TestsMurFusion.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();
             TestsGuides.Tout();

@@ -1,0 +1,274 @@
+using Autodesk.AutoCAD.DatabaseServices;
+using Autodesk.AutoCAD.Geometry;
+using System;
+using System.Collections.Generic;
+
+namespace AutoCADExtensions.Modules.Batiment
+{
+    /// <summary>
+    /// **L'union des contours de mur.** La décision — qui fusionne avec qui — est dans
+    /// <see cref="MurFusionRules"/> ; ici, seulement le geste AutoCAD.
+    ///
+    /// Le booléen lui-même est fait par AutoCAD (<see cref="Region"/>), parce qu'une
+    /// union de polygones écrite à la main se trompe sur les cas tangents, et qu'AutoCAD
+    /// la fait exactement. Ce qui revient au code, c'est de RECOLLER ce qu'AutoCAD rend :
+    /// un contour éclaté en segments et en arcs, dans un ordre quelconque. Ce
+    /// rechaînage est pur et tenu par le banc
+    /// (<see cref="MurFusionRules.ChainerBoucles"/>).
+    ///
+    /// Si quoi que ce soit échoue — une région qui ne se crée pas, une boucle qui ne se
+    /// ferme pas —, **rien n'est effacé** : le mur reste tel qu'il a été posé. Une
+    /// fusion ratée ne doit jamais coûter le dessin.
+    /// </summary>
+    internal static class MurFusion
+    {
+        /// <summary>
+        /// Unit les contours fraîchement posés entre eux et avec les murs du MÊME type
+        /// déjà au dessin qu'ils touchent.
+        /// </summary>
+        /// <returns>vrai si l'union a eu lieu et remplacé les contours.</returns>
+        internal static bool Fusionner(Transaction tr, Database db, BlockTableRecord btr,
+                                       IList<ObjectId> nouveaux, WallType type,
+                                       string layerName, double largeur, double hauteur,
+                                       string calqueHachure, RemplissageMur remplissage,
+                                       out int unis, out int boucles, out string motif)
+        {
+            unis = 0; boucles = 0; motif = null;
+            if (nouveaux == null || nouveaux.Count == 0)
+            {
+                motif = "aucun contour a unir.";
+                return false;
+            }
+
+            // 1. La boîte de ce qu'on vient de poser.
+            List<double> boitePosee = new List<double>();
+            List<ObjectId> aUnir = new List<ObjectId>();
+            foreach (ObjectId id in nouveaux)
+            {
+                Polyline pl = tr.GetObject(id, OpenMode.ForRead) as Polyline;
+                if (pl == null || !pl.Closed) continue;
+                AjouterSommets(pl, boitePosee);
+                aUnir.Add(id);
+            }
+            if (aUnir.Count == 0) { motif = "aucun contour ferme a unir."; return false; }
+
+            // 2. Les murs DEJA au dessin qui pourraient entrer dans l'union : même
+            //    type — lu aux XData, pas au calque — et boîte qui touche.
+            foreach (ObjectId id in btr)
+            {
+                if (aUnir.Contains(id)) continue;
+                Polyline pl = tr.GetObject(id, OpenMode.ForRead) as Polyline;
+                if (pl == null || !pl.Closed || pl.IsErased) continue;
+
+                WallType t; double lg, ht;
+                List<double> axe, bulges;
+                if (!WallCommands.LireXData(pl, out t, out lg, out ht, out axe, out bulges))
+                    continue;
+                if (!MurFusionRules.PeutFusionner(type, t)) continue;
+
+                List<double> boite = new List<double>();
+                AjouterSommets(pl, boite);
+                if (!MurFusionRules.BoitesSeTouchent(boitePosee, boite,
+                                                     MurFusionRules.MargeContact))
+                    continue;
+                aUnir.Add(id);
+            }
+
+            if (aUnir.Count < 2)
+            {
+                motif = "un seul contour : rien a unir.";
+                return false;
+            }
+
+            // 3. Une région par contour, puis l'union.
+            Region union = null;
+            List<Region> autres = new List<Region>();
+            try
+            {
+                foreach (ObjectId id in aUnir)
+                {
+                    Polyline pl = tr.GetObject(id, OpenMode.ForRead) as Polyline;
+                    if (pl == null) continue;
+                    using (DBObjectCollection c = new DBObjectCollection())
+                    {
+                        c.Add(pl.Clone() as Entity);
+                        using (DBObjectCollection rs = Region.CreateFromCurves(c))
+                        {
+                            foreach (DBObject o in rs)
+                            {
+                                Region r = o as Region;
+                                if (r == null) { o.Dispose(); continue; }
+                                if (union == null) union = r; else autres.Add(r);
+                            }
+                        }
+                    }
+                }
+                if (union == null) { motif = "aucune region creee."; return false; }
+
+                foreach (Region r in autres)
+                {
+                    union.BooleanOperation(BooleanOperationType.BoolUnite, r);
+                    r.Dispose();
+                }
+                autres.Clear();
+
+                // 4. Recoller ce que l'union rend.
+                List<double[]> aretes = new List<double[]>();
+                using (DBObjectCollection morceaux = new DBObjectCollection())
+                {
+                    union.Explode(morceaux);
+                    foreach (DBObject o in morceaux)
+                    {
+                        double[] a = Arete(o as Entity);
+                        if (a != null) aretes.Add(a);
+                        o.Dispose();
+                    }
+                }
+
+                List<List<int>> lesBoucles = MurFusionRules.ChainerBoucles(
+                    aretes, MurFusionRules.MargeContact);
+                if (lesBoucles.Count == 0)
+                {
+                    motif = "l'union ne se referme pas : les contours restent separes.";
+                    return false;
+                }
+
+                // 5. Poser les boucles, PUIS seulement effacer les contours d'origine.
+                List<ObjectId> poses = new List<ObjectId>();
+                foreach (List<int> boucle in lesBoucles)
+                {
+                    Polyline pl = Polyligne(aretes, boucle);
+                    if (pl == null) continue;
+                    pl.Layer = layerName;
+                    WallCommands.AddWallXData(tr, db, pl, type, largeur, hauteur, null);
+                    btr.AppendEntity(pl);
+                    tr.AddNewlyCreatedDBObject(pl, true);
+                    poses.Add(pl.ObjectId);
+                    boucles++;
+                }
+                if (poses.Count == 0)
+                {
+                    motif = "aucune boucle exploitable : les contours restent separes.";
+                    return false;
+                }
+
+                foreach (ObjectId id in aUnir)
+                {
+                    Entity e = tr.GetObject(id, OpenMode.ForWrite) as Entity;
+                    if (e == null || e.IsErased) continue;
+                    e.Erase();
+                    unis++;
+                }
+
+                // 6. La hachure suit le nouveau contour, et les anciennes s'en vont.
+                if (HachureMurRules.Remplit(remplissage))
+                {
+                    EffacerHachuresDe(tr, btr, calqueHachure, boitePosee);
+                    foreach (ObjectId id in poses)
+                    {
+                        Polyline pl = tr.GetObject(id, OpenMode.ForRead) as Polyline;
+                        if (pl != null) MurDessin.RemplirPolyligne(tr, btr, pl,
+                                                                   calqueHachure,
+                                                                   remplissage);
+                    }
+                }
+
+                motif = unis + " contour(s) unis en " + boucles + " boucle(s).";
+                return true;
+            }
+            finally
+            {
+                foreach (Region r in autres) r.Dispose();
+                if (union != null) union.Dispose();
+            }
+        }
+
+        /// <summary>Les sommets d'une polyligne, ajoutés à plat.</summary>
+        private static void AjouterSommets(Polyline pl, List<double> dest)
+        {
+            for (int i = 0; i < pl.NumberOfVertices; i++)
+            {
+                Point2d p = pl.GetPoint2dAt(i);
+                dest.Add(p.X);
+                dest.Add(p.Y);
+            }
+        }
+
+        /// <summary>
+        /// Une entité exploisée rendue comme arête `x1, y1, x2, y2, bulge`. Null pour ce
+        /// qui n'est ni un segment ni un arc : une union n'en rend pas d'autre, et on ne
+        /// devine pas.
+        /// </summary>
+        private static double[] Arete(Entity e)
+        {
+            Line l = e as Line;
+            if (l != null)
+            {
+                return new[] { l.StartPoint.X, l.StartPoint.Y,
+                               l.EndPoint.X, l.EndPoint.Y, 0.0 };
+            }
+            Arc a = e as Arc;
+            if (a != null)
+            {
+                double delta = a.EndAngle - a.StartAngle;
+                while (delta < 0) delta += 2 * Math.PI;
+                double bulge = Math.Tan(delta / 4.0);
+                return new[] { a.StartPoint.X, a.StartPoint.Y,
+                               a.EndPoint.X, a.EndPoint.Y, bulge };
+            }
+            return null;
+        }
+
+        /// <summary>Une boucle d'indices signés, rendue en polyligne fermée.</summary>
+        private static Polyline Polyligne(IList<double[]> aretes, IList<int> boucle)
+        {
+            if (boucle == null || boucle.Count < 2) return null;
+            Polyline pl = new Polyline();
+            int n = 0;
+            foreach (int signe in boucle)
+            {
+                double x, y;
+                MurFusionRules.DepartOriente(aretes, signe, out x, out y);
+                if (double.IsNaN(x) || double.IsNaN(y)) { pl.Dispose(); return null; }
+                pl.AddVertexAt(n, new Point2d(x, y), 0, 0, 0);
+                pl.SetBulgeAt(n, MurFusionRules.BulgeOriente(aretes, signe));
+                n++;
+            }
+            if (n < 3) { pl.Dispose(); return null; }
+            pl.Closed = true;
+            return pl;
+        }
+
+        /// <summary>
+        /// Efface les hachures de mur contenues dans la boîte de ce qu'on vient d'unir.
+        /// Elles appartenaient aux contours qui viennent de disparaître ; les laisser
+        /// ferait dépasser l'ancien remplissage du nouveau trait.
+        /// </summary>
+        private static void EffacerHachuresDe(Transaction tr, BlockTableRecord btr,
+                                              string calqueHachure, IList<double> boite)
+        {
+            double x0, y0, x1, y1;
+            if (!MurFusionRules.Boite(boite, out x0, out y0, out x1, out y1)) return;
+            double m = MurFusionRules.MargeContact;
+
+            List<ObjectId> aEffacer = new List<ObjectId>();
+            foreach (ObjectId id in btr)
+            {
+                Hatch h = tr.GetObject(id, OpenMode.ForRead) as Hatch;
+                if (h == null || h.IsErased) continue;
+                if (!string.Equals(h.Layer, calqueHachure,
+                                   StringComparison.OrdinalIgnoreCase)) continue;
+                Extents3d ext;
+                try { ext = h.GeometricExtents; } catch { continue; }
+                if (ext.MinPoint.X < x0 - m || ext.MaxPoint.X > x1 + m
+                    || ext.MinPoint.Y < y0 - m || ext.MaxPoint.Y > y1 + m) continue;
+                aEffacer.Add(id);
+            }
+            foreach (ObjectId id in aEffacer)
+            {
+                Entity e = tr.GetObject(id, OpenMode.ForWrite) as Entity;
+                if (e != null && !e.IsErased) e.Erase();
+            }
+        }
+    }
+}

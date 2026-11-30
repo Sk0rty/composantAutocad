@@ -226,6 +226,48 @@ En dessous, rien n'est posé.
 > pure — même espace de noms, mêmes valeurs, mêmes ordinaux, et le banc peut enfin rejouer le
 > cycle.
 
+### La fusion des murs — ce qui fermait mal
+
+Un mur était posé en **un contour par tronçon** : chaque changement de largeur, chaque arc,
+chaque commande ouvrait sa propre polyligne fermée. Deux pans qui se touchent restaient donc
+deux objets, et leurs faces se croisaient dans l'angle — d'où le liseré en coin et
+l'échancrure qu'on voit dès qu'un refend arrive sur un pan existant.
+
+**La fusion unit ces contours**, et c'est elle qui ferme le mur : l'union de deux contours qui
+se chevauchent n'a plus de face intérieure dans le recouvrement, donc plus de trait en travers.
+Elle joue à la fin de chaque tracé, sur les contours du mur **et** sur les murs déjà au dessin
+qu'il touche.
+
+#### Un mur ne fusionne qu'avec un mur du même type
+
+Les murs de sous-sol entre eux, ceux de RDC entre eux, les cloisons entre elles. **Jamais l'un
+avec l'autre** : ils n'ont ni le même calque (`A220` / `A210` / `A230`), ni la même hachure
+(`AH2` / `AH1` / `AH3`), ni la même hauteur — et une entité ne porte qu'un calque. Fusionner
+une cloison dans un mur de RDC la ferait disparaître du **relevé**, pas seulement de l'écran.
+Le muret suit la même règle, sur `A800`.
+
+Le type se lit aux **XData**, pas au calque : une polyligne posée sur `A210` par quelqu'un
+d'autre n'a pas ces XData et n'entre donc jamais dans l'union. Un contour n'y entre que s'il
+est **fermé**, porte les XData de mur de cette extension, est du **même type**, et que sa boîte
+englobante chevauche celle du mur posé à **1 mm** près.
+
+#### Qui fait quoi
+
+L'union booléenne est faite par **AutoCAD** (`Region.BooleanOperation`) : une union de polygones
+écrite à la main se trompe sur les cas tangents, AutoCAD la fait exactement. Ce qui revient au
+code, c'est de **recoller** ce qu'AutoCAD rend — un contour éclaté en segments et en arcs, dans
+un ordre et des sens quelconques. Ce rechaînage est **pur et tenu par le banc** :
+`ChainerBoucles` remet les arêtes bout à bout, rend plusieurs boucles quand l'union en a
+plusieurs, inverse le **bulge** d'un arc parcouru à l'envers, et **abandonne** une chaîne qui ne
+se referme pas — un contour ouvert n'est pas un mur.
+
+> **Si la fusion échoue, rien n'est effacé.** Les contours d'origine ne disparaissent
+> qu'**après** que les boucles unies ont été posées. Une région qui ne se crée pas, une boucle
+> qui ne se ferme pas : le mur reste tel qu'il a été tracé, et la commande le dit.
+
+La hachure suit : les remplissages des contours disparus sont effacés et refaits sur le
+nouveau contour, sans quoi l'ancien remplissage dépasserait du nouveau trait.
+
 ### La justification
 
 Le tracé cliqué n'est pas forcément l'axe du mur.
@@ -484,6 +526,7 @@ AutoCADExtensions/
                                EffluentsNonDomestiquesRules ★,
                                ControleEtConformiteRules ★,
                                DiametreTerritoireRules ★, EtudeSolRules ★,
+                               MurFusionRules ★, MurFusion,
                                EntretienReparationRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
@@ -7471,7 +7514,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**9871 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**9911 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de
