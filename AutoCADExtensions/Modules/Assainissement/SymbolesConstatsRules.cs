@@ -313,13 +313,31 @@ namespace AutoCADExtensions.Modules.Assainissement
                                     Seg(0.00, 0.00, -0.075, 0.13),
                                     Seg(0.00, 0.00, -0.075, -0.13))
                 },
-                // La cuvette : un carre et un cercle inscrit. Meme constat, autre objet.
+                // LE WC VU EN PLAN, et un CARRE a l'arriere la ou serait le reservoir
+                // d'eau : c'est ce qui distingue un sanibroyeur d'un WC ordinaire, et
+                // c'est le dessin demande a l'essai. Le gabarit porte bien un bloc
+                // « WC », mais il compte 40 arcs pour 4,11 x 2,48 unites : hors du
+                // registre de cette charte, qui tient entre 0,2 et 1,2.
                 new SpecSymbole
                 {
-                    NomDuBloc = "Sanibroyeur WC", MotCle = "SANibroyeur",
-                    LargeurU = 0.3, HauteurU = 0.3, Constat = "broyeurs",
-                    Traits = Traits(Rect(0.15, 0.15),
-                                    Cer(0.00, 0.00, 0.10))
+                    NomDuBloc = "wcsanibroyeur", MotCle = "SANibroyeur",
+                    LargeurU = 0.25, HauteurU = 0.4, Constat = "broyeurs",
+                    Traits = Traits(
+                        // La cuvette : arriere droit, avant arrondi en pans coupes.
+                        new TraitDuSymbole
+                        {
+                            Type = PrimitiveSymbole.PolyligneFermee,
+                            Coords = new[] { -0.12, 0.06, -0.12, -0.08, -0.08, -0.17,
+                                              0.00, -0.20, 0.08, -0.17, 0.12, -0.08,
+                                              0.12, 0.06 }
+                        },
+                        // Le carre arriere, a la place du reservoir.
+                        new TraitDuSymbole
+                        {
+                            Type = PrimitiveSymbole.PolyligneFermee,
+                            Coords = new[] { -0.10, 0.06, 0.10, 0.06,
+                                              0.10, 0.20, -0.10, 0.20 }
+                        })
                 },
                 // Le plus grand des neuf : une piscine est un ouvrage de surface.
                 new SpecSymbole

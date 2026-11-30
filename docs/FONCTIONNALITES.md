@@ -80,7 +80,7 @@ réversible — et non un fait du référentiel. Tous se posent par `COTATION SY
 | `Separateur fecules` | `FECules` | 0.6 × 0.4 u | 1 polyl. fermee, 1 segment | `restaurant_graisses` | aucun |
 | `Separateur hydrocarbures` | `HYDrocarbures` | 1 × 0.5 u | 1 polyl. fermee, 1 cercle, 2 segments | `parking_hydrocarbures` | aucun |
 | `Broyeur evier` | `BROyeur` | 0.3 × 0.3 u | 1 cercle, 3 segments | `broyeurs` | aucun |
-| `Sanibroyeur WC` | `SANibroyeur` | 0.3 × 0.3 u | 1 polyl. fermee, 1 cercle | `broyeurs` | aucun |
+| `wcsanibroyeur` | `SANibroyeur` | 0.25 × 0.4 u | 2 polyl. fermees | `broyeurs` | aucun |
 | `Bassin natation` | `BASsin` | 1.2 × 0.6 u | 1 polyl. fermee, 2 segments | `vidange_piscine_bassin` | aucun |
 | `Cuve avec retention` | `CUVe` | 0.7 × 0.7 u | 1 polyl. fermee, 1 cercle | `stockage_produits_liquides` | aucun |
 | `Clapet anti-refoulement` | `CLApet` | 0.25 × 0.25 u | 1 polyl. fermee, 2 segments | `anti_refoulement_contrebas` | 220 EUR *(unité non renseignée)* |
@@ -90,7 +90,6 @@ réversible — et non un fait du référentiel. Tous se posent par `COTATION SY
 | `Puits infiltration` | `PUIts` | 0.4 × 0.4 u | 1 cercle, 3 segments | `etude_sol_infiltration` | aucun |
 | `Noue` | `NOUe` | 1 × 0.25 u | 1 polyl. fermee, 1 segment | `gestion_ep_parcelle` | aucun |
 | `Bassin retention` | `RETention` | 0.9 × 0.6 u | 1 polyl. fermee, 3 segments | `gestion_ep_parcelle` | aucun |
-
 Deux seulement portent un prix, et **aucun des deux n'a d'unité renseignée** au classeur. Les
 quatorze ouvrent **neuf** constats ; ils ne rendent lisible ni l'activité qui exige l'ouvrage,
 ni l'âge du bâtiment, ni l'entretien — et le bassin de rétention, lui, ne dit pas qu'on
@@ -527,6 +526,7 @@ AutoCADExtensions/
                                ControleEtConformiteRules ★,
                                DiametreTerritoireRules ★, EtudeSolRules ★,
                                MurFusionRules ★, MurFusion,
+                               TraceAssisteRules ★, SymboleChangementRules ★,
                                EntretienReparationRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
@@ -818,6 +818,61 @@ exactement comme un changement de diamètre — le tracé continue, le calque su
 Les quatre situations donnent **quatre calques distincts**, et le banc le vérifie : c'est ce qui
 rend le découpage nécessaire plutôt que décoratif. Avant le premier point, `S` change simplement
 le réglage de départ ; après, elle coupe.
+
+### Chanfrein, inversion, offset — les trois aides de tracé
+
+Trois touches de plus en cours de tracé, et un symbole à la place d'une étiquette.
+
+#### `[CH]anfrein` — 10 × 10 cm, sur les angles droits seulement
+
+Activé, chaque sommet dont l'angle est **droit** est remplacé par deux points à 10 cm de lui sur
+chaque branche : la coupe que le métier appelle un chanfrein. Ce qu'il **refuse**, et pourquoi :
+
+- un angle **qui n'est pas droit** — à 2° près : la valeur demandée est 0,1 × 0,1 et elle ne veut
+  rien dire sur un angle quelconque ;
+- un sommet dont **une branche est plus courte que l'écart** : la coupe mangerait le segment
+  voisin et retournerait le tracé ;
+- un sommet en **arc** : une courbe est déjà un raccord.
+
+Le chanfrein ne touche ni le diamètre, ni les étiquettes, ni les portions : c'est une géométrie,
+appliquée portion par portion au moment du dessin.
+
+#### `[I]nverser` — les étiquettes à rebours, l'écoulement intact
+
+La flèche, le diamètre et le matériau se posent par défaut **dans le sens du tracé** ; inversés,
+ils le prennent à rebours. C'est un demi-tour exact, pas un miroir — une étiquette retournée
+reste lisible. **Le sens d'écoulement ne bouge pas** : il vient du tracé, et `FILEAU` continue de
+calculer dans le sens où la canalisation a été dessinée.
+
+#### `[O]ffset` — suivre un mur à 10 cm
+
+Désignez un mur ou une canalisation, cliquez du côté voulu, et le tracé reprend sa ligne décalée
+de **10 cm**. Le décalage est celui d'`OFFSETAROD`, repris tel quel — un seul calcul d'offset
+dans l'extension, donc un seul comportement : les arcs par `MurArc.Offset`, les tracés droits par
+`OffsetRules.DecalerPolyligne`, et le côté par `CoteDuPoint`, qui prend le segment le plus proche
+du clic.
+
+#### Le changement de diamètre devient un bloc
+
+Une frontière de portion était annotée par une ligne de repère sur `A700` — « Ø110 → Ø125 ».
+C'est le calque des **défauts** : un changement de diamètre s'y trouvait rangé avec les
+désordres, alors que c'est un **ouvrage**. Il se pose désormais comme le bloc **`chgmtDnMat`**,
+sur `A600-ELEMENT ASSAINISSEMENT`, orienté dans le sens de la portion.
+
+> **Si le dessin porte déjà `chgmtDnMat`, c'est lui qui sert.** La géométrie de charte — un cône
+> de réduction vu en plan, large à l'amont — n'est créée que lorsque le bloc manque, pour que la
+> commande ne reste pas muette. Elle est une **décision**, pas un relevé : le bloc n'est ni dans
+> les 138 du gabarit, ni dans les 92 du plan fourni. Le jour où le vrai bloc arrive, il prend la
+> place sans qu'une ligne de code change.
+
+#### Et le sanibroyeur est redessiné
+
+Le symbole du sanibroyeur était un carré et un cercle inscrit. C'est maintenant **un WC vu en
+plan — arrière droit, avant en pans coupés — et un carré à l'arrière**, là où serait le réservoir
+d'eau : c'est ce qui le distingue d'un WC ordinaire. Le bloc s'appelle `wcsanibroyeur`.
+
+Le gabarit porte bien un bloc `WC`, mais il compte **40 arcs pour 4,11 × 2,48 unités** : hors du
+registre de cette charte, qui tient entre 0,2 et 1,2. Le symbole est donc dessiné, pas repris.
 
 ## `CANALMODIF` — modifier une canalisation déjà tracée
 
@@ -7537,7 +7592,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**9929 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**9982 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

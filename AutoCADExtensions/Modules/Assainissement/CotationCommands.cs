@@ -8473,8 +8473,12 @@ namespace AutoCADExtensions.Modules.Assainissement
         /// n'est pas encore dans le dessin. Un bloc déjà présent n'est jamais redéfini :
         /// un dessin peut l'avoir ajusté, et l'écraser serait perdre ce travail.
         /// </summary>
-        private static ObjectId AssurerBlocDeConstat(Transaction tr, Database db,
-                                                     SpecSymbole spec)
+        /// <summary>
+        /// **internal** depuis que CANALISATION pose elle aussi un bloc de charte : deux
+        /// facons de creer un bloc finiraient par differer.
+        /// </summary>
+        internal static ObjectId AssurerBlocDeConstat(Transaction tr, Database db,
+                                                      SpecSymbole spec)
         {
             BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
             if (bt.Has(spec.NomDuBloc)) return bt[spec.NomDuBloc];

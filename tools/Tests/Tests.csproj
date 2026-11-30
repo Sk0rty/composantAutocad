@@ -90,6 +90,7 @@
     <Compile Include="TestsDiametreTerritoire.cs" />
     <Compile Include="TestsDeuxDerniers.cs" />
     <Compile Include="TestsMurFusion.cs" />
+    <Compile Include="TestsTraceAssiste.cs" />
     <Compile Include="TestsDispositifRaccordement.cs" />
     <Compile Include="TestsMaterialisation.cs" />
     <Compile Include="TestsRectiligne.cs" />
@@ -105,6 +106,8 @@
     <Compile Include="../../AutoCADExtensions/Modules/CalquesArod.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Batiment/MurRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Batiment/MurFusionRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Canalisations/TraceAssisteRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Canalisations/SymboleChangementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Batiment/MurArc.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Batiment/OuvertureRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Batiment/EtageRules.cs" />

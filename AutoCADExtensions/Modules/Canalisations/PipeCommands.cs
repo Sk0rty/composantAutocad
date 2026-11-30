@@ -62,6 +62,10 @@ namespace AutoCADExtensions.Modules.Canalisations
             // La situation de DEPART : `situation` suit les changements en cours de
             // trace, le decoupage en portions a besoin de celle du premier segment.
             Situation situationDepart = situation;
+            // Les trois aides demandees a l'essai. Elles ne changent pas le TRACE sauf
+            // le chanfrein, qui coupe les angles droits au moment du dessin.
+            bool chanfrein = false;
+            bool inverse = false;
 
             // Le MATERIAU : il prefixe l'etiquette (« FØ125 ») et n'existait pas du tout.
             string materiau;
@@ -115,7 +119,8 @@ namespace AutoCADExtensions.Modules.Canalisations
             while (true)
             {
                 List<string> mots = new List<string> { "Diametre", "Materiau", "Pente",
-                                                       "Situation", "Arc", "Guides" };
+                                                       "Situation", "Arc", "CHanfrein",
+                                                       "Inverser", "Offset", "Guides" };
                 if (points.Count >= 1) mots.Add("Undo");
 
                 string invite = points.Count == 0 ? "Point de départ"
@@ -130,6 +135,53 @@ namespace AutoCADExtensions.Modules.Canalisations
                 if (saisie.Quoi == GuidesDessin.Issue.MotCle)
                 {
                     string k = saisie.MotCle;
+
+                    if (k == "CHanfrein")
+                    {
+                        chanfrein = !chanfrein;
+                        ed.WriteMessage(chanfrein
+                            ? "\n  CHANFREIN actif : chaque angle DROIT sera coupe a "
+                              + (TraceAssisteRules.EcartChanfrein * 100)
+                                    .ToString("0.##") + " x "
+                              + (TraceAssisteRules.EcartChanfrein * 100)
+                                    .ToString("0.##") + " cm."
+                            : "\n  Chanfrein inactif : les angles restent vifs.");
+                        if (chanfrein)
+                            ed.WriteMessage("\n  "
+                                + TraceAssisteRules.CeQueLeChanfreinRefuse());
+                        continue;
+                    }
+
+                    if (k == "Inverser")
+                    {
+                        inverse = !inverse;
+                        ed.WriteMessage(inverse
+                            ? "\n  Etiquettes INVERSEES : fleche, diametre et materiau"
+                              + " a rebours du trace."
+                            : "\n  Etiquettes dans le sens du trace.");
+                        if (inverse)
+                            ed.WriteMessage("\n  "
+                                + TraceAssisteRules.CeQueLInversionChange());
+                        continue;
+                    }
+
+                    if (k == "Offset")
+                    {
+                        List<Point3d> suivis;
+                        if (!SuivreADistance(ed, db, out suivis)) continue;
+                        foreach (Point3d ptSuivi in suivis)
+                        {
+                            if (points.Count > 0
+                                && points[points.Count - 1].DistanceTo(ptSuivi) < 1e-6)
+                                continue;
+                            if (points.Count >= 1) bulges.Add(0);
+                            points.Add(ptSuivi);
+                        }
+                        ed.WriteMessage("\n  " + suivis.Count + " point(s) repris a "
+                            + (OffsetRules.DistanceDefaut * 100).ToString("0.##")
+                            + " cm de l'objet designe.");
+                        continue;
+                    }
 
                     if (k == "Situation")
                     {
@@ -370,6 +422,16 @@ namespace AutoCADExtensions.Modules.Canalisations
                     for (int k = 0; k < troncons.Count; k++)
                     {
                         CanalisationRules.TronconCana t = troncons[k];
+                        // Le CHANFREIN coupe les angles droits de la portion. Il ne
+                        // touche ni le diametre ni les etiquettes : c'est une geometrie.
+                        if (chanfrein)
+                        {
+                            double[] nb;
+                            double[] coupe = TraceAssisteRules.Chanfreiner(
+                                t.Pts, t.Bulges, TraceAssisteRules.EcartChanfrein,
+                                TraceAssisteRules.ToleranceAngleDeg, out nb);
+                            if (coupe != null) { t.Pts = coupe; t.Bulges = nb; }
+                        }
                         int npt = t.Pts.Length / 2;
 
                         Polyline pline = new Polyline();
@@ -404,24 +466,46 @@ namespace AutoCADExtensions.Modules.Canalisations
                         List<Point3d> ptsT = new List<Point3d>();
                         for (int i = 0; i < npt; i++)
                             ptsT.Add(new Point3d(t.Pts[2 * i], t.Pts[2 * i + 1], 0));
-                        poses.Add(PoserFleche(tr, db, btr, ptsT, calqueT, t.Materiau, t.DiametreMm,
+                        poses.Add(PoserFleche(tr, db, btr, ptsT, calqueT, t.Materiau,
+                                              t.DiametreMm, inverse,
                                               pline.Handle.ToString()));
                     }
 
-                    // Les annotations de changement, si elles ont été acceptées.
+                    // Les changements de portion : un SYMBOLE, pas une etiquette.
+                    // Un changement de diametre est un ouvrage, pas une observation :
+                    // il n'a rien a faire sur A700, le calque des defauts.
                     int nbAnnot = 0;
-                    if (annoter)
+                    if (ptsFrontiere.Count > 0)
                     {
-                        for (int k = 0; k < ptsFrontiere.Count; k++)
+                        Modules.Assainissement.SpecSymbole specChgmt =
+                            SymboleChangementRules.Spec();
+                        ObjectId idChgmt = Modules.Assainissement.CotationCommands
+                            .AssurerBlocDeConstat(tr, db, specChgmt);
+                        if (idChgmt.IsNull)
                         {
-                            Point3d ptTexte = PositionTexte(ed, ptsFrontiere[k], textesFrontiere[k],
-                                                            points);
-                            // La MÊME pose que la commande DEFAUT : deux façons d'écrire
-                            // une observation A700 finiraient par différer.
-                            DefautCommands.PoserLigneDeRepere(tr, db, btr, ptsFrontiere[k],
-                                                              ptTexte, textesFrontiere[k],
-                                                              CalquesArod.Observations);
-                            nbAnnot++;
+                            ed.WriteMessage("\n  Le bloc « "
+                                + SymboleChangementRules.NomDuBloc
+                                + " » n'a pas pu etre cree : aucun symbole pose.");
+                        }
+                        else
+                        {
+                            EnsureLayerExists(db, tr, SymboleChangementRules.Calque(),
+                                Autodesk.AutoCAD.Colors.Color.FromColorIndex(
+                                    Autodesk.AutoCAD.Colors.ColorMethod.ByAci, 7));
+                            for (int k = 0; k < ptsFrontiere.Count; k++)
+                            {
+                                BlockReference bref = new BlockReference(
+                                    ptsFrontiere[k], idChgmt);
+                                bref.Layer = SymboleChangementRules.Calque();
+                                bref.Rotation = AngleAuPoint(points, ptsFrontiere[k]);
+                                btr.AppendEntity(bref);
+                                tr.AddNewlyCreatedDBObject(bref, true);
+                                nbAnnot++;
+                            }
+                            ed.WriteMessage("\n  "
+                                + SymboleChangementRules.PourquoiUnBlocEtPasUneEtiquette());
+                            ed.WriteMessage("\n  "
+                                + SymboleChangementRules.LeBlocDuDessinPrimeSurLaCharte());
                         }
                     }
 
@@ -984,6 +1068,115 @@ namespace AutoCADExtensions.Modules.Canalisations
             return PoserFleche(tr, db, btr, points, calque, materiau, diametreMm, null);
         }
 
+        /// <summary>
+        /// **Suivre un objet à 10 cm.** On désigne un mur ou une canalisation, on clique
+        /// du côté voulu, et le tracé reprend sa ligne décalée de
+        /// <see cref="OffsetRules.DistanceDefaut"/>.
+        ///
+        /// Le décalage lui-même est celui d'`OFFSETAROD`, repris tel quel : un seul
+        /// calcul d'offset dans l'extension, donc un seul comportement. Les arcs sont
+        /// suivis par <see cref="MurArc.Offset"/>, les tracés droits par
+        /// <see cref="OffsetRules.DecalerPolyligne"/>.
+        /// </summary>
+        private static bool SuivreADistance(Editor ed, Database db,
+                                            out List<Point3d> points)
+        {
+            points = new List<Point3d>();
+
+            PromptEntityOptions peo = new PromptEntityOptions(
+                "\nObjet a suivre (mur ou canalisation): ");
+            peo.SetRejectMessage("\n  Designez une polyligne.");
+            peo.AddAllowedClass(typeof(Polyline), false);
+            PromptEntityResult per = ed.GetEntity(peo);
+            if (per.Status != PromptStatus.OK) return false;
+
+            PromptPointResult ppr = ed.GetPoint(
+                "\nCote du decalage : cliquez du cote voulu: ");
+            if (ppr.Status != PromptStatus.OK) return false;
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                Polyline pl = tr.GetObject(per.ObjectId, OpenMode.ForRead) as Polyline;
+                if (pl == null || pl.NumberOfVertices < 2)
+                {
+                    ed.WriteMessage("\n  Objet inexploitable.");
+                    tr.Abort();
+                    return false;
+                }
+
+                List<double> axe = new List<double>();
+                List<double> bulges = new List<double>();
+                bool courbe = false;
+                for (int i = 0; i < pl.NumberOfVertices; i++)
+                {
+                    Point2d p = pl.GetPoint2dAt(i);
+                    axe.Add(p.X);
+                    axe.Add(p.Y);
+                    double b = pl.GetBulgeAt(i);
+                    bulges.Add(b);
+                    if (Math.Abs(b) > 1e-9) courbe = true;
+                }
+
+                CoteDuClic cote = OffsetRules.CoteDuPoint(axe, ppr.Value.X, ppr.Value.Y);
+                if (cote == null)
+                {
+                    ed.WriteMessage("\n  Aucun segment exploitable sur cet objet.");
+                    tr.Abort();
+                    return false;
+                }
+
+                double d = OffsetRules.DistanceDefaut;
+                double[] decale;
+                if (courbe)
+                {
+                    Chemin c = MurArc.Offset(axe.ToArray(), bulges.ToArray(),
+                                             d * cote.Cote);
+                    decale = c == null ? null : c.Pts;
+                }
+                else
+                {
+                    decale = OffsetRules.DecalerPolyligne(axe, d, cote.Cote);
+                }
+                tr.Commit();
+
+                if (decale == null)
+                {
+                    ed.WriteMessage("\n  Le decalage n'a rien rendu sur cet objet.");
+                    return false;
+                }
+                for (int i = 0; i + 1 < decale.Length; i += 2)
+                {
+                    points.Add(new Point3d(decale[i], decale[i + 1], 0));
+                }
+                ed.WriteMessage("\n  Suivi a "
+                    + (d * 100).ToString("0.##") + " cm, cote "
+                    + (cote.Cote > 0 ? "gauche" : "droit") + " du segment "
+                    + cote.SegIndex + ".");
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// L'angle du tracé au point donné : celui du segment qui y commence, ou du
+        /// précédent au dernier point. Sert à orienter le symbole de changement dans le
+        /// sens de la canalisation.
+        /// </summary>
+        private static double AngleAuPoint(IList<Point3d> points, Point3d p)
+        {
+            if (points == null || points.Count < 2) return 0;
+            int idx = -1;
+            double meilleur = double.MaxValue;
+            for (int i = 0; i < points.Count; i++)
+            {
+                double d = points[i].DistanceTo(p);
+                if (d < meilleur) { meilleur = d; idx = i; }
+            }
+            if (idx < 0) return 0;
+            int a = idx < points.Count - 1 ? idx : idx - 1;
+            int b = a + 1;
+            return Math.Atan2(points[b].Y - points[a].Y, points[b].X - points[a].X);
+        }
+
         /// <summary>Nom d'application des XData qui rattachent une flèche à sa portion.</summary>
         internal const string XDataAppFleche = "AUTOCADEXT_FLECHE";
 
@@ -1000,6 +1193,20 @@ namespace AutoCADExtensions.Modules.Canalisations
                                           IList<Point3d> points, string calque,
                                           string materiau, double diametreMm,
                                           string handleProprietaire)
+        {
+            return PoserFleche(tr, db, btr, points, calque, materiau, diametreMm,
+                               false, handleProprietaire);
+        }
+
+        /// <summary>
+        /// La même pose, en sachant INVERSER l'étiquette : par défaut la flèche, le
+        /// diamètre et le matériau suivent le sens du tracé ; inversés, ils le prennent
+        /// à rebours. Le sens d'ÉCOULEMENT, lui, ne bouge pas — il vient du tracé.
+        /// </summary>
+        internal static string PoserFleche(Transaction tr, Database db, BlockTableRecord btr,
+                                          IList<Point3d> points, string calque,
+                                          string materiau, double diametreMm,
+                                          bool inverse, string handleProprietaire)
         {
             List<double> longueurs = new List<double>();
             for (int i = 0; i < points.Count - 1; i++)
@@ -1018,7 +1225,8 @@ namespace AutoCADExtensions.Modules.Canalisations
             Point3d a = points[seg];
             Point3d b = points[seg + 1];
             Point3d milieu = new Point3d((a.X + b.X) / 2.0, (a.Y + b.Y) / 2.0, 0.0);
-            double angle = Math.Atan2(b.Y - a.Y, b.X - a.X);
+            double angle = TraceAssisteRules.AngleEtiquette(
+                Math.Atan2(b.Y - a.Y, b.X - a.X), inverse);
 
             BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
 

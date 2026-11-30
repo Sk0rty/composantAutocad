@@ -138,7 +138,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 9929 vérifications · 2026-11-30</p>
+  <p class="meta">31 commandes · 27 calques · 9982 vérifications · 2026-11-30</p>
 </header>
 
 <nav>
@@ -179,7 +179,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>27</b><span>calques du gabarit</span></div>
-    <div><b>9929</b><span>vérifications au banc</span></div>
+    <div><b>9982</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -281,8 +281,14 @@
 
 🚰 MODULE CANALISATIONS:
   CANALISATION - Créer une canalisation
-     en cours de trace : [D]iametre [M]ateriau [P]ente [A]rc [G]uides [U]ndo
+     en cours de trace : [D]iametre [M]ateriau [P]ente [S]ituation [CH]anfrein [I]nverser [O]ffset [A]rc [G]uides [U]ndo
+     [CH]anfrein : coupe chaque angle DROIT a 10 x 10 cm ; un angle quelconque ou une branche trop courte restent vifs
+     [I]nverser : fleche, diametre et materiau a rebours du trace ; le sens d'ECOULEMENT ne bouge pas
+     [O]ffset : designez un mur ou une canalisation et le cote, le trace reprend sa ligne decalee de 10 cm
+     [S]ituation : enterre / elevation / suppose, en cours de trace. Elle choisit le CALQUE, donc elle ouvre une portion neuve -- une entite ne porte qu'un calque
      chaque changement ouvre une PORTION : sa polyligne, sa fleche, son etiquette
+     et le bloc chgmtDnMat a la frontiere : un changement de diametre est un OUVRAGE, pas une observation sur A700
+     le type se choisit d'abord : EauxPluviales / EauxUsees / EauPotable / Unitaire, puis la situation
   CULOTTE      - Relever un BRANCHEMENT sur une canalisation (alias BRANCHEMENT)
      8 types de raccordement, orientation horaire 1h-12h, 19 qualificatifs ; une culotte DOUBLE pose deux branchements
   RACCORDER    - Fusionner deux canalisations en une (arcs conserves, sens d'ecoulement verifie)
@@ -461,17 +467,17 @@
       </figcaption>
     </figure>
     <figure class="symcard">
-      <svg viewBox="-0.648 -0.378 1.296 0.756" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Symbole Sanibroyeur WC">
+      <svg viewBox="-0.648 -0.378 1.296 0.756" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Symbole wcsanibroyeur">
         <g class="ins"><line x1="-0.05" y1="0" x2="0.05" y2="0"/><line x1="0" y1="-0.05" x2="0" y2="0.05"/></g>
         <g class="trait" fill="none" stroke-width="0.013" stroke-linecap="round" stroke-linejoin="round">
-          <polygon points="-0.15,0.15 0.15,0.15 0.15,-0.15 -0.15,-0.15"/>
-          <circle cx="0" cy="-0" r="0.1"/>
+          <polygon points="-0.12,-0.06 -0.12,0.08 -0.08,0.17 0,0.2 0.08,0.17 0.12,0.08 0.12,-0.06"/>
+          <polygon points="-0.1,-0.06 0.1,-0.06 0.1,-0.2 -0.1,-0.2"/>
         </g>
       </svg>
       <figcaption>
-        <b>Sanibroyeur WC</b>
+        <b>wcsanibroyeur</b>
         <code>COTATION SYMbole SANibroyeur</code>
-        <span>0.3 &#215; 0.3 u <i>(trace : 0.3 &#215; 0.3)</i></span>
+        <span>0.25 &#215; 0.4 u <i>(trace : 0.24 &#215; 0.4)</i></span>
         <span class="constat">broyeurs</span>
         <span class="prix">aucun prix au classeur</span>
       </figcaption>
@@ -1308,6 +1314,71 @@ LES 14 SYMBOLES OUVRENT 9 CONSTATS -- restaurant_graisses, parking_hydrocarbures
   <p>Les quatre situations donnent <strong>quatre calques distincts</strong>, et le banc le
   vérifie : c'est ce qui rend le découpage nécessaire plutôt que décoratif. Avant le premier
   point, <code>S</code> change simplement le réglage de départ ; après, elle coupe.</p>
+
+  <h3 id="aides-trace">Chanfrein, inversion, offset — les trois aides de tracé</h3>
+
+  <p>Trois touches de plus en cours de tracé, et un symbole à la place d'une étiquette.</p>
+
+  <h4><code>[CH]anfrein</code> — 10 × 10 cm, sur les angles droits seulement</h4>
+
+  <p>Activé, chaque sommet dont l'angle est <strong>droit</strong> est remplacé par deux points à
+  10 cm de lui sur chaque branche : la coupe que le métier appelle un chanfrein. Ce qu'il
+  <strong>refuse</strong>, et pourquoi :</p>
+
+  <ul>
+    <li>un angle <strong>qui n'est pas droit</strong> — à 2° près : la valeur demandée est
+      0,1 × 0,1 et elle ne veut rien dire sur un angle quelconque ;</li>
+    <li>un sommet dont <strong>une branche est plus courte que l'écart</strong> : la coupe
+      mangerait le segment voisin et retournerait le tracé ;</li>
+    <li>un sommet en <strong>arc</strong> : une courbe est déjà un raccord.</li>
+  </ul>
+
+  <p>Le chanfrein ne touche ni le diamètre, ni les étiquettes, ni les portions : c'est une
+  géométrie, appliquée portion par portion au moment du dessin.</p>
+
+  <h4><code>[I]nverser</code> — les étiquettes à rebours, l'écoulement intact</h4>
+
+  <p>La flèche, le diamètre et le matériau se posent par défaut <strong>dans le sens du
+  tracé</strong> ; inversés, ils le prennent à rebours. C'est un demi-tour exact, pas un miroir —
+  une étiquette retournée reste lisible. <strong>Le sens d'écoulement ne bouge pas</strong> : il
+  vient du tracé, et <code>FILEAU</code> continue de calculer dans le sens où la canalisation a
+  été dessinée.</p>
+
+  <h4><code>[O]ffset</code> — suivre un mur à 10 cm</h4>
+
+  <p>Désignez un mur ou une canalisation, cliquez du côté voulu, et le tracé reprend sa ligne
+  décalée de <strong>10 cm</strong>. Le décalage est celui d'<code>OFFSETAROD</code>, repris tel
+  quel — un seul calcul d'offset dans l'extension, donc un seul comportement : les arcs par
+  <code>MurArc.Offset</code>, les tracés droits par <code>OffsetRules.DecalerPolyligne</code>, et
+  le côté par <code>CoteDuPoint</code>, qui prend le segment le plus proche du clic.</p>
+
+  <h4>Le changement de diamètre devient un bloc</h4>
+
+  <p>Une frontière de portion était annotée par une ligne de repère sur <code>A700</code> —
+  « Ø110 → Ø125 ». C'est le calque des <strong>défauts</strong> : un changement de diamètre s'y
+  trouvait rangé avec les désordres, alors que c'est un <strong>ouvrage</strong>. Il se pose
+  désormais comme le bloc <strong><code>chgmtDnMat</code></strong>, sur
+  <code>A600-ELEMENT ASSAINISSEMENT</code>, orienté dans le sens de la portion.</p>
+
+  <div class="note">
+    <p><strong>Si le dessin porte déjà <code>chgmtDnMat</code>, c'est lui qui sert.</strong> La
+    géométrie de charte — un cône de réduction vu en plan, large à l'amont — n'est créée que
+    lorsque le bloc manque, pour que la commande ne reste pas muette. Elle est une
+    <strong>décision</strong>, pas un relevé : le bloc n'est ni dans les 138 du gabarit, ni dans
+    les 92 du plan fourni. Le jour où le vrai bloc arrive, il prend la place sans qu'une ligne de
+    code change.</p>
+  </div>
+
+  <h4>Et le sanibroyeur est redessiné</h4>
+
+  <p>Le symbole du sanibroyeur était un carré et un cercle inscrit. C'est maintenant <strong>un WC
+  vu en plan — arrière droit, avant en pans coupés — et un carré à l'arrière</strong>, là où
+  serait le réservoir d'eau : c'est ce qui le distingue d'un WC ordinaire. Le bloc s'appelle
+  <code>wcsanibroyeur</code>.</p>
+
+  <p>Le gabarit porte bien un bloc <code>WC</code>, mais il compte <strong>40 arcs pour
+  4,11 × 2,48 unités</strong> : hors du registre de cette charte, qui tient entre 0,2 et 1,2. Le
+  symbole est donc dessiné, pas repris.</p>
 
   <h2><span class="n">08</span>CANALMODIF — modifier une canalisation déjà tracée</h2>
   <p>C'est l'autre moitié du changement en cours de route. <code>CANALISATION</code> le fait
@@ -9350,6 +9421,7 @@ enrobage+remblai  = lit + Fe = profondeur de fouille</code></pre>
                                ControleEtConformiteRules ★,
                                DiametreTerritoireRules ★, EtudeSolRules ★,
                                MurFusionRules ★, MurFusion,
+                               TraceAssisteRules ★, SymboleChangementRules ★,
                                EntretienReparationRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
@@ -9472,7 +9544,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">28</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>9929 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>9982 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner

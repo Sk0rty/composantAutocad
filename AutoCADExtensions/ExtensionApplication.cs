@@ -86,12 +86,20 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n🚰 MODULE CANALISATIONS:");
             ed.WriteMessage("\n  CANALISATION - Créer une canalisation");
             ed.WriteMessage("\n     en cours de trace : [D]iametre [M]ateriau [P]ente"
-                + " [S]ituation [A]rc [G]uides [U]ndo");
+                + " [S]ituation [CH]anfrein [I]nverser [O]ffset [A]rc [G]uides [U]ndo");
+            ed.WriteMessage("\n     [CH]anfrein : coupe chaque angle DROIT a 10 x 10 cm ;"
+                + " un angle quelconque ou une branche trop courte restent vifs");
+            ed.WriteMessage("\n     [I]nverser : fleche, diametre et materiau a rebours"
+                + " du trace ; le sens d'ECOULEMENT ne bouge pas");
+            ed.WriteMessage("\n     [O]ffset : designez un mur ou une canalisation et le"
+                + " cote, le trace reprend sa ligne decalee de 10 cm");
             ed.WriteMessage("\n     [S]ituation : enterre / elevation / suppose, en cours"
                 + " de trace. Elle choisit le CALQUE, donc elle ouvre une portion neuve"
                 + " -- une entite ne porte qu'un calque");
             ed.WriteMessage("\n     chaque changement ouvre une PORTION : sa polyligne,"
                 + " sa fleche, son etiquette");
+            ed.WriteMessage("\n     et le bloc chgmtDnMat a la frontiere : un changement"
+                + " de diametre est un OUVRAGE, pas une observation sur A700");
             ed.WriteMessage("\n     le type se choisit d'abord : EauxPluviales / EauxUsees /"
                 + " EauPotable / Unitaire, puis la situation");
             ed.WriteMessage("\n  CULOTTE      - Relever un BRANCHEMENT sur une canalisation"
