@@ -124,7 +124,7 @@ namespace AutoCADExtensions
                 + "MODification/DEFauts/ETUde/CONtrebas/ANTirefoulement/NOMbre/"
                 + "CLAndestin/EMPrise/SYMbole/"
                 + "PREtraitement/BROyeur/PIScine/STOckage/"
-                + "PUBlic]"
+                + "PUBlic/AEP/REJets/EUNd/MISe]"
                 + " (A610-COTES OUVRAGES, sauf Diametres)");
             ed.WriteMessage("\n     Points : vraie cote AutoCAD, associative ;"
                 + " Entree au texte = la mesure, un texte impose = mode schema");
@@ -244,6 +244,14 @@ namespace AutoCADExtensions
                 + " l'absence de retention, depuis que le dixieme symbole existe");
             ed.WriteMessage("\n     PUBlic : declare des traces PUBLICS sur A590-CANA PUBLIC --"
                 + " le calque que la charte n'avait pas, elle ne classait pas par propriete");
+            ed.WriteMessage("\n     AEP : l'independance des reseaux interieurs -- MESURABLE par"
+                + " la nature EauPotable, que Separativite avait mise de cote");
+            ed.WriteMessage("\n     REJets : les deversements interdits -- 20 libelles, et le"
+                + " seuil de 30 degres est le chiffre le PLUS STABLE du corpus");
+            ed.WriteMessage("\n     EUNd : l'effluent non domestique -- TROIS constats, aucun au"
+                + " plan : un document, une analyse, une activite");
+            ed.WriteMessage("\n     MISe : la mise en conformite -- le seul constat de l'index qui"
+                + " soit une CONCLUSION, et il se deduit au lieu de se mesurer");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n\U0001F4D0 OUTILS:");
             ed.WriteMessage("\n  OFFSETAROD   - Dessiner un mur / une canalisation parallele (defaut 10 cm)");

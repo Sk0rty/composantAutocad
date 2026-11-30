@@ -75,7 +75,8 @@ namespace AutoCADExtensions.Modules.Assainissement
                 + "RECTiligne/EQUipement/MODification/DEFauts/ETUde/"
                 + "CONtrebas/ANTirefoulement/NOMbre/CLAndestin/EMPrise/"
                 + "SYMbole/PREtraitement/BROyeur/PIScine/"
-                + "STOckage/PUBlic]"
+                + "STOckage/PUBlic/AEP/REJets/"
+                + "EUNd/MISe]"
                 + " <Points>: ");
             pko.Keywords.Add("Points");
             pko.Keywords.Add("Canalisation");
@@ -156,6 +157,12 @@ namespace AutoCADExtensions.Modules.Assainissement
             // « PUBlic » : PUB est distinct du P de Points/Pentes/Profondeurs, du
             // PI de PIed, du PIS de PIScine et du PRE de PREtraitement.
             pko.Keywords.Add("PUBlic");
+            // Les quatre derniers constats de l'index. « AEP », « REJ », « EUN » et
+            // « MIS » ne collident avec aucune abreviation existante.
+            pko.Keywords.Add("AEP");
+            pko.Keywords.Add("REJets");
+            pko.Keywords.Add("EUNd");
+            pko.Keywords.Add("MISe");
             pko.Keywords.Default = "Points";
             pko.AllowNone = true;
 
@@ -216,6 +223,10 @@ namespace AutoCADExtensions.Modules.Assainissement
             else if (mode == "PIScine") CoterPiscine(doc, db, ed);
             else if (mode == "STOckage") CoterStockage(doc, db, ed);
             else if (mode == "PUBlic") DeclarerPublic(doc, db, ed);
+            else if (mode == "AEP") CoterAep(doc, db, ed);
+            else if (mode == "REJets") CoterRejets(doc, db, ed);
+            else if (mode == "EUNd") CoterNonDomestique(doc, db, ed);
+            else if (mode == "MISe") CoterConformite(doc, db, ed);
             else CoterBranche(doc, db, ed);
         }
 
@@ -8943,6 +8954,264 @@ namespace AutoCADExtensions.Modules.Assainissement
                         + (nonClasses > 0
                             ? ", " + nonClasses + " ignore(s)" : string.Empty) + ".");
                     ed.WriteMessage("\n" + CalquePublicRules.CeQueLeCalqueNeDitPas());
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Contrôle l'**indépendance des réseaux intérieurs** — `aep_eu`, douze
+        /// territoires. Une canalisation d'eau potable qui arrive au même ouvrage qu'une
+        /// canalisation d'assainissement est l'interconnexion que ces douze interdisent.
+        /// </summary>
+        private static void CoterAep(Document doc, Database db, Editor ed)
+        {
+            ed.WriteMessage("\n" + AepRules.CeQueSeparativiteAvaitMisDeCote());
+
+            string code = DemandeTerritoire(ed);
+            TerritoireAep t = AepRules.Territoire(code);
+            if (t == null)
+                ed.WriteMessage("\n« " + (string.IsNullOrEmpty(code) ? "aucun" : code)
+                    + " » ne pose pas cette question : " + AepRules.NbQuiPosent
+                    + " des " + AepRules.NbTerritoiresAuTotal + " la posent, et CPS est"
+                    + " le seul absent. Le releve suit, en comptant TOUTE nature"
+                    + " d'assainissement ; aucun article ne sera cite.");
+            else
+            {
+                ed.WriteMessage("\n" + t.Code + " pose « " + t.Libelle + " » sous "
+                    + t.Article + " (« " + t.Titre + " »), contre "
+                    + AepRules.NomReseau(t.Reseau) + ".");
+                if (t.Reseau == ReseauInterdit.EauxPluviales)
+                    ed.WriteMessage("\n" + AepRules.T5ViseLePluvial());
+            }
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    if (!FilEauCommands.Annonce(ed, res)) { tr.Abort(); return; }
+
+                    BilanAep bilan = new BilanAep { Territoire = t };
+                    ReseauInterdit vise = t == null ? ReseauInterdit.Aucun : t.Reseau;
+
+                    // Les natures qui arrivent a chaque ouvrage, par la meme voie que
+                    // COTATION BPE : les XData de la polyligne.
+                    Dictionary<string, List<PipeType>> parOuvrage =
+                        new Dictionary<string, List<PipeType>>(
+                            StringComparer.OrdinalIgnoreCase);
+                    for (int i = 0; i < res.Canaux.Count; i++)
+                    {
+                        if (i >= res.CanauxIds.Count) continue;
+                        Entity ent = tr.GetObject(res.CanauxIds[i], OpenMode.ForRead)
+                            as Entity;
+                        if (ent == null) continue;
+                        PipeType pt; double d; string mat; Situation sit;
+                        if (!PipeCommands.LireXData(ent, out pt, out d, out mat, out sit))
+                            continue;
+                        if (AepRules.EstEauPotable(pt)) bilan.CanauxAep++;
+                        foreach (string bout in new[] { res.Canaux[i].AmontId,
+                                                        res.Canaux[i].AvalId })
+                        {
+                            if (string.IsNullOrEmpty(bout)) continue;
+                            if (!parOuvrage.ContainsKey(bout))
+                                parOuvrage[bout] = new List<PipeType>();
+                            parOuvrage[bout].Add(pt);
+                        }
+                    }
+
+                    foreach (KeyValuePair<string, List<PipeType>> o in parOuvrage)
+                    {
+                        if (!AepRules.OuvrageMixte(o.Value, vise)) continue;
+                        bilan.OuvragesMixtes++;
+                        ed.WriteMessage("\n  " + o.Key + " : de l'eau potable et de"
+                            + " l'assainissement y arrivent.");
+                    }
+
+                    bilan.Verdict = AepRules.Juger(bilan.CanauxAep, bilan.OuvragesMixtes);
+                    ed.WriteMessage("\n" + AepRules.Bilan(bilan));
+                    ed.WriteMessage("\n" + AepRules.LAepNaAucunCalque());
+                    ed.WriteMessage("\n" + AepRules.PourquoiAucunDessin());
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Contrôle les **déversements interdits** — `rejets_interdits`, les treize
+        /// territoires et vingt libellés. Une famille sur quatre laisse une trace
+        /// annotable ; les trois autres, rien qu'un plan puisse porter.
+        /// </summary>
+        private static void CoterRejets(Document doc, Database db, Editor ed)
+        {
+            ed.WriteMessage("\n" + RejetsInterditsRules.LePlusBavardDeLIndex());
+            ed.WriteMessage("\n" + RejetsInterditsRules.LeSeuilLePlusStableDuCorpus());
+            ed.WriteMessage("\n"
+                + RejetsInterditsRules.UneFamilleSurQuatreLaisseUneTrace());
+
+            string code = DemandeTerritoire(ed);
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    BilanRejets bilan = new BilanRejets { Territoire = code };
+
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId,
+                                                             OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+                    foreach (ObjectId id in btr)
+                    {
+                        Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                        if (ent == null) continue;
+                        if (!string.Equals(ent.Layer, CalquesArod.Observations,
+                                           StringComparison.OrdinalIgnoreCase)) continue;
+                        string texte = null;
+                        MText mt = ent as MText;
+                        if (mt != null) texte = mt.Text;
+                        else
+                        {
+                            DBText dt = ent as DBText;
+                            if (dt != null) texte = dt.TextString;
+                            else
+                            {
+                                MLeader ml = ent as MLeader;
+                                if (ml != null && ml.MText != null) texte = ml.MText.Text;
+                            }
+                        }
+                        if (string.IsNullOrWhiteSpace(texte)) continue;
+                        bilan.Annotations++;
+                        if (RejetsInterditsRules.EvoqueUneTrace(texte))
+                            bilan.TracesDeMatieresSolides++;
+                    }
+
+                    ed.WriteMessage("\n" + RejetsInterditsRules.Bilan(bilan));
+                    foreach (FamilleDeRejet f in RejetsInterditsRules.LesQuatre())
+                        ed.WriteMessage("\n  " + RejetsInterditsRules.NomFamille(f)
+                            + " -- " + RejetsInterditsRules.NomLisibilite(
+                                RejetsInterditsRules.Lisibilite(f)));
+                    ed.WriteMessage("\n" + RejetsInterditsRules.PourquoiAucunDessin());
+
+                    tr.Commit();
+                }
+                catch (System.Exception ex)
+                {
+                    ed.WriteMessage("\nErreur : " + ex.Message);
+                    tr.Abort();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Dit ce que le territoire demande de l'**effluent non domestique** — trois
+        /// constats, et aucun ne se lit au plan. Ce mode ne relève **rien** du dessin, et
+        /// c'est le seul de la série dans ce cas.
+        /// </summary>
+        private static void CoterNonDomestique(Document doc, Database db, Editor ed)
+        {
+            ed.WriteMessage("\n" + EffluentsNonDomestiquesRules.LeReferentielLesRapproche());
+
+            string code = DemandeTerritoire(ed);
+            ConstatNonDomestique[] poses = EffluentsNonDomestiquesRules.ConstatsDe(code);
+            if (poses.Length == 0)
+                ed.WriteMessage("\n« " + (string.IsNullOrEmpty(code) ? "aucun" : code)
+                    + " » n'est concerne par aucun des trois, ou n'est pas au releve --"
+                    + " T3 n'y est pas, son onglet est un brouillon. Les "
+                    + EffluentsNonDomestiquesRules.UnionDesTerritoires().Length
+                    + " autres le sont tous.");
+            else
+                foreach (ConstatNonDomestique c in poses)
+                    ed.WriteMessage("\n  " + EffluentsNonDomestiquesRules.NomConstat(c)
+                        + " -- la reponse est dans "
+                        + EffluentsNonDomestiquesRules.NomReponse(
+                            EffluentsNonDomestiquesRules.Reponse(c)));
+
+            ed.WriteMessage("\n" + EffluentsNonDomestiquesRules.TroisRaisonsDeNePasSeLire());
+            ed.WriteMessage("\n"
+                + EffluentsNonDomestiquesRules.PourquoiJeNeTouchePasAPipeType());
+            ed.WriteMessage("\n" + EffluentsNonDomestiquesRules.PourquoiAucunReleve());
+        }
+
+        /// <summary>
+        /// Contrôle la **mise en conformité** et l'**obligation d'alerte** — le constat le
+        /// plus uniforme de l'index, et le seul qui soit une **conclusion**.
+        /// </summary>
+        private static void CoterConformite(Document doc, Database db, Editor ed)
+        {
+            ed.WriteMessage("\n" + ControleEtConformiteRules.LeConstatLePlusUniforme());
+            ed.WriteMessage("\n"
+                + ControleEtConformiteRules.UneConclusionPasUneObservation());
+
+            string code = DemandeTerritoire(ed);
+            if (!ControleEtConformiteRules.PoseLaConformite(code))
+                ed.WriteMessage("\n« " + (string.IsNullOrEmpty(code) ? "aucun" : code)
+                    + " » ne pose pas la mise en conformite : "
+                    + ControleEtConformiteRules.NbPourLaConformite + " des "
+                    + ControleEtConformiteRules.NbTerritoiresAuTotal + " la posent.");
+            if (ControleEtConformiteRules.PoseLAlerte(code))
+                ed.WriteMessage("\n"
+                    + ControleEtConformiteRules.UneQuestionSurDeuxEstLisible());
+
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    BilanConformite bilan = new BilanConformite { Territoire = code };
+
+                    Reseau res = ReseauLecture.Lire(tr, db);
+                    foreach (string repere in res.Reperes)
+                    {
+                        string nomBloc = null;
+                        ObjectId idSym;
+                        if (res.Symboles.TryGetValue(repere, out idSym))
+                        {
+                            BlockReference bref = tr.GetObject(idSym, OpenMode.ForRead)
+                                as BlockReference;
+                            if (bref != null) nomBloc = ReseauLecture.NomBloc(tr, bref);
+                        }
+                        // Un ouvrage qui n'est ni une boite de branchement ni un
+                        // repere d'egout est un regard du reseau prive -- c'est par eux
+                        // que le reseau est accessible. Le ROLE fin de chacun est
+                        // l'affaire de COTATION VISite, qui ne se rejoue pas ici.
+                        if (!LimiteProprieteRules.EstLimite(repere, nomBloc)
+                            && !ContrebasEgoutRules.EstLaConduitePublique(repere, nomBloc))
+                            bilan.RegardsDeVisite++;
+                    }
+
+                    BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId,
+                                                             OpenMode.ForRead);
+                    BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
+                        bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+                    foreach (ObjectId id in btr)
+                    {
+                        Entity ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
+                        if (ent == null) continue;
+                        if (!string.Equals(ent.Layer, CalquesArod.Observations,
+                                           StringComparison.OrdinalIgnoreCase)) continue;
+                        MText mt = ent as MText;
+                        DBText dt = ent as DBText;
+                        MLeader ml = ent as MLeader;
+                        if (mt != null || dt != null || ml != null)
+                            bilan.DefautsAnnotes++;
+                    }
+
+                    bilan.Verdict = ControleEtConformiteRules.Juger(
+                        code, bilan.DefautsAnnotes);
+                    ed.WriteMessage("\n" + ControleEtConformiteRules.Bilan(bilan));
+                    ed.WriteMessage("\n" + ControleEtConformiteRules.PourquoiAucunDessin());
 
                     tr.Commit();
                 }

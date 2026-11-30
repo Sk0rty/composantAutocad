@@ -325,7 +325,9 @@ AutoCADExtensions/
                                BranchementClandestinRules ★, EmprisePriveeRules ★,
                                SymbolesConstatsRules ★, PreTraitementRules ★,
                                BroyeurRules ★, PiscineRules ★, StockageRules ★,
-                               CalquePublicRules ★,
+                               CalquePublicRules ★, AepRules ★, RejetsInterditsRules ★,
+                               EffluentsNonDomestiquesRules ★,
+                               ControleEtConformiteRules ★,
                                RaccordRules ★,
                                BranchementRules ★, BranchementCommands, CanalModifCommands
     VRD/                       VoirieRules ★, VRDConfig, VRDCommands
@@ -1517,7 +1519,7 @@ cette commande.
 | `arod-cotes-plan.js` — cotes de plan, modes topo et schéma | **non porté** : c'est une cote AutoCAD, en mieux |
 | `arod-cotes-anticollision.js` — trois passes anti-chevauchement | **non porté** : sans objet dans AutoCAD |
 
-Et **cinquante et un** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
+Et **cinquante-cinq** modes qui ne viennent pas de l'app : `Diametres`, l'étiquetage automatique
 des Ø de tout le plan, `Profondeurs`, la cotation automatique des profondeurs, `Pentes`,
 celle des pentes, `Regards`, celle des dimensions d'ouvrage, `Espacement`, le contrôle de
 la distance entre regards de visite, `Direction`, celui des coudes sans regard, `Rupture`,
@@ -1543,11 +1545,12 @@ ce qui se trouve en aval de la limite, `MODification`, les traces d'une reprise,
 `CONtrebas`, le fil d'eau privé face à celui de l'égout, `ANTirefoulement`, la
 protection contre le reflux, `NOMbre`, le compte des branchements rapporté à l'unité du
 territoire, `CLAndestin`, les candidats que le plan peut désigner sans jamais les qualifier, et
-`EMPrise`, le tiers de question que la charte autorise, et `SYMbole`, qui pose les neuf symboles
+`EMPrise`, le tiers de question que la charte autorise, et `SYMbole`, qui pose les onze symboles
 que la charte n'avait pas, et `PREtraitement`, les trois constats que CPS range sous un seul
 article, et `BROyeur`, les deux objets d'un seul constat, et `PIScine`, les cinq conditions d'une seule
 question, `STOckage`, la limite de la charte que je venais de poser, et `PUBlic`, le critère
-qu'elle n'avait pas — les **quarante-neuf** derniers appuyés sur le référentiel.
+qu'elle n'avait pas, et `AEP`, `REJets`, `EUNd` et `MISe`, les sept derniers constats de
+l'index — les **cinquante-trois** derniers appuyés sur le référentiel.
 
 ### `Points` : une **vraie** cote AutoCAD
 
@@ -6683,7 +6686,7 @@ l'isole à l'`ARTICLE 69`, « STOCKAGE AVEC RÉTENTION ».
 > **Et ce mode constate une limite de la charte que je venais de poser.** Le symbole
 > `Cuve avec retention` porte **deux** enveloppes, la cuve et sa rétention, parce que la question
 > porte sur la seconde. Mais le dessiner **affirme** que la rétention est là — et l'absence d'une
-> enveloppe dans un symbole qui l'inclut n'est pas représentable. Les neuf symboles ne suffisent
+> enveloppe dans un symbole qui l'inclut n'est pas représentable. Les onze symboles ne suffisent
 > donc **pas** à ce constat : il y manque un **dixième** symbole, « cuve sans rétention », ou une
 > propriété dynamique sur celui-ci. C'est la décision de charte qu'il faudrait reprendre, pas le
 > code.
@@ -6853,6 +6856,97 @@ qu'un point y tombe. Ce qui reste n'est plus un terme sans objet mais une **rés
 > fait. « Deux termes sur trois » → **les trois**. Et le témoin qui comptait zéro calque de
 > propriété compte toujours zéro **au relevé** — ce qui est juste — mais **un** si l'on compte les
 > ajouts de l'extension. C'est la même distinction, et elle valait d'être écrite au banc.
+
+### Les sept derniers : trois réponses différentes
+
+J'avais rangé ces sept constats ensemble sous une même étiquette — « hors du plan ». Le relevé
+l'a démentie une fois de plus : **l'un d'eux était mesurable depuis le début**.
+
+#### `AEP` : le constat que j'avais mal rangé
+
+`aep_eu`, **douze** territoires sur treize. Et la machinerie existait : `PipeType` porte une
+valeur **`EauPotable`** depuis l'origine, et
+[`BPE`](#bpe--le-regard-de-branchement-et-une-correction) l'écarte **explicitement** de ses deux
+natures — « EauPotable et Reseau ne comptent dans aucune des deux : un réseau général est traité
+en unitaire, et l'eau potable n'est pas un effluent ».
+
+L'eau potable était donc **vue et mise de côté**, et personne n'avait posé la question qu'elle
+rend possible : une canalisation d'eau potable qui arrive au **même ouvrage** qu'une canalisation
+d'assainissement est exactement l'interconnexion que ces douze règlements interdisent. Le banc
+mesure l'écart : le même couple `(EauPotable, EauxUsees)` donne `Separe` pour `Separativite` et
+`interconnexion` pour ce mode-ci.
+
+**T5 ne pose pas la même question** : onze écrivent « Raccordement AEP **EU** ? », T5 « AEP
+**EP** interdit ? », sous « SÉPARATION DES EAUX PLUVIALES » là où sept autres disent
+« INDÉPENDANCE DES RÉSEAUX INTÉRIEURS » mot pour mot. Le mode prend la nature confrontée **du
+territoire**.
+
+Réserve : l'eau potable n'a **aucun calque** dans la série assainissement — le commentaire de
+`PipeType` le dit depuis l'origine. Elle ne se déclare que par la nature en XData, donc un plan
+où personne ne les a renseignées ne porte aucune AEP, et c'est une absence de **donnée**, pas
+d'eau potable.
+
+#### `REJets` : le chiffre le plus stable du corpus
+
+`rejets_interdits` : les **treize** territoires, **vingt** libellés — le constat le plus bavard
+de l'index, quand T1 n'en pose que deux. La nature chimique d'un effluent ne se dessine pas, et
+aucun symbole n'y changerait quelque chose : **un hydrocarbure n'est pas un ouvrage**. C'est la
+différence exacte avec les sept constats que `SYMbole` a ouverts, qui avaient tous un objet.
+
+Mais le relevé donne un chiffre remarquable : le seuil de **30 °C** est écrit par **douze
+territoires sur treize, mot pour mot**. Dans un corpus où les seuils de parking diffèrent d'un
+**facteur cinq** et où une question de vidange prend **cinq** conditions, c'est le nombre le plus
+stable qu'on y ait rencontré — le seul endroit où transposer depuis T1 ne risque rien.
+
+Et **une famille sur quatre laisse une trace** : les matières solides produisent un dépôt ou une
+obstruction, que le vocabulaire contrôlé nomme et que `A700` porte déjà. Le mode ne lit pas le
+rejet, il lit sa **trace**, quand quelqu'un l'a annotée.
+
+#### `EUNd` : trois constats, et un remède que je ne prends pas
+
+`eaux_claires` (9), `euind` (12) et `euap_assimilees_domestiques` (6) — leur union fait les
+**treize**. Et c'est le référentiel qui les rapproche : **T2 range les eaux claires sous un
+article intitulé « CONDITIONS DE RACCORDEMENT EUND »**. Détail du relevé : **CPS range `euind`
+sous « LES SANCTIONS »**, seul territoire à classer une question d'admissibilité sous un article
+de sanction.
+
+Aucun des trois ne se lit, pour trois raisons distinctes : une **autorisation** (un document),
+**sept paramètres analytiques** chez T2 — pH, température, MES, DCO, DBO5, azote, phosphore —, et
+l'**activité** exercée.
+
+> **Le remède des eaux claires serait une valeur de `PipeType`, et je ne la prends pas.** Pour
+> les onze symboles, la décision était sans risque : un symbole s'**ajoute**, et un plan antérieur
+> reste juste. Une valeur d'énumération, non — elle est écrite dans les XData de **chaque**
+> canalisation déjà dessinée, et l'ajouter obligerait à relire toutes les natures existantes.
+> Surtout, le corpus ne définit nulle part où l'exhaure s'arrête et où l'eau usée commence. C'est
+> une décision de **charte de données**, et elle vous revient.
+
+Ce mode est le seul de la série qui ne relève **rien** du dessin. Il dit quelles questions le
+territoire pose, où est leur réponse, et ce qu'il faudrait décider — c'est plus utile qu'un mode
+qui compterait n'importe quoi pour avoir l'air de répondre.
+
+#### `MISe` : le seul constat qui soit une conclusion
+
+`mise_en_conformite` : **huit** territoires, **un seul libellé**, mot pour mot. Après
+`rejets_interdits` et ses vingt, c'est l'autre extrême du corpus — et les deux sont dans ce même
+lot de sept.
+
+C'est surtout le **seul constat de l'index qui soit une conclusion**. Les trente-deux autres
+demandent une observation ; celui-ci demande une **conséquence** — une mise en conformité est
+nécessaire *si* autre chose est en défaut. Il ne se mesure pas, il se **déduit**, et c'est la
+seule question de tout ce travail que l'extension puisse calculer depuis ses propres résultats.
+
+Le mode la déduit de la façon la plus prudente : un défaut **annoté** au plan l'appelle, et rien
+d'autre. Il ne rejoue pas les trente-deux autres contrôles pour en faire la somme — ce serait
+leur faire dire plus qu'ils ne disent, et chacun a ses réserves.
+
+`obligation_alerte` (T10 seul) s'y ajoute : une de ses deux questions est lisible —
+l'**accessibilité**, que `VISite`, `Espacement` et `Regards` jugent déjà, et ce mode y renvoie
+sans écrire de règle nouvelle. L'autre, « modification du déversement », est un changement **dans
+le temps**. C'est la **troisième** question de ce travail à buter sur cet obstacle, après la
+division de propriété de `NOMbre` et la vidange de `PIScine` — et c'est le seul qu'aucun symbole,
+aucun calque et aucune valeur d'énumération ne lèveront : **un dessin montre un état, jamais un
+événement.**
 
 ### Le `Δ` est impossible
 
@@ -7038,7 +7132,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**9353 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**9507 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

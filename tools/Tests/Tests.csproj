@@ -86,6 +86,7 @@
     <Compile Include="TestsPiscine.cs" />
     <Compile Include="TestsStockage.cs" />
     <Compile Include="TestsCalquePublic.cs" />
+    <Compile Include="TestsSeptDerniers.cs" />
     <Compile Include="TestsDispositifRaccordement.cs" />
     <Compile Include="TestsMaterialisation.cs" />
     <Compile Include="TestsRectiligne.cs" />
@@ -164,6 +165,10 @@
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/PiscineRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/StockageRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/CalquePublicRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/AepRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/RejetsInterditsRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/EffluentsNonDomestiquesRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Assainissement/ControleEtConformiteRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/EquipementPrivatifRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/ModificationPubliqueRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Assainissement/DefautsBranchementRules.cs" />
