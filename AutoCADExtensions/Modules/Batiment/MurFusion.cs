@@ -222,7 +222,20 @@ namespace AutoCADExtensions.Modules.Batiment
                 // 6. La hachure suit le nouveau contour, et les anciennes s'en vont.
                 if (HachureMurRules.Remplit(remplissage))
                 {
-                    EffacerHachuresDe(tr, btr, calqueHachure, boitePosee);
+                    // La boîte de TOUT ce qui a été uni, et pas seulement de ce qu'on
+                    // venait de poser : les hachures des murs ABSORBÉS débordent de la
+                    // boîte du nouveau mur, et elles survivaient à leur contour. On
+                    // voyait alors deux remplissages l'un sur l'autre.
+                    List<double> boiteUnion = new List<double>();
+                    foreach (double[] c in contoursPts)
+                    {
+                        for (int i = 0; i + 1 < c.Length; i += 2)
+                        {
+                            boiteUnion.Add(c[i]);
+                            boiteUnion.Add(c[i + 1]);
+                        }
+                    }
+                    EffacerHachuresDe(tr, btr, calqueHachure, boiteUnion);
 
                     // L'union peut rendre un mur TROUÉ : ses boucles sont alors un nu
                     // extérieur et un nu intérieur. Hachurer chacune séparément

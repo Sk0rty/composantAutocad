@@ -325,6 +325,42 @@ relit toujours.
 Le remplissage suit la même règle : après une fusion, seuls les contours **pleins** sont
 hachurés, chacun avec ses trous. Les hachurer tous séparément aurait rempli les pièces.
 
+### Les hachures — et pourquoi elles sortaient en triangles
+
+> « fais les hachures, motif solide par défaut »
+
+Le motif **solide est déjà le défaut**, et ce n'est pas un choix : le gabarit porte, sur chacun
+des trois calques `AH1` / `AH2` / `AH3`, exactement une hachure `SOLID`. `WallConfig` lit
+désormais ce défaut dans les règles plutôt que de le redéclarer, pour qu'il n'y ait qu'une source.
+
+Ce qui ne marchait pas, c'était la **construction** de la hachure. Elle était posée en lui passant
+des listes de points et de bulges — le contour, puis le trou. Sur un motif `SOLID`, AutoCAD en
+tirait par endroits une frontière **croisée** : d'où les coins blancs en triangle et la bande
+diagonale en travers de la pièce, visibles sur la copie d'écran, alors que les contours
+eux-mêmes étaient justes.
+
+La hachure se construit maintenant **depuis les contours eux-mêmes**, par leurs identifiants :
+c'est AutoCAD qui lit les courbes et détecte les îlots, ce qui est son métier. Trois conséquences,
+chacune avec sa raison :
+
+| | |
+| --- | --- |
+| la hachure est posée **après** son contour | elle a besoin de son identifiant, donc le contour doit déjà être dans la base |
+| elle est renvoyée **au fond** par l'ordre d'affichage | sans cela, un solide posé en dernier masquerait le trait du mur, qui est justement ce qu'on regarde |
+| elle n'est **pas associative** | un mur fusionné voit ses contours effacés et remplacés ; une hachure accrochée à un contour disparu est une hachure orpheline |
+
+Deux défauts de la même famille partent avec :
+
+- **après une fusion, seuls les contours pleins sont hachurés**, chacun avec ses trous. Les
+  hachurer tous séparément remplissait les pièces ;
+- **les hachures des murs absorbés sont effacées**. La fusion ne nettoyait que la boîte du mur
+  qu'on venait de poser ; celles des murs qu'elle absorbait débordaient de cette boîte et
+  survivaient à leur contour, si bien qu'on voyait deux remplissages l'un sur l'autre.
+
+Le remplissage reste réglable par `MURCONFIG` — `Solide`, `Hachures` à 45°, ou `Aucun` —, et les
+hachures à 45° gardent leur raison d'être : un solide **masque ce qui passe dessous**, et sur un
+plan d'assainissement on a souvent besoin de voir une canalisation traverser un mur.
+
 ### La jonction par l'axe — ce que font les autres logiciels
 
 > « inspire-toi des autres logiciels qui arrivent à dessiner des murs pour améliorer ta fonction »
@@ -7907,7 +7943,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**10327 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**10334 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

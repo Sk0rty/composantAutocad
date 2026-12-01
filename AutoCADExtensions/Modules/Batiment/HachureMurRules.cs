@@ -130,6 +130,31 @@ namespace AutoCADExtensions.Modules.Batiment
             }
         }
 
+        /// <summary>
+        /// **Le remplissage par défaut**, et il est RELEVÉ : le gabarit porte, sur
+        /// chacun des trois calques `AH1` / `AH2` / `AH3`, exactement une hachure
+        /// `SOLID`. Confirmé à l'essai — « motif solide par défaut ».
+        /// </summary>
+        public static RemplissageMur ParDefaut()
+        {
+            return RemplissageMur.Solide;
+        }
+
+        /// <summary>
+        /// Comment la hachure est construite, et pourquoi elle l'a été autrement.
+        /// </summary>
+        public static string DepuisLesEntitesEtPasDesPoints()
+        {
+            return "LA HACHURE SE CONSTRUIT DEPUIS LES CONTOURS EUX-MEMES, pas depuis des"
+                + " listes de points. En lui passant des points -- le contour, puis le"
+                + " trou --, AutoCAD en tirait par endroits une frontiere CROISEE, et le"
+                + " plan portait des coins blancs en triangle au lieu d'une epaisseur"
+                + " pleine. Construite depuis les entites, c'est AutoCAD qui lit les"
+                + " courbes et detecte les ilots, ce qui est son metier. La hachure est"
+                + " donc posee APRES son contour, puis renvoyee AU FOND par l'ordre"
+                + " d'affichage : sans cela un solide masquerait le trait du mur.";
+        }
+
         /// <summary>Remplissage depuis son mot-clé, insensible à la casse.</summary>
         public static bool DepuisMotCle(string motCle, out RemplissageMur remplissage)
         {

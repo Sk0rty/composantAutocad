@@ -36,7 +36,7 @@ namespace AutoCADExtensions.Modules.Batiment
         /// calques de hachures. Voir <see cref="HachureMurRules"/> pour les deux autorités
         /// et pourquoi celle-ci gagne.
         /// </summary>
-        public static RemplissageMur Remplissage { get; set; } = RemplissageMur.Solide;
+        public static RemplissageMur Remplissage { get; set; } = HachureMurRules.ParDefaut();
 
         /// <summary>
         /// Aides de tracé actives (touche « Guides »). Le réglage est PARTAGÉ avec les

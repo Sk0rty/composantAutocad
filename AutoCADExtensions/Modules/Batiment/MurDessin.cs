@@ -79,11 +79,11 @@ namespace AutoCADExtensions.Modules.Batiment
                     MurRules.ContourFerme(t.AxePlat, t.Bulges, t.Largeur);
                 if (anneaux != null)
                 {
-                    // Le remplissage AVANT les traits, et avec son TROU : sans le trou,
-                    // un remplissage solide noierait la pièce que le mur entoure.
-                    if (Remplir(tr, btr, anneaux.Exterieur, calqueHachure, remplissage,
-                                anneaux.Interieur)) nbRemplissages++;
-
+                    // Les ANNEAUX D'ABORD, la hachure ensuite : elle est construite
+                    // depuis ces entités, et renvoyée au fond par l'ordre d'affichage.
+                    // Voir RemplirDepuisEntites, qui explique pourquoi la hachure ne se
+                    // construit plus à partir de listes de points.
+                    List<ObjectId> bagues = new List<ObjectId>();
                     foreach (Chemin bague in new[] { anneaux.Exterieur, anneaux.Interieur })
                     {
                         Polyline plBague = PolyligneFermee(bague);
@@ -92,9 +92,16 @@ namespace AutoCADExtensions.Modules.Batiment
                                                   hauteur, t.AxePlat, t.Bulges);
                         btr.AppendEntity(plBague);
                         tr.AddNewlyCreatedDBObject(plBague, true);
+                        bagues.Add(plBague.ObjectId);
                         if (poses != null) poses.Add(plBague.ObjectId);
                         nbContours++;
                     }
+
+                    // L'anneau intérieur est le TROU : sans lui, un solide noierait la
+                    // pièce que le mur entoure.
+                    if (RemplirDepuisEntites(tr, db, btr, bagues[0],
+                                             new List<ObjectId> { bagues[1] },
+                                             calqueHachure, remplissage)) nbRemplissages++;
                     // Les DEUX anneaux partent à la fusion, et c'est elle qui reconnaît
                     // lequel est le trou — à la géométrie, par l'emboîtement. Une
                     // version l'a fait autrement : elle écartait les murs fermés de
@@ -109,10 +116,6 @@ namespace AutoCADExtensions.Modules.Batiment
 
                 if (anneau != null)
                 {
-                    // La hachure AVANT le contour : AutoCAD dessine dans l'ordre d'ajout,
-                    // donc un remplissage solide posé après masquerait le trait du mur.
-                    if (Remplir(tr, btr, anneau, calqueHachure, remplissage)) nbRemplissages++;
-
                     Polyline pl = PolyligneFermee(anneau);
                     pl.Layer = layerName;
                     WallCommands.AddWallXData(tr, db, pl, wallType, t.Largeur, hauteur, t.AxePlat, t.Bulges);
@@ -120,6 +123,9 @@ namespace AutoCADExtensions.Modules.Batiment
                     tr.AddNewlyCreatedDBObject(pl, true);
                     if (poses != null) poses.Add(pl.ObjectId);
                     nbContours++;
+
+                    if (RemplirDepuisEntites(tr, db, btr, pl.ObjectId, null,
+                                             calqueHachure, remplissage)) nbRemplissages++;
                     continue;
                 }
 
@@ -153,20 +159,14 @@ namespace AutoCADExtensions.Modules.Batiment
                     tr.AddNewlyCreatedDBObject(piece, true);
                     if (poses != null) poses.Add(piece.ObjectId);
                     nbReplis++;
+
+                    if (RemplirDepuisEntites(tr, db, btr, piece.ObjectId, null,
+                                             calqueHachure, remplissage)) nbRemplissages++;
                 }
             }
 
             foreach (double[] patch in patchs)
             {
-                // Le patch fait partie du mur : il se remplit comme lui, sinon
-                // l'élargissement laisserait un trou blanc dans l'épaisseur.
-                Chemin anneauPatch = new Chemin
-                {
-                    Pts = patch,
-                    Bulges = new double[patch.Length / 2]
-                };
-                if (Remplir(tr, btr, anneauPatch, calqueHachure, remplissage)) nbRemplissages++;
-
                 Polyline pl = PolyligneFermee(patch);
                 pl.Layer = layerName;
                 // Le patch porte les XData du mur, lui aussi : sans elles la fusion ne
@@ -175,14 +175,19 @@ namespace AutoCADExtensions.Modules.Batiment
                 btr.AppendEntity(pl);
                 tr.AddNewlyCreatedDBObject(pl, true);
                 if (poses != null) poses.Add(pl.ObjectId);
+
+                // Le patch fait partie du mur : il se remplit comme lui, sinon
+                // l'élargissement laisserait un trou blanc dans l'épaisseur.
+                if (RemplirDepuisEntites(tr, db, btr, pl.ObjectId, null,
+                                         calqueHachure, remplissage)) nbRemplissages++;
             }
 
         }
 
         /// <summary>
-        /// Le même remplissage, à partir d'une polyligne déjà au dessin — c'est ce dont
-        /// la FUSION a besoin : son contour n'existe plus sous forme de `Chemin`, il
-        /// sort de l'union faite par AutoCAD.
+        /// Le remplissage d'une polyligne déjà au dessin, avec ses TROUS éventuels —
+        /// c'est ce dont la FUSION a besoin : ses contours sortent de l'union faite par
+        /// AutoCAD, et n'existent que sous forme d'entités.
         /// </summary>
         internal static bool RemplirPolyligne(Transaction tr, BlockTableRecord btr,
                                               Polyline pl, string calque,
@@ -191,68 +196,56 @@ namespace AutoCADExtensions.Modules.Batiment
             return RemplirPolyligne(tr, btr, pl, null, calque, remplissage);
         }
 
-        /// <summary>
-        /// Le même remplissage, avec les TROUS de cette polyligne — ce qu'il faut après
-        /// une fusion qui a rendu un mur troué. Sans eux, le remplissage du nu extérieur
-        /// noierait la pièce que le mur entoure.
-        /// </summary>
+        /// <summary>La même, avec les trous de ce contour.</summary>
         internal static bool RemplirPolyligne(Transaction tr, BlockTableRecord btr,
                                               Polyline pl, IList<Polyline> trous,
                                               string calque, RemplissageMur remplissage)
         {
-            Chemin anneau = CheminDe(pl);
-            if (anneau == null) return false;
-
-            Chemin trou = null;
-            if (trous != null && trous.Count > 0)
+            if (pl == null || pl.IsErased) return false;
+            List<ObjectId> ids = null;
+            if (trous != null)
             {
-                // Un seul trou est transmis au remplissage : c'est le cas d'un mur
-                // fermé, qui n'en a qu'un. Les suivants sont dits plutôt que tus.
-                trou = CheminDe(trous[0]);
+                ids = new List<ObjectId>();
+                foreach (Polyline p in trous)
+                {
+                    if (p != null && !p.IsErased) ids.Add(p.ObjectId);
+                }
             }
-            return Remplir(tr, btr, anneau, calque, remplissage, trou);
-        }
-
-        /// <summary>Les sommets et bulges d'une polyligne fermée, ou null.</summary>
-        private static Chemin CheminDe(Polyline pl)
-        {
-            if (pl == null || pl.NumberOfVertices < 3) return null;
-            int n = pl.NumberOfVertices;
-            Chemin c = new Chemin { Pts = new double[n * 2], Bulges = new double[n] };
-            for (int i = 0; i < n; i++)
-            {
-                Point2d p = pl.GetPoint2dAt(i);
-                c.Pts[2 * i] = p.X;
-                c.Pts[2 * i + 1] = p.Y;
-                c.Bulges[i] = pl.GetBulgeAt(i);
-            }
-            return c;
+            return RemplirDepuisEntites(tr, pl.Database, btr, pl.ObjectId, ids,
+                                        calque, remplissage);
         }
 
         /// <summary>
-        /// Pose le remplissage d'un contour sur le calque de hachures.
+        /// **Pose le remplissage d'un mur à partir des CONTOURS EUX-MÊMES.**
         ///
-        /// Les bulges du contour sont transmis à `AppendLoop`, donc le remplissage suit
-        /// les ARCS — sur un mur courbe, un contour hachuré à la corde se verrait.
+        /// C'était fait autrement, et cela se voyait : la hachure était construite en
+        /// lui passant des listes de points et de bulges — le contour, puis le trou.
+        /// Sur un motif `SOLID`, AutoCAD en tirait par endroits une frontière croisée,
+        /// et le plan portait des coins blancs en triangle au lieu d'une épaisseur
+        /// pleine. Construire la hachure depuis les **entités** laisse AutoCAD lire les
+        /// courbes et détecter les îlots lui-même, ce qui est son métier.
         ///
-        /// Rend faux quand il n'y a rien à poser, ou quand AutoCAD refuse (un contour qui
-        /// se recoupe) : un mur sans remplissage vaut mieux qu'une commande qui échoue.
+        /// Trois points comptent, et chacun a sa raison :
+        ///
+        ///   • la hachure est posée **après** les contours, parce qu'elle a besoin de
+        ///     leurs identifiants — ils doivent donc déjà être dans la base ;
+        ///   • elle est aussitôt renvoyée **au fond** par l'ordre d'affichage. Sans
+        ///     cela, un solide posé en dernier masquerait le trait du mur, qui est
+        ///     justement ce qu'on regarde ;
+        ///   • elle n'est **pas associative**. Un mur fusionné voit ses contours
+        ///     effacés et remplacés ; une hachure accrochée à un contour disparu est
+        ///     une hachure orpheline, et la fusion efface déjà les anciennes.
+        ///
+        /// Rend faux quand il n'y a rien à poser ou quand AutoCAD refuse — un mur sans
+        /// remplissage vaut mieux qu'une commande qui échoue.
         /// </summary>
-        private static bool Remplir(Transaction tr, BlockTableRecord btr, Chemin anneau,
-                                    string calque, RemplissageMur remplissage)
-        {
-            return Remplir(tr, btr, anneau, calque, remplissage, null);
-        }
-
-        /// <summary>
-        /// Le même remplissage avec un TROU : c'est ce qu'exige un mur fermé, dont
-        /// l'anneau intérieur délimite une pièce qui ne doit pas être remplie.
-        /// </summary>
-        private static bool Remplir(Transaction tr, BlockTableRecord btr, Chemin anneau,
-                                    string calque, RemplissageMur remplissage, Chemin trou)
+        internal static bool RemplirDepuisEntites(Transaction tr, Database db,
+                                                  BlockTableRecord btr,
+                                                  ObjectId contour, IList<ObjectId> trous,
+                                                  string calque, RemplissageMur remplissage)
         {
             string motif = HachureMurRules.Motif(remplissage);
-            if (motif == null || anneau == null || anneau.NbPoints < 3) return false;
+            if (motif == null || contour.IsNull) return false;
 
             try
             {
@@ -267,37 +260,46 @@ namespace AutoCADExtensions.Modules.Batiment
                 btr.AppendEntity(h);
                 tr.AddNewlyCreatedDBObject(h, true);
 
-                Point2dCollection pts = new Point2dCollection();
-                DoubleCollection bulges = new DoubleCollection();
-                int n = anneau.NbPoints;
-                for (int i = 0; i < n; i++)
-                {
-                    pts.Add(new Point2d(anneau.Pts[2 * i], anneau.Pts[2 * i + 1]));
-                    bulges.Add(anneau.Bulges != null && i < anneau.Bulges.Length
-                               ? anneau.Bulges[i] : 0.0);
-                }
-                h.AppendLoop(HatchLoopTypes.Outermost, pts, bulges);
+                h.AppendLoop(HatchLoopTypes.Outermost,
+                             new ObjectIdCollection(new[] { contour }));
 
-                if (trou != null && trou.NbPoints >= 3)
+                if (trous != null)
                 {
-                    Point2dCollection ptsTrou = new Point2dCollection();
-                    DoubleCollection bulgesTrou = new DoubleCollection();
-                    int m = trou.NbPoints;
-                    for (int i = 0; i < m; i++)
+                    foreach (ObjectId idTrou in trous)
                     {
-                        ptsTrou.Add(new Point2d(trou.Pts[2 * i], trou.Pts[2 * i + 1]));
-                        bulgesTrou.Add(trou.Bulges != null && i < trou.Bulges.Length
-                                       ? trou.Bulges[i] : 0.0);
+                        if (idTrou.IsNull) continue;
+                        h.AppendLoop(HatchLoopTypes.Default,
+                                     new ObjectIdCollection(new[] { idTrou }));
                     }
-                    h.AppendLoop(HatchLoopTypes.Default, ptsTrou, bulgesTrou);
                 }
 
                 h.EvaluateHatch(true);
+                AuFond(tr, btr, h.ObjectId);
                 return true;
             }
             catch (Autodesk.AutoCAD.Runtime.Exception)
             {
                 return false;
+            }
+        }
+
+        /// <summary>
+        /// Renvoie une entité au fond de l'ordre d'affichage. C'est ce qui permet de
+        /// poser la hachure APRÈS son contour sans que le solide ne masque le trait.
+        /// Un échec est sans conséquence : le dessin reste juste, seul l'ordre change.
+        /// </summary>
+        private static void AuFond(Transaction tr, BlockTableRecord btr, ObjectId id)
+        {
+            if (id.IsNull) return;
+            try
+            {
+                DrawOrderTable dot =
+                    tr.GetObject(btr.DrawOrderTableId, OpenMode.ForWrite) as DrawOrderTable;
+                if (dot == null) return;
+                dot.MoveToBottom(new ObjectIdCollection(new[] { id }));
+            }
+            catch (Autodesk.AutoCAD.Runtime.Exception)
+            {
             }
         }
 

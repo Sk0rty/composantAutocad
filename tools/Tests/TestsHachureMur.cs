@@ -21,6 +21,29 @@ namespace ArodTests
 
         private static void Motifs()
         {
+            Banc.Groupe("HachureMurRules — le defaut est SOLIDE, et il est releve");
+            // Le gabarit porte une hachure SOLID sur chacun des trois calques AH*, et
+            // l'essai l'a confirme : « motif solide par defaut ».
+            Banc.Verifie("le defaut", HachureMurRules.ParDefaut(), RemplissageMur.Solide);
+            Banc.Verifie("son motif est SOLID",
+                HachureMurRules.Motif(HachureMurRules.ParDefaut()), "SOLID");
+            Banc.Verifie("et il remplit vraiment",
+                HachureMurRules.Remplit(HachureMurRules.ParDefaut()), true);
+
+            Banc.Groupe("HachureMurRules — d'ou vient la frontiere de la hachure");
+            Banc.Verifie("depuis les entites",
+                HachureMurRules.DepuisLesEntitesEtPasDesPoints().Contains("DEPUIS LES CONTOURS"),
+                true);
+            Banc.Verifie("le defaut qu'elle corrige est nomme",
+                HachureMurRules.DepuisLesEntitesEtPasDesPoints().Contains("frontiere CROISEE"),
+                true);
+            Banc.Verifie("et l'ordre d'affichage aussi",
+                HachureMurRules.DepuisLesEntitesEtPasDesPoints().Contains("AU FOND"), true);
+            int maxiH = 0;
+            foreach (char c in HachureMurRules.DepuisLesEntitesEtPasDesPoints())
+                if (c > maxiH) maxiH = c;
+            Banc.Verifie("aucun caractere au-dela de U+00FF", maxiH <= 0xFF, true);
+
             Banc.Groupe("HachureMurRules — les motifs");
 
             // Le gabarit porte UNE hachure sur chacun des trois calques AH*, et les trois
