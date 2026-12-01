@@ -437,6 +437,23 @@ namespace AutoCADExtensions.Modules.Batiment
                     }
                 }
 
+                // LE PREMIER POINT S'ACCROCHE TOUT DE SUITE. Amené à la fin, il
+                // faisait mentir l'aperçu : on dessinait un mur partant du clic, et on
+                // en obtenait un partant de l'axe du mur rencontré. Accroché ici, tout
+                // ce qui suit — l'aperçu, les guides, la longueur affichée — porte sur
+                // le point réel.
+                if (points.Count == 0)
+                {
+                    Point3d accroche;
+                    string ditJonctionDebut;
+                    if (MurJonction.AccrocherPoint(db, wallType, p, out accroche,
+                                                   out ditJonctionDebut))
+                    {
+                        p = accroche;
+                        ed.WriteMessage("\n  Jonction : " + ditJonctionDebut);
+                    }
+                }
+
                 points.Add(p);
                 if (points.Count >= 2)
                 {

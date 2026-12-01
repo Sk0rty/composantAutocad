@@ -47,16 +47,69 @@ namespace AutoCADExtensions.Modules.Batiment
             }
             if (!MurJonctionRules.CherchelaJonction(plat)) return bilan;
 
+            MursDuDessin murs = Lire(db, type);
+            if (murs.Axes.Count == 0) return bilan;
+
+            foreach (int iBout in MurJonctionRules.IndicesDesBouts(plat))
+            {
+                Point3d q;
+                double largeurTrouvee, deplacement;
+                if (!Chercher(murs, points[iBout], out q, out largeurTrouvee, out deplacement))
+                    continue;
+
+                points[iBout] = q;
+                bilan.Accroches++;
+                bilan.Details.Add(
+                    (iBout == 0 ? "départ" : "arrivée") + " amené(e) sur l'axe d'un mur de "
+                    + Texte(largeurTrouvee) + " m (" + TexteCm(deplacement) + " cm)");
+            }
+            return bilan;
+        }
+
+        /// <summary>
+        /// Accroche UN point, tout de suite : c'est ce qui permet au premier point d'un
+        /// tracé d'être amené sur l'axe **avant** que l'aperçu ne s'en serve.
+        ///
+        /// L'aperçu montrait sinon un mur qui part de là où le clic est tombé, alors que
+        /// le point sera déplacé à la fin : on dessinait une chose et on en obtenait une
+        /// autre. Un aperçu qui ment est pire qu'un aperçu absent.
+        ///
+        /// Rend faux quand il n'y a rien à accrocher — le point ne bouge pas alors.
+        /// </summary>
+        internal static bool AccrocherPoint(Database db, WallType type, Point3d p,
+                                            out Point3d q, out string detail)
+        {
+            q = p;
+            detail = null;
+            if (db == null) return false;
+
+            MursDuDessin murs = Lire(db, type);
+            if (murs.Axes.Count == 0) return false;
+
+            double largeur, deplacement;
+            if (!Chercher(murs, p, out q, out largeur, out deplacement)) return false;
+
+            detail = "départ amené sur l'axe d'un mur de " + Texte(largeur)
+                   + " m (" + TexteCm(deplacement) + " cm)";
+            return true;
+        }
+
+        /// <summary>Les murs du même type déjà au dessin, avec leur axe et leur largeur.</summary>
+        private sealed class MursDuDessin
+        {
+            internal List<double[]> Axes = new List<double[]>();
+            internal List<double[]> Bulges = new List<double[]>();
+            internal List<double> Largeurs = new List<double>();
+        }
+
+        private static MursDuDessin Lire(Database db, WallType type)
+        {
+            MursDuDessin murs = new MursDuDessin();
             using (Transaction tr = db.TransactionManager.StartTransaction())
             {
                 BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
                 BlockTableRecord btr = (BlockTableRecord)tr.GetObject(
                     bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
-
-                // Les murs du même type déjà au dessin, avec leur axe et leur largeur.
-                List<double[]> axes = new List<double[]>();
-                List<double[]> bulgesDesAxes = new List<double[]>();
-                List<double> largeurs = new List<double>();
 
                 foreach (ObjectId id in btr)
                 {
@@ -70,50 +123,60 @@ namespace AutoCADExtensions.Modules.Batiment
                     if (!MurFusionRules.PeutFusionner(type, t)) continue;
                     if (axe == null || axe.Count < 4 || !(lg > 0)) continue;
 
-                    axes.Add(axe.ToArray());
-                    bulgesDesAxes.Add(bul == null ? null : bul.ToArray());
-                    largeurs.Add(lg);
+                    murs.Axes.Add(axe.ToArray());
+                    murs.Bulges.Add(bul == null ? null : bul.ToArray());
+                    murs.Largeurs.Add(lg);
                 }
                 tr.Commit();
+            }
+            return murs;
+        }
 
-                if (axes.Count == 0) return bilan;
+        /// <summary>
+        /// Le mur dont l'axe attend ce point, s'il y en a un : le PLUS PROCHE, parce que
+        /// deux murs qui se croisent peuvent tous deux contenir le point, et c'est celui
+        /// dont on est le plus près qu'on visait.
+        ///
+        /// Faux aussi quand le point est déjà sur l'axe : la jonction est alors bonne, et
+        /// il n'y a rien à déplacer ni à annoncer.
+        /// </summary>
+        private static bool Chercher(MursDuDessin murs, Point3d p, out Point3d q,
+                                     out double largeurTrouvee, out double deplacement)
+        {
+            q = p;
+            largeurTrouvee = 0;
+            deplacement = 0;
 
-                foreach (int iBout in MurJonctionRules.IndicesDesBouts(plat))
+            double meilleurD = double.MaxValue;
+            double bx = 0, by = 0;
+            for (int k = 0; k < murs.Axes.Count; k++)
+            {
+                double qx, qy;
+                if (!MurJonctionRules.Accroche(p.X, p.Y, murs.Axes[k], murs.Bulges[k],
+                                               murs.Largeurs[k], out qx, out qy)) continue;
+                double d = MurJonctionRules.Deplacement(p.X, p.Y, qx, qy);
+                if (d < meilleurD)
                 {
-                    Point3d p = points[iBout];
-                    double meilleurD = double.MaxValue;
-                    double bx = 0, by = 0;
-                    double largeurTrouvee = 0;
-
-                    for (int k = 0; k < axes.Count; k++)
-                    {
-                        double qx, qy;
-                        if (!MurJonctionRules.Accroche(p.X, p.Y, axes[k], bulgesDesAxes[k],
-                                                       largeurs[k], out qx, out qy)) continue;
-                        double d = MurJonctionRules.Deplacement(p.X, p.Y, qx, qy);
-                        if (d < meilleurD)
-                        {
-                            meilleurD = d; bx = qx; by = qy; largeurTrouvee = largeurs[k];
-                        }
-                    }
-
-                    if (meilleurD == double.MaxValue) continue;
-
-                    // Un déplacement nul veut dire que le bout était déjà sur l'axe :
-                    // la jonction est bonne, et il n'y a rien à annoncer.
-                    if (meilleurD <= MurJonctionRules.MargeContact) continue;
-
-                    points[iBout] = new Point3d(bx, by, 0);
-                    bilan.Accroches++;
-                    bilan.Details.Add(
-                        (iBout == 0 ? "départ" : "arrivée") + " amené(e) sur l'axe d'un mur de "
-                        + largeurTrouvee.ToString("0.##",
-                              System.Globalization.CultureInfo.InvariantCulture)
-                        + " m (" + (meilleurD * 100).ToString("0.#",
-                              System.Globalization.CultureInfo.InvariantCulture) + " cm)");
+                    meilleurD = d; bx = qx; by = qy; largeurTrouvee = murs.Largeurs[k];
                 }
             }
-            return bilan;
+
+            if (meilleurD == double.MaxValue) return false;
+            if (meilleurD <= MurJonctionRules.MargeContact) return false;
+
+            q = new Point3d(bx, by, 0);
+            deplacement = meilleurD;
+            return true;
+        }
+
+        private static string Texte(double v)
+        {
+            return v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        private static string TexteCm(double m)
+        {
+            return (m * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
         }
     }
 }

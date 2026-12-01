@@ -429,6 +429,19 @@ le corps duquel ils tombent. Trois limites, toutes volontaires :
 Le déplacement est **annoncé** en ligne de commande, en centimètres : un point qui bouge sans
 explication est pire qu'un point qui ne bouge pas.
 
+#### Le premier point s'accroche tout de suite
+
+Un mur qui **commence dans l'épaisseur** d'un autre est le cas courant d'un refend. Accroché
+seulement à la fin du tracé, il faisait mentir l'aperçu : on dessinait un mur partant du clic, et
+on en obtenait un partant de l'axe du mur rencontré. Le premier point rejoint donc l'axe **dès
+qu'il est posé**, et tout ce qui suit — l'aperçu, les guides, la longueur affichée — porte sur le
+point réel. Le dernier point, lui, ne peut s'accrocher qu'à la fin : on ne sait qu'il est le
+dernier qu'une fois le tracé terminé.
+
+Le résultat attendu d'un refend amené sur un pan existant est un **T franc** : le morceau de face
+du mur porteur compris entre les deux faces du refend disparaît, parce que l'union n'a plus de
+bord à cet endroit. Le banc porte cette configuration exacte.
+
 ### La fusion des murs — ce qui fermait mal
 
 Un mur était posé en **un contour par tronçon** : chaque changement de largeur, chaque arc,
@@ -7985,7 +7998,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**10358 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**10366 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

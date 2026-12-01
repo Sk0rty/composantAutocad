@@ -138,7 +138,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 10358 vérifications · 2026-11-30</p>
+  <p class="meta">31 commandes · 27 calques · 10366 vérifications · 2026-11-30</p>
 </header>
 
 <nav>
@@ -181,7 +181,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>27</b><span>calques du gabarit</span></div>
-    <div><b>10358</b><span>vérifications au banc</span></div>
+    <div><b>10366</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -1104,6 +1104,17 @@ dedans  premier sommet (0.10, 0.10) -&gt; parent = dehors</code></pre>
   </table></div>
   <p>Le déplacement est <strong>annoncé</strong> en ligne de commande, en centimètres : un point
   qui bouge sans explication est pire qu'un point qui ne bouge pas.</p>
+
+  <h4>Le premier point s'accroche tout de suite</h4>
+  <p>Un mur qui <strong>commence dans l'épaisseur</strong> d'un autre est le cas courant d'un
+  refend. Accroché seulement à la fin du tracé, il faisait mentir l'aperçu : on dessinait un mur
+  partant du clic, et on en obtenait un partant de l'axe du mur rencontré. Le premier point
+  rejoint donc l'axe <strong>dès qu'il est posé</strong>, et tout ce qui suit — l'aperçu, les
+  guides, la longueur affichée — porte sur le point réel. Le dernier point, lui, ne peut
+  s'accrocher qu'à la fin : on ne sait qu'il est le dernier qu'une fois le tracé terminé.</p>
+  <p>Le résultat attendu d'un refend amené sur un pan existant est un <strong>T franc</strong> :
+  le morceau de face du mur porteur compris entre les deux faces du refend disparaît, parce que
+  l'union n'a plus de bord à cet endroit. Le banc porte cette configuration exacte.</p>
 
   <h3 id="fusion-murs">La fusion des murs — ce qui fermait mal</h3>
 
@@ -9926,7 +9937,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">30</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>10358 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>10366 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner

@@ -27,6 +27,7 @@ namespace ArodTests
             PlusieursMurs();
             Imbrications();
             LeMurEnU();
+            UnMurQuiCommenceDansUnAutre();
             RienNUni();
             Temoin();
         }
@@ -194,6 +195,55 @@ namespace ArodTests
         /// compte refusait la bonne fusion -- unir un U a une piece fermee rend TROIS
         /// boucles pour TROIS contours donnes.
         /// </summary>
+        /// <summary>
+        /// L'AUTRE CAS DE L'ESSAI : un mur droit qui COMMENCE DANS un autre mur. Son
+        /// premier sommet est dans la matiere -- c'est le but de la jonction --, et le
+        /// resultat attendu est un T franc : le morceau de face du mur porteur compris
+        /// entre les deux faces du nouveau mur disparait.
+        /// </summary>
+        private static void UnMurQuiCommenceDansUnAutre()
+        {
+            Banc.Groupe("Un mur qui commence DANS un autre — le T");
+
+            // Le mur porteur, trace ouvert : axe (0,0)-(20,0), largeur 0,20.
+            double[] porteur = { 0, -0.1, 20, -0.1, 20, 0.1, 0, 0.1 };
+            // Le nouveau mur, accroche sur l'axe du porteur : de (10,0) a (10,-3).
+            double[] refend = { 9.9, 0, 9.9, -3, 10.1, -3, 10.1, 0 };
+
+            // Le piege, le meme qu'avec le U : le premier sommet est bien dans le
+            // porteur, puisque la jonction l'y a amene.
+            Banc.Verifie("le premier sommet du refend est dans le porteur",
+                MurFusionRules.PointDansPolygone(porteur, refend[0], refend[1]), true);
+            // Mais il TRAVERSE sa face inferieure : ce n'est pas un emboitement.
+            Banc.Verifie("il n'y est pourtant pas emboite",
+                MurFusionRules.EstEmboite(refend, porteur, M), false);
+
+            List<double[]> contours = new List<double[]> { refend, porteur };
+            int[] prof = MurFusionRules.Profondeurs(
+                MurFusionRules.Parents(contours, null, M));
+            Banc.Verifie("le refend est PLEIN", MurFusionRules.EstUnTrou(prof[0]), false);
+            Banc.Verifie("le porteur aussi", MurFusionRules.EstUnTrou(prof[1]), false);
+
+            // Et ils se touchent vraiment : le refend mord dans la matiere du porteur.
+            Banc.Verifie("ils se touchent",
+                MurFusionRules.ContoursSeTouchent(porteur, null, refend, null, M), true);
+
+            // L'union rend UNE boucle en T pour DEUX contours : quelque chose a ete uni.
+            double[] enT = { 0, -0.1, 9.9, -0.1, 9.9, -3, 10.1, -3, 10.1, -0.1,
+                             20, -0.1, 20, 0.1, 0, 0.1 };
+            Banc.Verifie("une boucle en T, et ce n'est pas un contour d'entree",
+                MurFusionRules.RienNAEteUni(contours, new List<double[]> { enT }, M), false);
+
+            // Un refend pose CONTRE la face, sans mordre : pas de contact, pas de
+            // fusion -- et c'est la jonction qui l'evite en l'amenant sur l'axe.
+            double[] poseContre = { 9.9, -0.1, 9.9, -3, 10.1, -3, 10.1, -0.1 };
+            Banc.Verifie("pose pile sur la face : ils se touchent encore",
+                MurFusionRules.ContoursSeTouchent(porteur, null, poseContre, null, M), true);
+            double[] aUnCentimetre = { 9.9, -0.11, 9.9, -3, 10.1, -3, 10.1, -0.11 };
+            Banc.Verifie("a un centimetre sous la face : plus de contact",
+                MurFusionRules.ContoursSeTouchent(porteur, null, aUnCentimetre, null, M), false);
+        }
+
         private static void RienNUni()
         {
             Banc.Groupe("MurFusionRules.RienNAEteUni — comparer, et non compter");
