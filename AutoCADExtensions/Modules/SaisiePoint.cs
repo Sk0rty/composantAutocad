@@ -115,6 +115,19 @@ namespace AutoCADExtensions.Modules
                                           bool permetEntree, IList<Point3d> points,
                                           IList<double> bulges, ContexteAides ctx, bool modeArc)
         {
+            return Demander(ed, invite, mots, permetEntree, points, bulges, ctx, modeArc, null);
+        }
+
+        /// <summary>
+        /// La même saisie, en montrant le tracé **avec son épaisseur** quand l'appelant
+        /// en a une. C'est ce que demandait l'essai pour les murs ; une canalisation ou
+        /// une clôture passent null et gardent l'aperçu en ligne.
+        /// </summary>
+        internal static Resultat Demander(Editor ed, string invite, IList<string> mots,
+                                          bool permetEntree, IList<Point3d> points,
+                                          IList<double> bulges, ContexteAides ctx, bool modeArc,
+                                          GuidesDessin.ApercuEpaisseur epaisseur)
+        {
             Resultat res = new Resultat { Quoi = GuidesDessin.Issue.Annuler };
 
             bool aAncre = points.Count > 0;
@@ -179,22 +192,39 @@ namespace AutoCADExtensions.Modules
 
             GuidesDessin.JigPoint jig = new GuidesDessin.JigPoint(
                 aAncre, ancre, vives, ctx.Tolerance, modeArc, messageEtMots, motsGlobaux,
-                permetEntree, plat, bulgesPlat, aTangente, tangente);
+                permetEntree, plat, bulgesPlat, aTangente, tangente, epaisseur);
 
-            try { ed.Drag(jig); }
+            PromptResult drag;
+            try { drag = ed.Drag(jig); }
             catch (Autodesk.AutoCAD.Runtime.Exception)
             {
                 ed.WriteMessage("\n  Aperçu dynamique indisponible, saisie simple.");
                 ContexteAides sans = new ContexteAides(false);
-                return Demander(ed, invite, mots, permetEntree, points, bulges, sans, modeArc);
+                return Demander(ed, invite, mots, permetEntree, points, bulges, sans,
+                                modeArc, epaisseur);
             }
 
             res.Quoi = jig.Resultat;
             res.MotCle = jig.MotCle;
+
+            // Le champ `Resultat` du jig vaut `Point` dès que la SOURIS A BOUGÉ : le
+            // `Sampler` le pose à chaque échantillon. Il ne dit donc pas qu'un clic a eu
+            // lieu, seulement qu'un point a été calculé. Ce qui dit le clic, c'est le
+            // statut que `Drag` rend, et c'est lui qui tranche : un point qui n'a pas été
+            // confirmé par un clic n'en est pas un, et le tracé n'en veut pas.
             if (jig.Resultat == GuidesDessin.Issue.Point)
             {
-                res.Point = jig.Point;
-                res.Ajust = jig.Ajust;
+                if (drag.Status == PromptStatus.OK)
+                {
+                    res.Point = jig.Point;
+                    res.Ajust = jig.Ajust;
+                }
+                else
+                {
+                    res.Quoi = drag.Status == PromptStatus.None
+                        ? GuidesDessin.Issue.Terminer
+                        : GuidesDessin.Issue.Annuler;
+                }
             }
             return res;
         }

@@ -31,6 +31,9 @@ namespace ArodTests
             TestsFilEau.Tout();
             TestsCoupe.Tout();
             TestsMur.Tout();
+            TestsMurFerme.Tout();
+            TestsMurContact.Tout();
+            TestsMurJonction.Tout();
             TestsMurArc.Tout();
             TestsOuverture.Tout();
             TestsEtage.Tout();

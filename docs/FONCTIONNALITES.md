@@ -225,6 +225,110 @@ En dessous, rien n'est posé.
 > pure — même espace de noms, mêmes valeurs, mêmes ordinaux, et le banc peut enfin rejouer le
 > cycle.
 
+### Quatre défauts du tracé de mur, et ce qui les remplace
+
+Relevés à l'essai, copies d'écran à l'appui. Les trois premiers ont la même conséquence
+visible : un mur qui ne se referme pas proprement.
+
+#### Le clic fantôme — `AcceptMouseUpAsPoint`
+
+> « au départ quand je lance la fonction tu me sélectionnes le premier point alors que je n'ai
+> encore cliqué nulle part, de plus des clics non voulus s'effectuent sans mon accord »
+
+Le jig de saisie déclarait `UserInputControls.AcceptMouseUpAsPoint`, qui fait accepter un
+**relâchement** de bouton comme un point. Deux conséquences, et les deux se voyaient :
+
+- le bouton relâché après le clic qui lance la commande — depuis un menu, un ruban, une palette —
+  tombe dans le jig et pose un sommet que personne n'a demandé ;
+- le clic suivant est pris à l'**enfoncement** par le jig en cours, donc son relâchement est pris
+  par le jig d'après : **un clic donne deux sommets**.
+
+C'est ce qui fabriquait les éperons dans les angles — le pic visible en haut à droite du mur de
+la copie d'écran est un segment parasite de quelques centimètres. Ce drapeau n'a de sens que pour
+un jig de *glissement* (presser, traîner, relâcher) ; ici on acquiert un point, et seul un vrai
+clic doit compter.
+
+Ceinture et bretelles : le champ `Resultat` du jig vaut `Point` dès que la **souris a bougé** —
+le `Sampler` le pose à chaque échantillon. Il ne dit donc pas qu'un clic a eu lieu. Ce qui le dit,
+c'est le statut que `Drag` rend, et c'est lui qui tranche désormais.
+
+#### L'aperçu ne montrait qu'une ligne
+
+> « je souhaite, lorsque je dessine, avoir la vision du mur avec sa largeur »
+
+L'aperçu dynamique dessinait l'**axe**. Il dessine maintenant le mur : ses deux faces, ses angles
+en onglet, sa justification, et ses arcs — en passant par `DecouperTroncons` et les contours,
+c'est-à-dire **le chemin exact du dessin final**. Un aperçu qui recalculerait l'épaisseur à sa
+façon finirait par ne plus montrer le mur qu'on obtient. Tout échec y est silencieux : un aperçu
+reste un aperçu, et il ne doit ni clignoter ni arrêter le tracé.
+
+#### `[F]ermer` laissait une couture
+
+`[F]ermer` ajoutait le premier point à la fin, puis le contour était construit **comme un tracé
+ouvert**. Le sommet de la couture recevait donc deux **bouchons droits** au lieu d'un onglet :
+sur le plan, une pointe émoussée avec une encoche, au point même où le mur aurait dû se refermer.
+
+Un mur fermé entoure un vide : il n'a pas de bout. Il pose désormais **deux contours** —
+l'extérieur et l'intérieur —, mitrés à tous leurs sommets, couture comprise. C'est ce que porte un
+plan d'architecte : le nu extérieur, le nu intérieur, et la matière entre les deux. Le
+remplissage reçoit l'anneau intérieur comme **trou**, sans quoi un solide noierait la pièce.
+
+> Le banc épingle le défaut par la **forme**, pas par l'aire : sur un carré de 4 m, l'encoche de
+> la couture ne change l'aire que de quelques millièmes. L'ancien contour portait les deux bouts
+> de bouchon (0 ; 0,10) et (0,10 ; 0) **sans** le coin intérieur (0,10 ; 0,10) ; l'anneau porte le
+> coin et aucun bouchon.
+
+#### La fusion décidait sur des boîtes englobantes
+
+> « tes fusions de mur ne sont pas bonnes »
+
+La seule condition pour qu'un mur du dessin entre dans l'union était que sa **boîte englobante**
+touche celle du mur posé. Or une boîte ne répond pas à la question « est-ce que ça se touche ? »,
+elle répond à « est-ce impossible ? ». La boîte d'un pan en diagonale couvre tout un étage : la
+fusion y attrapait des refends situés à dix mètres, les effaçait, et les reposait recollés.
+
+La boîte reste le **pré-filtre** — bon marché, et elle élimine la plupart des couples. Ce qui
+tranche désormais est la géométrie : une arête à moins d'un millimètre d'une arête, ou un sommet
+de l'un dans l'autre. Les arcs sont tessellés avec une flèche au quart de la marge.
+
+> Le banc a attrapé un bug de ce test pendant son écriture : la boîte était calculée sur les
+> sommets **bruts**, donc elle ignorait le ventre d'un arc — un refend posé sur un mur courbe
+> était écarté sans même être examiné. C'est le contour **tessellé** qui est encadré.
+
+Deux garde-fous s'ajoutent :
+
+- **un mur fermé n'entre pas dans une union.** Son anneau intérieur est un trou, et l'union ne
+  sait pas resoustraire un trou : elle le comblerait, et la pièce disparaîtrait sous la matière ;
+- **autant de boucles que de contours ⇒ rien n'est uni.** L'union a recopié ce qu'on lui a donné ;
+  effacer les originaux pour les remplacer à l'identique ferait perdre leurs XData — l'axe, que
+  `PORTE` et `OUVERTURE` lisent — sans rien gagner.
+
+### La jonction par l'axe — ce que font les autres logiciels
+
+> « inspire-toi des autres logiciels qui arrivent à dessiner des murs pour améliorer ta fonction »
+
+Ce qu'ils font tous, sous des noms différents — *wall cleanup* dans AutoCAD Architecture, *wall
+join* dans Revit, connexion dans ArchiCAD — tient en une phrase : **un mur ne se raccorde pas par
+ses faces, il se raccorde par son axe.** Quand on amène un refend sur un pan existant, ils ne
+laissent pas le nouveau mur s'arrêter où le clic est tombé : ils prolongent son axe **jusqu'à
+l'axe du mur rencontré**.
+
+C'est ce qui manquait ici, et c'est ce qui rendait la fusion inopérante au moment où elle aurait
+servi : un clic à deux centimètres près laissait un interstice ou un dépassement, donc deux corps
+qui ne se touchent pas, donc rien à unir.
+
+Désormais, le **premier et le dernier point** du tracé rejoignent l'axe du mur de même type dans
+le corps duquel ils tombent. Trois limites, toutes volontaires :
+
+| | |
+| --- | --- |
+| la distance de nettoyage | la **demi-largeur du mur rencontré**, plus le millimètre de contact. Ce n'est pas un réglage inventé : c'est l'épaisseur du mur, qui est une mesure. Un mur plus épais attrape de plus loin, et c'est juste — son corps est plus large |
+| les bouts seulement | un sommet intermédiaire qui frôle un mur n'est pas une jonction, c'est un mur qui en **longe** un autre ; le déplacer trahirait le relevé |
+| jamais sur un tracé fermé | il n'a pas de bout libre |
+
+Le déplacement est **annoncé** en ligne de commande, en centimètres : un point qui bouge sans
+explication est pire qu'un point qui ne bouge pas.
+
 ### La fusion des murs — ce qui fermait mal
 
 Un mur était posé en **un contour par tronçon** : chaque changement de largeur, chaque arc,
@@ -7781,7 +7885,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**10171 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**10299 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

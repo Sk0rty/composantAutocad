@@ -70,6 +70,36 @@ namespace AutoCADExtensions.Modules.Batiment
             for (int k = 0; k < troncons.Count; k++)
             {
                 MurRules.Troncon t = troncons[k];
+
+                // ── MUR FERMÉ : deux anneaux, pas un contour à bouchons ──────────
+                // Un mur qui revient à son point de départ n'a pas de bout. Construit
+                // comme un tracé ouvert, il recevait deux bouchons droits au sommet de
+                // la couture : la pointe émoussée et l'encoche qu'on voyait sur le plan.
+                MurRules.AnneauxFermes anneaux =
+                    MurRules.ContourFerme(t.AxePlat, t.Bulges, t.Largeur);
+                if (anneaux != null)
+                {
+                    // Le remplissage AVANT les traits, et avec son TROU : sans le trou,
+                    // un remplissage solide noierait la pièce que le mur entoure.
+                    if (Remplir(tr, btr, anneaux.Exterieur, calqueHachure, remplissage,
+                                anneaux.Interieur)) nbRemplissages++;
+
+                    foreach (Chemin bague in new[] { anneaux.Exterieur, anneaux.Interieur })
+                    {
+                        Polyline plBague = PolyligneFermee(bague);
+                        plBague.Layer = layerName;
+                        WallCommands.AddWallXData(tr, db, plBague, wallType, t.Largeur,
+                                                  hauteur, t.AxePlat, t.Bulges);
+                        btr.AppendEntity(plBague);
+                        tr.AddNewlyCreatedDBObject(plBague, true);
+                        nbContours++;
+                    }
+                    // Les deux anneaux ne sont PAS offerts à la fusion : unir un mur
+                    // troué à un autre demanderait de resoustraire le trou, ce que
+                    // l'union ne fait pas — elle le comblerait. Dit plutôt que risqué.
+                    continue;
+                }
+
                 // Contour qui gere les ARCS : sur un troncon droit il rend exactement
                 // l'ancien contour, bulges nuls.
                 Chemin anneau = MurRules.ContourTronconArc(t.AxePlat, t.Bulges, t.Largeur);
@@ -184,6 +214,16 @@ namespace AutoCADExtensions.Modules.Batiment
         private static bool Remplir(Transaction tr, BlockTableRecord btr, Chemin anneau,
                                     string calque, RemplissageMur remplissage)
         {
+            return Remplir(tr, btr, anneau, calque, remplissage, null);
+        }
+
+        /// <summary>
+        /// Le même remplissage avec un TROU : c'est ce qu'exige un mur fermé, dont
+        /// l'anneau intérieur délimite une pièce qui ne doit pas être remplie.
+        /// </summary>
+        private static bool Remplir(Transaction tr, BlockTableRecord btr, Chemin anneau,
+                                    string calque, RemplissageMur remplissage, Chemin trou)
+        {
             string motif = HachureMurRules.Motif(remplissage);
             if (motif == null || anneau == null || anneau.NbPoints < 3) return false;
 
@@ -210,6 +250,21 @@ namespace AutoCADExtensions.Modules.Batiment
                                ? anneau.Bulges[i] : 0.0);
                 }
                 h.AppendLoop(HatchLoopTypes.Outermost, pts, bulges);
+
+                if (trou != null && trou.NbPoints >= 3)
+                {
+                    Point2dCollection ptsTrou = new Point2dCollection();
+                    DoubleCollection bulgesTrou = new DoubleCollection();
+                    int m = trou.NbPoints;
+                    for (int i = 0; i < m; i++)
+                    {
+                        ptsTrou.Add(new Point2d(trou.Pts[2 * i], trou.Pts[2 * i + 1]));
+                        bulgesTrou.Add(trou.Bulges != null && i < trou.Bulges.Length
+                                       ? trou.Bulges[i] : 0.0);
+                    }
+                    h.AppendLoop(HatchLoopTypes.Default, ptsTrou, bulgesTrou);
+                }
+
                 h.EvaluateHatch(true);
                 return true;
             }

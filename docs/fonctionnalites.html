@@ -138,7 +138,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 10171 vérifications · 2026-11-30</p>
+  <p class="meta">31 commandes · 27 calques · 10299 vérifications · 2026-11-30</p>
 </header>
 
 <nav>
@@ -181,7 +181,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>27</b><span>calques du gabarit</span></div>
-    <div><b>10171</b><span>vérifications au banc</span></div>
+    <div><b>10299</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -272,6 +272,9 @@
      [D]euxFaces : le [F]2Faces de l'app -- designez l'arete d'une face puis un point sur l'autre : largeur = perpendiculaire, depart = milieu, justification forcee sur l'AXE. Avant le 1er point seulement ; F est deja pris par Fermer
      [A]rc : chaque point trace un arc tangent au segment precedent (le 1er demande un point intermediaire)
      [G]uides : apercu dynamique, directions et alignements des murs existants (actif par defaut)
+     l'apercu montre le mur AVEC SA LARGEUR et sa justification, calcule par les memes regles que le dessin final
+     jonction : un bout qui tombe dans le corps d'un mur du MEME type rejoint son AXE -- c'est ainsi que les logiciels de batiment font un T propre, quel que soit le clic
+     [F]ermer pose DEUX contours, exterieur et interieur : un mur ferme entoure un vide, il n'a pas de bout a boucher
   PORTE        - Percer un mur et y poser une porte du gabarit
   OUVERTURE    - Percer un mur (baie, sans bloc)
   MURET        - Muret d'amenagement exterieur (A800)
@@ -917,6 +920,105 @@ LES 14 SYMBOLES OUVRENT 9 CONSTATS -- restaurant_graisses, parking_hydrocarbures
     mesure, l'énumération est descendue dans <code>MurRules</code>, la couche pure — même espace
     de noms, mêmes valeurs, mêmes ordinaux, et le banc peut enfin rejouer le cycle.</p>
   </div>
+
+  <h3>Quatre défauts du tracé de mur, et ce qui les remplace</h3>
+  <p>Relevés à l'essai, copies d'écran à l'appui. Les trois premiers ont la même conséquence
+  visible : un mur qui ne se referme pas proprement.</p>
+
+  <h4>Le clic fantôme — <code>AcceptMouseUpAsPoint</code></h4>
+  <blockquote>« au départ quand je lance la fonction tu me sélectionnes le premier point alors
+  que je n'ai encore cliqué nulle part, de plus des clics non voulus s'effectuent sans mon
+  accord »</blockquote>
+  <p>Le jig de saisie déclarait <code>UserInputControls.AcceptMouseUpAsPoint</code>, qui fait
+  accepter un <strong>relâchement</strong> de bouton comme un point. Deux conséquences, et les
+  deux se voyaient :</p>
+  <ul>
+    <li>le bouton relâché après le clic qui lance la commande — depuis un menu, un ruban, une
+      palette — tombe dans le jig et pose un sommet que personne n'a demandé ;</li>
+    <li>le clic suivant est pris à l'<strong>enfoncement</strong> par le jig en cours, donc son
+      relâchement est pris par le jig d'après : <strong>un clic donne deux sommets</strong>.</li>
+  </ul>
+  <p>C'est ce qui fabriquait les éperons dans les angles — le pic visible en haut à droite du mur
+  de la copie d'écran est un segment parasite de quelques centimètres. Ce drapeau n'a de sens que
+  pour un jig de <em>glissement</em> (presser, traîner, relâcher) ; ici on acquiert un point, et
+  seul un vrai clic doit compter.</p>
+  <p>Ceinture et bretelles : le champ <code>Resultat</code> du jig vaut <code>Point</code> dès que
+  la <strong>souris a bougé</strong> — le <code>Sampler</code> le pose à chaque échantillon. Il ne
+  dit donc pas qu'un clic a eu lieu. Ce qui le dit, c'est le statut que <code>Drag</code> rend, et
+  c'est lui qui tranche désormais.</p>
+
+  <h4>L'aperçu ne montrait qu'une ligne</h4>
+  <blockquote>« je souhaite, lorsque je dessine, avoir la vision du mur avec sa largeur »</blockquote>
+  <p>L'aperçu dynamique dessinait l'<strong>axe</strong>. Il dessine maintenant le mur : ses deux
+  faces, ses angles en onglet, sa justification, et ses arcs — en passant par
+  <code>DecouperTroncons</code> et les contours, c'est-à-dire <strong>le chemin exact du dessin
+  final</strong>. Un aperçu qui recalculerait l'épaisseur à sa façon finirait par ne plus montrer
+  le mur qu'on obtient. Tout échec y est silencieux : un aperçu reste un aperçu, et il ne doit ni
+  clignoter ni arrêter le tracé.</p>
+
+  <h4><code>[F]ermer</code> laissait une couture</h4>
+  <p><code>[F]ermer</code> ajoutait le premier point à la fin, puis le contour était construit
+  <strong>comme un tracé ouvert</strong>. Le sommet de la couture recevait donc deux
+  <strong>bouchons droits</strong> au lieu d'un onglet : sur le plan, une pointe émoussée avec une
+  encoche, au point même où le mur aurait dû se refermer.</p>
+  <p>Un mur fermé entoure un vide : il n'a pas de bout. Il pose désormais <strong>deux
+  contours</strong> — l'extérieur et l'intérieur —, mitrés à tous leurs sommets, couture comprise.
+  C'est ce que porte un plan d'architecte : le nu extérieur, le nu intérieur, et la matière entre
+  les deux. Le remplissage reçoit l'anneau intérieur comme <strong>trou</strong>, sans quoi un
+  solide noierait la pièce.</p>
+  <p class="note">Le banc épingle le défaut par la <strong>forme</strong>, pas par l'aire : sur un
+  carré de 4 m, l'encoche de la couture ne change l'aire que de quelques millièmes. L'ancien
+  contour portait les deux bouts de bouchon (0 ; 0,10) et (0,10 ; 0) <strong>sans</strong> le coin
+  intérieur (0,10 ; 0,10) ; l'anneau porte le coin et aucun bouchon.</p>
+
+  <h4>La fusion décidait sur des boîtes englobantes</h4>
+  <blockquote>« tes fusions de mur ne sont pas bonnes »</blockquote>
+  <p>La seule condition pour qu'un mur du dessin entre dans l'union était que sa <strong>boîte
+  englobante</strong> touche celle du mur posé. Or une boîte ne répond pas à la question « est-ce
+  que ça se touche ? », elle répond à « est-ce impossible ? ». La boîte d'un pan en diagonale
+  couvre tout un étage : la fusion y attrapait des refends situés à dix mètres, les effaçait, et
+  les reposait recollés.</p>
+  <p>La boîte reste le <strong>pré-filtre</strong> — bon marché, et elle élimine la plupart des
+  couples. Ce qui tranche désormais est la géométrie : une arête à moins d'un millimètre d'une
+  arête, ou un sommet de l'un dans l'autre. Les arcs sont tessellés avec une flèche au quart de la
+  marge.</p>
+  <p class="note">Le banc a attrapé un bug de ce test pendant son écriture : la boîte était
+  calculée sur les sommets <strong>bruts</strong>, donc elle ignorait le ventre d'un arc — un
+  refend posé sur un mur courbe était écarté sans même être examiné. C'est le contour
+  <strong>tessellé</strong> qui est encadré.</p>
+  <p>Deux garde-fous s'ajoutent :</p>
+  <ul>
+    <li><strong>un mur fermé n'entre pas dans une union.</strong> Son anneau intérieur est un trou,
+      et l'union ne sait pas resoustraire un trou : elle le comblerait, et la pièce disparaîtrait
+      sous la matière ;</li>
+    <li><strong>autant de boucles que de contours ⇒ rien n'est uni.</strong> L'union a recopié ce
+      qu'on lui a donné ; effacer les originaux pour les remplacer à l'identique ferait perdre
+      leurs XData — l'axe, que <code>PORTE</code> et <code>OUVERTURE</code> lisent — sans rien
+      gagner.</li>
+  </ul>
+
+  <h3>La jonction par l'axe — ce que font les autres logiciels</h3>
+  <blockquote>« inspire-toi des autres logiciels qui arrivent à dessiner des murs pour améliorer
+  ta fonction »</blockquote>
+  <p>Ce qu'ils font tous, sous des noms différents — <em>wall cleanup</em> dans AutoCAD
+  Architecture, <em>wall join</em> dans Revit, connexion dans ArchiCAD — tient en une phrase :
+  <strong>un mur ne se raccorde pas par ses faces, il se raccorde par son axe.</strong> Quand on
+  amène un refend sur un pan existant, ils ne laissent pas le nouveau mur s'arrêter où le clic est
+  tombé : ils prolongent son axe <strong>jusqu'à l'axe du mur rencontré</strong>.</p>
+  <p>C'est ce qui manquait ici, et ce qui rendait la fusion inopérante au moment où elle aurait
+  servi : un clic à deux centimètres près laissait un interstice ou un dépassement, donc deux corps
+  qui ne se touchent pas, donc rien à unir.</p>
+  <p>Désormais, le <strong>premier et le dernier point</strong> du tracé rejoignent l'axe du mur de
+  même type dans le corps duquel ils tombent. Trois limites, toutes volontaires :</p>
+  <div class="tw"><table>
+    <tbody>
+      <tr><td>la distance de nettoyage</td><td>la <strong>demi-largeur du mur rencontré</strong>, plus le millimètre de contact. Ce n'est pas un réglage inventé : c'est l'épaisseur du mur, qui est une mesure. Un mur plus épais attrape de plus loin, et c'est juste — son corps est plus large</td></tr>
+      <tr><td>les bouts seulement</td><td>un sommet intermédiaire qui frôle un mur n'est pas une jonction, c'est un mur qui en <strong>longe</strong> un autre ; le déplacer trahirait le relevé</td></tr>
+      <tr><td>jamais sur un tracé fermé</td><td>il n'a pas de bout libre</td></tr>
+    </tbody>
+  </table></div>
+  <p>Le déplacement est <strong>annoncé</strong> en ligne de commande, en centimètres : un point
+  qui bouge sans explication est pire qu'un point qui ne bouge pas.</p>
 
   <h3 id="fusion-murs">La fusion des murs — ce qui fermait mal</h3>
 
@@ -9739,7 +9841,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">30</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>10171 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>10299 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner

@@ -119,6 +119,197 @@ namespace AutoCADExtensions.Modules.Batiment
         }
 
 
+        // ─── Le contact RÉEL, et pourquoi la boîte ne suffit pas ─────────────────
+
+        /// <summary>
+        /// **Deux contours se touchent-ils vraiment ?**
+        ///
+        /// La boîte englobante ne répond pas à cette question, elle répond à une autre :
+        /// « est-ce impossible ? ». Décider avec elle, c'est unir un mur de façade à un
+        /// refend situé à dix mètres, parce que la boîte du premier couvre tout l'étage.
+        /// Signalé à l'essai — « tes fusions de mur ne sont pas bonnes » —, et c'est bien
+        /// ce que le code faisait : <see cref="BoitesSeTouchent"/> était le SEUL critère.
+        ///
+        /// Elle reste le pré-filtre, parce qu'elle est bon marché et qu'elle élimine la
+        /// grande majorité des couples. Ce qui tranche ensuite, c'est la géométrie :
+        ///
+        ///   • une arête de l'un à moins de <paramref name="marge"/> d'une arête de
+        ///     l'autre — deux murs bord à bord, le cas le plus courant ;
+        ///   • ou un sommet de l'un DANS l'autre — un recouvrement franc, sans que les
+        ///     bords soient proches.
+        ///
+        /// Les arcs sont tessellés, avec une flèche inférieure au quart de la marge :
+        /// l'erreur de corde reste donc largement sous le seuil de décision.
+        /// </summary>
+        public static bool ContoursSeTouchent(IList<double> ptsA, IList<double> bulgesA,
+                                              IList<double> ptsB, IList<double> bulgesB,
+                                              double marge)
+        {
+            if (double.IsNaN(marge) || marge < 0) marge = 0;
+
+            // La tessellation AVANT le pré-filtre, et le banc a montré pourquoi : la
+            // boîte des sommets BRUTS ignore le ventre d'un arc. Le contour d'un mur
+            // courbe sort largement de la boîte de ses sommets, et un refend posé sur
+            // sa courbe était écarté sans même être examiné. Un contour droit est
+            // simplement recopié, donc cela ne coûte rien au cas courant.
+            double[] a = Tesseller(ptsA, bulgesA, marge / 4.0);
+            double[] b = Tesseller(ptsB, bulgesB, marge / 4.0);
+            if (a == null || b == null) return false;
+            if (!BoitesSeTouchent(a, b, marge)) return false;
+
+            int na = a.Length / 2, nb = b.Length / 2;
+            if (na < 2 || nb < 2) return false;
+
+            for (int i = 0; i < na; i++)
+            {
+                int i2 = (i + 1) % na;
+                for (int j = 0; j < nb; j++)
+                {
+                    int j2 = (j + 1) % nb;
+                    double d = DistanceSegments(a[2 * i], a[2 * i + 1], a[2 * i2], a[2 * i2 + 1],
+                                                b[2 * j], b[2 * j + 1], b[2 * j2], b[2 * j2 + 1]);
+                    if (d <= marge) return true;
+                }
+            }
+
+            // Pas de bord commun : reste le recouvrement franc, l'un dans l'autre.
+            if (PointDansPolygone(b, a[0], a[1])) return true;
+            if (PointDansPolygone(a, b[0], b[1])) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Un contour tessellé : les arcs deviennent des cordes, assez courtes pour que
+        /// leur FLÈCHE reste sous <paramref name="flecheMax"/>. Un contour sans bulge est
+        /// recopié tel quel — c'est le cas courant, et il ne coûte rien.
+        /// </summary>
+        public static double[] Tesseller(IList<double> pts, IList<double> bulges, double flecheMax)
+        {
+            if (pts == null || pts.Count < 4) return null;
+            int n = pts.Count / 2;
+
+            bool courbe = false;
+            if (bulges != null)
+                for (int i = 0; i < bulges.Count; i++)
+                    if (Math.Abs(bulges[i]) >= 1e-9) { courbe = true; break; }
+
+            if (!courbe)
+            {
+                double[] copie = new double[pts.Count];
+                for (int i = 0; i < pts.Count; i++) copie[i] = pts[i];
+                return copie;
+            }
+            if (!(flecheMax > 0)) flecheMax = 1e-4;
+
+            List<double> res = new List<double>();
+            for (int i = 0; i < n; i++)
+            {
+                int j = (i + 1) % n;
+                double ax = pts[2 * i], ay = pts[2 * i + 1];
+                double bx = pts[2 * j], by = pts[2 * j + 1];
+                res.Add(ax); res.Add(ay);
+
+                double bu = bulges != null && i < bulges.Count ? bulges[i] : 0;
+                if (Math.Abs(bu) < 1e-9) continue;
+
+                double cx, cy, r, a0, sweep;
+                MurArc.DonneesArc(ax, ay, bx, by, bu, out cx, out cy, out r, out a0, out sweep);
+                if (!(r > 0)) continue;
+
+                // Flèche d'une corde d'angle t : r(1 − cos(t/2)). On prend le plus petit
+                // nombre de cordes qui tienne sous la flèche demandée.
+                double rapport = 1.0 - flecheMax / r;
+                int morceaux;
+                if (rapport <= -1.0) morceaux = 2;
+                else
+                {
+                    double tMax = 2.0 * Math.Acos(rapport > 1.0 ? 1.0 : rapport);
+                    morceaux = tMax > 1e-9
+                        ? (int)Math.Ceiling(Math.Abs(sweep) / tMax)
+                        : 64;
+                }
+                if (morceaux < 2) morceaux = 2;
+                if (morceaux > 256) morceaux = 256;
+
+                for (int k = 1; k < morceaux; k++)
+                {
+                    double ang = a0 + sweep * k / morceaux;
+                    res.Add(cx + r * Math.Cos(ang));
+                    res.Add(cy + r * Math.Sin(ang));
+                }
+            }
+            return res.ToArray();
+        }
+
+        /// <summary>
+        /// Ce point est-il à l'intérieur de ce polygone fermé ? Lancer de rayon, règle
+        /// pair/impair. Un point posé exactement sur le bord peut tomber d'un côté ou de
+        /// l'autre, et cela n'a pas d'importance ici : ce cas-là est déjà attrapé par la
+        /// distance entre arêtes, qui est testée avant.
+        /// </summary>
+        public static bool PointDansPolygone(IList<double> poly, double x, double y)
+        {
+            if (poly == null) return false;
+            int n = poly.Count / 2;
+            if (n < 3) return false;
+            bool dedans = false;
+            for (int i = 0, j = n - 1; i < n; j = i++)
+            {
+                double xi = poly[2 * i], yi = poly[2 * i + 1];
+                double xj = poly[2 * j], yj = poly[2 * j + 1];
+                if (((yi > y) != (yj > y))
+                    && (x < (xj - xi) * (y - yi) / (yj - yi) + xi))
+                {
+                    dedans = !dedans;
+                }
+            }
+            return dedans;
+        }
+
+        /// <summary>Distance entre deux segments du plan, zéro s'ils se croisent.</summary>
+        public static double DistanceSegments(double ax, double ay, double bx, double by,
+                                              double cx, double cy, double dx, double dy)
+        {
+            if (SegmentsSeCroisent(ax, ay, bx, by, cx, cy, dx, dy)) return 0.0;
+            double m = DistancePointSegment(ax, ay, cx, cy, dx, dy);
+            m = Math.Min(m, DistancePointSegment(bx, by, cx, cy, dx, dy));
+            m = Math.Min(m, DistancePointSegment(cx, cy, ax, ay, bx, by));
+            m = Math.Min(m, DistancePointSegment(dx, dy, ax, ay, bx, by));
+            return m;
+        }
+
+        /// <summary>Distance d'un point à un segment.</summary>
+        public static double DistancePointSegment(double px, double py,
+                                                  double ax, double ay, double bx, double by)
+        {
+            double vx = bx - ax, vy = by - ay;
+            double l2 = vx * vx + vy * vy;
+            if (l2 < 1e-24) return Math.Sqrt((px - ax) * (px - ax) + (py - ay) * (py - ay));
+            double t = ((px - ax) * vx + (py - ay) * vy) / l2;
+            if (t < 0) t = 0;
+            else if (t > 1) t = 1;
+            double qx = ax + t * vx, qy = ay + t * vy;
+            return Math.Sqrt((px - qx) * (px - qx) + (py - qy) * (py - qy));
+        }
+
+        private static bool SegmentsSeCroisent(double ax, double ay, double bx, double by,
+                                               double cx, double cy, double dx, double dy)
+        {
+            double d1 = Cote(cx, cy, dx, dy, ax, ay);
+            double d2 = Cote(cx, cy, dx, dy, bx, by);
+            double d3 = Cote(ax, ay, bx, by, cx, cy);
+            double d4 = Cote(ax, ay, bx, by, dx, dy);
+            return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0))
+                && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+        }
+
+        private static double Cote(double ax, double ay, double bx, double by,
+                                   double px, double py)
+        {
+            return (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+        }
+
+
         // ─── Recoller les morceaux que l'union rend ──────────────────────────────
 
         /// <summary>

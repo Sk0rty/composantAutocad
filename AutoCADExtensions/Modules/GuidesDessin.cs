@@ -131,6 +131,24 @@ namespace AutoCADExtensions.Modules
         internal enum Issue { Point, MotCle, Terminer, Annuler }
 
         /// <summary>
+        /// De quoi dessiner, pendant le tracé, le mur **avec sa largeur** : une largeur
+        /// par segment déjà posé, celle du segment en cours, et la justification qui
+        /// décale l'axe. Null pour les tracés qui n'ont pas d'épaisseur — une
+        /// canalisation, une clôture —, qui gardent l'aperçu en ligne.
+        /// </summary>
+        internal sealed class ApercuEpaisseur
+        {
+            /// <summary>Largeur de chaque segment déjà posé (m).</summary>
+            internal double[] Largeurs;
+            /// <summary>Largeur du segment en cours de tracé (m).</summary>
+            internal double LargeurCourante;
+            /// <summary>La justification du mur : elle décale l'axe, donc l'aperçu.</summary>
+            internal Justification Just;
+            /// <summary>Justification inversée.</summary>
+            internal bool Inverse;
+        }
+
+        /// <summary>
         /// Saisie d'un point avec aperçu dynamique : les guides s'affichent pendant que la
         /// souris bouge, et le point rendu est DÉJÀ ajusté.
         ///
@@ -156,6 +174,13 @@ namespace AutoCADExtensions.Modules
             private readonly bool _aTangente;
             private readonly double _tangente;
 
+            /// <summary>
+            /// De quoi dessiner le mur AVEC SA LARGEUR pendant le tracé, ou null pour
+            /// n'afficher que l'axe. Demandé à l'essai : « je souhaite, lorsque je
+            /// dessine, avoir la vision du mur avec sa largeur ».
+            /// </summary>
+            private readonly ApercuEpaisseur _epaisseur;
+
             private Point3d _brut;
             private bool _premierPassage = true;
 
@@ -172,7 +197,17 @@ namespace AutoCADExtensions.Modules
                               string messageEtMots, string motsGlobaux, bool permetEntree,
                               double[] tracePlat, double[] traceBulges,
                               bool aTangente, double tangente)
+                : this(aAncre, ancre, aides, tol, modeArc, messageEtMots, motsGlobaux,
+                       permetEntree, tracePlat, traceBulges, aTangente, tangente, null)
             {
+            }
+
+            internal JigPoint(bool aAncre, Point3d ancre, Aides aides, double tol, bool modeArc,
+                              string messageEtMots, string motsGlobaux, bool permetEntree,
+                              double[] tracePlat, double[] traceBulges,
+                              bool aTangente, double tangente, ApercuEpaisseur epaisseur)
+            {
+                _epaisseur = epaisseur;
                 _aAncre = aAncre;
                 _ancre = ancre;
                 _aides = aides;
@@ -191,8 +226,22 @@ namespace AutoCADExtensions.Modules
             protected override SamplerStatus Sampler(JigPrompts prompts)
             {
                 JigPromptPointOptions opts = new JigPromptPointOptions();
+                // **Pas de `AcceptMouseUpAsPoint`**, et c'est le correctif d'un défaut
+                // signalé à l'essai : « au départ quand je lance la fonction tu me
+                // sélectionnes le premier point alors que je n'ai encore cliqué nulle
+                // part, de plus des clics non voulus s'effectuent sans mon accord ».
+                //
+                // Ce drapeau fait accepter un RELÂCHEMENT de bouton comme un point. Le
+                // bouton relâché après le clic qui a lancé la commande — depuis un menu,
+                // un ruban, une palette — tombe alors dans le jig et pose un sommet que
+                // personne n'a demandé ; et comme le clic suivant est pris à l'ENFONCEMENT
+                // par le jig en cours, son relâchement est pris par le jig d'après : un
+                // clic donne DEUX sommets. C'est ce qui fabrique les éperons qu'on voit
+                // dans les angles.
+                //
+                // Il n'a de sens que pour un jig de GLISSEMENT (presser, traîner,
+                // relâcher). Ici on acquiert un point : seul un vrai clic doit compter.
                 opts.UserInputControls = UserInputControls.Accept3dCoordinates
-                                       | UserInputControls.AcceptMouseUpAsPoint
                                        | UserInputControls.GovernedByOrthoMode;
                 if (_permetEntree)
                     opts.UserInputControls |= UserInputControls.NullResponseAccepted;
@@ -258,14 +307,24 @@ namespace AutoCADExtensions.Modules
                 }
 
                 // Le segment en cours.
+                double bulgeEnCours = 0;
                 if (_aAncre && Ajust != null)
                 {
-                    double bulge = 0;
                     if (_modeArc && _aTangente)
                     {
-                        bulge = MurArc.BulgeTangent(_ancre.X, _ancre.Y, _tangente, Ajust.X, Ajust.Y);
+                        bulgeEnCours = MurArc.BulgeTangent(_ancre.X, _ancre.Y, _tangente,
+                                                           Ajust.X, Ajust.Y);
                     }
-                    DessineSegment(draw, _ancre.X, _ancre.Y, Ajust.X, Ajust.Y, bulge);
+                    DessineSegment(draw, _ancre.X, _ancre.Y, Ajust.X, Ajust.Y, bulgeEnCours);
+                }
+
+                // ── LE MUR AVEC SA LARGEUR ──────────────────────────────────────
+                // Les deux faces, calculées par les MÊMES règles que le mur final :
+                // un aperçu qui se dessinerait autrement mentirait, et c'est le genre
+                // de mensonge qu'on ne découvre qu'après le clic.
+                if (_epaisseur != null && _aAncre && Ajust != null)
+                {
+                    DessineEpaisseur(draw, bulgeEnCours);
                 }
 
                 // Les guides, par-dessus.
@@ -285,6 +344,85 @@ namespace AutoCADExtensions.Modules
 
                 draw.SubEntityTraits.Color = avant;
                 return true;
+            }
+
+            /// <summary>
+            /// Les deux faces du mur en cours de tracé, contour par contour.
+            ///
+            /// Le tracé provisoire est celui déjà posé PLUS le point sous la souris ; il
+            /// passe par <see cref="MurRules.DecouperTroncons"/> et les contours, c'est-à-dire
+            /// par le chemin exact du dessin final, justification comprise. Un aperçu qui
+            /// recalculerait l'épaisseur à sa façon finirait par ne plus montrer le mur
+            /// qu'on obtient.
+            ///
+            /// Tout échec est silencieux : l'aperçu n'est qu'un aperçu, et une largeur
+            /// impossible à contourer pendant un mouvement de souris ne doit pas faire
+            /// clignoter un message ni arrêter le jig.
+            /// </summary>
+            private void DessineEpaisseur(WorldDraw draw, double bulgeEnCours)
+            {
+                try
+                {
+                    int np = _tracePlat.Length / 2;
+                    double[] axe = new double[(np + 1) * 2];
+                    Array.Copy(_tracePlat, axe, _tracePlat.Length);
+                    axe[2 * np] = Ajust.X;
+                    axe[2 * np + 1] = Ajust.Y;
+
+                    int nseg = np;                       // un segment de plus que le posé
+                    double[] bulges = new double[nseg];
+                    for (int i = 0; i + 1 < nseg; i++)
+                    {
+                        bulges[i] = _traceBulges != null && i < _traceBulges.Length
+                                    ? _traceBulges[i] : 0;
+                    }
+                    bulges[nseg - 1] = bulgeEnCours;
+
+                    double[] largeurs = new double[nseg];
+                    for (int i = 0; i < nseg; i++)
+                    {
+                        largeurs[i] = _epaisseur.Largeurs != null && i < _epaisseur.Largeurs.Length
+                                      ? _epaisseur.Largeurs[i] : _epaisseur.LargeurCourante;
+                    }
+                    largeurs[nseg - 1] = _epaisseur.LargeurCourante;
+
+                    List<MurRules.Troncon> troncons = MurRules.DecouperTroncons(
+                        axe, bulges, largeurs, null, _epaisseur.Just, _epaisseur.Inverse);
+                    if (troncons == null) return;
+
+                    foreach (MurRules.Troncon t in troncons)
+                    {
+                        MurRules.AnneauxFermes fermes =
+                            MurRules.ContourFerme(t.AxePlat, t.Bulges, t.Largeur);
+                        if (fermes != null)
+                        {
+                            DessineAnneau(draw, fermes.Exterieur);
+                            DessineAnneau(draw, fermes.Interieur);
+                            continue;
+                        }
+                        DessineAnneau(draw, MurRules.ContourTronconArc(
+                            t.AxePlat, t.Bulges, t.Largeur));
+                    }
+                }
+                catch (System.Exception)
+                {
+                    // Un aperçu rate en silence : le tracé, lui, continue.
+                }
+            }
+
+            /// <summary>Un contour fermé de l'aperçu, bulges compris.</summary>
+            private static void DessineAnneau(WorldDraw draw, Chemin anneau)
+            {
+                if (anneau == null || anneau.NbPoints < 3) return;
+                int n = anneau.NbPoints;
+                for (int i = 0; i < n; i++)
+                {
+                    int j = (i + 1) % n;
+                    double b = anneau.Bulges != null && i < anneau.Bulges.Length
+                               ? anneau.Bulges[i] : 0;
+                    DessineSegment(draw, anneau.Pts[2 * i], anneau.Pts[2 * i + 1],
+                                   anneau.Pts[2 * j], anneau.Pts[2 * j + 1], b);
+                }
             }
 
             /// <summary>

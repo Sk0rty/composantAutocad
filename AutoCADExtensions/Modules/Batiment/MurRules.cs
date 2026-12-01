@@ -404,6 +404,19 @@ namespace AutoCADExtensions.Modules.Batiment
                     axe = dec2.Pts;
                     axeBulges = dec2.Bulges;
                 }
+                else if (Math.Abs(decalages[debut]) > 1e-12 && TraceFerme(sous))
+                {
+                    // Tronçon FERMÉ décalé par la justification : l'axe doit être mitré
+                    // à sa couture lui aussi, sinon le décalage y laisse un ressaut que
+                    // les deux faces recopient ensuite fidèlement.
+                    double[] anneau = DecalerTraceFermee(sous, decalages[debut]);
+                    if (anneau == null) return null;
+                    axe = new double[anneau.Length + 2];
+                    Array.Copy(anneau, axe, anneau.Length);
+                    // On rétablit la convention : le dernier point répète le premier.
+                    axe[anneau.Length] = anneau[0];
+                    axe[anneau.Length + 1] = anneau[1];
+                }
                 else
                 {
                     double[] dec = new double[nptsT - 1];
@@ -507,6 +520,146 @@ namespace AutoCADExtensions.Modules.Batiment
 
             if (pts.Count < 6) return null;
             return new Chemin { Pts = pts.ToArray(), Bulges = bul.ToArray() };
+        }
+
+        /// <summary>
+        /// Les deux anneaux d'un mur FERMÉ : son contour extérieur et son contour
+        /// intérieur. Un mur fermé n'a pas de bouchon — il n'a pas de bout.
+        /// </summary>
+        public sealed class AnneauxFermes
+        {
+            /// <summary>Le contour extérieur, fermé.</summary>
+            public Chemin Exterieur;
+            /// <summary>Le contour intérieur — le vide que le mur entoure.</summary>
+            public Chemin Interieur;
+        }
+
+        /// <summary>
+        /// Le tracé revient-il à son point de départ ? Le dernier point répète alors le
+        /// premier, à <see cref="TolerancePoint"/> près : c'est ce que `[F]ermer` écrit.
+        /// </summary>
+        public static bool TraceFerme(IList<double> axePlat)
+        {
+            if (axePlat == null) return false;
+            int np = axePlat.Count / 2;
+            // Trois segments au moins : deux points qui se répètent ne font pas un tour.
+            if (np < 4) return false;
+            double dx = axePlat[0] - axePlat[2 * (np - 1)];
+            double dy = axePlat[1] - axePlat[2 * (np - 1) + 1];
+            return Math.Sqrt(dx * dx + dy * dy) <= TolerancePoint;
+        }
+
+        /// <summary>
+        /// Décale un tracé FERMÉ de `d`, en onglet **à tous les sommets, y compris celui
+        /// de la couture**.
+        ///
+        /// C'est ce qui manquait, et cela se voyait : `[F]ermer` ajoutait le premier
+        /// point à la fin, puis le contour était construit comme un tracé OUVERT. Le
+        /// sommet de départ recevait donc deux BOUCHONS droits — un pour le premier
+        /// segment, un pour le dernier — au lieu d'un onglet, et le mur se terminait sur
+        /// une pointe émoussée avec une encoche, au point même où il aurait dû se
+        /// refermer proprement.
+        ///
+        /// Entrée : `np` points dont le dernier répète le premier. Sortie : l'anneau de
+        /// `np − 1` sommets, sans répétition — c'est `Closed` qui ferme une polyligne.
+        /// Null si un segment est dégénéré.
+        ///
+        /// Aucune limite d'onglet n'est posée ici, et ce n'est pas un oubli : la saisie
+        /// refuse déjà tout sommet sous <see cref="AngleSommetMinDeg"/> (15°), ce qui
+        /// borne l'onglet à 1/sin(7,5°) ≈ 7,7 demi-largeurs. Une limite de plus ne
+        /// couperait que des angles que personne ne peut tracer.
+        /// </summary>
+        public static double[] DecalerTraceFermee(IList<double> ptsFermes, double d)
+        {
+            if (ptsFermes == null) return null;
+            int np = ptsFermes.Count / 2;
+            int nseg = np - 1;                 // le dernier point répète le premier
+            if (nseg < 3) return null;
+
+            double[] ax = new double[nseg], ay = new double[nseg];
+            double[] ux = new double[nseg], uy = new double[nseg];
+            for (int i = 0; i < nseg; i++)
+            {
+                double x1 = ptsFermes[2 * i], y1 = ptsFermes[2 * i + 1];
+                double x2 = ptsFermes[2 * i + 2], y2 = ptsFermes[2 * i + 3];
+                double dx = x2 - x1, dy = y2 - y1;
+                double len = Math.Sqrt(dx * dx + dy * dy);
+                if (len < 1e-12) return null;
+                dx /= len; dy /= len;
+                ux[i] = dx; uy[i] = dy;
+                // Même normale que partout ailleurs : « +d » = (−dy, dx).
+                ax[i] = x1 - dy * d; ay[i] = y1 + dx * d;
+            }
+
+            double[] res = new double[nseg * 2];
+            for (int i = 0; i < nseg; i++)
+            {
+                // Le sommet i est l'onglet entre le segment PRÉCÉDENT et le segment i.
+                // Pour i = 0, le précédent est le DERNIER : c'est tout le propos.
+                int prec = (i + nseg - 1) % nseg;
+                double px, py;
+                if (Intersection(ax[prec], ay[prec], ux[prec], uy[prec],
+                                 ax[i], ay[i], ux[i], uy[i], out px, out py))
+                {
+                    res[2 * i] = px; res[2 * i + 1] = py;
+                }
+                else
+                {
+                    // Deux segments alignés : le décalage simple est déjà le bon point.
+                    res[2 * i] = ax[i]; res[2 * i + 1] = ay[i];
+                }
+            }
+            return res;
+        }
+
+        /// <summary>
+        /// Les deux contours d'un mur FERMÉ de largeur constante : l'extérieur et
+        /// l'intérieur, tous deux fermés et mitrés partout.
+        ///
+        /// **Pourquoi deux anneaux et non un contour unique.** Un mur fermé entoure un
+        /// vide. Le dessiner d'un seul trait obligerait à relier l'extérieur à
+        /// l'intérieur par une couture qui n'existe pas dans l'ouvrage — c'est
+        /// exactement ce que faisait le contour ouvert, et la couture se voyait. Deux
+        /// anneaux, c'est ce que porte un plan d'architecte : le nu extérieur, le nu
+        /// intérieur, et la matière entre les deux.
+        ///
+        /// L'anneau rendu comme `Exterieur` est celui qui ENTOURE l'autre, quel que soit
+        /// le sens de parcours du tracé : il est reconnu à l'aire algébrique
+        /// (<see cref="AirePolygone"/>), parce que le côté « +w/2 » est la gauche du
+        /// tracé, donc l'intérieur quand on tourne dans le sens direct et l'extérieur
+        /// quand on tourne dans l'autre. Le remplissage en dépend : l'intérieur est son
+        /// TROU.
+        ///
+        /// Rend null si le tracé n'est pas fermé, s'il porte un ARC — le décalage
+        /// concentrique d'un anneau courbe n'est pas traité ici, et l'appelant le dit
+        /// plutôt que de dessiner faux — ou si un décalage échoue.
+        /// </summary>
+        public static AnneauxFermes ContourFerme(IList<double> axePlat, IList<double> bulges,
+                                                 double largeur)
+        {
+            if (!TraceFerme(axePlat) || !(largeur > 0)) return null;
+            if (bulges != null)
+            {
+                for (int i = 0; i < bulges.Count; i++)
+                    if (Math.Abs(bulges[i]) >= MurArc.EpsBulge) return null;
+            }
+
+            double hw = largeur / 2.0;
+            double[] gauche = DecalerTraceFermee(axePlat, hw);
+            double[] droite = DecalerTraceFermee(axePlat, -hw);
+            if (gauche == null || droite == null) return null;
+            if (gauche.Length < 6 || droite.Length < 6) return null;
+
+            // Le plus grand des deux en valeur absolue d'aire entoure l'autre.
+            bool gaucheDehors = Math.Abs(AirePolygone(gauche)) >= Math.Abs(AirePolygone(droite));
+            double[] dehors = gaucheDehors ? gauche : droite;
+            double[] dedans = gaucheDehors ? droite : gauche;
+
+            return new AnneauxFermes
+            {
+                Exterieur = new Chemin { Pts = dehors, Bulges = new double[dehors.Length / 2] },
+                Interieur = new Chemin { Pts = dedans, Bulges = new double[dedans.Length / 2] }
+            };
         }
 
         private static double[] ContourTronconDroit(IList<double> axePlat, double largeur)

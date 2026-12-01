@@ -71,6 +71,13 @@ namespace AutoCADExtensions
                 + " (le 1er demande un point intermediaire)");
             ed.WriteMessage("\n     [G]uides : apercu dynamique, directions et alignements"
                 + " des murs existants (actif par defaut)");
+            ed.WriteMessage("\n     l'apercu montre le mur AVEC SA LARGEUR et sa"
+                + " justification, calcule par les memes regles que le dessin final");
+            ed.WriteMessage("\n     jonction : un bout qui tombe dans le corps d'un mur du"
+                + " MEME type rejoint son AXE -- c'est ainsi que les logiciels de batiment"
+                + " font un T propre, quel que soit le clic");
+            ed.WriteMessage("\n     [F]ermer pose DEUX contours, exterieur et interieur :"
+                + " un mur ferme entoure un vide, il n'a pas de bout a boucher");
             ed.WriteMessage("\n  PORTE        - Percer un mur et y poser une porte du gabarit");
             ed.WriteMessage("\n  OUVERTURE    - Percer un mur (baie, sans bloc)");
             ed.WriteMessage("\n  MURET        - Muret d'amenagement exterieur (A800)");

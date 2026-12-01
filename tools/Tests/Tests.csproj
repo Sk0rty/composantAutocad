@@ -28,6 +28,9 @@
     <Compile Include="TestsRegard.cs" />
     <Compile Include="TestsRegardForme.cs" />
     <Compile Include="TestsPlacementDeuxAxes.cs" />
+    <Compile Include="TestsMurFerme.cs" />
+    <Compile Include="TestsMurContact.cs" />
+    <Compile Include="TestsMurJonction.cs" />
     <Compile Include="TestsFilEau.cs" />
     <Compile Include="TestsCoupe.cs" />
     <Compile Include="TestsCanalisation.cs" />
@@ -108,6 +111,7 @@
     <Compile Include="../../AutoCADExtensions/Modules/CalquesArod.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Batiment/MurRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Batiment/MurFusionRules.cs" />
+    <Compile Include="../../AutoCADExtensions/Modules/Batiment/MurJonctionRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Canalisations/TraceAssisteRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Canalisations/SymboleChangementRules.cs" />
     <Compile Include="../../AutoCADExtensions/Modules/Batiment/MurArc.cs" />

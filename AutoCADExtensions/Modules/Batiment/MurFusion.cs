@@ -40,14 +40,21 @@ namespace AutoCADExtensions.Modules.Batiment
                 return false;
             }
 
-            // 1. La boîte de ce qu'on vient de poser.
+            // 1. Ce qu'on vient de poser : la boîte d'ensemble pour le pré-filtre, et
+            //    la GÉOMÉTRIE de chaque contour pour le vrai test de contact.
             List<double> boitePosee = new List<double>();
             List<ObjectId> aUnir = new List<ObjectId>();
+            List<double[]> posesPts = new List<double[]>();
+            List<double[]> posesBulges = new List<double[]>();
             foreach (ObjectId id in nouveaux)
             {
                 Polyline pl = tr.GetObject(id, OpenMode.ForRead) as Polyline;
                 if (pl == null || !pl.Closed) continue;
                 AjouterSommets(pl, boitePosee);
+                double[] pts, bul;
+                Geometrie(pl, out pts, out bul);
+                posesPts.Add(pts);
+                posesBulges.Add(bul);
                 aUnir.Add(id);
             }
             if (aUnir.Count == 0) { motif = "aucun contour ferme a unir."; return false; }
@@ -66,11 +73,32 @@ namespace AutoCADExtensions.Modules.Batiment
                     continue;
                 if (!MurFusionRules.PeutFusionner(type, t)) continue;
 
+                // Un mur FERMÉ est posé en deux anneaux, et son anneau intérieur est un
+                // TROU. L'union ne sait pas resoustraire un trou : elle le comblerait,
+                // et la pièce disparaîtrait sous la matière. On n'y touche pas.
+                if (axe != null && MurRules.TraceFerme(axe)) continue;
+
                 List<double> boite = new List<double>();
                 AjouterSommets(pl, boite);
                 if (!MurFusionRules.BoitesSeTouchent(boitePosee, boite,
                                                      MurFusionRules.MargeContact))
                     continue;
+
+                // LE VRAI TEST. La boîte dit seulement que ce n'est pas impossible ;
+                // elle a longtemps décidé seule, et c'est ce qui unissait une façade à
+                // un refend situé dix mètres plus loin. Ce qui tranche, c'est la
+                // géométrie : le contour doit toucher l'un des contours qu'on pose.
+                double[] candPts, candBulges;
+                Geometrie(pl, out candPts, out candBulges);
+                bool touche = false;
+                for (int i = 0; i < posesPts.Count && !touche; i++)
+                {
+                    touche = MurFusionRules.ContoursSeTouchent(
+                        posesPts[i], posesBulges[i], candPts, candBulges,
+                        MurFusionRules.MargeContact);
+                }
+                if (!touche) continue;
+
                 aUnir.Add(id);
             }
 
@@ -133,6 +161,18 @@ namespace AutoCADExtensions.Modules.Batiment
                     return false;
                 }
 
+                // Autant de boucles que de contours : l'union n'a RIEN uni -- elle a
+                // recopie ce qu'on lui a donne. Effacer les originaux pour les remplacer
+                // a l'identique ferait perdre leurs XData (l'axe, que PORTE et OUVERTURE
+                // lisent) sans rien gagner. On s'arrete, et on le dit.
+                if (lesBoucles.Count >= aUnir.Count)
+                {
+                    motif = "les contours ne se recouvrent pas : rien n'est uni, ils"
+                          + " restent tels qu'ils ont ete poses.";
+                    boucles = 0;
+                    return false;
+                }
+
                 // 5. Poser les boucles, PUIS seulement effacer les contours d'origine.
                 List<ObjectId> poses = new List<ObjectId>();
                 foreach (List<int> boucle in lesBoucles)
@@ -180,6 +220,25 @@ namespace AutoCADExtensions.Modules.Batiment
             {
                 foreach (Region r in autres) r.Dispose();
                 if (union != null) union.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// La géométrie d'une polyligne fermée : ses sommets à plat et ses bulges. C'est
+        /// ce dont <see cref="MurFusionRules.ContoursSeTouchent"/> a besoin pour décider
+        /// sur la forme et non sur la boîte.
+        /// </summary>
+        private static void Geometrie(Polyline pl, out double[] pts, out double[] bulges)
+        {
+            int n = pl.NumberOfVertices;
+            pts = new double[n * 2];
+            bulges = new double[n];
+            for (int i = 0; i < n; i++)
+            {
+                Point2d p = pl.GetPoint2dAt(i);
+                pts[2 * i] = p.X;
+                pts[2 * i + 1] = p.Y;
+                bulges[i] = pl.GetBulgeAt(i);
             }
         }
 

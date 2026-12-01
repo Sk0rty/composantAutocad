@@ -187,8 +187,20 @@ namespace AutoCADExtensions.Modules.Batiment
                 string invite = points.Count == 0 ? "Point de départ"
                                                   : (modeArc ? "Point suivant (arc)" : "Point suivant");
 
+                // L'aperçu montre le mur AVEC SA LARGEUR, justification comprise : c'est
+                // ce qui a été demandé à l'essai, et il passe par les mêmes règles que le
+                // dessin final, donc ce qu'on voit est ce qu'on obtient.
+                GuidesDessin.ApercuEpaisseur epaisseur = new GuidesDessin.ApercuEpaisseur
+                {
+                    Largeurs = largeurs.ToArray(),
+                    LargeurCourante = largeur,
+                    Just = justification,
+                    Inverse = inverse
+                };
+
                 SaisiePoint.Resultat saisie = SaisiePoint.Demander(
-                    ed, invite, mots, points.Count >= 2, points, bulges, ctx, modeArc);
+                    ed, invite, mots, points.Count >= 2, points, bulges, ctx, modeArc,
+                    epaisseur);
 
                 if (saisie.Quoi == GuidesDessin.Issue.Terminer) break;   // Entrée = terminer
                 if (saisie.Quoi == GuidesDessin.Issue.Annuler) return;
@@ -446,6 +458,17 @@ namespace AutoCADExtensions.Modules.Batiment
             {
                 ed.WriteMessage("\nAu moins 2 points sont nécessaires.");
                 return;
+            }
+
+            // ── JONCTION : les bouts rejoignent l'axe du mur qu'ils touchent ────
+            // C'est ce que font les logiciels de bâtiment, et c'est ce qui manquait :
+            // un mur se raccorde par son AXE, pas par ses faces. Sans cela, un clic à
+            // deux centimètres près laissait un interstice ou un dépassement, et la
+            // fusion n'avait rien à unir puisque les deux corps ne se touchaient pas.
+            MurJonction.Bilan jonction = MurJonction.AccrocherLesBouts(db, points, wallType);
+            if (jonction.Accroches > 0)
+            {
+                foreach (string d in jonction.Details) ed.WriteMessage("\n  Jonction : " + d);
             }
 
             // Découpage en tronçons de largeur constante, chacun avec son axe décalé
