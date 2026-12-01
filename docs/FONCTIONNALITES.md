@@ -295,13 +295,35 @@ de l'un dans l'autre. Les arcs sont tessellés avec une flèche au quart de la m
 > sommets **bruts**, donc elle ignorait le ventre d'un arc — un refend posé sur un mur courbe
 > était écarté sans même être examiné. C'est le contour **tessellé** qui est encadré.
 
-Deux garde-fous s'ajoutent :
+Un garde-fou s'ajoute : **autant de boucles que de contours ⇒ rien n'est uni.** L'union a
+recopié ce qu'on lui a donné ; effacer les originaux pour les remplacer à l'identique ferait
+perdre leurs XData — l'axe, que `PORTE` et `OUVERTURE` lisent — sans rien gagner.
 
-- **un mur fermé n'entre pas dans une union.** Son anneau intérieur est un trou, et l'union ne
-  sait pas resoustraire un trou : elle le comblerait, et la pièce disparaîtrait sous la matière ;
-- **autant de boucles que de contours ⇒ rien n'est uni.** L'union a recopié ce qu'on lui a donné ;
-  effacer les originaux pour les remplacer à l'identique ferait perdre leurs XData — l'axe, que
-  `PORTE` et `OUVERTURE` lisent — sans rien gagner.
+#### Les murs fermés fusionnent, en soustrayant leur trou
+
+> « lorsque je redessine des murs de même type ou cloison ils doivent fusionner »
+
+Le temps d'une version, un mur fermé était **écarté** de l'union : son anneau intérieur est un
+trou, et une union le comblerait — la pièce aurait disparu sous la matière. C'était vrai, et
+c'était refuser de fusionner la moitié des murs d'un plan, puisque toute pièce fermée en est un.
+
+Le trou est maintenant **reconnu et soustrait** avant l'union. La reconnaissance est
+**géométrique**, pas déclarative : on calcule qui contient qui, et une profondeur d'emboîtement
+**impaire** désigne un trou.
+
+| profondeur | ce que c'est |
+| --- | --- |
+| 0 | un mur plein |
+| 1 | la pièce qu'il entoure — un trou, soustrait |
+| 2 | un mur dessiné **dans** cette pièce : plein de nouveau |
+| 3 | la pièce de ce mur-là |
+
+Reconnaître à la géométrie plutôt qu'aux XData a une raison précise : un mur **déjà fusionné** ne
+porte plus d'axe, et une règle déclarative ne saurait plus rien de lui. La géométrie, elle, se
+relit toujours.
+
+Le remplissage suit la même règle : après une fusion, seuls les contours **pleins** sont
+hachurés, chacun avec ses trous. Les hachurer tous séparément aurait rempli les pièces.
 
 ### La jonction par l'axe — ce que font les autres logiciels
 
@@ -7885,7 +7907,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**10299 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**10327 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

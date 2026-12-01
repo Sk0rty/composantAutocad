@@ -31,6 +31,7 @@
     <Compile Include="TestsMurFerme.cs" />
     <Compile Include="TestsMurContact.cs" />
     <Compile Include="TestsMurJonction.cs" />
+    <Compile Include="TestsMurEmboitement.cs" />
     <Compile Include="TestsFilEau.cs" />
     <Compile Include="TestsCoupe.cs" />
     <Compile Include="TestsCanalisation.cs" />

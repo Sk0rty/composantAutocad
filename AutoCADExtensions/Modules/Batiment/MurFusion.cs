@@ -73,11 +73,6 @@ namespace AutoCADExtensions.Modules.Batiment
                     continue;
                 if (!MurFusionRules.PeutFusionner(type, t)) continue;
 
-                // Un mur FERMÉ est posé en deux anneaux, et son anneau intérieur est un
-                // TROU. L'union ne sait pas resoustraire un trou : elle le comblerait,
-                // et la pièce disparaîtrait sous la matière. On n'y touche pas.
-                if (axe != null && MurRules.TraceFerme(axe)) continue;
-
                 List<double> boite = new List<double>();
                 AjouterSommets(pl, boite);
                 if (!MurFusionRules.BoitesSeTouchent(boitePosee, boite,
@@ -108,28 +103,49 @@ namespace AutoCADExtensions.Modules.Batiment
                 return false;
             }
 
-            // 3. Une région par contour, puis l'union.
+            // 3. L'EMBOÎTEMENT, avant les régions. Un mur fermé est posé en deux
+            //    contours : le nu extérieur et le nu intérieur. Le second est le VIDE
+            //    que le premier entoure, et l'unir tel quel comblerait la pièce. Il est
+            //    reconnu à la géométrie — profondeur impaire, c'est un trou — puis
+            //    SOUSTRAIT de la région de son parent.
+            List<double[]> contoursPts = new List<double[]>();
+            List<double[]> contoursBulges = new List<double[]>();
+            foreach (ObjectId id in aUnir)
+            {
+                Polyline pl = tr.GetObject(id, OpenMode.ForRead) as Polyline;
+                double[] p2, b2;
+                if (pl == null) { p2 = new double[0]; b2 = new double[0]; }
+                else Geometrie(pl, out p2, out b2);
+                contoursPts.Add(p2);
+                contoursBulges.Add(b2);
+            }
+            int[] parents = MurFusionRules.Parents(contoursPts, contoursBulges,
+                                                   MurFusionRules.MargeContact);
+            int[] profondeurs = MurFusionRules.Profondeurs(parents);
+
             Region union = null;
             List<Region> autres = new List<Region>();
             try
             {
-                foreach (ObjectId id in aUnir)
+                for (int i = 0; i < aUnir.Count; i++)
                 {
-                    Polyline pl = tr.GetObject(id, OpenMode.ForRead) as Polyline;
-                    if (pl == null) continue;
-                    using (DBObjectCollection c = new DBObjectCollection())
+                    if (MurFusionRules.EstUnTrou(profondeurs[i])) continue;   // soustrait plus bas
+
+                    Region pleine = RegionDe(tr, aUnir[i]);
+                    if (pleine == null) continue;
+
+                    // Les trous DIRECTS de ce contour s'en retirent.
+                    for (int j = 0; j < aUnir.Count; j++)
                     {
-                        c.Add(pl.Clone() as Entity);
-                        using (DBObjectCollection rs = Region.CreateFromCurves(c))
-                        {
-                            foreach (DBObject o in rs)
-                            {
-                                Region r = o as Region;
-                                if (r == null) { o.Dispose(); continue; }
-                                if (union == null) union = r; else autres.Add(r);
-                            }
-                        }
+                        if (parents[j] != i || !MurFusionRules.EstUnTrou(profondeurs[j])) continue;
+                        Region trou = RegionDe(tr, aUnir[j]);
+                        if (trou == null) continue;
+                        try { pleine.BooleanOperation(BooleanOperationType.BoolSubtract, trou); }
+                        catch (Autodesk.AutoCAD.Runtime.Exception) { }
+                        trou.Dispose();
                     }
+
+                    if (union == null) union = pleine; else autres.Add(pleine);
                 }
                 if (union == null) { motif = "aucune region creee."; return false; }
 
@@ -165,6 +181,9 @@ namespace AutoCADExtensions.Modules.Batiment
                 // recopie ce qu'on lui a donne. Effacer les originaux pour les remplacer
                 // a l'identique ferait perdre leurs XData (l'axe, que PORTE et OUVERTURE
                 // lisent) sans rien gagner. On s'arrete, et on le dit.
+                // Autant de boucles que de contours donnés : l'union les a recopiés,
+                // elle n'a rien uni. Le compte vaut aussi pour les murs troués, dont le
+                // trou est un contour donné ET une boucle rendue.
                 if (lesBoucles.Count >= aUnir.Count)
                 {
                     motif = "les contours ne se recouvrent pas : rien n'est uni, ils"
@@ -204,12 +223,38 @@ namespace AutoCADExtensions.Modules.Batiment
                 if (HachureMurRules.Remplit(remplissage))
                 {
                     EffacerHachuresDe(tr, btr, calqueHachure, boitePosee);
+
+                    // L'union peut rendre un mur TROUÉ : ses boucles sont alors un nu
+                    // extérieur et un nu intérieur. Hachurer chacune séparément
+                    // remplirait la pièce. On refait donc l'emboîtement sur ce qui vient
+                    // d'être posé, et seuls les PLEINS sont hachurés, avec leurs trous.
+                    List<double[]> pts = new List<double[]>();
+                    List<double[]> bul = new List<double[]>();
+                    List<Polyline> plys = new List<Polyline>();
                     foreach (ObjectId id in poses)
                     {
                         Polyline pl = tr.GetObject(id, OpenMode.ForRead) as Polyline;
-                        if (pl != null) MurDessin.RemplirPolyligne(tr, btr, pl,
-                                                                   calqueHachure,
-                                                                   remplissage);
+                        plys.Add(pl);
+                        double[] p2, b2;
+                        if (pl == null) { p2 = new double[0]; b2 = new double[0]; }
+                        else Geometrie(pl, out p2, out b2);
+                        pts.Add(p2);
+                        bul.Add(b2);
+                    }
+                    int[] par = MurFusionRules.Parents(pts, bul, MurFusionRules.MargeContact);
+                    int[] prof = MurFusionRules.Profondeurs(par);
+
+                    for (int i = 0; i < plys.Count; i++)
+                    {
+                        if (plys[i] == null || MurFusionRules.EstUnTrou(prof[i])) continue;
+                        List<Polyline> trous = new List<Polyline>();
+                        for (int j = 0; j < plys.Count; j++)
+                        {
+                            if (par[j] == i && MurFusionRules.EstUnTrou(prof[j]) && plys[j] != null)
+                                trous.Add(plys[j]);
+                        }
+                        MurDessin.RemplirPolyligne(tr, btr, plys[i], trous,
+                                                   calqueHachure, remplissage);
                     }
                 }
 
@@ -220,6 +265,39 @@ namespace AutoCADExtensions.Modules.Batiment
             {
                 foreach (Region r in autres) r.Dispose();
                 if (union != null) union.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Une région depuis un contour du dessin, ou null si AutoCAD la refuse — un
+        /// contour qui se recoupe, par exemple. La polyligne est CLONÉE : la région
+        /// consommerait l'originale.
+        /// </summary>
+        private static Region RegionDe(Transaction tr, ObjectId id)
+        {
+            Polyline pl = tr.GetObject(id, OpenMode.ForRead) as Polyline;
+            if (pl == null) return null;
+            try
+            {
+                using (DBObjectCollection c = new DBObjectCollection())
+                {
+                    c.Add(pl.Clone() as Entity);
+                    using (DBObjectCollection rs = Region.CreateFromCurves(c))
+                    {
+                        Region garde = null;
+                        foreach (DBObject o in rs)
+                        {
+                            Region r = o as Region;
+                            if (r == null) { o.Dispose(); continue; }
+                            if (garde == null) garde = r; else r.Dispose();
+                        }
+                        return garde;
+                    }
+                }
+            }
+            catch (Autodesk.AutoCAD.Runtime.Exception)
+            {
+                return null;
             }
         }
 

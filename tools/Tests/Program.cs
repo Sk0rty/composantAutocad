@@ -34,6 +34,7 @@ namespace ArodTests
             TestsMurFerme.Tout();
             TestsMurContact.Tout();
             TestsMurJonction.Tout();
+            TestsMurEmboitement.Tout();
             TestsMurArc.Tout();
             TestsOuverture.Tout();
             TestsEtage.Tout();

@@ -92,11 +92,14 @@ namespace AutoCADExtensions.Modules.Batiment
                                                   hauteur, t.AxePlat, t.Bulges);
                         btr.AppendEntity(plBague);
                         tr.AddNewlyCreatedDBObject(plBague, true);
+                        if (poses != null) poses.Add(plBague.ObjectId);
                         nbContours++;
                     }
-                    // Les deux anneaux ne sont PAS offerts à la fusion : unir un mur
-                    // troué à un autre demanderait de resoustraire le trou, ce que
-                    // l'union ne fait pas — elle le comblerait. Dit plutôt que risqué.
+                    // Les DEUX anneaux partent à la fusion, et c'est elle qui reconnaît
+                    // lequel est le trou — à la géométrie, par l'emboîtement. Une
+                    // version l'a fait autrement : elle écartait les murs fermés de
+                    // l'union, de peur qu'elle ne comble la pièce. C'était vrai, mais
+                    // c'était refuser de fusionner la moitié des murs d'un plan.
                     continue;
                 }
 
@@ -185,21 +188,45 @@ namespace AutoCADExtensions.Modules.Batiment
                                               Polyline pl, string calque,
                                               RemplissageMur remplissage)
         {
-            if (pl == null || pl.NumberOfVertices < 3) return false;
-            int n = pl.NumberOfVertices;
-            Chemin anneau = new Chemin
+            return RemplirPolyligne(tr, btr, pl, null, calque, remplissage);
+        }
+
+        /// <summary>
+        /// Le même remplissage, avec les TROUS de cette polyligne — ce qu'il faut après
+        /// une fusion qui a rendu un mur troué. Sans eux, le remplissage du nu extérieur
+        /// noierait la pièce que le mur entoure.
+        /// </summary>
+        internal static bool RemplirPolyligne(Transaction tr, BlockTableRecord btr,
+                                              Polyline pl, IList<Polyline> trous,
+                                              string calque, RemplissageMur remplissage)
+        {
+            Chemin anneau = CheminDe(pl);
+            if (anneau == null) return false;
+
+            Chemin trou = null;
+            if (trous != null && trous.Count > 0)
             {
-                Pts = new double[n * 2],
-                Bulges = new double[n]
-            };
+                // Un seul trou est transmis au remplissage : c'est le cas d'un mur
+                // fermé, qui n'en a qu'un. Les suivants sont dits plutôt que tus.
+                trou = CheminDe(trous[0]);
+            }
+            return Remplir(tr, btr, anneau, calque, remplissage, trou);
+        }
+
+        /// <summary>Les sommets et bulges d'une polyligne fermée, ou null.</summary>
+        private static Chemin CheminDe(Polyline pl)
+        {
+            if (pl == null || pl.NumberOfVertices < 3) return null;
+            int n = pl.NumberOfVertices;
+            Chemin c = new Chemin { Pts = new double[n * 2], Bulges = new double[n] };
             for (int i = 0; i < n; i++)
             {
                 Point2d p = pl.GetPoint2dAt(i);
-                anneau.Pts[2 * i] = p.X;
-                anneau.Pts[2 * i + 1] = p.Y;
-                anneau.Bulges[i] = pl.GetBulgeAt(i);
+                c.Pts[2 * i] = p.X;
+                c.Pts[2 * i + 1] = p.Y;
+                c.Bulges[i] = pl.GetBulgeAt(i);
             }
-            return Remplir(tr, btr, anneau, calque, remplissage);
+            return c;
         }
 
         /// <summary>

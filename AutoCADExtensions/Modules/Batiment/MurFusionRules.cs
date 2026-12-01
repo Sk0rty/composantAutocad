@@ -310,6 +310,117 @@ namespace AutoCADExtensions.Modules.Batiment
         }
 
 
+        // ─── L'emboîtement : qui est plein, qui est un trou ──────────────────────
+
+        /// <summary>
+        /// **Qui contient qui**, parmi des contours fermés.
+        ///
+        /// Un mur fermé est posé en DEUX contours : son nu extérieur et son nu
+        /// intérieur. Le second n'est pas un mur, c'est le **vide** que le premier
+        /// entoure. Les donner tels quels à une union booléenne comblerait la pièce —
+        /// c'est pourquoi les murs fermés étaient, le temps d'une version, écartés de
+        /// la fusion. Ils n'ont plus à l'être : il suffit de reconnaître le trou et de
+        /// le **soustraire** avant d'unir.
+        ///
+        /// Rend, pour chaque contour, l'indice de celui qui le contient DIRECTEMENT —
+        /// le plus petit de ceux qui l'entourent — ou −1 s'il n'est contenu par aucun.
+        /// La reconnaissance est géométrique, pas déclarative : elle marche donc aussi
+        /// sur un mur déjà fusionné, dont les XData ne portent plus d'axe, et sur une
+        /// pièce dessinée à l'intérieur d'une autre.
+        /// </summary>
+        public static int[] Parents(IList<double[]> contours, IList<double[]> bulges,
+                                    double marge)
+        {
+            if (contours == null) return new int[0];
+            int n = contours.Count;
+            int[] parents = new int[n];
+            for (int i = 0; i < n; i++) parents[i] = -1;
+            if (n < 2) return parents;
+
+            double[][] plats = new double[n][];
+            double[] aires = new double[n];
+            for (int i = 0; i < n; i++)
+            {
+                plats[i] = Tesseller(contours[i],
+                                     bulges != null && i < bulges.Count ? bulges[i] : null,
+                                     (marge > 0 ? marge : MargeContact) / 4.0);
+                aires[i] = plats[i] == null ? 0 : Math.Abs(Aire(plats[i]));
+            }
+
+            for (int i = 0; i < n; i++)
+            {
+                if (plats[i] == null || plats[i].Length < 6) continue;
+                double meilleure = double.MaxValue;
+                for (int j = 0; j < n; j++)
+                {
+                    if (j == i || plats[j] == null || plats[j].Length < 6) continue;
+                    // Un contour ne peut être contenu que par PLUS GRAND que lui :
+                    // le test écarte d'emblée les égalités et les inversions.
+                    if (aires[j] <= aires[i]) continue;
+                    if (!PointDansPolygone(plats[j], plats[i][0], plats[i][1])) continue;
+                    // Le parent direct est le plus PETIT des contenants.
+                    if (aires[j] < meilleure) { meilleure = aires[j]; parents[i] = j; }
+                }
+            }
+            return parents;
+        }
+
+        /// <summary>
+        /// Profondeur d'emboîtement de chaque contour : 0 pour ce qui n'est contenu par
+        /// rien, 1 pour un trou, 2 pour une île dans ce trou, et ainsi de suite.
+        /// **Profondeur impaire ⇒ c'est un trou.**
+        /// </summary>
+        public static int[] Profondeurs(IList<int> parents)
+        {
+            if (parents == null) return new int[0];
+            int n = parents.Count;
+            int[] prof = new int[n];
+            for (int i = 0; i < n; i++)
+            {
+                int d = 0, k = parents[i], garde = 0;
+                while (k >= 0 && k < n && garde++ <= n)
+                {
+                    d++;
+                    k = parents[k];
+                }
+                prof[i] = d;
+            }
+            return prof;
+        }
+
+        /// <summary>Ce contour est-il un trou ? Profondeur impaire.</summary>
+        public static bool EstUnTrou(int profondeur)
+        {
+            return profondeur > 0 && (profondeur % 2) == 1;
+        }
+
+        /// <summary>Aire algébrique d'un contour fermé à plat — le signe ne sert pas ici.</summary>
+        private static double Aire(IList<double> plat)
+        {
+            int n = plat.Count / 2;
+            if (n < 3) return 0;
+            double a = 0;
+            for (int i = 0; i < n; i++)
+            {
+                int j = (i + 1) % n;
+                a += plat[2 * i] * plat[2 * j + 1] - plat[2 * j] * plat[2 * i + 1];
+            }
+            return a / 2.0;
+        }
+
+        /// <summary>Pourquoi un mur ferme entre de nouveau dans la fusion.</summary>
+        public static string LeTrouSeSOUSTRAIT()
+        {
+            return "UN MUR FERME SE FUSIONNE EN SOUSTRAYANT SON TROU. Il est pose en deux"
+                + " contours -- le nu exterieur et le nu interieur --, et le second est le"
+                + " VIDE que le premier entoure. Les unir tels quels comblerait la piece."
+                + " L'emboitement est reconnu a la geometrie, par Parents : profondeur"
+                + " impaire, c'est un trou, et il est retire de la region avant l'union."
+                + " Reconnaitre a la geometrie plutot qu'aux XData, c'est marcher aussi"
+                + " sur un mur deja fusionne, qui ne porte plus d'axe.";
+        }
+
+
         // ─── Recoller les morceaux que l'union rend ──────────────────────────────
 
         /// <summary>
