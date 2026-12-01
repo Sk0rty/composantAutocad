@@ -89,7 +89,10 @@ namespace AutoCADExtensions.Modules
                     // eux, décaler un mur ou une canalisation COURBE la redresserait en
                     // cordes — un parallèle qui ne serait plus parallèle.
                     List<double> bulges;
-                    if (estMur)
+                    // Un mur SANS AXE — donc fusionné — se décale comme une polyligne
+                    // quelconque : c'est son contour qu'on suit, faute d'axe. Mieux vaut
+                    // décaler le contour que refuser le décalage.
+                    if (estMur && axeMur != null && axeMur.Count >= 4)
                     {
                         axe = axeMur;
                         bulges = bulgesMur;

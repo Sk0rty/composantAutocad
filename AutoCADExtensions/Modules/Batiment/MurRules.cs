@@ -662,6 +662,115 @@ namespace AutoCADExtensions.Modules.Batiment
             };
         }
 
+        /// <summary>
+        /// **La bande d'un mur troué, en UNE SEULE boucle fermée.**
+        ///
+        /// Un remplissage de mur fermé demande normalement deux boucles — le nu
+        /// extérieur et le trou — et c'est à AutoCAD de reconnaître l'îlot. Quand sa
+        /// détection ne prend pas, on obtient soit une pièce noyée de solide, soit des
+        /// coins blancs en triangle ; dans les deux cas le plan est faux et l'essai l'a
+        /// signalé deux fois.
+        ///
+        /// Les logiciels de bâtiment n'ont pas ce problème parce que, chez eux, le
+        /// remplissage d'un mur n'est pas une hachure indépendante : il fait partie de
+        /// l'objet. On s'en approche par le procédé classique du **trou de serrure** :
+        /// une seule frontière qui fait le tour du nu extérieur, saute au nu intérieur
+        /// par un pont, en fait le tour **en sens inverse**, et revient par le même
+        /// pont. Les deux bords du pont sont confondus, donc le pont ne couvre aucune
+        /// surface — et il ne reste plus **aucune détection d'îlot** à faire.
+        ///
+        /// C'est déterministe : la même entrée donne toujours la même frontière, et
+        /// aucun réglage de hachure ne peut la changer.
+        ///
+        /// Rend null si le contour extérieur n'a pas trois sommets. Les trous sans
+        /// trois sommets sont sautés, et un mur sans trou rend simplement son contour.
+        /// </summary>
+        public static Chemin BandeEnUneBoucle(Chemin exterieur, IList<Chemin> trous)
+        {
+            if (exterieur == null || exterieur.NbPoints < 3) return null;
+
+            List<double> pts = new List<double>();
+            List<double> bul = new List<double>();
+
+            int n = exterieur.NbPoints;
+            for (int i = 0; i < n; i++)
+            {
+                pts.Add(exterieur.Pts[2 * i]);
+                pts.Add(exterieur.Pts[2 * i + 1]);
+                bul.Add(Bulge(exterieur.Bulges, i));
+            }
+            if (trous == null || trous.Count == 0)
+            {
+                return new Chemin { Pts = pts.ToArray(), Bulges = bul.ToArray() };
+            }
+
+            double v0x = exterieur.Pts[0], v0y = exterieur.Pts[1];
+
+            foreach (Chemin trou in trous)
+            {
+                if (trou == null || trou.NbPoints < 3) continue;
+                int m = trou.NbPoints;
+
+                // Retour au départ du nu extérieur : c'est de là que part chaque pont,
+                // et c'est là que chaque pont revient.
+                pts.Add(v0x); pts.Add(v0y);
+                bul.Add(0.0);
+
+                // Le sommet du trou le plus proche : le pont est ainsi le plus court,
+                // donc le moins susceptible de traverser la matière de travers.
+                int k = PlusProche(trou, v0x, v0y);
+
+                // Le trou À L'ENVERS : c'est ce qui le retranche au lieu de l'ajouter.
+                for (int s = 0; s <= m; s++)
+                {
+                    int i = ((k - s) % m + m) % m;
+                    pts.Add(trou.Pts[2 * i]);
+                    pts.Add(trou.Pts[2 * i + 1]);
+                    // Le bulge d'une arête parcourue à l'envers change de signe, et
+                    // c'est celui de l'arête qui PRÉCÈDE le sommet dans le sens direct.
+                    int arete = ((i - 1) % m + m) % m;
+                    bul.Add(s == m ? 0.0 : -Bulge(trou.Bulges, arete));
+                }
+            }
+
+            // Le dernier pont se referme tout seul : une polyligne fermée relie son
+            // dernier sommet au premier, et le premier est v0.
+            return new Chemin { Pts = pts.ToArray(), Bulges = bul.ToArray() };
+        }
+
+        /// <summary>Index du sommet le plus proche d'un point.</summary>
+        private static int PlusProche(Chemin c, double x, double y)
+        {
+            int meilleur = 0;
+            double d2 = double.MaxValue;
+            for (int i = 0; i < c.NbPoints; i++)
+            {
+                double dx = c.Pts[2 * i] - x, dy = c.Pts[2 * i + 1] - y;
+                double d = dx * dx + dy * dy;
+                if (d < d2) { d2 = d; meilleur = i; }
+            }
+            return meilleur;
+        }
+
+        private static double Bulge(double[] bulges, int i)
+        {
+            return bulges != null && i >= 0 && i < bulges.Length ? bulges[i] : 0.0;
+        }
+
+        /// <summary>Pourquoi le remplissage a un repli déterministe.</summary>
+        public static string PourquoiLeTrouDeSerrure()
+        {
+            return "LE REMPLISSAGE D'UN MUR TROUE A UN REPLI DETERMINISTE. La voie"
+                + " normale donne DEUX boucles -- le nu exterieur et le trou -- et"
+                + " laisse AutoCAD reconnaitre l'ilot. Quand sa detection ne prend pas,"
+                + " on obtient une piece noyee de solide ou des coins blancs en"
+                + " triangle. Le repli trace la bande en UNE SEULE frontiere, par le"
+                + " procede du trou de serrure : le tour du nu exterieur, un pont vers"
+                + " le nu interieur, son tour EN SENS INVERSE, et le retour par le meme"
+                + " pont. Les deux bords du pont sont confondus, donc il ne couvre"
+                + " aucune surface, et il ne reste aucune detection a faire.";
+        }
+
         private static double[] ContourTronconDroit(IList<double> axePlat, double largeur)
         {
             if (axePlat == null || !(largeur > 0)) return null;

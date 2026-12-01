@@ -29,6 +29,7 @@
     <Compile Include="TestsRegardForme.cs" />
     <Compile Include="TestsPlacementDeuxAxes.cs" />
     <Compile Include="TestsMurFerme.cs" />
+    <Compile Include="TestsMurBande.cs" />
     <Compile Include="TestsMurContact.cs" />
     <Compile Include="TestsMurJonction.cs" />
     <Compile Include="TestsMurEmboitement.cs" />

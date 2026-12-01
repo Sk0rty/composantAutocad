@@ -28,8 +28,15 @@ namespace AutoCADExtensions.Modules.Canalisations
             // « Unitaire » est le mot du metier ; « Reseau » reste accepte, parce
             // que c'est le nom de la valeur d'enumeration et que des habitudes sont
             // prises. Les deux rendent PipeType.Reseau.
+            //
+            // **Les deux listes doivent avoir EXACTEMENT le meme nombre de mots.**
+            // « Reseau » avait ete ajoute a la liste globale sans l'etre entre les
+            // crochets : quatre contre cinq, et AutoCAD levait
+            // « Mismatched number of global and local keywords » a la premiere
+            // invite -- la commande mourait avant le premier point. L'alias est donc
+            // AFFICHE, ce qui a l'avantage de se voir.
             PromptKeywordOptions pko = new PromptKeywordOptions(
-                "\nType de canalisation [EauxPluviales/EauxUsees/EauPotable/Unitaire]: ",
+                "\nType de canalisation [EauxPluviales/EauxUsees/EauPotable/Unitaire/Reseau]: ",
                 "EauxPluviales EauxUsees EauPotable Unitaire Reseau");
             pko.AllowNone = true;
             PromptResult pkr = ed.GetKeywords(pko);

@@ -247,6 +247,19 @@ namespace AutoCADExtensions.Modules.Batiment
             string motif = HachureMurRules.Motif(remplissage);
             if (motif == null || contour.IsNull) return false;
 
+            // **Un mur TROUÉ passe d'abord par le trou de serrure.** La détection
+            // d'îlots d'AutoCAD est la voie normale, et elle a échoué trois fois à
+            // l'essai — pièce noyée de solide, coins blancs en triangle. Une bande
+            // tracée en UNE SEULE frontière ne lui demande plus rien, et le banc
+            // vérifie qu'elle a exactement l'aire de la matière. La voie par îlots
+            // reste le repli, parce qu'elle rend une hachure qu'AutoCAD sait
+            // réévaluer ; elle n'est simplement plus sur le chemin critique.
+            if (trous != null && trous.Count > 0
+                && RemplirEnUneBoucle(tr, btr, contour, trous, calque, remplissage))
+            {
+                return true;
+            }
+
             int attendues = 1 + (trous == null ? 0 : trous.Count);
             Hatch h = null;
             try
@@ -286,6 +299,8 @@ namespace AutoCADExtensions.Modules.Batiment
                 // remplissage du tout : on efface et on le dit.
                 if (h.NumberOfLoops != attendues)
                 {
+                    // Le trou de serrure a deja ete tente plus haut quand il y a des
+                    // trous : inutile d'y retourner, on n'aurait pas un autre resultat.
                     h.Erase();
                     return false;
                 }
@@ -293,18 +308,108 @@ namespace AutoCADExtensions.Modules.Batiment
                 AuFond(tr, btr, h.ObjectId);
                 return true;
             }
-            catch (Autodesk.AutoCAD.Runtime.Exception)
+            catch (System.Exception)
             {
                 // Une hachure A MOITIE CONSTRUITE restait dans le dessin : son contour
                 // extérieur était déjà posé, son trou non, et elle remplissait la pièce
-                // par-dessus tout le reste. Elle s'efface.
+                // par-dessus tout le reste. Elle s'efface, et le repli prend la main.
                 try
                 {
                     if (h != null && !h.ObjectId.IsNull && !h.IsErased) h.Erase();
                 }
-                catch (Autodesk.AutoCAD.Runtime.Exception) { }
+                catch (System.Exception) { }
                 return false;
             }
+        }
+
+        /// <summary>
+        /// **Le repli déterministe : la bande en UNE SEULE boucle.**
+        ///
+        /// Quand la détection d'îlots d'AutoCAD ne rend pas le compte de boucles
+        /// attendu, on cesse de la lui demander : la frontière est tracée en trou de
+        /// serrure par <see cref="MurRules.BandeEnUneBoucle"/> — le tour du nu
+        /// extérieur, un pont vers le trou, son tour en sens inverse, le retour par le
+        /// même pont. Une seule boucle, donc plus rien à détecter.
+        ///
+        /// Ce chemin-là passe par des POINTS, et c'est voulu : la boucle n'existe dans
+        /// aucune entité du dessin, elle est calculée.
+        /// </summary>
+        private static bool RemplirEnUneBoucle(Transaction tr, BlockTableRecord btr,
+                                               ObjectId contour, IList<ObjectId> trous,
+                                               string calque, RemplissageMur remplissage)
+        {
+            string motif = HachureMurRules.Motif(remplissage);
+            if (motif == null || contour.IsNull) return false;
+
+            Hatch h = null;
+            try
+            {
+                Chemin dehors = CheminDe(tr.GetObject(contour, OpenMode.ForRead) as Polyline);
+                if (dehors == null) return false;
+
+                List<Chemin> dedans = new List<Chemin>();
+                if (trous != null)
+                {
+                    foreach (ObjectId idTrou in trous)
+                    {
+                        if (idTrou.IsNull) continue;
+                        Chemin c = CheminDe(tr.GetObject(idTrou, OpenMode.ForRead) as Polyline);
+                        if (c != null) dedans.Add(c);
+                    }
+                }
+
+                Chemin bande = MurRules.BandeEnUneBoucle(dehors, dedans);
+                if (bande == null || bande.NbPoints < 3) return false;
+
+                h = new Hatch();
+                h.SetDatabaseDefaults();
+                h.Layer = calque;
+                h.SetHatchPattern(HatchPatternType.PreDefined, motif);
+                h.PatternScale = HachureMurRules.Echelle(remplissage);
+                h.PatternAngle = HachureMurRules.Angle45;
+                h.HatchStyle = HatchStyle.Normal;
+                h.Associative = false;
+                btr.AppendEntity(h);
+                tr.AddNewlyCreatedDBObject(h, true);
+
+                Point2dCollection pts = new Point2dCollection();
+                DoubleCollection bulges = new DoubleCollection();
+                for (int i = 0; i < bande.NbPoints; i++)
+                {
+                    pts.Add(new Point2d(bande.Pts[2 * i], bande.Pts[2 * i + 1]));
+                    bulges.Add(bande.Bulges != null && i < bande.Bulges.Length
+                               ? bande.Bulges[i] : 0.0);
+                }
+                h.AppendLoop(HatchLoopTypes.Outermost, pts, bulges);
+                h.EvaluateHatch(true);
+                AuFond(tr, btr, h.ObjectId);
+                return true;
+            }
+            catch (System.Exception)
+            {
+                try
+                {
+                    if (h != null && !h.ObjectId.IsNull && !h.IsErased) h.Erase();
+                }
+                catch (System.Exception) { }
+                return false;
+            }
+        }
+
+        /// <summary>Les sommets et bulges d'une polyligne fermée, ou null.</summary>
+        private static Chemin CheminDe(Polyline pl)
+        {
+            if (pl == null || pl.IsErased || pl.NumberOfVertices < 3) return null;
+            int n = pl.NumberOfVertices;
+            Chemin c = new Chemin { Pts = new double[n * 2], Bulges = new double[n] };
+            for (int i = 0; i < n; i++)
+            {
+                Point2d p = pl.GetPoint2dAt(i);
+                c.Pts[2 * i] = p.X;
+                c.Pts[2 * i + 1] = p.Y;
+                c.Bulges[i] = pl.GetBulgeAt(i);
+            }
+            return c;
         }
 
         /// <summary>

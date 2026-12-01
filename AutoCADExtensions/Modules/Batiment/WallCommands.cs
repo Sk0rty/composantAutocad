@@ -902,7 +902,18 @@ namespace AutoCADExtensions.Modules.Batiment
             // Le Z du DERNIER sommet n'ouvre aucun segment : il n'y a qu'un bulge de
             // moins que de sommets.
             if (bulges.Count > 0) bulges.RemoveAt(bulges.Count - 1);
-            return largeur > 0 && axePlat.Count >= 4;
+
+            // **L'AXE EST FACULTATIF**, et cette ligne a coûté la fusion de tous les
+            // murs à partir du deuxième. Un mur FUSIONNÉ n'a pas d'axe — l'union de
+            // plusieurs murs n'en a pas un seul —, et exiger l'axe ici le rendait
+            // invisible à tout le reste : ni la fusion ni la jonction ne le voyaient
+            // plus, donc le troisième mur n'avait plus rien à quoi s'unir.
+            //
+            // Ce que cette relecture répond, c'est « est-ce un mur à moi ? ». La
+            // présence de l'axe est une AUTRE question, et chaque appelant se la pose :
+            // `OUVERTURE` refuse de percer sans axe, `OFFSETAROD` retombe sur le
+            // contour, la fusion et la jonction n'en ont pas besoin.
+            return largeur > 0;
         }
     }
 }

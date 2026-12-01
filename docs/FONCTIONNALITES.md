@@ -443,6 +443,63 @@ contour donne la face, la normale rentrante donne la direction, la demi-largeur 
 distance. Pour un pan droit, c'est exactement l'axe — et cela marche sur un contour en L comme en
 rend une fusion.
 
+#### Le vrai plantage de `CANALISATION` : quatre mots contre cinq
+
+Mon correctif précédent visait le jig. Il était utile, mais ce n'était pas là. La faute est à
+deux lignes du début de la commande :
+
+```csharp
+"\nType de canalisation [EauxPluviales/EauxUsees/EauPotable/Unitaire]: ",   // 4
+"EauxPluviales EauxUsees EauPotable Unitaire Reseau"                        // 5
+```
+
+`Reseau` avait été ajouté à la liste globale — comme alias de l'ancien nom — **sans** l'être
+entre les crochets. AutoCAD exige exactement le même nombre des deux côtés, et levait
+`Mismatched number of global and local keywords` à la **première invite** : la commande mourait
+avant le premier point. L'alias est donc affiché, ce qui a l'avantage de se voir.
+
+Un audit a passé toutes les invites à deux listes du dépôt : **trois**, toutes accordées
+maintenant.
+
+#### Un mur fusionné devenait invisible — la fusion s'arrêtait au deuxième
+
+> « les murs après le deuxième ne fusionnent pas. La règle c'est que les murs de même type
+> doivent fusionner »
+
+Une ligne, et elle coûtait la règle entière :
+
+```csharp
+return largeur > 0 && axePlat.Count >= 4;   // la relecture des XData d'un mur
+```
+
+Un mur **fusionné n'a pas d'axe** — l'union de plusieurs murs n'en a pas un seul. Cette
+relecture le déclarait donc « pas un mur », et il disparaissait pour tout le monde : la fusion ne
+le prenait plus comme candidat, la jonction ne le voyait pas, l'accrochage sur contour ajouté la
+veille n'était **jamais atteint**. D'où : le premier mur fusionne, les suivants non.
+
+Ce que cette relecture répond, c'est « est-ce un mur à moi ? ». La présence de l'axe est une
+**autre** question, et chaque appelant se la pose désormais : `OUVERTURE` refuse de percer sans
+axe — avec un message qui dit pourquoi —, `OFFSETAROD` retombe sur le contour plutôt que de
+refuser, la fusion et la jonction n'en ont pas besoin.
+
+#### Les hachures : une frontière, plus aucune détection
+
+> « toujours le souci avec les hachures, inspire-toi des meilleurs logiciels du marché »
+
+Ce que font les logiciels de bâtiment, c'est ne **pas** poser de hachure indépendante : le
+remplissage fait partie du mur, donc rien ne peut se tromper d'îlot. On s'en approche par le
+procédé classique du **trou de serrure** : une seule frontière fait le tour du nu extérieur,
+saute au nu intérieur par un pont, en fait le tour **en sens inverse**, et revient par le même
+pont. Les deux bords du pont sont confondus — il ne couvre aucune surface — et il ne reste
+**aucune détection d'îlot** à faire.
+
+C'est déterministe, et le banc le vérifie par l'aire : sur un mur fermé de 4 m de côté et 0,20
+d'épaisseur, la boucle a exactement **3,20 m²**, soit 4,2² − 3,8². Les arcs d'un trou parcouru à
+l'envers y changent de signe, sinon la bande se recouperait.
+
+Un mur troué passe donc par là **en premier**. La voie par îlots reste le repli — elle rend une
+hachure qu'AutoCAD sait réévaluer — mais elle n'est plus sur le chemin critique.
+
 ### La jonction par l'axe — ce que font les autres logiciels
 
 > « inspire-toi des autres logiciels qui arrivent à dessiner des murs pour améliorer ta fonction »
@@ -8038,7 +8095,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**10381 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**10407 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

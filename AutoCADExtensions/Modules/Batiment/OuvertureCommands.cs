@@ -59,9 +59,20 @@ namespace AutoCADExtensions.Modules.Batiment
                     if (!WallCommands.LireXData(pl, out wallType, out largeur, out hauteur,
                                                 out axe, out bulges))
                     {
-                        ed.WriteMessage("\nCette polyligne ne porte pas de données de mur."
-                            + "\n(Un mur tracé avant que l'axe ne soit enregistré n'est pas"
-                            + " perçable — le retracer avec MURRDC le rendra perçable.)");
+                        ed.WriteMessage("\nCette polyligne ne porte pas de données de mur.");
+                        tr.Abort();
+                        return;
+                    }
+
+                    // L'axe est facultatif dans les XData ; ici, il ne l'est pas. Percer
+                    // demande de savoir OÙ est la ligne du mur, et un mur fusionné ne la
+                    // porte plus : l'union de plusieurs murs n'a pas un axe unique.
+                    if (axe == null || axe.Count < 4)
+                    {
+                        ed.WriteMessage("\nCe mur ne porte pas d'axe : il n'est pas perçable."
+                            + "\n(Un mur FUSIONNÉ n'a pas d'axe unique, et un mur tracé avant"
+                            + " que l'axe ne soit enregistré n'en a pas non plus. Le retracer"
+                            + " avec MURRDC le rendra perçable.)");
                         tr.Abort();
                         return;
                     }
