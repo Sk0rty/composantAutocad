@@ -347,6 +347,7 @@ namespace AutoCADExtensions.Modules.Batiment
                 aires[i] = plats[i] == null ? 0 : Math.Abs(Aire(plats[i]));
             }
 
+            double tol = marge > 0 ? marge : MargeContact;
             for (int i = 0; i < n; i++)
             {
                 if (plats[i] == null || plats[i].Length < 6) continue;
@@ -357,12 +358,141 @@ namespace AutoCADExtensions.Modules.Batiment
                     // Un contour ne peut être contenu que par PLUS GRAND que lui :
                     // le test écarte d'emblée les égalités et les inversions.
                     if (aires[j] <= aires[i]) continue;
-                    if (!PointDansPolygone(plats[j], plats[i][0], plats[i][1])) continue;
+                    if (!EstEmboite(plats[i], plats[j], tol)) continue;
                     // Le parent direct est le plus PETIT des contenants.
                     if (aires[j] < meilleure) { meilleure = aires[j]; parents[i] = j; }
                 }
             }
             return parents;
+        }
+
+        /// <summary>
+        /// **Le contour `dedans` est-il NICHÉ dans `dehors` — et non simplement en
+        /// chevauchement avec lui ?**
+        ///
+        /// La distinction a coûté un mur. Un refend amené sur un pan existant a, depuis
+        /// l'accrochage de jonction, son premier sommet **dans la matière** du mur
+        /// rencontré : un test d'appartenance qui ne regarde qu'un sommet répond donc
+        /// « oui, il est dedans ». Le refend était alors pris pour un TROU et
+        /// **soustrait** de l'union — il disparaissait du plan en ne laissant qu'une
+        /// encoche à l'endroit où il arrivait.
+        ///
+        /// Un contour niché ne traverse pas celui qui le contient. Deux conditions, donc,
+        /// et les deux sont nécessaires :
+        ///
+        ///   • **aucune arête ne se croise** — un chevauchement se reconnaît là ;
+        ///   • **un sommet est STRICTEMENT dedans**, c'est-à-dire à plus de
+        ///     <paramref name="marge"/> de toutes les arêtes de l'autre. Prendre le
+        ///     premier sommet venu ne suffit pas : il peut être posé pile sur le bord,
+        ///     où l'appartenance se joue à l'arrondi près.
+        ///
+        /// Un contour **posé contre** le bord par l'intérieur reste niché : il est
+        /// entièrement dedans, il ne fait que toucher.
+        ///
+        /// **La limite du modèle, dite plutôt que tue.** Un contour entièrement contenu
+        /// dans l'ÉPAISSEUR d'un mur, sans en croiser les faces, est compté comme un
+        /// trou par la règle de parité. C'est un mur plus court que l'épaisseur d'un
+        /// autre et posé dedans : une faute de dessin plutôt qu'un ouvrage. Le banc
+        /// l'inscrit, pour que ce soit un choix ; le jour où ce cas se présente, il
+        /// faudra apparier les anneaux autrement qu'à la géométrie.
+        /// </summary>
+        public static bool EstEmboite(IList<double> dedans, IList<double> dehors, double marge)
+        {
+            if (dedans == null || dehors == null) return false;
+            int nd = dedans.Count / 2, nh = dehors.Count / 2;
+            if (nd < 3 || nh < 3) return false;
+
+            // (1) un croisement d'arêtes : les deux contours se chevauchent.
+            for (int i = 0; i < nd; i++)
+            {
+                int i2 = (i + 1) % nd;
+                for (int j = 0; j < nh; j++)
+                {
+                    int j2 = (j + 1) % nh;
+                    if (SegmentsSeCroisent(dedans[2 * i], dedans[2 * i + 1],
+                                           dedans[2 * i2], dedans[2 * i2 + 1],
+                                           dehors[2 * j], dehors[2 * j + 1],
+                                           dehors[2 * j2], dehors[2 * j2 + 1]))
+                        return false;
+                }
+            }
+
+            // (2) un sommet franchement à l'intérieur, et pas sur le bord.
+            for (int i = 0; i < nd; i++)
+            {
+                double x = dedans[2 * i], y = dedans[2 * i + 1];
+                double d = double.MaxValue;
+                for (int j = 0; j < nh && d > marge; j++)
+                {
+                    int j2 = (j + 1) % nh;
+                    d = Math.Min(d, DistancePointSegment(x, y,
+                                      dehors[2 * j], dehors[2 * j + 1],
+                                      dehors[2 * j2], dehors[2 * j2 + 1]));
+                }
+                if (d <= marge) continue;               // sur le bord : il ne tranche pas
+                return PointDansPolygone(dehors, x, y);
+            }
+            return false;                               // tout le contour est sur le bord
+        }
+
+        /// <summary>
+        /// **Rien n'a-t-il été uni ?** Vrai quand chaque boucle rendue par l'union est,
+        /// au sommet près, l'un des contours qu'on lui a donnés : l'union les a recopiés.
+        ///
+        /// Le compte des boucles ne suffisait pas, et c'était un refus de fusionner :
+        /// unir un mur en U à une pièce fermée rend trois boucles — le pourtour et les
+        /// deux pièces — pour trois contours donnés. Compter, c'était conclure que rien
+        /// n'avait bougé alors que tout avait changé.
+        /// </summary>
+        public static bool RienNAEteUni(IList<double[]> entres, IList<double[]> sorties,
+                                        double marge)
+        {
+            if (entres == null || sorties == null) return false;
+            if (sorties.Count == 0) return true;
+            if (sorties.Count != entres.Count) return false;
+
+            bool[] pris = new bool[entres.Count];
+            foreach (double[] s in sorties)
+            {
+                bool trouve = false;
+                for (int i = 0; i < entres.Count && !trouve; i++)
+                {
+                    if (pris[i]) continue;
+                    if (!MemesSommets(s, entres[i], marge)) continue;
+                    pris[i] = true;
+                    trouve = true;
+                }
+                if (!trouve) return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Deux contours ont-ils les mêmes sommets ? Indépendant du point de départ et
+        /// du sens de parcours — l'union ne garantit ni l'un ni l'autre.
+        /// </summary>
+        public static bool MemesSommets(IList<double> a, IList<double> b, double marge)
+        {
+            if (a == null || b == null) return false;
+            int n = a.Count / 2;
+            if (n < 1 || b.Count / 2 != n) return false;
+            double tol = marge > 0 ? marge : MargeContact;
+
+            bool[] pris = new bool[n];
+            for (int i = 0; i < n; i++)
+            {
+                bool trouve = false;
+                for (int j = 0; j < n && !trouve; j++)
+                {
+                    if (pris[j]) continue;
+                    if (Math.Abs(a[2 * i] - b[2 * j]) > tol) continue;
+                    if (Math.Abs(a[2 * i + 1] - b[2 * j + 1]) > tol) continue;
+                    pris[j] = true;
+                    trouve = true;
+                }
+                if (!trouve) return false;
+            }
+            return true;
         }
 
         /// <summary>

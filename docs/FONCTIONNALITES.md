@@ -325,6 +325,48 @@ relit toujours.
 Le remplissage suit la même règle : après une fusion, seuls les contours **pleins** sont
 hachurés, chacun avec ses trous. Les hachurer tous séparément aurait rempli les pièces.
 
+#### Le mur amené sur un autre disparaissait
+
+> « j'ai un souci avec la fusion d'un mur ajouté sur un autre »
+
+Un mur en U amené sous une pièce fermée, ses deux bouts arrivant sur le mur du bas : au lieu des
+deux pièces attendues, le U disparaissait et laissait une **encoche** là où il arrivait, la pièce
+du haut se remplissant au passage.
+
+Deux fautes, dont la première est une conséquence directe de l'accrochage de jonction ajouté la
+veille.
+
+**Un chevauchement était pris pour un emboîtement.** Depuis la jonction par l'axe, un mur amené
+sur un autre a son premier sommet **dans la matière** du mur rencontré — c'est le but. Or le test
+d'emboîtement ne regardait qu'un sommet : il répondait « il est dedans », le U était classé
+**trou**, et donc **soustrait** de l'union. Reproduit hors AutoCAD avant toute correction, le
+relevé est sans appel :
+
+```
+aires : [2.8, 75.64, 68.44]
+U       premier sommet (3.10, 0.00) -> parent = dehors
+dehors  premier sommet (-0.10, -0.10) -> parent = aucun
+dedans  premier sommet (0.10, 0.10) -> parent = dehors
+```
+
+Un contour niché ne **traverse** pas celui qui le contient. Deux conditions désormais, et les
+deux sont nécessaires : aucune arête ne se croise, et un sommet est **strictement** dedans — à
+plus d'un millimètre de toutes les arêtes de l'autre, parce qu'un sommet posé pile sur le bord ne
+tranche rien.
+
+**Et le garde-fou refusait la bonne fusion.** Il concluait « rien n'a été uni » dès que l'union
+rendait autant de boucles qu'on lui avait donné de contours. Or unir un U à une pièce fermée rend
+**trois** boucles — le pourtour et les deux pièces — pour **trois** contours donnés : compter,
+c'était conclure que rien n'avait bougé alors que tout avait changé. Les boucles sont maintenant
+**comparées** aux contours, sommet par sommet, indépendamment du point de départ et du sens de
+parcours.
+
+> **La limite du modèle, inscrite au banc pour qu'elle reste un choix.** Un contour entièrement
+> contenu dans l'épaisseur d'un mur, sans en croiser les faces, est encore compté comme un trou
+> par la règle de parité. C'est un mur plus court que l'épaisseur d'un autre et posé dedans : une
+> faute de dessin plutôt qu'un ouvrage. Le jour où ce cas se présente vraiment, il faudra
+> apparier les anneaux autrement qu'à la géométrie.
+
 ### Les hachures — et pourquoi elles sortaient en triangles
 
 > « fais les hachures, motif solide par défaut »
@@ -7943,7 +7985,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**10334 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**10358 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

@@ -181,10 +181,26 @@ namespace AutoCADExtensions.Modules.Batiment
                 // recopie ce qu'on lui a donne. Effacer les originaux pour les remplacer
                 // a l'identique ferait perdre leurs XData (l'axe, que PORTE et OUVERTURE
                 // lisent) sans rien gagner. On s'arrete, et on le dit.
-                // Autant de boucles que de contours donnés : l'union les a recopiés,
-                // elle n'a rien uni. Le compte vaut aussi pour les murs troués, dont le
-                // trou est un contour donné ET une boucle rendue.
-                if (lesBoucles.Count >= aUnir.Count)
+                // L'union a-t-elle vraiment uni quelque chose ? On COMPARE les boucles
+                // rendues aux contours donnés, au lieu de les compter : unir un mur en U
+                // à une pièce fermée rend trois boucles -- le pourtour et les deux
+                // pièces -- pour trois contours donnés, et compter concluait que rien
+                // n'avait bougé alors que tout avait changé.
+                List<double[]> sorties = new List<double[]>();
+                foreach (List<int> b in lesBoucles)
+                {
+                    List<double> pts2 = new List<double>();
+                    foreach (int signe in b)
+                    {
+                        double x, y;
+                        MurFusionRules.DepartOriente(aretes, signe, out x, out y);
+                        pts2.Add(x);
+                        pts2.Add(y);
+                    }
+                    sorties.Add(pts2.ToArray());
+                }
+                if (MurFusionRules.RienNAEteUni(contoursPts, sorties,
+                                                MurFusionRules.MargeContact))
                 {
                     motif = "les contours ne se recouvrent pas : rien n'est uni, ils"
                           + " restent tels qu'ils ont ete poses.";
