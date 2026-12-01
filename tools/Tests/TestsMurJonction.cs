@@ -20,6 +20,7 @@ namespace ArodTests
             DansLeCorps();
             Dehors();
             QuandNePasAccrocher();
+            SurUnMurFusionne();
             Temoins();
         }
 
@@ -137,6 +138,67 @@ namespace ArodTests
             // doit pas se faire aspirer par lui.
             Banc.Verifie("l'intermediaire n'y est pas", Array.IndexOf(bouts, 1), -1);
             Banc.Verifie("trace vide", MurJonctionRules.IndicesDesBouts(null).Length, 0);
+        }
+
+        /// <summary>
+        /// L'accrochage sur un mur FUSIONNE, qui n'a plus d'axe. C'est ce qui faisait
+        /// que « sur le deuxieme mur et les murs suivants tu ne fusionnes plus » : la
+        /// jonction ne voyait plus le mur fusionne, le bout restait ou le clic etait
+        /// tombe, et les deux corps ne se touchaient pas.
+        /// </summary>
+        private static void SurUnMurFusionne()
+        {
+            Banc.Groupe("MurJonctionRules.AccrocheSurContour — l'axe a une demi-largeur");
+
+            // Le contour d'un mur horizontal de 0,20, sans axe : (0,-0.1) a (10,0.1).
+            double[] contour = { 0, -0.1, 10, -0.1, 10, 0.1, 0, 0.1 };
+            double qx, qy;
+
+            // Un point pose sur la face superieure : l'axe est 0,10 plus bas.
+            Banc.Verifie("sur la face du haut",
+                MurJonctionRules.AccrocheSurContour(5, 0.1, contour, null, 0.20,
+                                                    out qx, out qy), true);
+            Banc.Verifie("x inchange", Math.Round(qx, 9), 5.0);
+            Banc.Verifie("y sur l'axe", Math.Round(qy, 9), 0.0);
+
+            // Un point dans la matiere, plus pres de la face du bas.
+            Banc.Verifie("dans la matiere, cote bas",
+                MurJonctionRules.AccrocheSurContour(5, -0.07, contour, null, 0.20,
+                                                    out qx, out qy), true);
+            Banc.Verifie("il remonte sur l'axe", Math.Round(qy, 9), 0.0);
+
+            // Hors de la matiere : pas de jonction.
+            Banc.Verifie("2 cm au-dessus de la face",
+                MurJonctionRules.AccrocheSurContour(5, 0.12, contour, null, 0.20,
+                                                    out qx, out qy), false);
+            Banc.Verifie("loin au-dessus",
+                MurJonctionRules.AccrocheSurContour(5, 3, contour, null, 0.20,
+                                                    out qx, out qy), false);
+            Banc.Verifie("au-dela du bout",
+                MurJonctionRules.AccrocheSurContour(12, 0, contour, null, 0.20,
+                                                    out qx, out qy), false);
+
+            // Un contour en L, comme en rend une fusion : l'accrochage suit la face la
+            // plus proche, pas un axe qui n'existe plus.
+            double[] enL = { 0, -0.1, 10, -0.1, 10, 5, 9.8, 5, 9.8, 0.1, 0, 0.1 };
+            Banc.Verifie("sur la branche verticale du L",
+                MurJonctionRules.AccrocheSurContour(9.8, 3, enL, null, 0.20,
+                                                    out qx, out qy), true);
+            Banc.Verifie("l'axe est 0,10 a droite", Math.Round(qx, 9), 9.9);
+            Banc.Verifie("et la hauteur ne bouge pas", Math.Round(qy, 9), 3.0);
+
+            Banc.Verifie("contour nul",
+                MurJonctionRules.AccrocheSurContour(0, 0, null, null, 0.2, out qx, out qy),
+                false);
+            Banc.Verifie("largeur nulle",
+                MurJonctionRules.AccrocheSurContour(5, 0, contour, null, 0, out qx, out qy),
+                false);
+
+            Banc.Groupe("MurJonctionRules — le temoin du mur fusionne");
+            Banc.Verifie("il dit qu'un mur fusionne n'a plus d'axe",
+                MurJonctionRules.UnMurFusionneNAPlusDAxe().Contains("N'A PLUS D'AXE"), true);
+            Banc.Verifie("et ou l'axe se retrouve",
+                MurJonctionRules.UnMurFusionneNAPlusDAxe().Contains("DEMI-LARGEUR"), true);
         }
 
         private static void Temoins()

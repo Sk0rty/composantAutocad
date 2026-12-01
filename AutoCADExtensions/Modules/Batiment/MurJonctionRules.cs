@@ -116,6 +116,98 @@ namespace AutoCADExtensions.Modules.Batiment
         }
 
         /// <summary>
+        /// **Accroche un point sur l'axe d'un mur dont on n'a que le CONTOUR.**
+        ///
+        /// Un mur FUSIONNÉ n'a plus d'axe : l'union de plusieurs murs n'en a pas un, et
+        /// les XData du résultat n'en portent donc aucun. La jonction ne le voyait plus,
+        /// et c'est ce qui faisait que **le deuxième mur ne fusionnait plus** : son bout
+        /// restait là où le clic était tombé, les deux corps ne se touchaient pas, et il
+        /// n'y avait rien à unir.
+        ///
+        /// On retrouve l'axe là où il est : à **une demi-largeur de la face**. Le point
+        /// le plus proche du contour donne la face ; la normale rentrante donne la
+        /// direction ; la demi-largeur donne la distance. Pour un pan droit, c'est
+        /// exactement l'axe.
+        ///
+        /// Trois refus :
+        ///
+        ///   • le point est **hors de la matière** — plus loin d'une demi-largeur de
+        ///     toute face, ou carrément dehors ;
+        ///   • la largeur n'est pas connue ;
+        ///   • le contour n'a pas trois sommets.
+        ///
+        /// **La limite, dite plutôt que tue** : un point tombé au milieu d'une PIÈCE
+        /// plus étroite que l'épaisseur du mur serait pris pour un point de la matière.
+        /// Une pièce plus étroite qu'un mur n'existe pas dans un relevé.
+        /// </summary>
+        public static bool AccrocheSurContour(double px, double py,
+                                              IList<double> contour, IList<double> bulges,
+                                              double largeur, out double qx, out double qy)
+        {
+            qx = 0; qy = 0;
+            if (contour == null || !(largeur > 0)) return false;
+            if (double.IsNaN(px) || double.IsNaN(py)) return false;
+
+            double[] pts = MurFusionRules.Tesseller(contour, bulges, MargeContact / 4.0);
+            if (pts == null || pts.Length < 6) return false;
+            int n = pts.Length / 2;
+
+            // La face la plus proche, et le point de cette face.
+            double meilleure = double.MaxValue;
+            double fx = 0, fy = 0, ex = 0, ey = 0;
+            for (int i = 0; i < n; i++)
+            {
+                int j = (i + 1) % n;
+                double ax = pts[2 * i], ay = pts[2 * i + 1];
+                double bx = pts[2 * j], by = pts[2 * j + 1];
+                double vx = bx - ax, vy = by - ay;
+                double l2 = vx * vx + vy * vy;
+                if (l2 < 1e-24) continue;
+                double tt = ((px - ax) * vx + (py - ay) * vy) / l2;
+                if (tt < 0) tt = 0; else if (tt > 1) tt = 1;
+                double cx = ax + tt * vx, cy = ay + tt * vy;
+                double d = Math.Sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
+                if (d < meilleure)
+                {
+                    meilleure = d; fx = cx; fy = cy;
+                    double L = Math.Sqrt(l2);
+                    ex = vx / L; ey = vy / L;
+                }
+            }
+            if (meilleure == double.MaxValue) return false;
+
+            // Dans la matière : à moins d'une demi-largeur de la face, et dedans.
+            if (meilleure > largeur / 2.0 + MargeContact) return false;
+            if (meilleure > MargeContact && !MurFusionRules.PointDansPolygone(pts, px, py))
+                return false;
+
+            // La normale RENTRANTE : celle des deux qui mène à l'intérieur.
+            double nx = -ey, ny = ex;
+            double essai = Math.Max(MargeContact, largeur / 1000.0);
+            if (!MurFusionRules.PointDansPolygone(pts, fx + nx * essai, fy + ny * essai))
+            {
+                nx = -nx; ny = -ny;
+                if (!MurFusionRules.PointDansPolygone(pts, fx + nx * essai, fy + ny * essai))
+                    return false;                       // ni d'un côté ni de l'autre
+            }
+
+            qx = fx + nx * (largeur / 2.0);
+            qy = fy + ny * (largeur / 2.0);
+            return true;
+        }
+
+        /// <summary>Pourquoi un mur fusionne doit rester accrochable.</summary>
+        public static string UnMurFusionneNAPlusDAxe()
+        {
+            return "UN MUR FUSIONNE N'A PLUS D'AXE : l'union de plusieurs murs n'en a pas"
+                + " un seul, et les XData du resultat n'en portent aucun. La jonction ne"
+                + " le voyait donc plus, et le mur suivant ne s'accrochait pas : son bout"
+                + " restait ou le clic etait tombe, les deux corps ne se touchaient pas,"
+                + " et il n'y avait rien a unir. On retrouve l'axe la ou il est -- a une"
+                + " DEMI-LARGEUR DE LA FACE, sur la normale rentrante.";
+        }
+
+        /// <summary>
         /// Faut-il chercher une jonction pour ce tracé ? Non s'il est fermé — il n'a pas
         /// de bout libre — ni s'il n'a pas au moins deux points.
         /// </summary>

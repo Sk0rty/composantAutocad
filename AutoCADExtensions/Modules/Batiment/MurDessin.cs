@@ -247,16 +247,21 @@ namespace AutoCADExtensions.Modules.Batiment
             string motif = HachureMurRules.Motif(remplissage);
             if (motif == null || contour.IsNull) return false;
 
+            int attendues = 1 + (trous == null ? 0 : trous.Count);
+            Hatch h = null;
             try
             {
-                Hatch h = new Hatch();
+                h = new Hatch();
                 h.SetDatabaseDefaults();
                 h.Layer = calque;
                 h.SetHatchPattern(HatchPatternType.PreDefined, motif);
                 h.PatternScale = HachureMurRules.Echelle(remplissage);
                 h.PatternAngle = HachureMurRules.Angle45;
                 h.HatchStyle = HatchStyle.Normal;
-                h.Associative = false;
+                // Associative AVANT les boucles : c'est la recette qui marche quand
+                // elles sont données par entités, et c'est aussi ce qui permet à
+                // AutoCAD de détecter les îlots lui-même.
+                h.Associative = true;
                 btr.AppendEntity(h);
                 tr.AddNewlyCreatedDBObject(h, true);
 
@@ -267,18 +272,37 @@ namespace AutoCADExtensions.Modules.Batiment
                 {
                     foreach (ObjectId idTrou in trous)
                     {
-                        if (idTrou.IsNull) continue;
+                        if (idTrou.IsNull) { attendues--; continue; }
                         h.AppendLoop(HatchLoopTypes.Default,
                                      new ObjectIdCollection(new[] { idTrou }));
                     }
                 }
 
                 h.EvaluateHatch(true);
+
+                // **Le contrôle qui manquait.** Si une boucle de TROU n'a pas été prise,
+                // la hachure couvre tout le contour extérieur — c'est-à-dire la pièce
+                // que le mur entoure. Une pièce noyée de solide est pire que pas de
+                // remplissage du tout : on efface et on le dit.
+                if (h.NumberOfLoops != attendues)
+                {
+                    h.Erase();
+                    return false;
+                }
+
                 AuFond(tr, btr, h.ObjectId);
                 return true;
             }
             catch (Autodesk.AutoCAD.Runtime.Exception)
             {
+                // Une hachure A MOITIE CONSTRUITE restait dans le dessin : son contour
+                // extérieur était déjà posé, son trou non, et elle remplissait la pièce
+                // par-dessus tout le reste. Elle s'efface.
+                try
+                {
+                    if (h != null && !h.ObjectId.IsNull && !h.IsErased) h.Erase();
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception) { }
                 return false;
             }
         }

@@ -48,7 +48,7 @@ namespace AutoCADExtensions.Modules.Batiment
             if (!MurJonctionRules.CherchelaJonction(plat)) return bilan;
 
             MursDuDessin murs = Lire(db, type);
-            if (murs.Axes.Count == 0) return bilan;
+            if (murs.Compte == 0) return bilan;
 
             foreach (int iBout in MurJonctionRules.IndicesDesBouts(plat))
             {
@@ -84,7 +84,7 @@ namespace AutoCADExtensions.Modules.Batiment
             if (db == null) return false;
 
             MursDuDessin murs = Lire(db, type);
-            if (murs.Axes.Count == 0) return false;
+            if (murs.Compte == 0) return false;
 
             double largeur, deplacement;
             if (!Chercher(murs, p, out q, out largeur, out deplacement)) return false;
@@ -100,6 +100,19 @@ namespace AutoCADExtensions.Modules.Batiment
             internal List<double[]> Axes = new List<double[]>();
             internal List<double[]> Bulges = new List<double[]>();
             internal List<double> Largeurs = new List<double>();
+
+            /// <summary>
+            /// Les murs FUSIONNÉS : ils n'ont plus d'axe — l'union de plusieurs murs
+            /// n'en a pas un seul —, et on ne garde donc que leur contour. C'est ce qui
+            /// permet au mur SUIVANT de s'accrocher à eux : sans cela, le deuxième mur
+            /// posé contre une fusion ne trouvait plus rien, restait où le clic était
+            /// tombé, et il n'y avait plus rien à unir.
+            /// </summary>
+            internal List<double[]> Contours = new List<double[]>();
+            internal List<double[]> ContoursBulges = new List<double[]>();
+            internal List<double> ContoursLargeurs = new List<double>();
+
+            internal int Compte { get { return Axes.Count + Contours.Count; } }
         }
 
         private static MursDuDessin Lire(Database db, WallType type)
@@ -121,11 +134,31 @@ namespace AutoCADExtensions.Modules.Batiment
                     if (!WallCommands.LireXData(pl, out t, out lg, out ht, out axe, out bul))
                         continue;
                     if (!MurFusionRules.PeutFusionner(type, t)) continue;
-                    if (axe == null || axe.Count < 4 || !(lg > 0)) continue;
+                    if (!(lg > 0)) continue;
 
-                    murs.Axes.Add(axe.ToArray());
-                    murs.Bulges.Add(bul == null ? null : bul.ToArray());
-                    murs.Largeurs.Add(lg);
+                    if (axe != null && axe.Count >= 4)
+                    {
+                        murs.Axes.Add(axe.ToArray());
+                        murs.Bulges.Add(bul == null ? null : bul.ToArray());
+                        murs.Largeurs.Add(lg);
+                        continue;
+                    }
+
+                    // Pas d'axe : c'est un mur fusionné. On garde son CONTOUR, et
+                    // l'axe se retrouvera à une demi-largeur de sa face.
+                    if (!pl.Closed || pl.NumberOfVertices < 3) continue;
+                    double[] pts = new double[pl.NumberOfVertices * 2];
+                    double[] bulgesC = new double[pl.NumberOfVertices];
+                    for (int i = 0; i < pl.NumberOfVertices; i++)
+                    {
+                        Point2d pt = pl.GetPoint2dAt(i);
+                        pts[2 * i] = pt.X;
+                        pts[2 * i + 1] = pt.Y;
+                        bulgesC[i] = pl.GetBulgeAt(i);
+                    }
+                    murs.Contours.Add(pts);
+                    murs.ContoursBulges.Add(bulgesC);
+                    murs.ContoursLargeurs.Add(lg);
                 }
                 tr.Commit();
             }
@@ -158,6 +191,23 @@ namespace AutoCADExtensions.Modules.Batiment
                 if (d < meilleurD)
                 {
                     meilleurD = d; bx = qx; by = qy; largeurTrouvee = murs.Largeurs[k];
+                }
+            }
+
+            // Puis les murs FUSIONNÉS, dont on n'a que le contour : l'axe y est à une
+            // demi-largeur de la face.
+            for (int k = 0; k < murs.Contours.Count; k++)
+            {
+                double qx, qy;
+                if (!MurJonctionRules.AccrocheSurContour(p.X, p.Y, murs.Contours[k],
+                                                         murs.ContoursBulges[k],
+                                                         murs.ContoursLargeurs[k],
+                                                         out qx, out qy)) continue;
+                double d = MurJonctionRules.Deplacement(p.X, p.Y, qx, qy);
+                if (d < meilleurD)
+                {
+                    meilleurD = d; bx = qx; by = qy;
+                    largeurTrouvee = murs.ContoursLargeurs[k];
                 }
             }
 

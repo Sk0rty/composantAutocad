@@ -162,8 +162,8 @@ namespace AutoCADExtensions.Modules
             private readonly Aides _aides;
             private readonly double _tol;
             private readonly bool _modeArc;
-            private readonly string _messageEtMots;
-            private readonly string _motsGlobaux;
+            private readonly string _invite;
+            private readonly string[] _mots;
             private readonly bool _permetEntree;
 
             // Le tracé déjà posé, pour que l'utilisateur voie le mur se former.
@@ -194,16 +194,16 @@ namespace AutoCADExtensions.Modules
             internal Issue Resultat = Issue.Annuler;
 
             internal JigPoint(bool aAncre, Point3d ancre, Aides aides, double tol, bool modeArc,
-                              string messageEtMots, string motsGlobaux, bool permetEntree,
+                              string invite, string[] mots, bool permetEntree,
                               double[] tracePlat, double[] traceBulges,
                               bool aTangente, double tangente)
-                : this(aAncre, ancre, aides, tol, modeArc, messageEtMots, motsGlobaux,
+                : this(aAncre, ancre, aides, tol, modeArc, invite, mots,
                        permetEntree, tracePlat, traceBulges, aTangente, tangente, null)
             {
             }
 
             internal JigPoint(bool aAncre, Point3d ancre, Aides aides, double tol, bool modeArc,
-                              string messageEtMots, string motsGlobaux, bool permetEntree,
+                              string invite, string[] mots, bool permetEntree,
                               double[] tracePlat, double[] traceBulges,
                               bool aTangente, double tangente, ApercuEpaisseur epaisseur)
             {
@@ -213,8 +213,8 @@ namespace AutoCADExtensions.Modules
                 _aides = aides;
                 _tol = tol;
                 _modeArc = modeArc;
-                _messageEtMots = messageEtMots;
-                _motsGlobaux = motsGlobaux;
+                _invite = invite;
+                _mots = mots ?? new string[0];
                 _permetEntree = permetEntree;
                 _tracePlat = tracePlat;
                 _traceBulges = traceBulges;
@@ -245,7 +245,21 @@ namespace AutoCADExtensions.Modules
                                        | UserInputControls.GovernedByOrthoMode;
                 if (_permetEntree)
                     opts.UserInputControls |= UserInputControls.NullResponseAccepted;
-                opts.SetMessageAndKeywords(_messageEtMots, _motsGlobaux);
+                // **Pas de `SetMessageAndKeywords`.** Cette méthode RELIT la liste
+                // entre crochets du message et exige qu'elle corresponde, mot pour mot,
+                // à la liste globale ; quand son analyse ne retrouve pas son compte elle
+                // lève une `ArgumentException` — « Mismatched number of global and local
+                // keywords ». CANALISATION, avec ses dix mots-clés, tombait dessus et la
+                // commande mourait avant le premier point.
+                //
+                // Les mots-clés passent donc par la COLLECTION, comme dans l'invite
+                // simple : c'est AutoCAD qui compose les crochets, et il n'y a plus deux
+                // listes à faire concorder.
+                opts.Message = _invite;
+                foreach (string mot in _mots)
+                {
+                    if (!string.IsNullOrWhiteSpace(mot)) opts.Keywords.Add(mot);
+                }
                 if (_aAncre)
                 {
                     opts.UseBasePoint = true;

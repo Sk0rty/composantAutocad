@@ -403,6 +403,46 @@ Le remplissage reste réglable par `MURCONFIG` — `Solide`, `Hachures` à 45°,
 hachures à 45° gardent leur raison d'être : un solide **masque ce qui passe dessous**, et sur un
 plan d'assainissement on a souvent besoin de voir une canalisation traverser un mur.
 
+#### `CANALISATION` tuée par ses propres mots-clés
+
+> `System.ArgumentException: Mismatched number of global and local keywords`
+
+L'aperçu dynamique réglait l'invite du jig par `SetMessageAndKeywords`, qui prend **deux**
+listes : le message avec ses mots-clés entre crochets, et la liste globale séparée par des
+espaces. Cette méthode **relit** la première et exige qu'elle corresponde mot pour mot à la
+seconde ; quand son analyse ne retrouve pas son compte, elle lève. `CANALISATION`, avec ses dix
+mots-clés, tombait dessus et la commande mourait **avant le premier point**.
+
+Les mots-clés passent maintenant par la **collection**, exactement comme dans l'invite simple :
+c'est AutoCAD qui compose les crochets, et il n'y a plus deux listes à faire concorder.
+
+Et le filet a été élargi : l'exception était une `ArgumentException` de .NET, pas une exception
+d'AutoCAD — elle traversait donc le `catch` qui n'attrapait que les secondes, et emportait la
+commande. Un aperçu qui échoue doit faire retomber sur l'invite simple, jamais arrêter le tracé.
+Le message dit désormais pourquoi.
+
+#### Une hachure à moitié construite restait dans le dessin
+
+Quand la boucle du **trou** échouait, la boucle extérieure était déjà posée : il restait dans le
+dessin une hachure qui couvrait **toute la pièce**, par-dessus le reste, puisque son renvoi au
+fond n'avait pas eu lieu non plus. C'est ce qu'on voyait — une pièce noyée de solide.
+
+Trois verrous : la hachure est **associative** (la recette qui tient quand les boucles sont
+données par entités), son **nombre de boucles est vérifié** après évaluation, et à la moindre
+défaillance elle est **effacée**. Pas de remplissage vaut mieux qu'une pièce noyée.
+
+#### Le deuxième mur ne fusionnait plus
+
+Un mur **fusionné n'a plus d'axe** : l'union de plusieurs murs n'en a pas un seul, et les XData
+du résultat n'en portent aucun. La jonction ne le voyait donc plus. Le mur suivant restait là où
+le clic était tombé, les deux corps ne se touchaient pas — et il n'y avait rien à unir. D'où
+« le premier fusionne, les suivants non ».
+
+On retrouve l'axe là où il est : à **une demi-largeur de la face**. Le point le plus proche du
+contour donne la face, la normale rentrante donne la direction, la demi-largeur donne la
+distance. Pour un pan droit, c'est exactement l'axe — et cela marche sur un contour en L comme en
+rend une fusion.
+
 ### La jonction par l'axe — ce que font les autres logiciels
 
 > « inspire-toi des autres logiciels qui arrivent à dessiner des murs pour améliorer ta fonction »
@@ -7998,7 +8038,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**10366 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**10381 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

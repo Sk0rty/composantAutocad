@@ -187,18 +187,22 @@ namespace AutoCADExtensions.Modules
 
             string[] tab = new string[mots.Count];
             for (int i = 0; i < mots.Count; i++) tab[i] = mots[i];
-            string messageEtMots = "\n" + invite + " [" + string.Join("/", tab) + "]: ";
-            string motsGlobaux = string.Join(" ", tab);
 
             GuidesDessin.JigPoint jig = new GuidesDessin.JigPoint(
-                aAncre, ancre, vives, ctx.Tolerance, modeArc, messageEtMots, motsGlobaux,
+                aAncre, ancre, vives, ctx.Tolerance, modeArc, "\n" + invite, tab,
                 permetEntree, plat, bulgesPlat, aTangente, tangente, epaisseur);
 
             PromptResult drag;
+            // Le filet est LARGE, et il le faut : ce qui a tué CANALISATION n'était pas
+            // une exception d'AutoCAD mais une `ArgumentException` de .NET, qui passait
+            // donc à travers un `catch` d'exception Autodesk et emportait la commande.
+            // Un aperçu qui échoue doit faire retomber sur l'invite simple, jamais
+            // arrêter le tracé.
             try { drag = ed.Drag(jig); }
-            catch (Autodesk.AutoCAD.Runtime.Exception)
+            catch (System.Exception ex)
             {
-                ed.WriteMessage("\n  Aperçu dynamique indisponible, saisie simple.");
+                ed.WriteMessage("\n  Aperçu dynamique indisponible (" + ex.Message
+                    + "), saisie simple.");
                 ContexteAides sans = new ContexteAides(false);
                 return Demander(ed, invite, mots, permetEntree, points, bulges, sans,
                                 modeArc, epaisseur);
