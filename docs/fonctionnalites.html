@@ -138,7 +138,7 @@
   <h1>Extension AutoCAD AROD</h1>
   <p class="sub">Ce que l'extension fait, ce qu'elle fait mal, ce qu'elle ne fait pas encore —
   et où aller chercher pour le modifier.</p>
-  <p class="meta">31 commandes · 27 calques · 10414 vérifications · 2026-11-30</p>
+  <p class="meta">31 commandes · 27 calques · 10641 vérifications · 2026-11-30</p>
 </header>
 
 <nav>
@@ -181,7 +181,7 @@
   <div class="kpi">
     <div><b>31</b><span>commandes AutoCAD</span></div>
     <div><b>27</b><span>calques du gabarit</span></div>
-    <div><b>10414</b><span>vérifications au banc</span></div>
+    <div><b>10641</b><span>vérifications au banc</span></div>
     <div><b>3</b><span>socles .NET visés</span></div>
   </div>
   <p class="lead">L'extension est un <strong>sous-ensemble volontaire</strong> de l'application
@@ -1238,6 +1238,68 @@ dedans  premier sommet (0.10, 0.10) -&gt; parent = dehors</code></pre>
   boucles doit égaler le nombre d'arêtes à recoller.</strong> Sinon rien n'est effacé, les murs
   restent tels qu'ils ont été posés, et la commande dit le compte — « le recollage de l'union est
   incomplet (14 arêtes sur 17) ». Un mur mal fusionné se corrige ; un mur effacé se redessine.</p>
+
+  <h4>Le rechaînage repart par le virage le plus serré</h4>
+  <blockquote>« des éléments de mur qui ne fusionnent pas »</blockquote>
+  <p>AutoCAD fait le booléen ; ce qui revient au code, c'est de <strong>recoller</strong> ce
+  qu'il rend — un contour éclaté en segments et en arcs, dans un ordre quelconque. Ce recollage
+  était glouton : à chaque sommet il prenait la <em>première</em> arête libre rencontrée dans
+  l'ordre du tableau.</p>
+  <p>Tant que tous les sommets sont de degré deux — une arête qui arrive, une qui repart — ce
+  choix est le seul possible. Mais l'union de deux murs produit des sommets de <strong>degré
+  quatre</strong> : le point où deux contours se touchent sans se recouvrir, c'est-à-dire
+  exactement un angle de pièce où arrive une cloison. Là, deux continuations existent, et « la
+  première du tableau » revient à tirer à pile ou face.</p>
+  <p>Le mauvais choix traverse d'un contour à l'autre et rend un <strong>huit</strong> : une
+  polyligne qui se recoupe elle-même. Le reste des arêtes ne se referme alors plus, la chaîne est
+  abandonnée — et la fusion s'arrête. Le banc le montre : sur trente ordres de départ du même
+  couple de contours, l'ancien recollage rendait un huit une fois sur deux.</p>
+  <p>La règle est maintenant celle du <strong>parcours de face</strong>, celle des moteurs de
+  géométrie planaire : au sommet, on repart par l'arête dont la tangente fait le <strong>virage
+  le plus serré</strong> par rapport à celle d'où l'on vient. On longe la frontière au lieu de la
+  traverser. Pour un arc, la tangente n'est pas la corde : c'est la corde tournée du demi-angle
+  au centre, soit 2·arctan(bulge).</p>
+  <p>Trois garde-fous s'y ajoutent :</p>
+  <ul>
+    <li>une boucle qui <strong>repasse par un sommet déjà vu</strong> est refusée, et le chemin
+    cherche ailleurs ; on ne s'y résout qu'en dernier recours, pour les géométries qui se pincent
+    vraiment ;</li>
+    <li>une chaîne qui ne se referme pas <strong>rend</strong> les arêtes qu'elle avait prises,
+    au lieu de les garder — c'est ce qui faisait disparaître des pans entiers ;</li>
+    <li>le retour arrière a un <strong>budget</strong> : sur un plan chargé, mieux vaut abandonner
+    une boucle (rien n'est effacé) que faire attendre.</li>
+  </ul>
+
+  <h4>La parité de l'emboîtement ne vaut que sur la pile entière</h4>
+  <blockquote>« des éléments de mur qui ne se dessinent pas mais font disparaître une partie des
+  murs existants »</blockquote>
+  <p>Un mur fermé est posé en deux contours : le nu extérieur, et le nu intérieur qui est le vide
+  qu'il entoure. On les distingue par la <strong>parité de la profondeur</strong> d'emboîtement —
+  profondeur impaire, c'est un trou, et il se soustrait de son parent.</p>
+  <p>La règle est juste, <strong>à condition que toute la pile soit là</strong>. Or l'union ne
+  rassemblait que les contours qui se <em>touchent</em>. Une cloison dessinée dans une pièce
+  touche le nu <strong>intérieur</strong> de la pièce, et pas son nu extérieur. La pile vue par
+  le calcul était donc « cloison dans le nu intérieur » : profondeur un, parité impaire —
+  <strong>la cloison était prise pour un trou et soustraite</strong>. Elle ne se dessinait pas,
+  et elle creusait au passage le mur qu'elle touchait.</p>
+  <p>Le cas ne se produit que pour une cloison qui <strong>ne traverse pas</strong> la pièce de
+  part en part : une cloison traversante a ses quatre sommets sur le bord du nu intérieur, et
+  l'emboîtement ne tranchait pas. Une cloison qui s'arrête au milieu a, elle, deux sommets
+  franchement à l'intérieur — et c'est ce qui la condamnait.</p>
+  <p>La fusion <strong>ferme maintenant la pile</strong> avant de calculer : elle va chercher au
+  dessin les contours du même type qui emboîtent ce qu'elle tient, et ceux qu'il emboîte, de
+  proche en proche jusqu'à ce que plus rien ne s'ajoute. Avec le nu extérieur dans le calcul, la
+  même cloison est à la profondeur deux : parité paire, c'est un plein.</p>
+  <p>Et le gain est double, parce que l'anneau complet entre alors dans l'union : la cloison peut
+  enfin <strong>fusionner avec la pièce</strong>, ce qu'elle ne pouvait pas faire contre un simple
+  nu intérieur.</p>
+
+  <h4>Chaque boucle doit être posée avant qu'on efface quoi que ce soit</h4>
+  <p>La fusion posait les boucles rendues par le recollage, puis effaçait les contours d'origine
+  dès qu'<strong>une seule</strong> polyligne avait pu être construite. Une boucle refusée en
+  cours de route laissait donc un trou dans le dessin. La condition est maintenant que
+  <strong>toutes</strong> les boucles soient posées : sinon ce qui venait d'être posé est retiré,
+  rien n'est effacé, et la commande dit le compte.</p>
 
   <h3>La jonction par l'axe — ce que font les autres logiciels</h3>
   <blockquote>« inspire-toi des autres logiciels qui arrivent à dessiner des murs pour améliorer
@@ -10094,7 +10156,7 @@ AutoCADExtensions.bundle/      chargement automatique (PackageContents.xml)</cod
 <section id="tests">
   <h2><span class="n">30</span>Le banc de test</h2>
 <pre><code>dotnet run --project tools/Tests/Tests.csproj</code></pre>
-  <p><strong>10414 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
+  <p><strong>10641 vérifications</strong>, code de sortie 1 dès qu'une échoue. La CI le lance à
   chaque poussée, avant l'inventaire des commandes.</p>
   <p>Il ne référence <strong>pas</strong> <code>AutoCADExtensions.dll</code> : il <strong>compile
   directement</strong> les fichiers de règles, qui sont purs. C'est ce qui lui permet de tourner

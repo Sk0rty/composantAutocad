@@ -583,6 +583,75 @@ La règle est maintenant sans exception : **le nombre d'arêtes employées par l
 été posés, et la commande dit le compte — « le recollage de l'union est incomplet (14 arêtes sur
 17) ». Un mur mal fusionné se corrige ; un mur effacé se redessine.
 
+#### Le rechaînage repart par le virage le plus serré
+
+> « des éléments de mur qui ne fusionnent pas »
+
+AutoCAD fait le booléen ; ce qui revient au code, c'est de **recoller** ce qu'il rend — un
+contour éclaté en segments et en arcs, dans un ordre quelconque. Ce recollage était glouton : à
+chaque sommet il prenait la *première* arête libre rencontrée dans l'ordre du tableau.
+
+Tant que tous les sommets sont de degré deux — une arête qui arrive, une qui repart — ce choix
+est le seul possible. Mais l'union de deux murs produit des sommets de **degré quatre** : le
+point où deux contours se touchent sans se recouvrir, c'est-à-dire exactement un angle de pièce
+où arrive une cloison. Là, deux continuations existent, et « la première du tableau » revient à
+tirer à pile ou face.
+
+Le mauvais choix traverse d'un contour à l'autre et rend un **huit** : une polyligne qui se
+recoupe elle-même. Le reste des arêtes ne se referme alors plus, la chaîne est abandonnée — et
+la fusion s'arrête. Le banc le montre : sur trente ordres de départ du même couple de contours,
+l'ancien recollage rendait un huit une fois sur deux.
+
+La règle est maintenant celle du **parcours de face**, celle des moteurs de géométrie planaire :
+au sommet, on repart par l'arête dont la tangente fait le **virage le plus serré** par rapport à
+celle d'où l'on vient. On longe la frontière au lieu de la traverser. Pour un arc, la tangente
+n'est pas la corde : c'est la corde tournée du demi-angle au centre, soit 2·arctan(bulge).
+
+Trois garde-fous s'y ajoutent :
+
+- une boucle qui **repasse par un sommet déjà vu** est refusée, et le chemin cherche ailleurs ;
+  on ne s'y résout qu'en dernier recours, pour les géométries qui se pincent vraiment ;
+- une chaîne qui ne se referme pas **rend** les arêtes qu'elle avait prises, au lieu de les
+  garder — c'est ce qui faisait disparaître des pans entiers ;
+- le retour arrière a un **budget** : sur un plan chargé, mieux vaut abandonner une boucle (rien
+  n'est effacé) que faire attendre.
+
+#### La parité de l'emboîtement ne vaut que sur la pile entière
+
+> « des éléments de mur qui ne se dessinent pas mais font disparaître une partie des murs
+> existants »
+
+Un mur fermé est posé en deux contours : le nu extérieur, et le nu intérieur qui est le vide
+qu'il entoure. On les distingue par la **parité de la profondeur** d'emboîtement — profondeur
+impaire, c'est un trou, et il se soustrait de son parent.
+
+La règle est juste, **à condition que toute la pile soit là**. Or l'union ne rassemblait que les
+contours qui se *touchent*. Une cloison dessinée dans une pièce touche le nu **intérieur** de la
+pièce, et pas son nu extérieur. La pile vue par le calcul était donc « cloison dans le nu
+intérieur » : profondeur un, parité impaire — **la cloison était prise pour un trou et
+soustraite**. Elle ne se dessinait pas, et elle creusait au passage le mur qu'elle touchait.
+
+Le cas ne se produit que pour une cloison qui **ne traverse pas** la pièce de part en part : une
+cloison traversante a ses quatre sommets sur le bord du nu intérieur, et l'emboîtement ne
+tranchait pas. Une cloison qui s'arrête au milieu a, elle, deux sommets franchement à
+l'intérieur — et c'est ce qui la condamnait.
+
+La fusion **ferme maintenant la pile** avant de calculer : elle va chercher au dessin les
+contours du même type qui emboîtent ce qu'elle tient, et ceux qu'il emboîte, de proche en proche
+jusqu'à ce que plus rien ne s'ajoute. Avec le nu extérieur dans le calcul, la même cloison est à
+la profondeur deux : parité paire, c'est un plein.
+
+Et le gain est double, parce que l'anneau complet entre alors dans l'union : la cloison peut
+enfin **fusionner avec la pièce**, ce qu'elle ne pouvait pas faire contre un simple nu intérieur.
+
+#### Chaque boucle doit être posée avant qu'on efface quoi que ce soit
+
+La fusion posait les boucles rendues par le recollage, puis effaçait les contours d'origine dès
+qu'**une seule** polyligne avait pu être construite. Une boucle refusée en cours de route laissait
+donc un trou dans le dessin. La condition est maintenant que **toutes** les boucles soient
+posées : sinon ce qui venait d'être posé est retiré, rien n'est effacé, et la commande dit le
+compte.
+
 ### La jonction par l'axe — ce que font les autres logiciels
 
 > « inspire-toi des autres logiciels qui arrivent à dessiner des murs pour améliorer ta fonction »
@@ -8178,7 +8247,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**10414 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**10641 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

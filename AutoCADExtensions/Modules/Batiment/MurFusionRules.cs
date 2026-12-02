@@ -500,6 +500,88 @@ namespace AutoCADExtensions.Modules.Batiment
         /// rien, 1 pour un trou, 2 pour une île dans ce trou, et ainsi de suite.
         /// **Profondeur impaire ⇒ c'est un trou.**
         /// </summary>
+        /// <summary>
+        /// **La parité ne vaut que sur la pile ENTIÈRE.**
+        ///
+        /// Un mur fermé est posé en deux contours : le nu extérieur, et le nu intérieur
+        /// qui est le vide qu'il entoure. L'emboîtement les distingue par la parité de
+        /// la profondeur — profondeur impaire, c'est un trou, et il se soustrait.
+        ///
+        /// Cette règle est juste, **à condition que toute la pile soit là**. Or l'union
+        /// ne rassemblait que les contours qui se TOUCHENT. Une cloison dessinée dans
+        /// une pièce touche le nu INTÉRIEUR de la pièce, et pas son nu extérieur : la
+        /// pile vue par le calcul était « cloison dans le nu intérieur », profondeur
+        /// un, parité impaire — **la cloison était prise pour un trou et soustraite**.
+        /// Elle disparaissait du dessin en creusant au passage le mur qu'elle touchait.
+        /// C'est le « des éléments de mur qui ne se dessinent pas mais font disparaître
+        /// une partie des murs existants ».
+        ///
+        /// Avec le nu extérieur dans le calcul, la même cloison est à la profondeur
+        /// deux : parité paire, c'est un plein. Et comme l'anneau complet entre alors
+        /// dans l'union, la cloison peut enfin fusionner avec la pièce — ce qu'elle ne
+        /// pouvait pas faire contre un simple nu intérieur.
+        ///
+        /// Cette fonction rend donc les indices des contours du VIVIER qu'il faut
+        /// joindre à l'ensemble : ceux qui en contiennent un, ceux qu'un de ses membres
+        /// contient, et ainsi de suite jusqu'à ce que plus rien ne s'ajoute.
+        /// </summary>
+        public static List<int> FermerParEmboitement(
+            IList<double[]> ptsEnsemble, IList<double[]> bulEnsemble,
+            IList<double[]> ptsVivier, IList<double[]> bulVivier, double marge)
+        {
+            List<int> ajouts = new List<int>();
+            if (ptsEnsemble == null || ptsVivier == null || ptsVivier.Count == 0)
+                return ajouts;
+
+            double tol = marge > 0 ? marge : MargeContact;
+            double fleche = tol / 4.0;
+
+            List<double[]> dedans = new List<double[]>();
+            for (int i = 0; i < ptsEnsemble.Count; i++)
+                dedans.Add(Tesseller(ptsEnsemble[i],
+                                     bulEnsemble != null && i < bulEnsemble.Count
+                                         ? bulEnsemble[i] : null, fleche));
+
+            double[][] vivier = new double[ptsVivier.Count][];
+            for (int k = 0; k < ptsVivier.Count; k++)
+                vivier[k] = Tesseller(ptsVivier[k],
+                                      bulVivier != null && k < bulVivier.Count
+                                          ? bulVivier[k] : null, fleche);
+
+            bool[] pris = new bool[ptsVivier.Count];
+            bool encore = true;
+            while (encore)
+            {
+                encore = false;
+                for (int k = 0; k < vivier.Length; k++)
+                {
+                    if (pris[k] || vivier[k] == null || vivier[k].Length < 6) continue;
+                    for (int i = 0; i < dedans.Count; i++)
+                    {
+                        if (dedans[i] == null || dedans[i].Length < 6) continue;
+                        if (!EstEmboite(dedans[i], vivier[k], tol)
+                            && !EstEmboite(vivier[k], dedans[i], tol)) continue;
+                        pris[k] = true;
+                        ajouts.Add(k);
+                        dedans.Add(vivier[k]);
+                        encore = true;
+                        break;
+                    }
+                }
+            }
+            return ajouts;
+        }
+
+        /// <summary>Ce que la pile tronquée coûtait.</summary>
+        public static string LEmboitementSeCalculeSurLaPileEntiere()
+        {
+            return "LA PARITE NE VAUT QUE SUR LA PILE ENTIERE. Une cloison posee dans"
+                + " une piece touche le nu INTERIEUR de la piece, pas son nu exterieur."
+                + " Sans ce dernier dans le calcul, la cloison etait a la profondeur un"
+                + " -- impaire, donc un trou -- et elle etait SOUSTRAITE : elle"
+                + " disparaissait en creusant le mur qu'elle touchait.";
+        }
+
         public static int[] Profondeurs(IList<int> parents)
         {
             if (parents == null) return new int[0];
@@ -632,6 +714,86 @@ namespace AutoCADExtensions.Modules.Batiment
                 + " traverses par un nouveau mur.";
         }
 
+        /// <summary>
+        /// **Pourquoi le rechaînage suit les angles, et sait revenir en arrière.**
+        ///
+        /// Le rechaînage était glouton : à chaque sommet il prenait la **première**
+        /// arête libre rencontrée dans l'ordre du tableau. Tant que tous les sommets
+        /// sont de degré deux — une arête qui arrive, une qui repart — ce choix est le
+        /// seul possible et tout va bien. Mais l'union de deux murs produit des sommets
+        /// de **degré quatre** : le point où deux contours se touchent sans se
+        /// recouvrir, c'est-à-dire exactement un angle de pièce où arrive une cloison.
+        /// Là, deux continuations existent, et prendre « la première du tableau »
+        /// revient à tirer à pile ou face.
+        ///
+        /// Le mauvais choix traverse d'un contour à l'autre et rend un **huit** : une
+        /// polyligne qui se recoupe elle-même. AutoCAD ne sait pas la hachurer, et
+        /// l'emboîtement ne sait plus dire ce qui est plein et ce qui est creux — c'est
+        /// le « plus de hachure » du rapport.
+        ///
+        /// La règle juste est celle du **parcours de face**, celle qu'emploient les
+        /// moteurs de géométrie planaire : au sommet, on repart par l'arête dont la
+        /// tangente fait le **virage le plus serré** par rapport à celle d'où l'on
+        /// vient. On longe ainsi la frontière au lieu de la traverser, et les contours
+        /// qui se touchent restent deux boucles distinctes.
+        ///
+        /// Et si une chaîne ne se referme tout de même pas, elle **rend** les arêtes
+        /// qu'elle avait prises au lieu de les garder : le reste du dessin peut encore
+        /// s'en servir. C'est ce qui faisait perdre des pans entiers de mur.
+        /// </summary>
+        public static string PourquoiLeParcoursDeFace()
+        {
+            return "ON REPART PAR LE VIRAGE LE PLUS SERRE. Un sommet ou deux contours"
+                + " se touchent est de degre quatre : deux continuations existent, et"
+                + " prendre la premiere venue traverse d'un contour a l'autre et rend"
+                + " un huit, que la hachure ne sait pas remplir. Le parcours de face"
+                + " longe la frontiere. Et une chaine abandonnee REND ses aretes.";
+        }
+
+        /// <summary>Angle ramené dans [0, 2*PI[.</summary>
+        private static double AngleNormalise(double a)
+        {
+            double deux = 2.0 * Math.PI;
+            a = a % deux;
+            return a < 0 ? a + deux : a;
+        }
+
+        /// <summary>
+        /// Direction de DÉPART d'une arête telle qu'on la parcourt. Pour un arc, ce
+        /// n'est pas la corde : c'est la tangente, corde tournée d'un demi-angle au
+        /// centre (l'angle au centre vaut 4*atan(bulge)).
+        /// </summary>
+        public static double DirectionDepart(double[] a, bool retournee)
+        {
+            if (!AreteValide(a)) return double.NaN;
+            double x0 = a[0], y0 = a[1], x1 = a[2], y1 = a[3], b = a[4];
+            if (retournee) { double t;
+                t = x0; x0 = x1; x1 = t;
+                t = y0; y0 = y1; y1 = t;
+                b = -b; }
+            if (double.IsNaN(b) || double.IsInfinity(b)) b = 0;
+            return Math.Atan2(y1 - y0, x1 - x0) - 2.0 * Math.Atan(b);
+        }
+
+        /// <summary>Direction d'ARRIVÉE d'une arête telle qu'on la parcourt.</summary>
+        public static double DirectionArrivee(double[] a, bool retournee)
+        {
+            if (!AreteValide(a)) return double.NaN;
+            double x0 = a[0], y0 = a[1], x1 = a[2], y1 = a[3], b = a[4];
+            if (retournee) { double t;
+                t = x0; x0 = x1; x1 = t;
+                t = y0; y0 = y1; y1 = t;
+                b = -b; }
+            if (double.IsNaN(b) || double.IsInfinity(b)) b = 0;
+            return Math.Atan2(y1 - y0, x1 - x0) + 2.0 * Math.Atan(b);
+        }
+
+        /// <summary>
+        /// Le rechaînage des arêtes rendues par l'union : parcours de face, avec
+        /// retour arrière. Chaque entrée de la liste rendue est une boucle, et chaque
+        /// entier y est un indice d'arête **décalé de un** et **signé** — le signe dit
+        /// qu'on la parcourt à l'envers.
+        /// </summary>
         public static List<List<int>> ChainerBoucles(IList<double[]> aretes, double tol)
         {
             List<List<int>> boucles = new List<List<int>>();
@@ -643,34 +805,114 @@ namespace AutoCADExtensions.Modules.Batiment
             {
                 if (pris[depart] || !AreteValide(aretes[depart])) continue;
 
-                List<int> boucle = new List<int> { depart + 1 };
-                pris[depart] = true;
-                double x0 = aretes[depart][0], y0 = aretes[depart][1];
-                double x = aretes[depart][2], y = aretes[depart][3];
-
-                while (!Proche(x, y, x0, y0, tol))
+                // **D'abord une boucle SIMPLE.** Un chemin qui repasse par un sommet
+                // déjà vu est un huit : il se recoupe, la hachure n'en veut pas et
+                // l'emboîtement ne sait plus le lire. On ne s'y résout qu'en dernier
+                // recours, pour les géométries qui se pincent vraiment.
+                List<int> boucle = null;
+                for (int essai = 0; essai < 2 && boucle == null; essai++)
                 {
-                    int suivant = -1;
-                    bool retournee = false;
-                    for (int j = 0; j < aretes.Count; j++)
+                    List<int> tentative = new List<int>();
+                    tentative.Add(depart + 1);
+                    pris[depart] = true;
+                    List<double> vus = new List<double>();
+                    vus.Add(aretes[depart][2]); vus.Add(aretes[depart][3]);
+                    int budget = BudgetRechainage;
+                    if (Avancer(aretes, pris, tentative, vus, tol,
+                                aretes[depart][0], aretes[depart][1],
+                                aretes[depart][2], aretes[depart][3],
+                                DirectionArrivee(aretes[depart], false),
+                                essai == 0, ref budget)
+                        && tentative.Count >= 2)
                     {
-                        if (pris[j] || !AreteValide(aretes[j])) continue;
-                        if (Proche(aretes[j][0], aretes[j][1], x, y, tol))
-                        { suivant = j; retournee = false; break; }
-                        if (Proche(aretes[j][2], aretes[j][3], x, y, tol))
-                        { suivant = j; retournee = true; break; }
+                        boucle = tentative;
                     }
-                    if (suivant < 0) { boucle = null; break; }
-
-                    pris[suivant] = true;
-                    boucle.Add(retournee ? -(suivant + 1) : suivant + 1);
-                    x = retournee ? aretes[suivant][0] : aretes[suivant][2];
-                    y = retournee ? aretes[suivant][1] : aretes[suivant][3];
+                    else
+                    {
+                        // **La chaîne abandonnée REND ses arêtes.** Les garder prises
+                        // les faisait disparaître de toutes les boucles -- et donc du
+                        // dessin.
+                        foreach (int signe in tentative) pris[Math.Abs(signe) - 1] = false;
+                    }
                 }
-
-                if (boucle != null && boucle.Count >= 2) boucles.Add(boucle);
+                if (boucle != null) boucles.Add(boucle);
             }
             return boucles;
+        }
+
+        /// <summary>
+        /// Le nombre d'essais qu'une seule boucle a le droit de faire. Le retour
+        /// arrière est exhaustif ; sur un plan chargé, mieux vaut abandonner une
+        /// boucle (ses arêtes sont rendues, et la fusion s'arrête sans rien effacer)
+        /// que faire attendre l'utilisateur.
+        /// </summary>
+        public const int BudgetRechainage = 20000;
+
+        private static bool Avancer(IList<double[]> aretes, bool[] pris, List<int> boucle,
+                                    List<double> vus, double tol,
+                                    double x0, double y0, double x, double y,
+                                    double dArrivee, bool exigerSimple, ref int budget)
+        {
+            if (boucle.Count >= 2 && Proche(x, y, x0, y0, tol)) return true;
+            if (budget-- <= 0) return false;
+
+            // Les continuations possibles, de la plus serrée à la plus ouverte.
+            List<double> virages = new List<double>();
+            List<int> indices = new List<int>();
+            List<bool> sens = new List<bool>();
+            double dos = dArrivee + Math.PI;
+            for (int j = 0; j < aretes.Count; j++)
+            {
+                if (pris[j] || !AreteValide(aretes[j])) continue;
+                for (int k = 0; k < 2; k++)
+                {
+                    bool retournee = k == 1;
+                    double px = retournee ? aretes[j][2] : aretes[j][0];
+                    double py = retournee ? aretes[j][3] : aretes[j][1];
+                    if (!Proche(px, py, x, y, tol)) continue;
+                    double v = AngleNormalise(dos - DirectionDepart(aretes[j], retournee));
+                    // Repartir exactement d'où l'on vient : en dernier recours.
+                    if (v < 1e-9) v += 2.0 * Math.PI;
+                    virages.Add(v); indices.Add(j); sens.Add(retournee);
+                }
+            }
+
+            while (virages.Count > 0)
+            {
+                int meilleur = 0;
+                for (int i = 1; i < virages.Count; i++)
+                    if (virages[i] < virages[meilleur]) meilleur = i;
+
+                int j = indices[meilleur];
+                bool retournee = sens[meilleur];
+                virages.RemoveAt(meilleur); indices.RemoveAt(meilleur); sens.RemoveAt(meilleur);
+                if (pris[j]) continue;
+
+                double nx = retournee ? aretes[j][0] : aretes[j][2];
+                double ny = retournee ? aretes[j][1] : aretes[j][3];
+                if (exigerSimple && !Proche(nx, ny, x0, y0, tol) && DejaVu(vus, nx, ny, tol))
+                    continue;
+
+                pris[j] = true;
+                boucle.Add(retournee ? -(j + 1) : j + 1);
+                vus.Add(nx); vus.Add(ny);
+                if (Avancer(aretes, pris, boucle, vus, tol, x0, y0, nx, ny,
+                            DirectionArrivee(aretes[j], retournee), exigerSimple, ref budget))
+                    return true;
+                vus.RemoveAt(vus.Count - 1); vus.RemoveAt(vus.Count - 1);
+                boucle.RemoveAt(boucle.Count - 1);
+                pris[j] = false;
+            }
+            return false;
+        }
+
+        /// <summary>Ce point est-il déjà sur le chemin parcouru ?</summary>
+        private static bool DejaVu(IList<double> vus, double x, double y, double tol)
+        {
+            if (vus == null) return false;
+            for (int i = 0; i + 1 < vus.Count; i += 2)
+                if (Proche(vus[i], vus[i + 1], x, y, tol)) return true;
+            return false;
         }
 
         /// <summary>Le bulge d'une arête telle qu'on la parcourt, signe compris.</summary>

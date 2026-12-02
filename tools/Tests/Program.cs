@@ -100,6 +100,7 @@ namespace ArodTests
             TestsDiametreTerritoire.Tout();
             TestsDeuxDerniers.Tout();
             TestsMurFusion.Tout();
+            TestsMurRechainage.Tout();
             TestsTraceAssiste.Tout();
             TestsOffset.Tout();
             TestsDefaut.Tout();

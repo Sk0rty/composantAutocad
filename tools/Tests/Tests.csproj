@@ -97,6 +97,7 @@
     <Compile Include="TestsDiametreTerritoire.cs" />
     <Compile Include="TestsDeuxDerniers.cs" />
     <Compile Include="TestsMurFusion.cs" />
+    <Compile Include="TestsMurRechainage.cs" />
     <Compile Include="TestsTraceAssiste.cs" />
     <Compile Include="TestsDispositifRaccordement.cs" />
     <Compile Include="TestsMaterialisation.cs" />

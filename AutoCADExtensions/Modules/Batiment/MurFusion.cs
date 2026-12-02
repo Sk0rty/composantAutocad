@@ -61,6 +61,9 @@ namespace AutoCADExtensions.Modules.Batiment
 
             // 2. Les murs DEJA au dessin qui pourraient entrer dans l'union : même
             //    type — lu aux XData, pas au calque — et boîte qui touche.
+            List<ObjectId> vivierIds = new List<ObjectId>();
+            List<double[]> vivierPts = new List<double[]>();
+            List<double[]> vivierBulges = new List<double[]>();
             foreach (ObjectId id in btr)
             {
                 if (aUnir.Contains(id)) continue;
@@ -92,9 +95,41 @@ namespace AutoCADExtensions.Modules.Batiment
                         posesPts[i], posesBulges[i], candPts, candBulges,
                         MurFusionRules.MargeContact);
                 }
-                if (!touche) continue;
+                if (!touche)
+                {
+                    // Il ne touche pas -- mais il peut EMBOITER ce qu'on pose, et la
+                    // parite de l'emboitement ne vaut que sur la pile entiere.
+                    vivierIds.Add(id);
+                    vivierPts.Add(candPts);
+                    vivierBulges.Add(candBulges);
+                    continue;
+                }
 
                 aUnir.Add(id);
+            }
+
+            // 2 bis. **LA FERMETURE DE LA PILE D'EMBOITEMENT.** Une cloison posee dans
+            //        une piece ne touche que le nu INTERIEUR de la piece. Sans le nu
+            //        exterieur dans le calcul, elle etait a la profondeur un -- impaire,
+            //        donc un trou -- et elle se faisait SOUSTRAIRE : elle disparaissait
+            //        en creusant le mur qu'elle touchait. On va donc chercher les
+            //        contours qui emboitent ce qu'on tient, et ceux qu'il emboite.
+            {
+                List<double[]> ensPts = new List<double[]>();
+                List<double[]> ensBul = new List<double[]>();
+                foreach (ObjectId id in aUnir)
+                {
+                    Polyline pl = tr.GetObject(id, OpenMode.ForRead) as Polyline;
+                    double[] p0, b0;
+                    if (pl == null) { p0 = new double[0]; b0 = new double[0]; }
+                    else Geometrie(pl, out p0, out b0);
+                    ensPts.Add(p0);
+                    ensBul.Add(b0);
+                }
+                List<int> ajouts = MurFusionRules.FermerParEmboitement(
+                    ensPts, ensBul, vivierPts, vivierBulges, MurFusionRules.MargeContact);
+                foreach (int k in ajouts)
+                    if (k >= 0 && k < vivierIds.Count) aUnir.Add(vivierIds[k]);
             }
 
             if (aUnir.Count < 2)
@@ -234,6 +269,22 @@ namespace AutoCADExtensions.Modules.Batiment
                     tr.AddNewlyCreatedDBObject(pl, true);
                     poses.Add(pl.ObjectId);
                     boucles++;
+                }
+                // **Et chaque boucle doit etre devenue une polyligne.** En poser une
+                // partie puis effacer tous les contours d'origine laissait un trou dans
+                // le dessin, exactement comme un recollage incomplet.
+                if (poses.Count != lesBoucles.Count)
+                {
+                    foreach (ObjectId id in poses)
+                    {
+                        Entity e = tr.GetObject(id, OpenMode.ForWrite) as Entity;
+                        if (e != null && !e.IsErased) e.Erase();
+                    }
+                    boucles = 0;
+                    motif = "seules " + poses.Count + " boucles sur " + lesBoucles.Count
+                          + " ont pu etre posees : RIEN n'est efface, les murs restent"
+                          + " tels qu'ils ont ete poses.";
+                    return false;
                 }
                 if (poses.Count == 0)
                 {
