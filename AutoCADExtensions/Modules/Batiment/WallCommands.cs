@@ -57,16 +57,12 @@ namespace AutoCADExtensions.Modules.Batiment
             ed.WriteMessage("\n╚════════════════════════════════════════════╝");
 
             // Configuration de la largeur
-            PromptDoubleOptions widthOpt = new PromptDoubleOptions("\nLargeur par défaut du mur [cm]: ")
+            double largeurCm;
+            if (SaisieDistance.Demander(ed, "\nLargeur par défaut du mur [cm]", true,
+                                        WallConfig.DefaultWidth * 100, out largeurCm)
+                && largeurCm > 0)
             {
-                DefaultValue = WallConfig.DefaultWidth * 100,
-                AllowNegative = false,
-                AllowZero = false
-            };
-            PromptDoubleResult widthRes = ed.GetDouble(widthOpt);
-            if (widthRes.Status == PromptStatus.OK)
-            {
-                WallConfig.DefaultWidth = widthRes.Value / 100.0;
+                WallConfig.DefaultWidth = largeurCm / 100.0;
             }
 
             // Configuration de la hauteur
@@ -748,21 +744,15 @@ namespace AutoCADExtensions.Modules.Batiment
         private static bool DemandeLargeur(Editor ed, double actuelle, out double largeur)
         {
             largeur = actuelle;
-            PromptDoubleOptions opts = new PromptDoubleOptions("\nNouvelle largeur [m]: ")
-            {
-                DefaultValue = actuelle,
-                UseDefaultValue = true,
-                AllowNegative = false,
-                AllowZero = false
-            };
-            PromptDoubleResult res = ed.GetDouble(opts);
-            if (res.Status != PromptStatus.OK) return false;
-            if (!MurRules.LargeurValide(res.Value))
+            double mesure;
+            if (!SaisieDistance.Demander(ed, "\nNouvelle largeur [m]", false, actuelle, out mesure))
+                return false;
+            if (!MurRules.LargeurValide(mesure))
             {
                 ed.WriteMessage($"\n  Largeur minimale {MurRules.LargeurMin * 100:0.#} cm. Inchangée.");
                 return false;
             }
-            largeur = res.Value;
+            largeur = mesure;
             return true;
         }
 

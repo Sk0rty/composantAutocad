@@ -78,6 +78,9 @@ namespace AutoCADExtensions
                 + " font un T propre, quel que soit le clic");
             ed.WriteMessage("\n     [F]ermer pose DEUX contours, exterieur et interieur :"
                 + " un mur ferme entoure un vide, il n'a pas de bout a boucher");
+            ed.WriteMessage("\n     toute largeur se MESURE : repondez [P]oints a l'invite"
+                + " et cliquez deux points du dessin. Vaut pour la largeur du mur,"
+                + " MURCONFIG, la longueur d'OUVERTURE et le choix de la PORTE");
             ed.WriteMessage("\n  PORTE        - Percer un mur et y poser une porte du gabarit");
             ed.WriteMessage("\n  OUVERTURE    - Percer un mur (baie, sans bloc)");
             ed.WriteMessage("\n  MURET        - Muret d'amenagement exterieur (A800)");

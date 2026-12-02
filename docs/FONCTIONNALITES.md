@@ -516,6 +516,53 @@ Une seule transaction : un seul `U` revient en arrière.
 Elle sert aussi à changer d'avis sur tout un plan — passer de `Solide` à `Hachures` pour voir ce
 qui circule sous les murs, puis revenir.
 
+#### Le trait parasite : un trou qui s'ajoutait au lieu de se retrancher
+
+> « voilà ce que j'obtiens, un trait parasite subsiste »
+
+Le pont du trou de serrure était **visible**, et la pièce se remplissait. Les deux viennent de
+la même erreur, et elle est à moi : je retournais le trou **systématiquement**, en pensant que
+c'était cela qui le retranchait.
+
+C'est le sens **relatif** qui compte. Les boucles que rend une union arrivent dans un ordre
+quelconque : quand AutoCAD rendait déjà le trou à l'envers, le retourner le remettait dans le
+sens du nu extérieur — il s'**ajoutait**. La pièce se remplissait, et le pont, n'étant plus la
+frontière de rien, se voyait comme un trait en travers du plan.
+
+Le sens est désormais **calculé** : l'aire algébrique du trou est comparée à celle du nu
+extérieur, et le trou n'est retourné que s'il tourne déjà dans le même sens. Le banc vérifie les
+quatre combinaisons — trou droit ou retourné, nu extérieur droit ou retourné — et les quatre
+donnent la même aire de matière, 3,20 m².
+
+#### Toute largeur se mesure sur le dessin
+
+> « pour la largeur du mur il faut que tu ajoutes une option point pour définir la largeur en
+> cliquant sur deux points sur le dessin » · « pareil pour les ouvertures et les portes »
+
+C'est le geste du relevé : la largeur cherchée est **déjà dessinée** sur le fond de plan, et la
+retaper après l'avoir lue ajoute une erreur de copie à une mesure. Un mot-clé `[P]oints` est
+donc offert partout où une dimension se saisit :
+
+| invite | ce que la mesure donne |
+| --- | --- |
+| `MURCONFIG` · largeur par défaut | la largeur, en cm |
+| en cours de tracé · `[L]argeur` | la nouvelle largeur du segment |
+| `OUVERTURE` · longueur | la longueur du percement |
+| `PORTE` · choix du bloc | **le bloc le plus proche** de la baie relevée |
+
+> **Pourquoi un mot-clé et non `GetDistance`.** AutoCAD sait déjà prendre une distance par deux
+> points, mais toujours en unités de dessin — des mètres. Or ces invites se tapent en
+> centimètres depuis toujours, et changer leur unité ferait saisir des murs de 20 m. Le mot-clé
+> garde le clavier en centimètres et la souris en mètres, et la conversion est faite en **un
+> seul endroit**.
+
+Le cas de la porte est différent des trois autres, et c'est voulu : une porte n'a **pas** de
+largeur libre. Le gabarit en porte quatre — percements 0,81 · 0,91 · 1,01 · 1,54 — et les
+redimensionner déformerait le vantail et son arc de débattement. La mesure ne règle donc pas la
+porte, elle la **choisit**, et l'écart est annoncé. Au-delà de **5 cm** — la moitié du pas du
+catalogue, pas un chiffre inventé — la commande prévient qu'aucun bloc n'approche cette largeur
+et renvoie vers `OUVERTURE`, qui perce sans bloc.
+
 ### La jonction par l'axe — ce que font les autres logiciels
 
 > « inspire-toi des autres logiciels qui arrivent à dessiner des murs pour améliorer ta fonction »
@@ -8111,7 +8158,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**10407 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**10433 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

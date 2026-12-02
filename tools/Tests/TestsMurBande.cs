@@ -37,6 +37,7 @@ namespace ArodTests
         {
             SansTrou();
             UnTrou();
+            TrouDejaALEnvers();
             DeuxTrous();
             Arcs();
             Refus();
@@ -88,6 +89,58 @@ namespace ArodTests
             // qui le PRECEDE dans le sens direct.
             Banc.Verifie("premier pas du trou, a l'envers (x)", b.Pts[12], 0.1);
             Banc.Verifie("premier pas du trou, a l'envers (y)", b.Pts[13], 3.9);
+        }
+
+        /// <summary>
+        /// LE TRAIT PARASITE de l'essai. Je retournais le trou systematiquement, en
+        /// pensant que c'etait cela qui le retranchait. C'est le sens RELATIF qui
+        /// compte : quand une union rendait deja le trou a l'envers, le retourner le
+        /// remettait dans le sens du nu exterieur -- il s'AJOUTAIT. La piece se
+        /// remplissait, et le pont, frontiere de plus rien, se voyait en travers du plan.
+        /// </summary>
+        private static void TrouDejaALEnvers()
+        {
+            Banc.Groupe("MurRules.BandeEnUneBoucle — le sens du trou est CALCULE");
+
+            Chemin dehors = Dehors();
+            Chemin dedans = Dedans();
+
+            // Le meme trou, parcouru dans l'autre sens -- ce que rend parfois une union.
+            Chemin aLEnvers = new Chemin
+            {
+                Pts = new double[] { 0.1, 3.9, 3.9, 3.9, 3.9, 0.1, 0.1, 0.1 },
+                Bulges = new double[4]
+            };
+            Banc.Verifie("les deux trous tournent bien a l'envers l'un de l'autre",
+                (MurRules.AirePolygone(dedans.Pts) > 0)
+                != (MurRules.AirePolygone(aLEnvers.Pts) > 0), true);
+
+            double aireDroit = Math.Abs(MurRules.AirePolygone(
+                MurRules.BandeEnUneBoucle(dehors, new List<Chemin> { dedans }).Pts));
+            double aireInverse = Math.Abs(MurRules.AirePolygone(
+                MurRules.BandeEnUneBoucle(dehors, new List<Chemin> { aLEnvers }).Pts));
+
+            Banc.Verifie("le trou donne dans un sens : 3,20 m2",
+                Math.Round(aireDroit, 6), 3.20);
+            Banc.Verifie("et dans l'autre : 3,20 m2 aussi",
+                Math.Round(aireInverse, 6), 3.20);
+            Banc.Verifie("les deux sont identiques",
+                Math.Round(aireDroit, 6), Math.Round(aireInverse, 6));
+
+            // Le nu exterieur retourne, lui aussi : rien ne doit changer non plus.
+            Chemin dehorsInverse = new Chemin
+            {
+                Pts = new double[] { -0.1, 4.1, 4.1, 4.1, 4.1, -0.1, -0.1, -0.1 },
+                Bulges = new double[4]
+            };
+            Banc.Verifie("nu exterieur retourne : toujours 3,20 m2",
+                Math.Round(Math.Abs(MurRules.AirePolygone(
+                    MurRules.BandeEnUneBoucle(dehorsInverse,
+                        new List<Chemin> { dedans }).Pts)), 6), 3.20);
+            Banc.Verifie("les deux retournes : toujours 3,20 m2",
+                Math.Round(Math.Abs(MurRules.AirePolygone(
+                    MurRules.BandeEnUneBoucle(dehorsInverse,
+                        new List<Chemin> { aLEnvers }).Pts)), 6), 3.20);
         }
 
         private static void DeuxTrous()

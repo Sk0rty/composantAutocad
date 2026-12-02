@@ -79,6 +79,46 @@ namespace AutoCADExtensions.Modules.Batiment
                             Libelle = "porte double",             Ouverture = 1.54 }
         }.AsReadOnly();
 
+        /// <summary>
+        /// **Le bloc de porte dont le percement est le plus proche d'une mesure.**
+        ///
+        /// Demandé à l'essai : pouvoir définir la largeur en cliquant deux points du
+        /// dessin, pour les portes aussi. Une porte n'a pourtant pas de largeur libre —
+        /// le gabarit en porte quatre, et les redimensionner déformerait le vantail et
+        /// son arc de débattement. Ce que la mesure peut faire, c'est **choisir** : on
+        /// relève la baie existante, et c'est le bloc le plus proche qui est proposé.
+        ///
+        /// L'écart est rendu par <paramref name="ecart"/> pour que la commande puisse le
+        /// dire : une baie de 1,20 m n'a pas de porte au gabarit, et mieux vaut l'écrire
+        /// que de poser une porte double de 1,54 sans prévenir.
+        ///
+        /// Null si la mesure n'est pas un nombre utilisable.
+        /// </summary>
+        public static BlocPorte PorteLaPlusProche(double ouvertureM, out double ecart)
+        {
+            ecart = double.NaN;
+            if (double.IsNaN(ouvertureM) || double.IsInfinity(ouvertureM)) return null;
+            if (!(ouvertureM > 0)) return null;
+
+            BlocPorte meilleure = null;
+            double meilleurEcart = double.MaxValue;
+            foreach (BlocPorte b in Portes)
+            {
+                double d = Math.Abs(b.Ouverture - ouvertureM);
+                if (d < meilleurEcart) { meilleurEcart = d; meilleure = b; }
+            }
+            ecart = meilleurEcart;
+            return meilleure;
+        }
+
+        /// <summary>
+        /// Au-delà de cet écart, la mesure ne désigne plus vraiment un bloc du gabarit
+        /// et la commande le dit : **5 cm**, soit la moitié du pas entre deux portes
+        /// voisines du catalogue (0,81 · 0,91 · 1,01). En deçà, la mesure tombe sans
+        /// ambiguïté sur l'une d'elles.
+        /// </summary>
+        public const double EcartPorteAcceptable = 0.05;
+
         /// <summary>Un bloc par son code, insensible à la casse ; null si inconnu.</summary>
         public static BlocPorte PorteDe(string code)
         {

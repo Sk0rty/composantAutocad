@@ -210,12 +210,44 @@ namespace AutoCADExtensions.Modules.Batiment
             PromptKeywordOptions opts = new PromptKeywordOptions("\nPorte");
             foreach (BlocPorte b in OuvertureRules.Portes) opts.Keywords.Add(b.Code);
             opts.Keywords.Add("Sans");
+            // MESURER la baie plutôt que de choisir un code : c'est le geste du relevé,
+            // demandé à l'essai. Une porte n'a pas de largeur libre — les blocs ne se
+            // redimensionnent pas —, donc la mesure CHOISIT le bloc le plus proche.
+            opts.Keywords.Add(SaisieDistance.MotCle);
             opts.Keywords.Default = "P83";
             opts.AllowNone = true;
 
             PromptResult res = ed.GetKeywords(opts);
             if (res.Status == PromptStatus.None) return OuvertureRules.PorteDe("P83");
             if (res.Status != PromptStatus.OK) return null;
+
+            if (string.Equals(res.StringResult, SaisieDistance.MotCle,
+                              StringComparison.OrdinalIgnoreCase))
+            {
+                double mesure;
+                if (!SaisieDistance.Demander(ed, "\nLargeur relevée de la baie [m]", false,
+                                             OuvertureRules.PorteDe("P83").Ouverture,
+                                             out mesure)) return null;
+
+                double ecart;
+                BlocPorte proche = OuvertureRules.PorteLaPlusProche(mesure, out ecart);
+                if (proche == null)
+                {
+                    ed.WriteMessage("\n  Mesure inexploitable.");
+                    return null;
+                }
+                ed.WriteMessage($"\n  {mesure * 100:0.#} cm mesurés → {proche.Libelle}"
+                    + $" (percement {proche.Ouverture * 100:0.#} cm, écart"
+                    + $" {ecart * 100:0.#} cm).");
+                if (ecart > OuvertureRules.EcartPorteAcceptable)
+                {
+                    ed.WriteMessage("\n  ⚠ Aucun bloc du gabarit n'approche cette largeur à"
+                        + $" {OuvertureRules.EcartPorteAcceptable * 100:0.#} cm près. Le bloc"
+                        + " n'est PAS redimensionné — cela déformerait le vantail. Pour la"
+                        + " largeur exacte, utilise OUVERTURE, qui perce sans bloc.");
+                }
+                return proche;
+            }
             if (string.Equals(res.StringResult, "Sans", StringComparison.OrdinalIgnoreCase))
             {
                 ed.WriteMessage("\n  Sans bloc : utilise OUVERTURE pour choisir la longueur.");
@@ -226,16 +258,12 @@ namespace AutoCADExtensions.Modules.Batiment
 
         private static bool DemandeLongueur(Editor ed, out double longueur)
         {
-            PromptDoubleOptions opts = new PromptDoubleOptions("\nLongueur de l'ouverture [m]: ")
-            {
-                DefaultValue = OuvertureRules.LongueurOuvertureDefaut,
-                UseDefaultValue = true,
-                AllowNegative = false,
-                AllowZero = false
-            };
-            PromptDoubleResult res = ed.GetDouble(opts);
-            longueur = res.Status == PromptStatus.OK ? res.Value : 0;
-            if (res.Status != PromptStatus.OK) return false;
+            // La longueur se MESURE aussi : deux points sur le fond de plan, et c'est
+            // la baie existante qui donne sa dimension.
+            longueur = OuvertureRules.LongueurOuvertureDefaut;
+            if (!SaisieDistance.Demander(ed, "\nLongueur de l'ouverture [m]", false,
+                                         OuvertureRules.LongueurOuvertureDefaut,
+                                         out longueur)) return false;
             if (longueur < OuvertureRules.LongueurMin)
             {
                 ed.WriteMessage($"\n  En dessous de {OuvertureRules.LongueurMin * 100:0.#} cm,"

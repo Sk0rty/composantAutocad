@@ -706,10 +706,24 @@ namespace AutoCADExtensions.Modules.Batiment
 
             double v0x = exterieur.Pts[0], v0y = exterieur.Pts[1];
 
+            // **LE SENS DE PARCOURS DU TROU EST CALCULÉ, PAS SUPPOSÉ.** Je retournais
+            // le trou systématiquement, en pensant que c'était cela qui le retranchait.
+            // C'est le sens RELATIF qui compte, et les boucles que rend une union
+            // arrivent dans un ordre quelconque : quand AutoCAD rendait déjà le trou à
+            // l'envers, le retourner le remettait dans le sens du nu extérieur — il
+            // s'AJOUTAIT au lieu de se retrancher. La pièce se remplissait, et le pont,
+            // n'étant plus la frontière de rien, se voyait comme un trait en travers du
+            // plan. C'est le « trait parasite » signalé à l'essai.
+            double aireExterieur = AirePolygone(exterieur.Pts);
+
             foreach (Chemin trou in trous)
             {
                 if (trou == null || trou.NbPoints < 3) continue;
                 int m = trou.NbPoints;
+
+                // Le trou doit tourner À L'ENVERS du nu extérieur. S'il y tourne déjà,
+                // on le laisse tel quel.
+                bool memeSens = (AirePolygone(trou.Pts) >= 0) == (aireExterieur >= 0);
 
                 // Retour au départ du nu extérieur : c'est de là que part chaque pont,
                 // et c'est là que chaque pont revient.
@@ -720,16 +734,25 @@ namespace AutoCADExtensions.Modules.Batiment
                 // donc le moins susceptible de traverser la matière de travers.
                 int k = PlusProche(trou, v0x, v0y);
 
-                // Le trou À L'ENVERS : c'est ce qui le retranche au lieu de l'ajouter.
+                // Le trou dans le sens OPPOSÉ à celui du nu extérieur : c'est ce qui
+                // le retranche au lieu de l'ajouter.
                 for (int s = 0; s <= m; s++)
                 {
-                    int i = ((k - s) % m + m) % m;
+                    int i = memeSens ? ((k - s) % m + m) % m : (k + s) % m;
                     pts.Add(trou.Pts[2 * i]);
                     pts.Add(trou.Pts[2 * i + 1]);
-                    // Le bulge d'une arête parcourue à l'envers change de signe, et
-                    // c'est celui de l'arête qui PRÉCÈDE le sommet dans le sens direct.
-                    int arete = ((i - 1) % m + m) % m;
-                    bul.Add(s == m ? 0.0 : -Bulge(trou.Bulges, arete));
+                    if (s == m) { bul.Add(0.0); continue; }
+                    if (memeSens)
+                    {
+                        // Parcouru à l'envers : le bulge est celui de l'arête qui
+                        // PRÉCÈDE le sommet dans le sens direct, et il change de signe.
+                        int arete = ((i - 1) % m + m) % m;
+                        bul.Add(-Bulge(trou.Bulges, arete));
+                    }
+                    else
+                    {
+                        bul.Add(Bulge(trou.Bulges, i));
+                    }
                 }
             }
 
@@ -768,7 +791,12 @@ namespace AutoCADExtensions.Modules.Batiment
                 + " procede du trou de serrure : le tour du nu exterieur, un pont vers"
                 + " le nu interieur, son tour EN SENS INVERSE, et le retour par le meme"
                 + " pont. Les deux bords du pont sont confondus, donc il ne couvre"
-                + " aucune surface, et il ne reste aucune detection a faire.";
+                + " aucune surface, et il ne reste aucune detection a faire."
+                + " LE SENS DU TROU EST CALCULE, PAS SUPPOSE : il doit tourner a"
+                + " l'envers du nu exterieur, et les boucles que rend une union"
+                + " arrivent dans un ordre quelconque. Le retourner alors qu'il y"
+                + " tournait deja le faisait s'AJOUTER : la piece se remplissait et le"
+                + " pont, frontiere de plus rien, se voyait en travers du plan.";
         }
 
         private static double[] ContourTronconDroit(IList<double> axePlat, double largeur)
