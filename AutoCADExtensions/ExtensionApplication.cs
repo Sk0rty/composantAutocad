@@ -89,6 +89,9 @@ namespace AutoCADExtensions
                 + " des murs [Solide/Hachures/Aucun]");
             ed.WriteMessage("\n     le remplissage va sur AH1/AH2/AH3 selon le type :"
                 + " gele ce calque pour voir ce qui passe sous le mur");
+            ed.WriteMessage("\n     la derniere question REPREND le remplissage de TOUS les"
+                + " murs du dessin : c'est ainsi qu'on repare un plan dessine avec une"
+                + " version anterieure, ou qu'on passe tout un plan de Solide a Hachures");
             ed.WriteMessage("\n");
             ed.WriteMessage("\n🚰 MODULE CANALISATIONS:");
             ed.WriteMessage("\n  CANALISATION - Créer une canalisation");

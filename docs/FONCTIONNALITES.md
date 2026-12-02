@@ -500,6 +500,22 @@ l'envers y changent de signe, sinon la bande se recouperait.
 Un mur troué passe donc par là **en premier**. La voie par îlots reste le repli — elle rend une
 hachure qu'AutoCAD sait réévaluer — mais elle n'est plus sur le chemin critique.
 
+#### Reprendre le remplissage d'un plan déjà dessiné
+
+Un plan tracé avec une version antérieure porte les hachures qu'elle posait, justes ou non, et
+**elles survivent à la correction du code**. Redessiner les murs pour les corriger serait
+absurde : `MURCONFIG` se termine donc par une question de plus.
+
+> `Reprendre le remplissage de TOUS les murs du dessin [Oui/Non] <Non>:`
+
+Elle efface **toutes** les hachures des trois calques `AH*` — ces calques n'existent que pour le
+remplissage des murs, la charte le dit, donc rien d'autre n'y vit —, relit les contours de mur
+**par type**, refait leur emboîtement et ne remplit que les **pleins**, chacun avec ses trous.
+Une seule transaction : un seul `U` revient en arrière.
+
+Elle sert aussi à changer d'avis sur tout un plan — passer de `Solide` à `Hachures` pour voir ce
+qui circule sous les murs, puis revenir.
+
 ### La jonction par l'axe — ce que font les autres logiciels
 
 > « inspire-toi des autres logiciels qui arrivent à dessiner des murs pour améliorer ta fonction »

@@ -48,7 +48,9 @@ namespace AutoCADExtensions.Modules.Batiment
         public void ConfigureWall()
         {
             Document doc = Application.DocumentManager.MdiActiveDocument;
+            if (doc == null) return;
             Editor ed = doc.Editor;
+            Database db = doc.Database;
 
             ed.WriteMessage("\n╔════════════════════════════════════════════╗");
             ed.WriteMessage("\n║  CONFIGURATION DES MURS                    ║");
@@ -109,6 +111,50 @@ namespace AutoCADExtensions.Modules.Batiment
                 RemplissageMur r;
                 if (HachureMurRules.DepuisMotCle(remRes.StringResult, out r))
                     WallConfig.Remplissage = r;
+            }
+
+            // Reprendre le remplissage d'un plan DÉJÀ dessiné. Un plan tracé avec une
+            // version antérieure porte les hachures qu'elle posait, justes ou non, et
+            // elles survivent à la correction du code : redessiner les murs pour les
+            // corriger serait absurde. C'est aussi ce qui permet de passer tout un plan
+            // de « Solide » à « Hachures », puis de revenir.
+            PromptKeywordOptions rehOpt = new PromptKeywordOptions(
+                "\nReprendre le remplissage de TOUS les murs du dessin [Oui/Non] <Non>: ");
+            rehOpt.Keywords.Add("Oui");
+            rehOpt.Keywords.Add("Non");
+            rehOpt.Keywords.Default = "Non";
+            rehOpt.AllowNone = true;
+            PromptResult rehRes = ed.GetKeywords(rehOpt);
+            if (rehRes.Status == PromptStatus.OK && rehRes.StringResult == "Oui")
+            {
+                using (Transaction tr = db.TransactionManager.StartTransaction())
+                {
+                    try
+                    {
+                        BlockTableRecord espace = (BlockTableRecord)tr.GetObject(
+                            db.CurrentSpaceId, OpenMode.ForWrite);
+                        MurRehachure.Bilan bilan = MurRehachure.Refaire(
+                            tr, db, espace, WallConfig.Remplissage);
+                        tr.Commit();
+
+                        ed.WriteMessage("\n  " + bilan.Effacees
+                            + " ancienne(s) hachure(s) effacée(s), " + bilan.MursVus
+                            + " contour(s) de mur relu(s), " + bilan.Posees
+                            + " remplissage(s) posé(s).");
+                        if (bilan.SansRemplissage > 0)
+                        {
+                            ed.WriteMessage("\n  " + bilan.SansRemplissage
+                                + " contour(s) n'ont pas pu être remplis : AutoCAD a refusé"
+                                + " leur frontière. Ils gardent leur trait, sans remplissage.");
+                        }
+                    }
+                    catch (Autodesk.AutoCAD.Runtime.Exception ex)
+                    {
+                        tr.Abort();
+                        ed.WriteMessage("\n  Reprise abandonnée : " + ex.Message
+                            + ". Rien n'a été changé.");
+                    }
+                }
             }
 
             ed.WriteMessage("\n✓ Configuration enregistrée:");

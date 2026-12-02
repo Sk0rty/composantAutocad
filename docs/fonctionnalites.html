@@ -283,6 +283,7 @@
   ETAGE        - Niveaux du batiment et altitudes NGF (Lister/Ajouter/Modifier/Supprimer/Deduire)
   MURCONFIG    - Largeur, hauteur, guides, et REMPLISSAGE des murs [Solide/Hachures/Aucun]
      le remplissage va sur AH1/AH2/AH3 selon le type : gele ce calque pour voir ce qui passe sous le mur
+     la derniere question REPREND le remplissage de TOUS les murs du dessin : c'est ainsi qu'on repare un plan dessine avec une version anterieure, ou qu'on passe tout un plan de Solide a Hachures
 
 🚰 MODULE CANALISATIONS:
   CANALISATION - Créer une canalisation
@@ -1161,6 +1162,19 @@ dedans  premier sommet (0.10, 0.10) -&gt; parent = dehors</code></pre>
   <p>Un mur troué passe donc par là <strong>en premier</strong>. La voie par îlots reste le repli
   — elle rend une hachure qu'AutoCAD sait réévaluer — mais elle n'est plus sur le chemin
   critique.</p>
+
+  <h4>Reprendre le remplissage d'un plan déjà dessiné</h4>
+  <p>Un plan tracé avec une version antérieure porte les hachures qu'elle posait, justes ou non,
+  et <strong>elles survivent à la correction du code</strong>. Redessiner les murs pour les
+  corriger serait absurde : <code>MURCONFIG</code> se termine donc par une question de plus.</p>
+<pre><code>Reprendre le remplissage de TOUS les murs du dessin [Oui/Non] &lt;Non&gt;:</code></pre>
+  <p>Elle efface <strong>toutes</strong> les hachures des trois calques <code>AH*</code> — ces
+  calques n'existent que pour le remplissage des murs, la charte le dit, donc rien d'autre n'y
+  vit —, relit les contours de mur <strong>par type</strong>, refait leur emboîtement et ne
+  remplit que les <strong>pleins</strong>, chacun avec ses trous. Une seule transaction : un seul
+  <code>U</code> revient en arrière.</p>
+  <p>Elle sert aussi à changer d'avis sur tout un plan — passer de <code>Solide</code> à
+  <code>Hachures</code> pour voir ce qui circule sous les murs, puis revenir.</p>
 
   <h3>La jonction par l'axe — ce que font les autres logiciels</h3>
   <blockquote>« inspire-toi des autres logiciels qui arrivent à dessiner des murs pour améliorer
