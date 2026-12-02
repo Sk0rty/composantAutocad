@@ -22,7 +22,76 @@ namespace ArodTests
             LesCandidats();
             LeChainage();
             LesArcs();
+            LeRecollageComplet();
             Plafond();
+        }
+
+        /// <summary>
+        /// LE GARDE-FOU QUI MANQUAIT : on n'efface que si le remplacement est prouve
+        /// COMPLET. ChainerBoucles marque une arete comme prise des qu'elle l'essaie ;
+        /// quand une chaine ne se referme pas, elle est abandonnee mais ses aretes
+        /// restent prises, et elles ne reparaissent dans aucune boucle. La fusion
+        /// posait alors ce qu'elle avait et effacait TOUS les contours d'origine : les
+        /// murs traverses par un nouveau mur disparaissaient.
+        /// </summary>
+        private static void LeRecollageComplet()
+        {
+            Banc.Groupe("MurFusionRules.AretesUtilisees — les indices sont signes");
+            List<List<int>> deux = new List<List<int>>
+            {
+                new List<int> { 1, 2, 3 },
+                new List<int> { -4, 5 }
+            };
+            Banc.Verifie("cinq aretes employees", MurFusionRules.AretesUtilisees(deux), 5);
+            Banc.Verifie("le signe ne cree pas de doublon",
+                MurFusionRules.AretesUtilisees(new List<List<int>>
+                    { new List<int> { 1, -1, 2 } }), 2);
+            Banc.Verifie("aucune boucle", MurFusionRules.AretesUtilisees(null), 0);
+            Banc.Verifie("une boucle vide",
+                MurFusionRules.AretesUtilisees(new List<List<int>> { new List<int>() }), 0);
+
+            Banc.Groupe("MurFusionRules.RecollageComplet — on n'efface pas a l'aveugle");
+
+            // Un carre : quatre aretes, une boucle qui les prend toutes.
+            List<double[]> carre = new List<double[]>
+            {
+                new double[] { 0, 0, 4, 0, 0 },
+                new double[] { 4, 0, 4, 4, 0 },
+                new double[] { 4, 4, 0, 4, 0 },
+                new double[] { 0, 4, 0, 0, 0 }
+            };
+            List<List<int>> boucles = MurFusionRules.ChainerBoucles(
+                carre, MurFusionRules.MargeContact);
+            Banc.Verifie("une boucle", boucles.Count, 1);
+            Banc.Verifie("et le recollage est complet",
+                MurFusionRules.RecollageComplet(carre, boucles), true);
+
+            // Le carre PLUS une arete qui ne mene nulle part : la chaine qui la prend
+            // ne se referme pas, l'arete est consommee pour rien.
+            List<double[]> avecOrpheline = new List<double[]>(carre)
+            {
+                new double[] { 10, 10, 12, 12, 0 }
+            };
+            List<List<int>> b2 = MurFusionRules.ChainerBoucles(
+                avecOrpheline, MurFusionRules.MargeContact);
+            Banc.Verifie("la boucle du carre est quand meme trouvee", b2.Count, 1);
+            Banc.Verifie("mais une arete reste sur le carreau",
+                MurFusionRules.AretesUtilisees(b2) < 5, true);
+            Banc.Verifie("donc le recollage est INCOMPLET",
+                MurFusionRules.RecollageComplet(avecOrpheline, b2), false);
+
+            Banc.Verifie("aucune arete : rien a recoller, donc rien a effacer",
+                MurFusionRules.RecollageComplet(new List<double[]>(), boucles), false);
+            Banc.Verifie("aretes nulles",
+                MurFusionRules.RecollageComplet(null, boucles), false);
+
+            Banc.Groupe("MurFusionRules — le temoin de la regle");
+            Banc.Verifie("il dit la regle",
+                MurFusionRules.OnNEffaceQueSiLeRemplacementEstComplet()
+                    .Contains("PROUVE COMPLET"), true);
+            Banc.Verifie("et ce qu'elle a coute",
+                MurFusionRules.OnNEffaceQueSiLeRemplacementEstComplet()
+                    .Contains("murs traverses"), true);
         }
 
         // ── Qui fusionne avec qui ────────────────────────────────────────────────

@@ -32,7 +32,6 @@ namespace ArodTests
             TestsCoupe.Tout();
             TestsMur.Tout();
             TestsMurFerme.Tout();
-            TestsMurBande.Tout();
             TestsPorteMesuree.Tout();
             TestsMurContact.Tout();
             TestsMurJonction.Tout();

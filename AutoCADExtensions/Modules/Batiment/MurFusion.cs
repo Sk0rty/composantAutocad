@@ -177,6 +177,20 @@ namespace AutoCADExtensions.Modules.Batiment
                     return false;
                 }
 
+                // **On n'efface que si le remplacement est prouve COMPLET.** Une chaine
+                // qui ne se referme pas est abandonnee, mais les aretes qu'elle a
+                // consommees restent prises : elles ne reparaissent dans aucune boucle.
+                // Poser ce qu'on a et effacer tous les contours d'origine faisait alors
+                // DISPARAITRE des pans entiers -- les murs traverses par un nouveau mur.
+                if (!MurFusionRules.RecollageComplet(aretes, lesBoucles))
+                {
+                    motif = "le recollage de l'union est incomplet ("
+                          + MurFusionRules.AretesUtilisees(lesBoucles) + " aretes sur "
+                          + aretes.Count + ") : RIEN n'est efface, les murs restent tels"
+                          + " qu'ils ont ete poses.";
+                    return false;
+                }
+
                 // Autant de boucles que de contours : l'union n'a RIEN uni -- elle a
                 // recopie ce qu'on lui a donne. Effacer les originaux pour les remplacer
                 // a l'identique ferait perdre leurs XData (l'axe, que PORTE et OUVERTURE

@@ -487,18 +487,21 @@ refuser, la fusion et la jonction n'en ont pas besoin.
 > « toujours le souci avec les hachures, inspire-toi des meilleurs logiciels du marché »
 
 Ce que font les logiciels de bâtiment, c'est ne **pas** poser de hachure indépendante : le
-remplissage fait partie du mur, donc rien ne peut se tromper d'îlot. On s'en approche par le
-procédé classique du **trou de serrure** : une seule frontière fait le tour du nu extérieur,
-saute au nu intérieur par un pont, en fait le tour **en sens inverse**, et revient par le même
-pont. Les deux bords du pont sont confondus — il ne couvre aucune surface — et il ne reste
-**aucune détection d'îlot** à faire.
+remplissage fait partie du mur, donc rien ne peut se tromper d'îlot. J'ai essayé de m'en
+approcher par le procédé classique du **trou de serrure** — une seule frontière qui fait le tour
+du nu extérieur, saute au nu intérieur par un pont, en fait le tour en sens inverse et revient
+par le même pont. La topologie en était juste : le banc le montrait par l'aire, 3,20 m² sur un
+mur fermé de 4 m et 0,20 d'épaisseur.
 
-C'est déterministe, et le banc le vérifie par l'aire : sur un mur fermé de 4 m de côté et 0,20
-d'épaisseur, la boucle a exactement **3,20 m²**, soit 4,2² − 3,8². Les arcs d'un trou parcouru à
-l'envers y changent de signe, sinon la bande se recouperait.
+**Et c'était une mauvaise idée, retirée depuis.** AutoCAD *dessine* le pont : un trait blanc
+traversait la pièce, et plusieurs ponts convergeaient vers le même sommet. Un remplissage juste
+qui ajoute un trait faux ne vaut pas mieux qu'un remplissage absent.
 
-Un mur troué passe donc par là **en premier**. La voie par îlots reste le repli — elle rend une
-hachure qu'AutoCAD sait réévaluer — mais elle n'est plus sur le chemin critique.
+On en revient donc à ce qu'AutoCAD sait faire — **deux boucles et son analyse d'îlots** —, avec
+les trois verrous ci-dessus. Ce qui la faisait échouer était ailleurs, et a été corrigé depuis :
+les hachures laissées à moitié construites, les boucles d'une fusion hachurées une à une, les
+reliquats des versions précédentes. Si elle échoue encore, la hachure est **effacée** et la
+commande le dit : pas de remplissage vaut mieux qu'un trait parasite.
 
 #### Reprendre le remplissage d'un plan déjà dessiné
 
@@ -562,6 +565,23 @@ redimensionner déformerait le vantail et son arc de débattement. La mesure ne 
 porte, elle la **choisit**, et l'écart est annoncé. Au-delà de **5 cm** — la moitié du pas du
 catalogue, pas un chiffre inventé — la commande prévient qu'aucun bloc n'approche cette largeur
 et renvoie vers `OUVERTURE`, qui perce sans bloc.
+
+#### On n'efface que si le remplacement est prouvé complet
+
+> « quand je dessine des murs qui traversent d'autres murs, tu les effaces »
+
+Le recollage des arêtes rendues par l'union abandonne une chaîne qui ne se referme pas — mais
+les arêtes qu'elle avait **consommées restent prises**, et elles ne reparaissent dans aucune
+boucle. La fusion posait alors les boucles qu'elle avait, puis effaçait **tous** les contours
+d'origine : un pan absent des boucles disparaissait sans remplaçant.
+
+Un mur qui en traverse plusieurs produit beaucoup d'arêtes et beaucoup d'occasions qu'une chaîne
+échoue : c'est exactement le cas signalé.
+
+La règle est maintenant sans exception : **le nombre d'arêtes employées par les boucles doit
+égaler le nombre d'arêtes à recoller.** Sinon rien n'est effacé, les murs restent tels qu'ils ont
+été posés, et la commande dit le compte — « le recollage de l'union est incomplet (14 arêtes sur
+17) ». Un mur mal fusionné se corrige ; un mur effacé se redessine.
 
 ### La jonction par l'axe — ce que font les autres logiciels
 
@@ -8158,7 +8178,7 @@ dans `DiametresRules`, chacune avec la norme qui la fonde ; les pièces du comme
 dotnet run --project tools/Tests/Tests.csproj
 ```
 
-**10433 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
+**10414 vérifications**, code de sortie 1 dès qu'une échoue. La CI le lance à chaque poussée,
 avant l'inventaire des commandes.
 
 Il ne référence **pas** `AutoCADExtensions.dll` : il **compile directement** les fichiers de

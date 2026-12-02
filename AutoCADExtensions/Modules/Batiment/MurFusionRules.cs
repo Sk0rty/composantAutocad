@@ -572,6 +572,66 @@ namespace AutoCADExtensions.Modules.Batiment
         /// ferment. Une arête qui ne se referme sur rien est abandonnée plutôt que
         /// forcée : un contour ouvert n'est pas un mur.
         /// </summary>
+        /// <summary>
+        /// **Le recollage a-t-il consommé TOUTES les arêtes ?**
+        ///
+        /// <see cref="ChainerBoucles"/> marque une arête comme prise dès qu'elle l'essaie.
+        /// Quand une chaîne n'arrive pas à se refermer, elle est abandonnée — mais les
+        /// arêtes qu'elle avait consommées restent marquées, et elles ne reparaissent
+        /// dans aucune boucle. Le recollage est alors **incomplet**, et personne ne le
+        /// disait.
+        ///
+        /// Ce silence coûtait des murs : la fusion posait les boucles qu'elle avait,
+        /// puis effaçait TOUS les contours d'origine. Un pan absent des boucles était
+        /// donc effacé sans remplaçant — c'est le « quand je dessine des murs qui
+        /// traversent d'autres murs, tu les effaces » de l'essai.
+        ///
+        /// La règle est maintenant simple et sans exception : **on n'efface que si le
+        /// remplacement est prouvé complet.**
+        /// </summary>
+        public static bool RecollageComplet(IList<double[]> aretes, IList<List<int>> boucles)
+        {
+            if (aretes == null) return false;
+            int valides = 0;
+            for (int i = 0; i < aretes.Count; i++) if (AreteValide(aretes[i])) valides++;
+            if (valides == 0) return false;
+            return AretesUtilisees(boucles) >= valides;
+        }
+
+        /// <summary>
+        /// Nombre d'arêtes DISTINCTES employées par ces boucles. Les indices sont signés
+        /// — le signe dit le sens de parcours —, donc c'est leur valeur absolue qui
+        /// identifie l'arête.
+        /// </summary>
+        public static int AretesUtilisees(IList<List<int>> boucles)
+        {
+            if (boucles == null) return 0;
+            Dictionary<int, bool> vues = new Dictionary<int, bool>();
+            foreach (List<int> b in boucles)
+            {
+                if (b == null) continue;
+                foreach (int signe in b)
+                {
+                    int i = Math.Abs(signe);
+                    if (i == 0) continue;
+                    vues[i] = true;
+                }
+            }
+            return vues.Count;
+        }
+
+        /// <summary>Ce qu'un recollage incomplet coûtait.</summary>
+        public static string OnNEffaceQueSiLeRemplacementEstComplet()
+        {
+            return "ON N'EFFACE QUE SI LE REMPLACEMENT EST PROUVE COMPLET. Le recollage"
+                + " des aretes rendues par l'union abandonne une chaine qui ne se referme"
+                + " pas, mais les aretes qu'elle a consommees restent prises : elles ne"
+                + " reparaissent dans aucune boucle. La fusion posait alors ce qu'elle"
+                + " avait et effacait TOUS les contours d'origine -- un pan absent des"
+                + " boucles disparaissait sans remplacant. C'est ce qui effacait les murs"
+                + " traverses par un nouveau mur.";
+        }
+
         public static List<List<int>> ChainerBoucles(IList<double[]> aretes, double tol)
         {
             List<List<int>> boucles = new List<List<int>>();
