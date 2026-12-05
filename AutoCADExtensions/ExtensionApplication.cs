@@ -24,7 +24,42 @@ namespace AutoCADExtensions
                 ed.WriteMessage("\n🛣️  Module VRD chargé");
                 ed.WriteMessage("\n\U0001F573\uFE0F  Module Assainissement chargé");
                 ed.WriteMessage("\n");
+                ed.WriteMessage("\n" + DitDouVient());
                 ed.WriteMessage("\nTapez 'AIDE' pour voir les commandes disponibles\n");
+            }
+        }
+
+        /// <summary>
+        /// **D'OU vient le code qui tourne.** Un bundle peut etre installe en
+        /// plusieurs endroits a la fois -- %APPDATA%, %PROGRAMDATA%, Program Files --
+        /// et AutoCAD n'en charge qu'un. Remplacer la mauvaise copie donne alors
+        /// exactement le symptome d'une mise a jour qui n'aurait servi a rien : les
+        /// commandes repondent, mais c'est l'ancienne version qui repond.
+        ///
+        /// La seule facon de trancher, c'est de demander a l'assembly chargee ou elle
+        /// est. On l'affiche au demarrage et dans AIDE.
+        /// </summary>
+        internal static string DitDouVient()
+        {
+            try
+            {
+                System.Reflection.Assembly a =
+                    System.Reflection.Assembly.GetExecutingAssembly();
+                string ou = a.Location;
+                if (string.IsNullOrEmpty(ou)) ou = "(emplacement inconnu)";
+                string quand = "";
+                try
+                {
+                    if (!string.IsNullOrEmpty(a.Location))
+                        quand = " du " + System.IO.File.GetLastWriteTime(a.Location)
+                                             .ToString("dd/MM/yyyy HH:mm");
+                }
+                catch (System.Exception) { }
+                return "DLL chargee" + quand + " : " + ou;
+            }
+            catch (System.Exception)
+            {
+                return "DLL chargee : emplacement indisponible";
             }
         }
 
@@ -53,6 +88,7 @@ namespace AutoCADExtensions
             ed.WriteMessage("\n╔════════════════════════════════════════════╗");
             ed.WriteMessage("\n║      COMMANDES DISPONIBLES                 ║");
             ed.WriteMessage("\n╚════════════════════════════════════════════╝");
+            ed.WriteMessage("\n" + ExtensionApplication.DitDouVient());
             ed.WriteMessage("\n");
             ed.WriteMessage("\n🏗️  MODULE BÂTIMENT:");
             ed.WriteMessage("\n  MURSOUSOL    - Créer un mur de sous-sol");

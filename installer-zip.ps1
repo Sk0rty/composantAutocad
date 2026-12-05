@@ -31,6 +31,32 @@ $base = if ($Tous) { "$env:PROGRAMDATA\Autodesk\ApplicationPlugins" }
         else       { "$env:APPDATA\Autodesk\ApplicationPlugins" }
 $cible = Join-Path $base "AutoCADExtensions.bundle"
 
+# Les TROIS emplacements qu'AutoCAD balaie. Un bundle installe dans deux d'entre
+# eux a la fois, c'est deux ProductCode identiques et une seule copie chargee :
+# remplacer la mauvaise ne change rien, et rien ne le dit.
+$partout = @(
+    "$env:APPDATA\Autodesk\ApplicationPlugins",
+    "$env:PROGRAMDATA\Autodesk\ApplicationPlugins",
+    "$env:ProgramFiles\Autodesk\ApplicationPlugins",
+    "${env:ProgramFiles(x86)}\Autodesk\ApplicationPlugins"
+) | Where-Object { $_ } | Select-Object -Unique
+
+$doublons = @()
+foreach ($d in $partout) {
+    $b = Join-Path $d "AutoCADExtensions.bundle"
+    if ((Test-Path -LiteralPath $b) -and ($b -ne $cible)) { $doublons += $b }
+}
+if ($doublons.Count -gt 0) {
+    Write-Host "0. D'autres copies du bundle existent :" -ForegroundColor Yellow
+    $doublons | ForEach-Object { Write-Host "     $_" }
+    Write-Host "   AutoCAD n'en charge qu'UNE. Elles vont etre retirees."
+    foreach ($b in $doublons) {
+        try { Remove-Item -LiteralPath $b -Recurse -Force; Write-Host "   retire : $b" }
+        catch { Write-Host "   IMPOSSIBLE de retirer $b" -ForegroundColor Red
+                Write-Host "   (relancez PowerShell en administrateur)" -ForegroundColor Red }
+    }
+}
+
 if (Get-Process -Name acad -ErrorAction SilentlyContinue) {
     Write-Host "AutoCAD est OUVERT. Fermez-le : il tient les DLL et la copie" -ForegroundColor Red
     Write-Host "echouerait a moitie, ce qui donne exactement le meme symptome."

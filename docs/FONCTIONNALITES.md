@@ -583,6 +583,23 @@ La règle est maintenant sans exception : **le nombre d'arêtes employées par l
 été posés, et la commande dit le compte — « le recollage de l'union est incomplet (14 arêtes sur
 17) ». Un mur mal fusionné se corrige ; un mur effacé se redessine.
 
+#### Savoir quelle copie de la DLL tourne
+
+Un bundle peut être installé à plusieurs endroits à la fois — `%APPDATA%`, `%PROGRAMDATA%`,
+`Program Files` — et AutoCAD n'en charge **qu'un**. Remplacer la mauvaise copie donne alors
+exactement le symptôme d'une mise à jour qui n'aurait servi à rien : les commandes répondent,
+mais c'est l'ancienne version qui répond. Et avec deux bundles portant le même `ProductCode`,
+rien ne dit lequel gagne.
+
+La seule façon de trancher, c'est de demander à l'assembly chargée **où elle est**. Le démarrage
+et `AIDE` affichent désormais son chemin complet et sa date :
+
+```
+DLL chargee du 05/12/2026 14:02 : C:\ProgramData\Autodesk\ApplicationPlugins\AutoCADExtensions.bundle\Contents\net48\AutoCADExtensions.dll
+```
+
+Le chemin dit quelle copie a gagné, la date dit si c'est bien la dernière livrée.
+
 #### Le rechaînage repart par le virage le plus serré
 
 > « des éléments de mur qui ne fusionnent pas »

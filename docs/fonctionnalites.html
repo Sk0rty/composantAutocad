@@ -1239,6 +1239,19 @@ dedans  premier sommet (0.10, 0.10) -&gt; parent = dehors</code></pre>
   restent tels qu'ils ont été posés, et la commande dit le compte — « le recollage de l'union est
   incomplet (14 arêtes sur 17) ». Un mur mal fusionné se corrige ; un mur effacé se redessine.</p>
 
+  <h4>Savoir quelle copie de la DLL tourne</h4>
+  <p>Un bundle peut être installé à plusieurs endroits à la fois — <code>%APPDATA%</code>,
+  <code>%PROGRAMDATA%</code>, <code>Program Files</code> — et AutoCAD n'en charge
+  <strong>qu'un</strong>. Remplacer la mauvaise copie donne alors exactement le symptôme d'une
+  mise à jour qui n'aurait servi à rien : les commandes répondent, mais c'est l'ancienne version
+  qui répond. Et avec deux bundles portant le même <code>ProductCode</code>, rien ne dit lequel
+  gagne.</p>
+  <p>La seule façon de trancher, c'est de demander à l'assembly chargée <strong>où elle
+  est</strong>. Le démarrage et <code>AIDE</code> affichent désormais son chemin complet et sa
+  date :</p>
+  <pre><code>DLL chargee du 05/12/2026 14:02 : C:\ProgramData\Autodesk\ApplicationPlugins\AutoCADExtensions.bundle\Contents\net48\AutoCADExtensions.dll</code></pre>
+  <p>Le chemin dit quelle copie a gagné, la date dit si c'est bien la dernière livrée.</p>
+
   <h4>Le rechaînage repart par le virage le plus serré</h4>
   <blockquote>« des éléments de mur qui ne fusionnent pas »</blockquote>
   <p>AutoCAD fait le booléen ; ce qui revient au code, c'est de <strong>recoller</strong> ce
